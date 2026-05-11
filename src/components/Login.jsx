@@ -1,0 +1,374 @@
+import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+
+// ─── ZenX brand tokens ───────────────────────────────────────────────────────
+// Dark: #080C14  Surface: #0D1321  Border: #1A2235
+// Text primary: #E8EBF0  Text dim: #4A5568
+// Accent: #00C896  (cold teal — discipline, not warmth)
+// Font: DM Serif Display (display) + DM Mono (data)
+
+export default function Login({ setUser }) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  async function handleGoogleLogin() {
+    setLoading(true);
+    setError(null);
+    try {
+      const { getAuth, GoogleAuthProvider, signInWithPopup } = await import("firebase/auth");
+      const auth = getAuth();
+      const provider = new GoogleAuthProvider();
+      const result = await signInWithPopup(auth, provider);
+      setUser(result.user);
+    } catch (e) {
+      setError("Đăng nhập thất bại. Vui lòng thử lại.");
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div style={styles.root}>
+      {/* Grain overlay */}
+      <div style={styles.grain} />
+
+      {/* Vertical accent line */}
+      <div style={styles.accentLine} />
+
+      {/* Top nav bar */}
+      <motion.div
+        style={styles.topBar}
+        initial={{ opacity: 0, y: -8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.6, ease: "easeOut" }}
+      >
+        <span style={styles.topBarLabel}>ZENX</span>
+        <span style={styles.topBarSub}>ULTRA · INTELLIGENCE FOR ENDURANCE</span>
+      </motion.div>
+
+      {/* Center content */}
+      <div style={styles.center}>
+
+        {/* Logo mark */}
+        <motion.div
+          style={styles.logoWrap}
+          initial={{ opacity: 0, scale: 0.92 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+        >
+          <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+            {/* Z mark — angular, precise */}
+            <rect width="48" height="48" rx="4" fill="#00C896" fillOpacity="0.08" stroke="#00C896" strokeWidth="0.5"/>
+            <path
+              d="M12 14h24L12 34h24"
+              stroke="#00C896"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              fill="none"
+            />
+          </svg>
+        </motion.div>
+
+        {/* Headline */}
+        <motion.div
+          style={styles.headlineWrap}
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.7, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
+        >
+          <h1 style={styles.headline}>
+            Bền bỉ để<br />
+            <span style={styles.headlineAccent}>Chinh phục.</span>
+          </h1>
+          <p style={styles.sub}>
+            Intelligence platform cho ultra trail runners.
+            <br />Measure · Model · Predict · Adapt.
+          </p>
+        </motion.div>
+
+        {/* Divider with metrics hint */}
+        <motion.div
+          style={styles.metricsRow}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.6, delay: 0.35 }}
+        >
+          {[
+            { label: "RSI", hint: "Race Severity Index" },
+            { label: "FTP", hint: "Fatigue Trajectory" },
+            { label: "ACS", hint: "Adaptation Capacity" },
+          ].map((m, i) => (
+            <div key={m.label} style={styles.metricChip}>
+              <span style={styles.metricLabel}>{m.label}</span>
+              <span style={styles.metricHint}>{m.hint}</span>
+            </div>
+          ))}
+        </motion.div>
+
+        {/* Login button */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, delay: 0.45 }}
+        >
+          <button
+            style={{
+              ...styles.loginBtn,
+              opacity: loading ? 0.6 : 1,
+              cursor: loading ? "not-allowed" : "pointer",
+            }}
+            onClick={handleGoogleLogin}
+            disabled={loading}
+          >
+            {loading ? (
+              <span style={styles.btnInner}>
+                <Spinner />
+                <span>Đang kết nối...</span>
+              </span>
+            ) : (
+              <span style={styles.btnInner}>
+                <GoogleIcon />
+                <span>Tiếp tục với Google</span>
+              </span>
+            )}
+          </button>
+
+          <AnimatePresence>
+            {error && (
+              <motion.p
+                style={styles.errorMsg}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+              >
+                {error}
+              </motion.p>
+            )}
+          </AnimatePresence>
+        </motion.div>
+
+        {/* Footer note */}
+        <motion.p
+          style={styles.footerNote}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.6, delay: 0.6 }}
+        >
+          Dữ liệu được mã hóa · Đồng bộ thời gian thực · Đa thiết bị
+        </motion.p>
+      </div>
+
+      {/* Bottom rule */}
+      <motion.div
+        style={styles.bottomBar}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.8, delay: 0.7 }}
+      >
+        <span style={styles.bottomBarText}>ZenX Group · System over Emotion</span>
+        <span style={styles.bottomBarText}>v1.0 · Phase D0</span>
+      </motion.div>
+    </div>
+  );
+}
+
+// ─── Sub-components ───────────────────────────────────────────────────────────
+function GoogleIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+      <path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.875 2.684-6.615Z" fill="#4285F4"/>
+      <path d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18Z" fill="#34A853"/>
+      <path d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332Z" fill="#FBBC05"/>
+      <path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58Z" fill="#EA4335"/>
+    </svg>
+  );
+}
+
+function Spinner() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" style={{ animation: "spin 0.8s linear infinite" }}>
+      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+      <circle cx="8" cy="8" r="6" stroke="#00C896" strokeWidth="1.5" strokeDasharray="28" strokeDashoffset="10" strokeLinecap="round"/>
+    </svg>
+  );
+}
+
+// ─── Styles ───────────────────────────────────────────────────────────────────
+const styles = {
+  root: {
+    minHeight: "100vh",
+    background: "#080C14",
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    justifyContent: "center",
+    position: "relative",
+    overflow: "hidden",
+    fontFamily: "'DM Mono', 'Courier New', monospace",
+  },
+  grain: {
+    position: "absolute",
+    inset: 0,
+    backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E")`,
+    backgroundSize: "200px",
+    opacity: 0.6,
+    pointerEvents: "none",
+    zIndex: 0,
+  },
+  accentLine: {
+    position: "absolute",
+    left: "50%",
+    top: 0,
+    bottom: 0,
+    width: "1px",
+    background: "linear-gradient(to bottom, transparent, rgba(0,200,150,0.08) 30%, rgba(0,200,150,0.08) 70%, transparent)",
+    zIndex: 0,
+  },
+  topBar: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    padding: "20px 28px",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderBottom: "0.5px solid rgba(255,255,255,0.05)",
+    zIndex: 10,
+  },
+  topBarLabel: {
+    fontSize: 13,
+    fontWeight: 600,
+    letterSpacing: "0.18em",
+    color: "#E8EBF0",
+    fontFamily: "'DM Mono', monospace",
+  },
+  topBarSub: {
+    fontSize: 10,
+    letterSpacing: "0.12em",
+    color: "#2A3A50",
+    fontFamily: "'DM Mono', monospace",
+  },
+  center: {
+    position: "relative",
+    zIndex: 10,
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    gap: 28,
+    padding: "0 24px",
+    maxWidth: 420,
+    width: "100%",
+  },
+  logoWrap: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  headlineWrap: {
+    textAlign: "center",
+  },
+  headline: {
+    fontSize: "clamp(32px, 7vw, 52px)",
+    fontFamily: "'DM Serif Display', 'Georgia', serif",
+    fontWeight: 400,
+    color: "#E8EBF0",
+    lineHeight: 1.15,
+    margin: 0,
+    letterSpacing: "-0.02em",
+  },
+  headlineAccent: {
+    color: "#00C896",
+  },
+  sub: {
+    marginTop: 14,
+    fontSize: 13,
+    color: "#3A4A60",
+    letterSpacing: "0.04em",
+    lineHeight: 1.7,
+    fontFamily: "'DM Mono', monospace",
+  },
+  metricsRow: {
+    display: "flex",
+    gap: 8,
+    width: "100%",
+    justifyContent: "center",
+  },
+  metricChip: {
+    flex: 1,
+    background: "rgba(0,200,150,0.04)",
+    border: "0.5px solid rgba(0,200,150,0.12)",
+    borderRadius: 6,
+    padding: "10px 12px",
+    display: "flex",
+    flexDirection: "column",
+    gap: 3,
+    alignItems: "center",
+  },
+  metricLabel: {
+    fontSize: 11,
+    fontWeight: 600,
+    color: "#00C896",
+    letterSpacing: "0.12em",
+    fontFamily: "'DM Mono', monospace",
+  },
+  metricHint: {
+    fontSize: 9,
+    color: "#2A3A50",
+    letterSpacing: "0.06em",
+    fontFamily: "'DM Mono', monospace",
+    textAlign: "center",
+  },
+  loginBtn: {
+    width: "100%",
+    padding: "14px 24px",
+    background: "transparent",
+    border: "0.5px solid rgba(232,235,240,0.15)",
+    borderRadius: 8,
+    color: "#E8EBF0",
+    fontSize: 14,
+    letterSpacing: "0.04em",
+    fontFamily: "'DM Mono', monospace",
+    transition: "border-color 0.2s, background 0.2s",
+    outline: "none",
+  },
+  btnInner: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+  },
+  errorMsg: {
+    marginTop: 10,
+    fontSize: 12,
+    color: "#E05555",
+    textAlign: "center",
+    letterSpacing: "0.03em",
+    fontFamily: "'DM Mono', monospace",
+  },
+  footerNote: {
+    fontSize: 10,
+    color: "#1E2D42",
+    letterSpacing: "0.08em",
+    textAlign: "center",
+    fontFamily: "'DM Mono', monospace",
+  },
+  bottomBar: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    padding: "16px 28px",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderTop: "0.5px solid rgba(255,255,255,0.04)",
+    zIndex: 10,
+  },
+  bottomBarText: {
+    fontSize: 9,
+    color: "#1A2840",
+    letterSpacing: "0.1em",
+    fontFamily: "'DM Mono', monospace",
+  },
+};

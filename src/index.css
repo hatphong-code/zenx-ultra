@@ -45,7 +45,7 @@ input:focus, select:focus, textarea:focus {
 /* Custom scrollbar — minimal */
 ::-webkit-scrollbar { width: 3px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #1A2840; border-radius: 2px; }
+::-webkit-scrollbar-thumb { background: #2A3A52; border-radius: 2px; }
 ::-webkit-scrollbar-thumb:hover { background: #2A3A52; }
 
 /* Range input — cross-browser */
@@ -53,7 +53,7 @@ input[type=range] {
   -webkit-appearance: none;
   appearance: none;
   height: 3px;
-  background: #1A2840;
+  background: #2A3A52;
   border-radius: 2px;
   outline: none;
   cursor: pointer;

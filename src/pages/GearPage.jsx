@@ -6,7 +6,7 @@ import {
 } from "firebase/firestore";
 import { db } from "../firebase";
 import { computeAthleteFeatures } from "../services/zenxUltraService";
-const shoesCol = (uid) => collection(db, `users/${uid}/ultra/shoes`);
+const shoesCol = (uid) => collection(db, `users/${uid}/shoes`);
 
 // ── Gear Engine — pure functions ──────────────────────────────────────────────
 function computeGearFeatures(shoe, athleteProfile = null) {
@@ -125,7 +125,7 @@ function ScoreBar({ label, value, color = "#00C896" }) {
     <div style={{ marginBottom: 8 }}>
       <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 3 }}>
         <span style={f.barLabel}>{label}</span>
-        <span style={{ ...f.barLabel, color: "#4A5A6E" }}>{value}</span>
+        <span style={{ ...f.barLabel, color: "#8A9AB0" }}>{value}</span>
       </div>
       <div style={f.track}>
         <motion.div
@@ -226,7 +226,7 @@ export default function GearPage({ uid, athleteProfile }) {
       lifecycle: { ...shoe.lifecycle, totalKm: newKm, totalVerticalM: newVert },
     };
     const features = computeGearFeatures(updated, athleteProfile);
-    await updateDoc(doc(db, `users/${uid}/ultra/shoes/${shoeId}`), {
+    await updateDoc(doc(db, `users/${uid}/shoes/${shoeId}`), {
       "lifecycle.totalKm":        newKm,
       "lifecycle.totalVerticalM": newVert,
       "_features": features,
@@ -249,7 +249,7 @@ export default function GearPage({ uid, athleteProfile }) {
           <button key={id} style={{
             ...f.tab,
             borderBottomColor: mode === id ? "#00C896" : "transparent",
-            color: mode === id ? "#00C896" : "#2A3A52",
+            color: mode === id ? "#00C896" : "#7A90A8",
           }} onClick={() => setMode(id)}>{label}</button>
         ))}
       </div>
@@ -259,7 +259,7 @@ export default function GearPage({ uid, athleteProfile }) {
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
           {shoes.length === 0 ? (
             <div style={f.empty}>
-              <p style={{ fontSize: 11, color: "#1A2840", fontFamily: "monospace", textAlign: "center", padding: "32px 0", letterSpacing: "0.06em" }}>
+              <p style={{ fontSize: 11, color: "#4A5E72", fontFamily: "monospace", textAlign: "center", padding: "32px 0", letterSpacing: "0.06em" }}>
                 Chưa có shoes. Thêm giày đầu tiên →
               </p>
               <button style={f.addBtn} onClick={() => setMode("add")}>+ ADD SHOE</button>
@@ -276,15 +276,15 @@ export default function GearPage({ uid, athleteProfile }) {
                       key={shoe.id}
                       style={{
                         ...f.shoeChip,
-                        borderColor: isSelected ? "rgba(0,200,150,0.3)" : "#1A2840",
-                        color: isSelected ? "#00C896" : "#2A3A52",
+                        borderColor: isSelected ? "rgba(0,200,150,0.3)" : "#4A5E72",
+                        color: isSelected ? "#00C896" : "#7A90A8",
                         background: isSelected ? "rgba(0,200,150,0.06)" : "transparent",
                       }}
                       onClick={() => setSelected(shoe)}
                       whileTap={{ scale: 0.97 }}
                     >
                       <span style={f.shoeName}>{shoe.brand} {shoe.model}</span>
-                      <span style={{ ...f.shoeKm, color: ft.replacementWarningLevel === "replace_now" ? "#E05555" : ft.replacementWarningLevel === "replace_soon" ? "#EF9F27" : "#2A3A52" }}>
+                      <span style={{ ...f.shoeKm, color: ft.replacementWarningLevel === "replace_now" ? "#E05555" : ft.replacementWarningLevel === "replace_soon" ? "#EF9F27" : "#7A90A8" }}>
                         {shoe.lifecycle?.totalKm ?? 0}km
                       </span>
                     </motion.button>
@@ -373,7 +373,7 @@ export default function GearPage({ uid, athleteProfile }) {
                   <div style={f.scoresCard}>
                     <div style={f.sectionLabel}>TERRAIN PROFILE</div>
                     {[
-                      ["Road",           selectedShoe.terrainProfile?.road,           "#4A5A6E"],
+                      ["Road",           selectedShoe.terrainProfile?.road,           "#8A9AB0"],
                       ["Trail Easy",     selectedShoe.terrainProfile?.trailEasy,      "#00C896"],
                       ["Trail Technical",selectedShoe.terrainProfile?.trailTechnical, "#6C7EF0"],
                       ["Mountain",       selectedShoe.terrainProfile?.mountain,       "#8B6FD4"],
@@ -528,9 +528,9 @@ const f = {
   page:      { padding: "14px 16px 0" },
   tabs:      { display: "flex", borderBottom: "0.5px solid rgba(255,255,255,0.05)", marginBottom: 16 },
   tab:       { flex: 1, padding: "8px 0", background: "none", border: "none", borderBottom: "1.5px solid", fontSize: 9, letterSpacing: "0.12em", cursor: "pointer", fontFamily: "monospace", fontWeight: 600, transition: "all 0.15s" },
-  sectionLabel: { fontSize: 9, letterSpacing: "0.16em", color: "#2A3A52", fontFamily: "monospace", fontWeight: 600, marginBottom: 10, marginTop: 4 },
+  sectionLabel: { fontSize: 9, letterSpacing: "0.16em", color: "#7A90A8", fontFamily: "monospace", fontWeight: 600, marginBottom: 10, marginTop: 4 },
   grid2:     { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 12 },
-  fieldLabel:{ fontSize: 9, letterSpacing: "0.12em", color: "#2A3A52", fontFamily: "monospace", fontWeight: 600 },
+  fieldLabel:{ fontSize: 9, letterSpacing: "0.12em", color: "#7A90A8", fontFamily: "monospace", fontWeight: 600 },
   input:     { width: "100%", background: "#0D1321", border: "0.5px solid #1A2840", borderRadius: 6, color: "#E8EBF0", fontSize: 13, padding: "9px 11px", outline: "none", fontFamily: "monospace", boxSizing: "border-box" },
   saveBtn:   { width: "100%", padding: "13px", background: "transparent", border: "0.5px solid rgba(0,200,150,0.25)", borderRadius: 8, fontSize: 10, letterSpacing: "0.1em", fontFamily: "monospace", fontWeight: 600, marginTop: 4, transition: "all 0.2s" },
   addBtn:    { display: "block", margin: "0 auto", padding: "10px 24px", background: "transparent", border: "0.5px solid rgba(0,200,150,0.2)", borderRadius: 7, color: "#00C896", fontSize: 10, letterSpacing: "0.1em", cursor: "pointer", fontFamily: "monospace" },
@@ -541,17 +541,17 @@ const f = {
   shoeKm:    { fontSize: 10, fontFamily: "monospace", letterSpacing: "0.06em" },
   detailHeader: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 16 },
   detailName:   { fontSize: 15, color: "#E8EBF0", fontFamily: "'DM Serif Display', serif", marginBottom: 2 },
-  detailVersion:{ fontSize: 9, color: "#2A3A52", fontFamily: "monospace", letterSpacing: "0.1em" },
+  detailVersion:{ fontSize: 9, color: "#7A90A8", fontFamily: "monospace", letterSpacing: "0.1em" },
   raceFlagBadge:{ fontSize: 8, letterSpacing: "0.1em", border: "0.5px solid", padding: "4px 8px", borderRadius: 4, fontFamily: "monospace", fontWeight: 600 },
   lifecycleRow: { display: "flex", alignItems: "center", gap: 16, background: "#0D1321", border: "0.5px solid rgba(0,200,150,0.08)", borderRadius: 10, padding: "14px", marginBottom: 10 },
   lifecycleInfo:{ flex: 1, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 },
   lifecycleStat:{ display: "flex", flexDirection: "column", gap: 2 },
-  lcLabel:   { fontSize: 8, color: "#1A2840", letterSpacing: "0.1em", fontFamily: "monospace" },
-  lcVal:     { fontSize: 14, color: "#4A5A6E", fontFamily: "'DM Serif Display', serif" },
+  lcLabel:   { fontSize: 8, color: "#4A5E72", letterSpacing: "0.1em", fontFamily: "monospace" },
+  lcVal:     { fontSize: 14, color: "#8A9AB0", fontFamily: "'DM Serif Display', serif" },
   warningBanner:{ border: "0.5px solid", borderRadius: 7, padding: "9px 12px", fontSize: 10, letterSpacing: "0.04em", fontFamily: "monospace", marginBottom: 10 },
   scoresCard:{ background: "#0D1321", border: "0.5px solid rgba(255,255,255,0.04)", borderRadius: 10, padding: "12px 14px", marginBottom: 10 },
   quickLog:  { background: "#0D1321", border: "0.5px solid rgba(0,200,150,0.08)", borderRadius: 10, padding: "14px", marginBottom: 20 },
-  barLabel:  { fontSize: 9, color: "#2A3A52", letterSpacing: "0.1em", fontFamily: "monospace" },
-  track:     { height: 2, background: "#1A2840", borderRadius: 1, overflow: "hidden" },
+  barLabel:  { fontSize: 9, color: "#7A90A8", letterSpacing: "0.1em", fontFamily: "monospace" },
+  track:     { height: 2, background: "#4A5E72", borderRadius: 1, overflow: "hidden" },
   fill:      { height: "100%", borderRadius: 1 },
 };

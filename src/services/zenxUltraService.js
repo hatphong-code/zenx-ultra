@@ -12,11 +12,11 @@ import { db } from "../firebase";
 
 // ── Path helpers ──────────────────────────────────────────────────────────────
 const userRef    = (uid) => doc(db, `users/${uid}`);
-const profileRef = (uid) => doc(db, `users/${uid}/ultra/profile`);
-const sessCol    = (uid) => collection(db, `users/${uid}/ultra/trainingSessions`);
-const weekCol    = (uid) => collection(db, `users/${uid}/ultra/weeklySignals`);
-const raceCol    = (uid) => collection(db, `users/${uid}/ultra/races`);
-const predCol    = (uid) => collection(db, `users/${uid}/ultra/predictions`);
+const profileRef = (uid) => doc(db, `users/${uid}/ultraProfile/data`);
+const sessCol    = (uid) => collection(db, `users/${uid}/trainingSessions`);
+const weekCol    = (uid) => collection(db, `users/${uid}/weeklySignals`);
+const raceCol    = (uid) => collection(db, `users/${uid}/races`);
+const predCol    = (uid) => collection(db, `users/${uid}/predictions`);
 
 // ── USER ──────────────────────────────────────────────────────────────────────
 export async function ensureUserDoc(uid, email, displayName, photoURL) {
@@ -74,7 +74,7 @@ export async function getRecentSessions(uid, count = 10) {
 // ── WEEKLY SIGNALS ────────────────────────────────────────────────────────────
 export async function saveWeeklySignal(uid, weekId, signalData) {
   const features = computeWeeklyFeatures(signalData);
-  const ref      = doc(db, `users/${uid}/ultra/weeklySignals/${weekId}`);
+  const ref      = doc(db, `users/${uid}/weeklySignals/${weekId}`);
   await setDoc(ref, {
     weekId, ...signalData, _features: features, computedAt: serverTimestamp(),
   }, { merge: true });

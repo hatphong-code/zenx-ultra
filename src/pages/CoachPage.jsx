@@ -7,7 +7,7 @@ import {
 import { db } from "../firebase";
 import { getAthleteProfile, getRecentWeeklySignals, getRaces, getWeekId } from "../services/zenxUltraService";
 
-const plansCol = (uid) => collection(db, `users/${uid}/ultra/coachPlans`);
+const plansCol = (uid) => collection(db, `users/${uid}/coachPlans`);
 
 // ── Anthropic API call ────────────────────────────────────────────────────────
 async function callAICoach(systemPrompt, userMessage) {
@@ -99,7 +99,7 @@ function MessageBubble({ msg }) {
       <div style={{
         ...c.bubble,
         background:  isUser ? "rgba(0,200,150,0.08)" : "#0D1321",
-        borderColor: isUser ? "rgba(0,200,150,0.2)" : "#1A2840",
+        borderColor: isUser ? "rgba(0,200,150,0.2)" : "#4A5E72",
         borderRadius: isUser ? "12px 12px 3px 12px" : "3px 12px 12px 12px",
         maxWidth: isUser ? "80%" : "92%",
       }}>
@@ -117,7 +117,7 @@ function TypingIndicator() {
   return (
     <div style={{ ...c.bubbleWrap, justifyContent: "flex-start" }}>
       <div style={c.coachAvatar}><ZLogo size={18}/></div>
-      <div style={{ ...c.bubble, background: "#0D1321", borderColor: "#1A2840", borderRadius: "3px 12px 12px 12px" }}>
+      <div style={{ ...c.bubble, background: "#0D1321", borderColor: "#4A5E72", borderRadius: "3px 12px 12px 12px" }}>
         <div style={c.typingDots}>
           {[0, 1, 2].map(i => (
             <motion.div
@@ -324,12 +324,12 @@ function CtxPill({ label, active, loading }) {
   return (
     <div style={{
       ...c.ctxPill,
-      color: loading ? "#1A2840" : active ? "#00C896" : "#2A3A52",
-      borderColor: loading ? "#1A2840" : active ? "rgba(0,200,150,0.2)" : "#1A2840",
+      color: loading ? "#4A5E72" : active ? "#00C896" : "#7A90A8",
+      borderColor: loading ? "#4A5E72" : active ? "rgba(0,200,150,0.2)" : "#4A5E72",
     }}>
       <span style={{
         width: 4, height: 4, borderRadius: "50%",
-        background: loading ? "#1A2840" : active ? "#00C896" : "#2A3A52",
+        background: loading ? "#4A5E72" : active ? "#00C896" : "#7A90A8",
         display: "inline-block",
       }}/>
       {label}
@@ -374,7 +374,7 @@ const c = {
     border: "0.5px solid", borderRadius: 4, padding: "3px 7px",
     transition: "all 0.3s",
   },
-  ctxRight: { marginLeft: "auto", fontSize: 8, color: "#1A2840", letterSpacing: "0.1em", fontFamily: "monospace" },
+  ctxRight: { marginLeft: "auto", fontSize: 8, color: "#4A5E72", letterSpacing: "0.1em", fontFamily: "monospace" },
 
   thread: {
     flex: 1, overflowY: "auto", padding: "12px 16px",
@@ -389,7 +389,7 @@ const c = {
     wordBreak: "break-word",
   },
   bubbleText: { fontSize: 13, lineHeight: 1.65, fontFamily: "monospace" },
-  bubbleTime: { display: "block", fontSize: 8, color: "#1A2840", marginTop: 5, letterSpacing: "0.06em", fontFamily: "monospace" },
+  bubbleTime: { display: "block", fontSize: 8, color: "#4A5E72", marginTop: 5, letterSpacing: "0.06em", fontFamily: "monospace" },
 
   typingDots: { display: "flex", gap: 4, alignItems: "center", padding: "2px 0" },
   dot: { width: 5, height: 5, borderRadius: "50%", background: "#00C896" },
@@ -400,7 +400,7 @@ const c = {
   suggestBtn: {
     padding: "6px 10px", background: "transparent",
     border: "0.5px solid #1A2840", borderRadius: 6,
-    color: "#2A3A52", fontSize: 10, letterSpacing: "0.04em",
+    color: "#7A90A8", fontSize: 10, letterSpacing: "0.04em",
     cursor: "pointer", fontFamily: "monospace", transition: "all 0.15s",
     textAlign: "left",
   },

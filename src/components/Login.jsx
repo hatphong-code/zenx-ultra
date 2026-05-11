@@ -367,7 +367,7 @@ const styles = {
   },
   bottomBarText: {
     fontSize: 9,
-    color: "#1A2840",
+    color: "#4A5E72",
     letterSpacing: "0.1em",
     fontFamily: "'DM Mono', monospace",
   },

@@ -98,12 +98,12 @@ function MessageBubble({ msg }) {
       )}
       <div style={{
         ...c.bubble,
-        background:  isUser ? "rgba(0,200,150,0.08)" : "#0D1321",
-        borderColor: isUser ? "rgba(0,200,150,0.2)" : "#4A5E72",
+        background:  isUser ? "rgba(0,200,150,0.08)" : "#1E2535",
+        borderColor: isUser ? "rgba(0,200,150,0.2)" : "#B8D4CC",
         borderRadius: isUser ? "12px 12px 3px 12px" : "3px 12px 12px 12px",
         maxWidth: isUser ? "80%" : "92%",
       }}>
-        <p style={{ ...c.bubbleText, color: isUser ? "#9EDFCC" : "#B0BED0", whiteSpace: "pre-wrap" }}>
+        <p style={{ ...c.bubbleText, color: isUser ? "#A8EED8" : "#DCF0EB", whiteSpace: "pre-wrap" }}>
           {msg.content}
         </p>
         <span style={c.bubbleTime}>{msg.time}</span>
@@ -117,7 +117,7 @@ function TypingIndicator() {
   return (
     <div style={{ ...c.bubbleWrap, justifyContent: "flex-start" }}>
       <div style={c.coachAvatar}><ZLogo size={18}/></div>
-      <div style={{ ...c.bubble, background: "#0D1321", borderColor: "#4A5E72", borderRadius: "3px 12px 12px 12px" }}>
+      <div style={{ ...c.bubble, background: "#1E2535", borderColor: "#B8D4CC", borderRadius: "3px 12px 12px 12px" }}>
         <div style={c.typingDots}>
           {[0, 1, 2].map(i => (
             <motion.div
@@ -324,12 +324,12 @@ function CtxPill({ label, active, loading }) {
   return (
     <div style={{
       ...c.ctxPill,
-      color: loading ? "#4A5E72" : active ? "#00C896" : "#7A90A8",
-      borderColor: loading ? "#4A5E72" : active ? "rgba(0,200,150,0.2)" : "#4A5E72",
+      color: loading ? "#B8D4CC" : active ? "#00C896" : "#C8E0D8",
+      borderColor: loading ? "#B8D4CC" : active ? "rgba(0,200,150,0.2)" : "#B8D4CC",
     }}>
       <span style={{
         width: 4, height: 4, borderRadius: "50%",
-        background: loading ? "#4A5E72" : active ? "#00C896" : "#7A90A8",
+        background: loading ? "#B8D4CC" : active ? "#00C896" : "#C8E0D8",
         display: "inline-block",
       }}/>
       {label}
@@ -364,17 +364,17 @@ const c = {
   },
   ctxBar: {
     display: "flex", alignItems: "center", gap: 6, padding: "8px 16px",
-    borderBottom: "0.5px solid rgba(255,255,255,0.04)",
+    borderBottom: "0.5px solid rgba(255,255,255,0.07)",
     background: "rgba(8,12,20,0.8)",
     flexShrink: 0,
   },
   ctxPill: {
     display: "flex", alignItems: "center", gap: 4,
-    fontSize: 8, letterSpacing: "0.1em", fontFamily: "monospace",
+    fontSize: 14, letterSpacing: "0.1em", fontFamily: "monospace",
     border: "0.5px solid", borderRadius: 4, padding: "3px 7px",
     transition: "all 0.3s",
   },
-  ctxRight: { marginLeft: "auto", fontSize: 8, color: "#4A5E72", letterSpacing: "0.1em", fontFamily: "monospace" },
+  ctxRight: { marginLeft: "auto", fontSize: 14, color: "#B8D4CC", letterSpacing: "0.1em", fontFamily: "monospace" },
 
   thread: {
     flex: 1, overflowY: "auto", padding: "12px 16px",
@@ -388,8 +388,8 @@ const c = {
     padding: "10px 13px", border: "0.5px solid",
     wordBreak: "break-word",
   },
-  bubbleText: { fontSize: 13, lineHeight: 1.65, fontFamily: "monospace" },
-  bubbleTime: { display: "block", fontSize: 8, color: "#4A5E72", marginTop: 5, letterSpacing: "0.06em", fontFamily: "monospace" },
+  bubbleText: { fontSize: 15, lineHeight: 1.65, fontFamily: "monospace" },
+  bubbleTime: { display: "block", fontSize: 14, color: "#B8D4CC", marginTop: 5, letterSpacing: "0.06em", fontFamily: "monospace" },
 
   typingDots: { display: "flex", gap: 4, alignItems: "center", padding: "2px 0" },
   dot: { width: 5, height: 5, borderRadius: "50%", background: "#00C896" },
@@ -400,7 +400,7 @@ const c = {
   suggestBtn: {
     padding: "6px 10px", background: "transparent",
     border: "0.5px solid #1A2840", borderRadius: 6,
-    color: "#7A90A8", fontSize: 10, letterSpacing: "0.04em",
+    color: "#C8E0D8", fontSize: 14, letterSpacing: "0.04em",
     cursor: "pointer", fontFamily: "monospace", transition: "all 0.15s",
     textAlign: "left",
   },
@@ -408,14 +408,14 @@ const c = {
   inputArea: {
     display: "flex", alignItems: "flex-end", gap: 8,
     padding: "10px 16px 14px",
-    borderTop: "0.5px solid rgba(255,255,255,0.05)",
+    borderTop: "0.5px solid rgba(255,255,255,0.08)",
     background: "rgba(8,12,20,0.95)",
     flexShrink: 0,
   },
   input: {
-    flex: 1, background: "#0D1321",
+    flex: 1, background: "#1E2535",
     border: "0.5px solid #1A2840", borderRadius: 10,
-    color: "#E8EBF0", fontSize: 13, padding: "10px 13px",
+    color: "#E8F2EE", fontSize: 15, padding: "10px 13px",
     outline: "none", fontFamily: "monospace",
     resize: "none", lineHeight: 1.5,
     maxHeight: 100, overflow: "auto",

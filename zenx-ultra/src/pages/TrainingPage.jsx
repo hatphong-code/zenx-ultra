@@ -20,12 +20,12 @@ function SignalBar({ label, value, color = "#00C896", dim = false }) {
   return (
     <div style={{ marginBottom: 10 }}>
       <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
-        <span style={{ fontSize: 10, color: dim ? "#4A5E72" : "#7A90A8", fontFamily: "monospace", letterSpacing: "0.06em" }}>{label}</span>
-        <span style={{ fontSize: 11, color: dim ? "#4A5E72" : "#C8D4E0", fontFamily: "monospace", fontWeight: 600 }}>
+        <span style={{ fontSize: 14, color: dim ? "#B8D4CC" : "#C8E0D8", fontFamily: "monospace", letterSpacing: "0.06em" }}>{label}</span>
+        <span style={{ fontSize: 15, color: dim ? "#B8D4CC" : "#D4E8E2", fontFamily: "monospace", fontWeight: 600 }}>
           {dim ? "—" : value}
         </span>
       </div>
-      <div style={{ height: 3, background: "#1E2D42", borderRadius: 2, overflow: "hidden" }}>
+      <div style={{ height: 3, background: "#2D3A4F", borderRadius: 2, overflow: "hidden" }}>
         <motion.div
           style={{ height: "100%", borderRadius: 2, background: color }}
           initial={{ width: 0 }}
@@ -42,10 +42,10 @@ function ToggleChip({ label, value, onChange }) {
     <button
       style={{
         padding: "8px 14px", borderRadius: 6, border: "1px solid",
-        fontSize: 11, letterSpacing: "0.04em", cursor: "pointer",
+        fontSize: 15, letterSpacing: "0.04em", cursor: "pointer",
         fontFamily: "monospace", transition: "all 0.15s", background: "transparent",
-        borderColor: value ? "rgba(0,200,150,0.5)" : "#1E2D42",
-        color:       value ? "#00C896"              : "#7A90A8",
+        borderColor: value ? "rgba(0,200,150,0.5)" : "#2D3A4F",
+        color:       value ? "#00C896"              : "#C8E0D8",
         backgroundColor: value ? "rgba(0,200,150,0.08)" : "transparent",
       }}
       onClick={() => onChange(!value)}
@@ -181,7 +181,7 @@ export default function TrainingPage({ uid }) {
           <button key={id} style={{
             ...T.tab,
             borderBottomColor: mode === id ? "#00C896" : "transparent",
-            color:             mode === id ? "#00C896" : "#4A5E72",
+            color:             mode === id ? "#00C896" : "#B8D4CC",
           }} onClick={() => { setMode(id); setError(null); }}>
             {label}
           </button>
@@ -231,7 +231,7 @@ export default function TrainingPage({ uid }) {
               {week.hadNightRun   && <SignalBar label="Night Run Adaptation"  value={weekFeatures.nightRunAdaptationScore} color="#8B6FD4" />}
 
               <div style={T.readinessRow}>
-                <span style={{ fontSize: 11, color: "#7A90A8", fontFamily: "monospace", letterSpacing: "0.08em" }}>
+                <span style={{ fontSize: 15, color: "#C8E0D8", fontFamily: "monospace", letterSpacing: "0.08em" }}>
                   OVERALL WEEKLY READINESS
                 </span>
                 <span style={{
@@ -324,7 +324,7 @@ export default function TrainingPage({ uid }) {
                     initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: i * 0.05 }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-                      <span style={{ fontSize: 11, color: "#7A90A8", fontFamily: "monospace" }}>{wk.weekId}</span>
+                      <span style={{ fontSize: 15, color: "#C8E0D8", fontFamily: "monospace" }}>{wk.weekId}</span>
                       <span style={{ fontSize: 22, fontFamily: "'DM Serif Display',serif", color: col }}>{score}</span>
                     </div>
                     <div style={{ display: "flex", gap: 20, marginBottom: 8 }}>
@@ -349,10 +349,10 @@ export default function TrainingPage({ uid }) {
             : recentSessions.map(sess => (
                 <div key={sess.id} style={{ ...T.histCard, marginBottom: 6 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
-                    <span style={{ fontSize: 12, color: "#C8D4E0", fontFamily: "monospace" }}>
+                    <span style={{ fontSize: 15, color: "#D4E8E2", fontFamily: "monospace" }}>
                       {sess.sessionType?.replace(/_/g, " ").toUpperCase()}
                     </span>
-                    <span style={{ fontSize: 10, color: "#7A90A8", fontFamily: "monospace" }}>RPE {sess.perceivedEffort}</span>
+                    <span style={{ fontSize: 14, color: "#C8E0D8", fontFamily: "monospace" }}>RPE {sess.perceivedEffort}</span>
                   </div>
                   <div style={{ display: "flex", gap: 20 }}>
                     <Stat v={`${sess.distance}km`}    l="Dist" />
@@ -373,7 +373,7 @@ export default function TrainingPage({ uid }) {
 function NumField({ label, value, onChange, ph, unit }) {
   return (
     <div>
-      <label style={T.fieldLabel}>{label}{unit && <span style={{ color: "#4A5E72" }}> ({unit})</span>}</label>
+      <label style={T.fieldLabel}>{label}{unit && <span style={{ color: "#B8D4CC" }}> ({unit})</span>}</label>
       <input style={{ ...T.input, marginTop: 5 }} type="number" inputMode="decimal"
         value={value} onChange={e => onChange(e.target.value)} placeholder={ph} />
     </div>
@@ -402,7 +402,7 @@ function SliderField({ label, value, min, max, step = 1, onChange, display, acce
     <div style={{ marginBottom: 16 }}>
       <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
         <label style={T.fieldLabel}>{label}</label>
-        <span style={{ fontSize: 12, color: accent, fontFamily: "monospace", fontWeight: 600 }}>{display}</span>
+        <span style={{ fontSize: 15, color: accent, fontFamily: "monospace", fontWeight: 600 }}>{display}</span>
       </div>
       <input type="range" min={min} max={max} step={step} value={value}
         onChange={e => onChange(e.target.value)}
@@ -413,14 +413,14 @@ function SliderField({ label, value, min, max, step = 1, onChange, display, acce
 function Stat({ v, l }) {
   return (
     <div style={{ textAlign: "center" }}>
-      <div style={{ fontSize: 12, color: "#C8D4E0", fontFamily: "monospace" }}>{v}</div>
-      <div style={{ fontSize: 9,  color: "#4A5E72", letterSpacing: "0.08em", fontFamily: "monospace", marginTop: 2 }}>{l}</div>
+      <div style={{ fontSize: 15, color: "#D4E8E2", fontFamily: "monospace" }}>{v}</div>
+      <div style={{ fontSize: 12,  color: "#B8D4CC", letterSpacing: "0.08em", fontFamily: "monospace", marginTop: 2 }}>{l}</div>
     </div>
   );
 }
 function Badge({ label, color = "#EF9F27" }) {
   return (
-    <span style={{ fontSize: 9, letterSpacing: "0.1em", color,
+    <span style={{ fontSize: 12, letterSpacing: "0.1em", color,
       border: `1px solid ${color}50`, padding: "2px 7px", borderRadius: 4, fontFamily: "monospace" }}>
       {label}
     </span>
@@ -432,29 +432,29 @@ const T = {
   page:     { padding: "14px 16px 0" },
   tabs:     { display: "flex", borderBottom: "1px solid #1E2D42", marginBottom: 16 },
   tab:      { flex: 1, padding: "10px 0", background: "none", border: "none",
-              borderBottom: "2px solid", fontSize: 10, letterSpacing: "0.12em",
+              borderBottom: "2px solid", fontSize: 14, letterSpacing: "0.12em",
               cursor: "pointer", fontFamily: "monospace", fontWeight: 700, transition: "all 0.15s" },
-  secLabel: { fontSize: 10, letterSpacing: "0.14em", color: "#4A5E72",
+  secLabel: { fontSize: 14, letterSpacing: "0.14em", color: "#B8D4CC",
               fontFamily: "monospace", fontWeight: 700, marginBottom: 10, marginTop: 4 },
   grid2:    { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 14 },
   chipRow:  { display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 18 },
-  fieldLabel:{ fontSize: 10, letterSpacing: "0.1em", color: "#7A90A8", fontFamily: "monospace", fontWeight: 600 },
-  input:    { width: "100%", background: "#0D1321", border: "1px solid #1E2D42",
-              borderRadius: 7, color: "#C8D4E0", fontSize: 14, padding: "10px 12px",
+  fieldLabel:{ fontSize: 14, letterSpacing: "0.1em", color: "#C8E0D8", fontFamily: "monospace", fontWeight: 600 },
+  input:    { width: "100%", background: "#1E2535", border: "1px solid #1E2D42",
+              borderRadius: 7, color: "#D4E8E2", fontSize: 14, padding: "10px 12px",
               outline: "none", fontFamily: "monospace", boxSizing: "border-box" },
-  signalCard:{ background: "#0D1321", border: "1px solid #1E2D42",
+  signalCard:{ background: "#1E2535", border: "1px solid #1E2D42",
                borderRadius: 10, padding: 16, marginBottom: 16 },
   readinessRow:{ display: "flex", justifyContent: "space-between", alignItems: "center",
                  marginTop: 16, paddingTop: 14, borderTop: "1px solid #1E2D42" },
   saveBtn:  { width: "100%", padding: "14px", background: "rgba(0,200,150,0.08)",
-              border: "1px solid", borderRadius: 9, fontSize: 11,
+              border: "1px solid", borderRadius: 9, fontSize: 15,
               letterSpacing: "0.1em", fontFamily: "monospace", fontWeight: 700,
               transition: "all 0.2s", marginTop: 8 },
-  histCard: { background: "#0D1321", border: "1px solid #1E2D42",
+  histCard: { background: "#1E2535", border: "1px solid #1E2D42",
               borderRadius: 9, padding: "14px 16px", marginBottom: 8 },
-  empty:    { fontSize: 12, color: "#4A5E72", fontFamily: "monospace",
+  empty:    { fontSize: 15, color: "#B8D4CC", fontFamily: "monospace",
               textAlign: "center", padding: "32px 0", letterSpacing: "0.04em" },
   errorBanner: { background: "rgba(224,85,85,0.12)", border: "1px solid rgba(224,85,85,0.3)",
                  borderRadius: 7, padding: "10px 14px", marginBottom: 12,
-                 fontSize: 12, color: "#E05555", fontFamily: "monospace" },
+                 fontSize: 15, color: "#E05555", fontFamily: "monospace" },
 };

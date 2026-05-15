@@ -107,7 +107,7 @@ export default function Dashboard({ user, onSignOut }) {
         {NAV.map(({ id, label, Ic }) => {
           const active = tab === id;
           const dim    = !hasProfile && id !== "overview" && id !== "profile";
-          const col    = active ? "#00C896" : dim ? "#4A5E72" : "#7A90A8";
+          const col    = active ? "#00C896" : dim ? "#B8D4CC" : "#C8E0D8";
           return (
             <button key={id} style={s.navBtn} onClick={() => goTo(id)}>
               <span style={{ color: col }}><Ic /></span>
@@ -211,9 +211,9 @@ function SCard({ label, val, col }) {
 function Gate({ label, goTo }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: "55vh", gap: 16, padding: "0 32px" }}>
-      <p style={{ fontSize: 9, color: "#4A5E72", letterSpacing: "0.16em", fontFamily: "monospace" }}>ENGINE LOCKED</p>
-      <p style={{ fontSize: 20, color: "#8A9AAE", fontFamily: "'DM Serif Display', serif", textAlign: "center" }}>{label}</p>
-      <p style={{ fontSize: 11, color: "#4A5E72", fontFamily: "monospace", textAlign: "center" }}>Requires Athlete Profile</p>
+      <p style={{ fontSize: 14, color: "#B8D4CC", letterSpacing: "0.16em", fontFamily: "monospace" }}>ENGINE LOCKED</p>
+      <p style={{ fontSize: 20, color: "#CCE4DC", fontFamily: "'DM Serif Display', serif", textAlign: "center" }}>{label}</p>
+      <p style={{ fontSize: 15, color: "#B8D4CC", fontFamily: "monospace", textAlign: "center" }}>Requires Athlete Profile</p>
       <button style={gateBtn} onClick={() => goTo("profile")}>
         <span>SETUP PROFILE</span><Icon.Chevron />
       </button>
@@ -224,7 +224,7 @@ const gateBtn = {
   display: "flex", alignItems: "center", justifyContent: "space-between",
   padding: "11px 16px", background: "rgba(0,200,150,0.06)",
   border: "0.5px solid rgba(0,200,150,0.2)", borderRadius: 8,
-  color: "#00C896", fontSize: 11, letterSpacing: "0.08em",
+  color: "#00C896", fontSize: 15, letterSpacing: "0.08em",
   cursor: "pointer", fontFamily: "monospace", fontWeight: 600, width: "100%", maxWidth: 280,
 };
 
@@ -280,14 +280,14 @@ function ProfilePage({ uid, existing, onSaved }) {
             <div style={{
               ...pr.dot,
               background:   i < step  ? "#00C896"    : "transparent",
-              borderColor:  i === step ? "#00C896"    : i < step ? "#00C896" : "#4A5E72",
+              borderColor:  i === step ? "#00C896"    : i < step ? "#00C896" : "#B8D4CC",
             }}>
               {i < step
-                ? <span style={{ color: "#080C14", fontSize: 9, fontWeight: 700 }}>✓</span>
-                : <span style={{ fontSize: 9, color: i === step ? "#00C896" : "#4A5E72", fontFamily: "monospace" }}>{String(i + 1).padStart(2, "0")}</span>
+                ? <span style={{ color: "#080C14", fontSize: 14, fontWeight: 700 }}>✓</span>
+                : <span style={{ fontSize: 14, color: i === step ? "#00C896" : "#B8D4CC", fontFamily: "monospace" }}>{String(i + 1).padStart(2, "0")}</span>
               }
             </div>
-            <span style={{ fontSize: 8, fontFamily: "monospace", letterSpacing: "0.08em", color: i === step ? "#E8EBF0" : i < step ? "#00C896" : "#4A5E72" }}>
+            <span style={{ fontSize: 14, fontFamily: "monospace", letterSpacing: "0.08em", color: i === step ? "#E8F2EE" : i < step ? "#00C896" : "#B8D4CC" }}>
               {label}
             </span>
           </div>
@@ -373,7 +373,7 @@ const OG = ({ label, val, set, opts, sm }) => (
     <label style={pr.lbl}>{label}</label>
     <div style={{ display: "grid", gridTemplateColumns: `repeat(${opts.length <= 3 ? opts.length : 2}, 1fr)`, gap: 6, marginTop: 6 }}>
       {opts.map(o => (
-        <button key={o} style={{ ...pr.optBtn, fontSize: sm ? 10 : 11, borderColor: val === o ? "rgba(0,200,150,0.3)" : "#4A5E72", color: val === o ? "#00C896" : "#7A90A8", background: val === o ? "rgba(0,200,150,0.06)" : "transparent" }} onClick={() => set(o)}>
+        <button key={o} style={{ ...pr.optBtn, fontSize: sm ? 10 : 11, borderColor: val === o ? "rgba(0,200,150,0.3)" : "#B8D4CC", color: val === o ? "#00C896" : "#C8E0D8", background: val === o ? "rgba(0,200,150,0.06)" : "transparent" }} onClick={() => set(o)}>
           {o.charAt(0).toUpperCase() + o.slice(1)}
         </button>
       ))}
@@ -384,7 +384,7 @@ const Slider = ({ label, min, max, step = 1, val, set, display }) => (
   <div style={{ marginBottom: 16 }}>
     <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 5 }}>
       <label style={pr.lbl}>{label}</label>
-      <span style={{ fontSize: 11, color: "#00C896", fontFamily: "monospace" }}>{display}</span>
+      <span style={{ fontSize: 15, color: "#00C896", fontFamily: "monospace" }}>{display}</span>
     </div>
     <input type="range" min={min} max={max} step={step} value={val} onChange={e => set(e.target.value)} style={{ width: "100%", accentColor: "#00C896" }} />
   </div>
@@ -400,49 +400,49 @@ const PNav = ({ onBack, onNext, ok, label }) => (
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 const s = {
-  root:       { height: "100vh", display: "flex", flexDirection: "column", background: "#080C14", color: "#E8EBF0", fontFamily: "'DM Mono','Courier New',monospace", maxWidth: 480, margin: "0 auto" },
+  root:       { height: "100vh", display: "flex", flexDirection: "column", background: "#080C14", color: "#E8F2EE", fontFamily: "'DM Mono','Courier New',monospace", maxWidth: 480, margin: "0 auto" },
   header:     { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 16px 10px", borderBottom: "1px solid #1E2D42", background: "rgba(8,12,20,0.96)", backdropFilter: "blur(10px)", position: "sticky", top: 0, zIndex: 50, flexShrink: 0 },
   wordmarkRow:{ display: "flex", alignItems: "center", gap: 8 },
-  brand:      { fontSize: 13, fontWeight: 700, letterSpacing: "0.14em", color: "#E8EBF0" },
-  brandSub:   { display: "block", fontSize: 8, letterSpacing: "0.18em", color: "#7A90A8", marginTop: -1 },
+  brand:      { fontSize: 15, fontWeight: 700, letterSpacing: "0.14em", color: "#E8F2EE" },
+  brandSub:   { display: "block", fontSize: 14, letterSpacing: "0.18em", color: "#C8E0D8", marginTop: -1 },
   headerRight:{ display: "flex", alignItems: "center", gap: 8 },
   warnDot:    { width: 7, height: 7, borderRadius: "50%", background: "#EF9F27", boxShadow: "0 0 6px rgba(239,159,39,0.5)", cursor: "pointer", animation: "pulse 2s ease-in-out infinite" },
   activePill: { display: "flex", alignItems: "center", gap: 4, background: "rgba(0,200,150,0.06)", border: "0.5px solid rgba(0,200,150,0.15)", borderRadius: 12, padding: "3px 8px" },
   activeDot:  { width: 4, height: 4, borderRadius: "50%", background: "#00C896" },
-  activeLabel:{ fontSize: 8, letterSpacing: "0.12em", color: "#00C896", fontFamily: "monospace" },
+  activeLabel:{ fontSize: 14, letterSpacing: "0.12em", color: "#00C896", fontFamily: "monospace" },
   avatar:     { width: 26, height: 26, borderRadius: "50%", border: "0.5px solid rgba(0,200,150,0.2)" },
-  iconBtn:    { background: "none", border: "none", cursor: "pointer", color: "#7A90A8", display: "flex", alignItems: "center", padding: 4 },
+  iconBtn:    { background: "none", border: "none", cursor: "pointer", color: "#C8E0D8", display: "flex", alignItems: "center", padding: 4 },
   main:       { flex: 1, overflowY: "auto", overflowX: "hidden", paddingBottom: 64, WebkitOverflowScrolling: "touch" },
   nav:        { position: "fixed", bottom: 0, left: "50%", transform: "translateX(-50%)", width: "100%", maxWidth: 480, background: "rgba(8,12,20,0.97)", backdropFilter: "blur(12px)", borderTop: "1px solid #1E2D42", display: "flex", padding: "6px 0 calc(6px + env(safe-area-inset-bottom))", zIndex: 100 },
   navBtn:     { flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 3, padding: "7px 2px", background: "none", border: "none", cursor: "pointer" },
-  navLabel:   { fontSize: 8, letterSpacing: "0.07em", fontFamily: "monospace", fontWeight: 500 },
+  navLabel:   { fontSize: 14, letterSpacing: "0.07em", fontFamily: "monospace", fontWeight: 500 },
 };
 
 const pg = {
   page:        { padding: "16px 16px 0" },
   greetRow:    { display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 20 },
-  greetSub:    { fontSize: 10, color: "#7A90A8", letterSpacing: "0.1em", fontFamily: "monospace", marginBottom: 3 },
-  greetName:   { fontSize: 26, fontFamily: "'DM Serif Display',serif", fontWeight: 400, color: "#E8EBF0" },
-  dateBadge:   { background: "#0D1321", border: "1px solid #1E2D42", borderRadius: 8, padding: "8px 12px" },
-  dateText:    { fontSize: 11, color: "#7A90A8", letterSpacing: "0.1em", fontFamily: "monospace" },
-  setupCard:   { background: "#0D1321", border: "0.5px solid rgba(239,159,39,0.2)", borderRadius: 10, padding: 16, marginBottom: 20 },
+  greetSub:    { fontSize: 14, color: "#C8E0D8", letterSpacing: "0.1em", fontFamily: "monospace", marginBottom: 3 },
+  greetName:   { fontSize: 26, fontFamily: "'DM Serif Display',serif", fontWeight: 400, color: "#E8F2EE" },
+  dateBadge:   { background: "#1E2535", border: "1px solid #1E2D42", borderRadius: 8, padding: "8px 12px" },
+  dateText:    { fontSize: 15, color: "#C8E0D8", letterSpacing: "0.1em", fontFamily: "monospace" },
+  setupCard:   { background: "#1E2535", border: "0.5px solid rgba(239,159,39,0.2)", borderRadius: 10, padding: 16, marginBottom: 20 },
   setupTop:    { display: "flex", alignItems: "center", gap: 8, marginBottom: 10 },
   pulse:       { width: 6, height: 6, borderRadius: "50%", background: "#EF9F27", display: "inline-block", animation: "pulse 2s ease-in-out infinite" },
-  setupLabel:  { fontSize: 9, letterSpacing: "0.14em", color: "#EF9F27", fontFamily: "monospace", fontWeight: 600 },
-  setupDesc:   { fontSize: 12, color: "#8A9AAE", lineHeight: 1.6, marginBottom: 14, fontFamily: "monospace" },
-  setupBtn:    { display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", padding: "11px 14px", background: "rgba(0,200,150,0.06)", border: "0.5px solid rgba(0,200,150,0.2)", borderRadius: 7, color: "#00C896", fontSize: 11, letterSpacing: "0.08em", cursor: "pointer", fontFamily: "monospace", fontWeight: 600 },
+  setupLabel:  { fontSize: 14, letterSpacing: "0.14em", color: "#EF9F27", fontFamily: "monospace", fontWeight: 600 },
+  setupDesc:   { fontSize: 15, color: "#CCE4DC", lineHeight: 1.6, marginBottom: 14, fontFamily: "monospace" },
+  setupBtn:    { display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", padding: "11px 14px", background: "rgba(0,200,150,0.06)", border: "0.5px solid rgba(0,200,150,0.2)", borderRadius: 7, color: "#00C896", fontSize: 15, letterSpacing: "0.08em", cursor: "pointer", fontFamily: "monospace", fontWeight: 600 },
   scoreGrid:   { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 20 },
-  sCard:       { background: "#0D1321", border: "1px solid #1E2D42", borderRadius: 8, padding: "12px 12px 10px" },
+  sCard:       { background: "#1E2535", border: "1px solid #1E2D42", borderRadius: 8, padding: "12px 12px 10px" },
   sVal:        { display: "block", fontSize: 24, fontFamily: "'DM Serif Display',serif", marginBottom: 2 },
-  sLabel:      { display: "block", fontSize: 8, color: "#4A5E72", letterSpacing: "0.12em", fontFamily: "monospace", marginBottom: 8 },
-  sTrack:      { height: 2, background: "#4A5E72", borderRadius: 1, overflow: "hidden" },
+  sLabel:      { display: "block", fontSize: 14, color: "#B8D4CC", letterSpacing: "0.12em", fontFamily: "monospace", marginBottom: 8 },
+  sTrack:      { height: 2, background: "#B8D4CC", borderRadius: 1, overflow: "hidden" },
   sFill:       { height: "100%", borderRadius: 1 },
-  secLabel:    { fontSize: 9, letterSpacing: "0.16em", color: "#7A90A8", fontFamily: "monospace", fontWeight: 600, marginBottom: 10 },
+  secLabel:    { fontSize: 14, letterSpacing: "0.16em", color: "#C8E0D8", fontFamily: "monospace", fontWeight: 600, marginBottom: 10 },
   actionList:  { display: "flex", flexDirection: "column", gap: 6, marginBottom: 20 },
-  actionBtn:   { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 14px", background: "#0D1321", border: "1px solid #1E2D42", borderRadius: 8, cursor: "pointer", color: "#7A90A8", textAlign: "left" },
-  actionLabel: { display: "block", fontSize: 12, color: "#8A9AB0", fontFamily: "monospace", marginBottom: 2 },
-  actionHint:  { display: "block", fontSize: 9, color: "#4A5E72", letterSpacing: "0.08em", fontFamily: "monospace" },
-  motto:       { textAlign: "center", fontSize: 9, color: "#4A5E72", letterSpacing: "0.12em", fontFamily: "monospace", paddingTop: 16, paddingBottom: 8, borderTop: "0.5px solid rgba(255,255,255,0.03)" },
+  actionBtn:   { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 14px", background: "#1E2535", border: "1px solid #1E2D42", borderRadius: 8, cursor: "pointer", color: "#C8E0D8", textAlign: "left" },
+  actionLabel: { display: "block", fontSize: 15, color: "#CCE4DC", fontFamily: "monospace", marginBottom: 2 },
+  actionHint:  { display: "block", fontSize: 14, color: "#B8D4CC", letterSpacing: "0.08em", fontFamily: "monospace" },
+  motto:       { textAlign: "center", fontSize: 14, color: "#B8D4CC", letterSpacing: "0.12em", fontFamily: "monospace", paddingTop: 16, paddingBottom: 8, borderTop: "0.5px solid rgba(255,255,255,0.03)" },
 };
 
 const pr = {
@@ -450,15 +450,15 @@ const pr = {
   steps:  { display: "flex", marginBottom: 24 },
   stepItem:{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 5 },
   dot:    { width: 22, height: 22, borderRadius: "50%", border: "1px solid", display: "flex", alignItems: "center", justifyContent: "center", transition: "all 0.3s" },
-  title:  { fontSize: 20, fontFamily: "'DM Serif Display',serif", fontWeight: 400, color: "#E8EBF0", marginBottom: 6 },
-  sub:    { fontSize: 11, color: "#7A90A8", lineHeight: 1.6, fontFamily: "monospace", marginBottom: 20 },
-  lbl:    { fontSize: 9, letterSpacing: "0.12em", color: "#7A90A8", fontFamily: "monospace", fontWeight: 600 },
+  title:  { fontSize: 20, fontFamily: "'DM Serif Display',serif", fontWeight: 400, color: "#E8F2EE", marginBottom: 6 },
+  sub:    { fontSize: 15, color: "#C8E0D8", lineHeight: 1.6, fontFamily: "monospace", marginBottom: 20 },
+  lbl:    { fontSize: 14, letterSpacing: "0.12em", color: "#C8E0D8", fontFamily: "monospace", fontWeight: 600 },
   g2:     { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 14 },
-  inp:    { width: "100%", background: "#0D1321", border: "1px solid #1E2D42", borderRadius: 6, color: "#E8EBF0", fontSize: 13, padding: "9px 11px", outline: "none", fontFamily: "monospace", boxSizing: "border-box" },
+  inp:    { width: "100%", background: "#1E2535", border: "1px solid #1E2D42", borderRadius: 6, color: "#E8F2EE", fontSize: 15, padding: "9px 11px", outline: "none", fontFamily: "monospace", boxSizing: "border-box" },
   optBtn: { padding: "9px 8px", background: "transparent", border: "0.5px solid", borderRadius: 6, cursor: "pointer", letterSpacing: "0.04em", fontFamily: "monospace", transition: "all 0.15s", textAlign: "center" },
   nav:    { display: "flex", gap: 8, marginTop: 24, paddingTop: 16, borderTop: "1px solid #1E2D42" },
-  backBtn:{ padding: "11px 16px", background: "transparent", border: "1px solid #1E2D42", borderRadius: 7, color: "#7A90A8", fontSize: 10, letterSpacing: "0.1em", cursor: "pointer", fontFamily: "monospace" },
-  nextBtn:{ flex: 1, padding: "11px", background: "rgba(0,200,150,0.08)", border: "0.5px solid rgba(0,200,150,0.25)", borderRadius: 7, color: "#00C896", fontSize: 10, letterSpacing: "0.1em", fontFamily: "monospace", fontWeight: 600, transition: "opacity 0.2s" },
+  backBtn:{ padding: "11px 16px", background: "transparent", border: "1px solid #1E2D42", borderRadius: 7, color: "#C8E0D8", fontSize: 14, letterSpacing: "0.1em", cursor: "pointer", fontFamily: "monospace" },
+  nextBtn:{ flex: 1, padding: "14px", background: "rgba(0,200,150,0.08)", border: "0.5px solid rgba(0,200,150,0.25)", borderRadius: 7, color: "#00C896", fontSize: 14, letterSpacing: "0.1em", fontFamily: "monospace", fontWeight: 600, transition: "opacity 0.2s" },
 };
 
 function ZMark() {

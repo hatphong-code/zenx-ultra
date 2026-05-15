@@ -40,7 +40,7 @@ function Splash() {
         <path d="M7 8h14L7 20h14" stroke="#00C896" strokeWidth="1.5"
           strokeLinecap="round" strokeLinejoin="round"/>
       </svg>
-      <p style={{ fontSize: 10, letterSpacing: "0.16em", color: "#1A2840" }}>
+      <p style={{ fontSize: 10, letterSpacing: "0.16em", color: "#7FA898" }}>
         INITIALIZING
       </p>
     </div>

@@ -24,7 +24,7 @@ function RSIGauge({ rsi }) {
         {/* Track */}
         <path
           d={`M 10 64 A 54 54 0 0 1 118 64`}
-          fill="none" stroke="#0D1321" strokeWidth="6" strokeLinecap="round"
+          fill="none" stroke="#1E2535" strokeWidth="6" strokeLinecap="round"
         />
         {/* Fill */}
         <motion.path
@@ -41,7 +41,7 @@ function RSIGauge({ rsi }) {
           transition={{ delay: 0.8 }}
         />
         {/* Score text */}
-        <text x="64" y="52" textAnchor="middle" fill="#E8EBF0"
+        <text x="64" y="52" textAnchor="middle" fill="#E8F2EE"
           fontSize="22" fontFamily="'DM Serif Display', serif">
           {score}
         </text>
@@ -63,10 +63,10 @@ function BreakdownBar({ label, value, color = "#00C896" }) {
   return (
     <div style={{ marginBottom: 7 }}>
       <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 3 }}>
-        <span style={{ fontSize: 9, color: "#7A90A8", letterSpacing: "0.1em", fontFamily: "monospace" }}>{label}</span>
-        <span style={{ fontSize: 9, color: "#8A9AB0", fontFamily: "monospace" }}>{value}</span>
+        <span style={{ fontSize: 14, color: "#C8E0D8", letterSpacing: "0.1em", fontFamily: "monospace" }}>{label}</span>
+        <span style={{ fontSize: 14, color: "#CCE4DC", fontFamily: "monospace" }}>{value}</span>
       </div>
-      <div style={{ height: 2, background: "#0D1321", borderRadius: 1 }}>
+      <div style={{ height: 2, background: "#1E2535", borderRadius: 1 }}>
         <motion.div
           style={{ height: "100%", borderRadius: 1, background: color }}
           initial={{ width: 0 }}
@@ -85,7 +85,7 @@ function ProbabilityDisplay({ prediction }) {
   const color = p >= 70 ? "#00C896" : p >= 50 ? "#EF9F27" : "#E05555";
   const signalColor = {
     none: "#00C896", watch: "#F7C940", warning: "#EF9F27", critical: "#E05555",
-  }[riskEscalationSignal] ?? "#7A90A8";
+  }[riskEscalationSignal] ?? "#C8E0D8";
 
   return (
     <motion.div
@@ -102,13 +102,13 @@ function ProbabilityDisplay({ prediction }) {
 
       <div style={r.predScoreRow}>
         <span style={{ ...r.predScore, color }}>{p}%</span>
-        <span style={{ fontSize: 11, color: "#7A90A8", fontFamily: "monospace", letterSpacing: "0.06em" }}>
+        <span style={{ fontSize: 15, color: "#C8E0D8", fontFamily: "monospace", letterSpacing: "0.06em" }}>
           {finishProbabilityBand.replace("_", " ").toUpperCase()}
         </span>
       </div>
 
       {/* Probability bar */}
-      <div style={{ height: 4, background: "#0D1321", borderRadius: 2, marginBottom: 14, overflow: "hidden" }}>
+      <div style={{ height: 4, background: "#1E2535", borderRadius: 2, marginBottom: 14, overflow: "hidden" }}>
         <motion.div
           style={{ height: "100%", borderRadius: 2, background: color }}
           initial={{ width: 0 }}
@@ -121,21 +121,21 @@ function ProbabilityDisplay({ prediction }) {
       <div style={r.fatigueRow}>
         <div style={r.fatigueItem}>
           <span style={r.fatigueLabel}>CURRENT FATIGUE</span>
-          <span style={{ ...r.fatigueVal, color: prediction.fatigueTrajectoryCurrent > 70 ? "#EF9F27" : "#8A9AB0" }}>
+          <span style={{ ...r.fatigueVal, color: prediction.fatigueTrajectoryCurrent > 70 ? "#EF9F27" : "#CCE4DC" }}>
             {prediction.fatigueTrajectoryCurrent}
           </span>
         </div>
         <div style={r.fatigueDivider}/>
         <div style={r.fatigueItem}>
           <span style={r.fatigueLabel}>RACE DAY PROJ.</span>
-          <span style={{ ...r.fatigueVal, color: prediction.fatigueTrajectoryRaceDay > 80 ? "#E05555" : prediction.fatigueTrajectoryRaceDay > 60 ? "#EF9F27" : "#8A9AB0" }}>
+          <span style={{ ...r.fatigueVal, color: prediction.fatigueTrajectoryRaceDay > 80 ? "#E05555" : prediction.fatigueTrajectoryRaceDay > 60 ? "#EF9F27" : "#CCE4DC" }}>
             {prediction.fatigueTrajectoryRaceDay}
           </span>
         </div>
         <div style={r.fatigueDivider}/>
         <div style={r.fatigueItem}>
           <span style={r.fatigueLabel}>CONFIDENCE</span>
-          <span style={{ ...r.fatigueVal, color: "#7A90A8" }}>{prediction.confidenceScore}%</span>
+          <span style={{ ...r.fatigueVal, color: "#C8E0D8" }}>{prediction.confidenceScore}%</span>
         </div>
       </div>
 
@@ -277,7 +277,7 @@ export default function RacePage({ uid }) {
           <button key={id} style={{
             ...r.tab,
             borderBottomColor: mode === id ? "#00C896" : "transparent",
-            color: mode === id ? "#00C896" : "#7A90A8",
+            color: mode === id ? "#00C896" : "#C8E0D8",
           }} onClick={() => setMode(id)}>
             {label}
           </button>
@@ -306,7 +306,7 @@ export default function RacePage({ uid }) {
             <div style={r.gaugeCard}>
               <div style={r.sectionLabel}>RACE SEVERITY INDEX · v1.0</div>
               <div style={r.emptyGauge}>
-                <span style={{ fontSize: 9, color: "#4A5E72", letterSpacing: "0.1em", fontFamily: "monospace" }}>
+                <span style={{ fontSize: 14, color: "#B8D4CC", letterSpacing: "0.1em", fontFamily: "monospace" }}>
                   ENTER RACE DATA BELOW
                 </span>
               </div>
@@ -356,12 +356,12 @@ export default function RacePage({ uid }) {
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16 }}>
-            <label style={{ fontSize: 9, color: "#7A90A8", letterSpacing: "0.1em", fontFamily: "monospace" }}>MULTI-DAY</label>
+            <label style={{ fontSize: 14, color: "#C8E0D8", letterSpacing: "0.1em", fontFamily: "monospace" }}>MULTI-DAY</label>
             <button
               style={{
                 ...r.toggleBtn,
-                borderColor: form.isMultiDay ? "rgba(0,200,150,0.3)" : "#4A5E72",
-                color: form.isMultiDay ? "#00C896" : "#7A90A8",
+                borderColor: form.isMultiDay ? "rgba(0,200,150,0.3)" : "#B8D4CC",
+                color: form.isMultiDay ? "#00C896" : "#C8E0D8",
                 background: form.isMultiDay ? "rgba(0,200,150,0.06)" : "transparent",
               }}
               onClick={() => f("isMultiDay", !form.isMultiDay)}
@@ -415,11 +415,11 @@ export default function RacePage({ uid }) {
                   </div>
                   <div style={{ textAlign: "right" }}>
                     <div style={{ ...r.rsiScore, color }}>{rsi}</div>
-                    <div style={{ fontSize: 7, color: "#7A90A8", letterSpacing: "0.1em", fontFamily: "monospace" }}>RSI</div>
+                    <div style={{ fontSize: 15, color: "#C8E0D8", letterSpacing: "0.1em", fontFamily: "monospace" }}>RSI</div>
                   </div>
                 </div>
                 <div style={r.raceTags}>
-                  <RaceTag label={race.status.toUpperCase()} color="#7A90A8"/>
+                  <RaceTag label={race.status.toUpperCase()} color="#C8E0D8"/>
                   {race._rsi?.thermalStressIndex > 50 && <RaceTag label="HEAT" color="#EF9F27"/>}
                   {race.structure?.nightExposurePercent > 20 && <RaceTag label="NIGHT" color="#8B6FD4"/>}
                   {race.structure?.isMultiDay && <RaceTag label="MULTI-DAY" color="#6C7EF0"/>}
@@ -435,19 +435,19 @@ export default function RacePage({ uid }) {
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
           {!athleteFeatures ? (
             <div style={r.lockedMsg}>
-              <p style={{ fontSize: 11, color: "#7A90A8", fontFamily: "monospace", textAlign: "center", padding: "32px 0" }}>
+              <p style={{ fontSize: 15, color: "#C8E0D8", fontFamily: "monospace", textAlign: "center", padding: "32px 0" }}>
                 Complete Athlete Profile để unlock Prediction Engine.
               </p>
             </div>
           ) : !weeklyFeatures ? (
             <div style={r.lockedMsg}>
-              <p style={{ fontSize: 11, color: "#7A90A8", fontFamily: "monospace", textAlign: "center", padding: "32px 0" }}>
+              <p style={{ fontSize: 15, color: "#C8E0D8", fontFamily: "monospace", textAlign: "center", padding: "32px 0" }}>
                 Log ít nhất 1 tuần training để generate prediction.
               </p>
             </div>
           ) : !liveRSI ? (
             <div style={r.lockedMsg}>
-              <p style={{ fontSize: 11, color: "#7A90A8", fontFamily: "monospace", textAlign: "center", padding: "32px 0" }}>
+              <p style={{ fontSize: 15, color: "#C8E0D8", fontFamily: "monospace", textAlign: "center", padding: "32px 0" }}>
                 Nhập thông tin race trong RSI Calc để tính prediction.
               </p>
             </div>
@@ -519,7 +519,7 @@ function LabeledSlider({ label, min, max, value, onChange, display }) {
     <div style={{ marginBottom: 12 }}>
       <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 5 }}>
         <label style={r.fieldLabel}>{label}</label>
-        <span style={{ fontSize: 10, color: "#00C896", fontFamily: "monospace" }}>{display}</span>
+        <span style={{ fontSize: 14, color: "#00C896", fontFamily: "monospace" }}>{display}</span>
       </div>
       <input type="range" min={min} max={max} value={value}
         onChange={e => onChange(e.target.value)} style={{ width: "100%", accentColor: "#00C896" }}/>
@@ -528,7 +528,7 @@ function LabeledSlider({ label, min, max, value, onChange, display }) {
 }
 function RaceTag({ label, color }) {
   return (
-    <span style={{ fontSize: 8, color, border: `0.5px solid ${color}40`, padding: "2px 5px", borderRadius: 3, fontFamily: "monospace", letterSpacing: "0.08em" }}>
+    <span style={{ fontSize: 14, color, border: `0.5px solid ${color}40`, padding: "2px 5px", borderRadius: 3, fontFamily: "monospace", letterSpacing: "0.08em" }}>
       {label}
     </span>
   );
@@ -538,44 +538,44 @@ function RaceTag({ label, color }) {
 const g = {
   gaugeWrap:   { display: "flex", flexDirection: "column", alignItems: "center", margin: "8px 0 12px" },
   gaugeLabels: { display: "flex", justifyContent: "space-between", width: 128, marginTop: -4 },
-  gaugeEdge:   { fontSize: 8, fontFamily: "monospace", letterSpacing: "0.06em" },
+  gaugeEdge:   { fontSize: 14, fontFamily: "monospace", letterSpacing: "0.06em" },
 };
 
 const r = {
   page:       { padding: "14px 16px 0" },
-  tabs:       { display: "flex", borderBottom: "0.5px solid rgba(255,255,255,0.05)", marginBottom: 16 },
-  tab:        { flex: 1, padding: "8px 0", background: "none", border: "none", borderBottom: "1.5px solid", fontSize: 9, letterSpacing: "0.12em", cursor: "pointer", fontFamily: "monospace", fontWeight: 600, transition: "all 0.15s" },
-  sectionLabel: { fontSize: 9, letterSpacing: "0.16em", color: "#7A90A8", fontFamily: "monospace", fontWeight: 600, marginBottom: 10, marginTop: 4 },
-  gaugeCard:  { background: "#0D1321", border: "0.5px solid rgba(0,200,150,0.08)", borderRadius: 10, padding: "14px 14px 10px", marginBottom: 16 },
+  tabs:       { display: "flex", borderBottom: "0.5px solid rgba(255,255,255,0.08)", marginBottom: 16 },
+  tab:        { flex: 1, padding: "8px 0", background: "none", border: "none", borderBottom: "1.5px solid", fontSize: 14, letterSpacing: "0.12em", cursor: "pointer", fontFamily: "monospace", fontWeight: 600, transition: "all 0.15s" },
+  sectionLabel: { fontSize: 14, letterSpacing: "0.16em", color: "#C8E0D8", fontFamily: "monospace", fontWeight: 600, marginBottom: 10, marginTop: 4 },
+  gaugeCard:  { background: "#1E2535", border: "0.5px solid rgba(0,200,150,0.08)", borderRadius: 10, padding: "14px 14px 10px", marginBottom: 16 },
   emptyGauge: { height: 74, display: "flex", alignItems: "center", justifyContent: "center" },
   grid2:      { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 12 },
-  fieldLabel: { fontSize: 9, letterSpacing: "0.12em", color: "#7A90A8", fontFamily: "monospace", fontWeight: 600 },
-  input:      { width: "100%", background: "#0D1321", border: "0.5px solid #1A2840", borderRadius: 6, color: "#E8EBF0", fontSize: 13, padding: "9px 11px", outline: "none", fontFamily: "monospace", boxSizing: "border-box", WebkitAppearance: "none" },
-  toggleBtn:  { padding: "5px 12px", border: "0.5px solid", borderRadius: 5, cursor: "pointer", fontSize: 9, letterSpacing: "0.1em", fontFamily: "monospace", transition: "all 0.15s" },
-  saveBtn:    { width: "100%", padding: "13px", background: "transparent", border: "0.5px solid rgba(0,200,150,0.25)", borderRadius: 8, color: "#00C896", fontSize: 10, letterSpacing: "0.1em", cursor: "pointer", fontFamily: "monospace", fontWeight: 600, marginBottom: 16 },
-  empty:      { fontSize: 11, color: "#4A5E72", fontFamily: "monospace", textAlign: "center", padding: "32px 0", letterSpacing: "0.06em" },
-  raceCard:   { background: "#0D1321", border: "0.5px solid #1A2840", borderRadius: 8, padding: "12px 14px", marginBottom: 8 },
+  fieldLabel: { fontSize: 14, letterSpacing: "0.12em", color: "#C8E0D8", fontFamily: "monospace", fontWeight: 600 },
+  input:      { width: "100%", background: "#1E2535", border: "0.5px solid #1A2840", borderRadius: 6, color: "#E8F2EE", fontSize: 15, padding: "9px 11px", outline: "none", fontFamily: "monospace", boxSizing: "border-box", WebkitAppearance: "none" },
+  toggleBtn:  { padding: "5px 12px", border: "0.5px solid", borderRadius: 5, cursor: "pointer", fontSize: 14, letterSpacing: "0.1em", fontFamily: "monospace", transition: "all 0.15s" },
+  saveBtn:    { width: "100%", padding: "13px", background: "transparent", border: "0.5px solid rgba(0,200,150,0.25)", borderRadius: 8, color: "#00C896", fontSize: 14, letterSpacing: "0.1em", cursor: "pointer", fontFamily: "monospace", fontWeight: 600, marginBottom: 16 },
+  empty:      { fontSize: 15, color: "#B8D4CC", fontFamily: "monospace", textAlign: "center", padding: "32px 0", letterSpacing: "0.06em" },
+  raceCard:   { background: "#1E2535", border: "0.5px solid #1A2840", borderRadius: 8, padding: "12px 14px", marginBottom: 8 },
   raceHeader: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 },
-  raceName:   { fontSize: 12, color: "#8A9AB0", fontFamily: "monospace", marginBottom: 2 },
-  raceMeta:   { fontSize: 9, color: "#4A5E72", letterSpacing: "0.06em", fontFamily: "monospace" },
+  raceName:   { fontSize: 15, color: "#CCE4DC", fontFamily: "monospace", marginBottom: 2 },
+  raceMeta:   { fontSize: 14, color: "#B8D4CC", letterSpacing: "0.06em", fontFamily: "monospace" },
   rsiScore:   { fontSize: 22, fontFamily: "'DM Serif Display', serif" },
   raceTags:   { display: "flex", gap: 5, flexWrap: "wrap" },
-  predCard:   { background: "#0D1321", border: "0.5px solid rgba(0,200,150,0.1)", borderRadius: 10, padding: 16, marginBottom: 12 },
+  predCard:   { background: "#1E2535", border: "0.5px solid rgba(0,200,150,0.1)", borderRadius: 10, padding: 16, marginBottom: 12 },
   predHeader: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 },
-  predLabel:  { fontSize: 9, letterSpacing: "0.16em", color: "#7A90A8", fontFamily: "monospace", fontWeight: 600 },
-  predSignal: { fontSize: 8, letterSpacing: "0.1em", border: "0.5px solid", padding: "2px 7px", borderRadius: 3, fontFamily: "monospace" },
+  predLabel:  { fontSize: 14, letterSpacing: "0.16em", color: "#C8E0D8", fontFamily: "monospace", fontWeight: 600 },
+  predSignal: { fontSize: 14, letterSpacing: "0.1em", border: "0.5px solid", padding: "2px 7px", borderRadius: 3, fontFamily: "monospace" },
   predScoreRow: { display: "flex", alignItems: "baseline", gap: 10, marginBottom: 10 },
   predScore:  { fontSize: 42, fontFamily: "'DM Serif Display', serif", lineHeight: 1 },
   fatigueRow: { display: "flex", marginBottom: 12 },
   fatigueItem:{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 3 },
-  fatigueDivider: { width: "0.5px", background: "#4A5E72" },
-  fatigueLabel: { fontSize: 7, color: "#4A5E72", letterSpacing: "0.1em", fontFamily: "monospace", textAlign: "center" },
+  fatigueDivider: { width: "0.5px", background: "#B8D4CC" },
+  fatigueLabel: { fontSize: 15, color: "#B8D4CC", letterSpacing: "0.1em", fontFamily: "monospace", textAlign: "center" },
   fatigueVal: { fontSize: 18, fontFamily: "'DM Serif Display', serif" },
-  riskSection:{ borderTop: "0.5px solid rgba(255,255,255,0.05)", paddingTop: 10 },
-  riskLabel:  { fontSize: 8, color: "#7A90A8", letterSpacing: "0.12em", fontFamily: "monospace", display: "block", marginBottom: 6 },
+  riskSection:{ borderTop: "0.5px solid rgba(255,255,255,0.08)", paddingTop: 10 },
+  riskLabel:  { fontSize: 14, color: "#C8E0D8", letterSpacing: "0.12em", fontFamily: "monospace", display: "block", marginBottom: 6 },
   riskList:   { display: "flex", flexWrap: "wrap", gap: 5 },
-  riskBadge:  { fontSize: 8, color: "#E05555", border: "0.5px solid rgba(224,85,85,0.3)", padding: "2px 6px", borderRadius: 3, fontFamily: "monospace", letterSpacing: "0.06em" },
+  riskBadge:  { fontSize: 14, color: "#E05555", border: "0.5px solid rgba(224,85,85,0.3)", padding: "2px 6px", borderRadius: 3, fontFamily: "monospace", letterSpacing: "0.06em" },
   lockedMsg:  {},
   disclaimerRow: { textAlign: "center", paddingBottom: 8 },
-  disclaimer: { fontSize: 9, color: "#4A5E72", fontFamily: "monospace", letterSpacing: "0.06em" },
+  disclaimer: { fontSize: 14, color: "#B8D4CC", fontFamily: "monospace", letterSpacing: "0.06em" },
 };

@@ -3,6 +3,12 @@
 This directory contains architecture-level documentation
 for the Ultra Training Intelligence platform.
 
+Nguyên tắc phân loại
+Folder----------------------Câu hỏi----------------------------Ai đọc
+implementation/-------------Đang làm gì?-----------------------Claude + bạn
+architecture/---------------Hệ thống được thiết kế thế nào?----Claude + dev
+product/--------------------Product đi đâu?--------------------Bạn + stakeholders
+engineering/----------------Code được tổ chức thế nào?---------Dev + Claude
 
 --------------------------------------------------
 ARCHITECTURE MEMORY

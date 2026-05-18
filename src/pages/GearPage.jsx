@@ -1,557 +1,373 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  collection, addDoc, getDocs, doc,
-  updateDoc, serverTimestamp, query, orderBy,
-} from "firebase/firestore";
-import { db } from "../firebase";
-import { computeAthleteFeatures } from "../services/zenxUltraService";
-const shoesCol = (uid) => collection(db, `users/${uid}/shoes`);
+import { useLang } from "../lib/i18n";
+import { addShoe, getShoes, logShoeKm, addPole, getPoles, logPoleKm } from "../lib/db/gearDb";
+import { computeShoeFeatures, computePoleFeatures, getWarningMessage } from "../lib/engines/gearEngine";
+import { toNum } from "../lib/utils";
+import SectionLabel  from "../components/ui/SectionLabel";
+import ScoreBar      from "../components/ui/ScoreBar";
+import LifecycleRing from "../components/ui/LifecycleRing";
+import ErrorBanner   from "../components/ui/ErrorBanner";
+import SaveButton    from "../components/ui/SaveButton";
 
-// ── Gear Engine — pure functions ──────────────────────────────────────────────
-function computeGearFeatures(shoe, athleteProfile = null) {
-  const { lifecycle, geometry, terrainProfile } = shoe;
-  const km      = lifecycle?.totalKm ?? 0;
-  const target  = lifecycle?.targetLifespanKm ?? 700;
-  const vertM   = lifecycle?.totalVerticalM ?? 0;
+// ── Field helpers ─────────────────────────────────────────────────────────────
+const LBL = { fontSize:12, letterSpacing:"0.1em", color:"#A0BEB6", fontFamily:"monospace", fontWeight:600 };
+const INP = { width:"100%", background:"#1E2535", border:"1px solid #2D3A4F", borderRadius:7, color:"#E8F2EE", fontSize:14, padding:"10px 12px", outline:"none", fontFamily:"monospace", boxSizing:"border-box" };
 
-  // Lifecycle remaining score (0–100)
-  // Vertical adds extra wear: 1000m vert ≈ 15km equivalent
-  const vertEquivKm = vertM / 1000 * 15;
-  const effectiveKm = km + vertEquivKm;
-  const shoeLifecycleRemainingScore = Math.max(0,
-    Math.round((1 - effectiveKm / target) * 100)
+const TI = ({ label, value, onChange, ph }) => (
+  <div>
+    <label style={LBL}>{label}</label>
+    <input style={{ ...INP, marginTop:4 }} value={value} onChange={e=>onChange(e.target.value)} placeholder={ph}/>
+  </div>
+);
+const NI = ({ label, value, onChange, ph }) => (
+  <div>
+    <label style={LBL}>{label}</label>
+    <input style={{ ...INP, marginTop:4 }} type="number" inputMode="decimal" value={value} onChange={e=>onChange(e.target.value)} placeholder={ph}/>
+  </div>
+);
+const SI = ({ label, value, onChange, options }) => (
+  <div style={{ marginBottom:10 }}>
+    <label style={LBL}>{label}</label>
+    <select style={{ ...INP, marginTop:4 }} value={value} onChange={e=>onChange(e.target.value)}>
+      {options.map(([v,l]) => <option key={v} value={v}>{l}</option>)}
+    </select>
+  </div>
+);
+const SLR = ({ label, value, onChange, display }) => (
+  <div style={{ marginBottom:10 }}>
+    <div style={{ display:"flex", justifyContent:"space-between", marginBottom:4 }}>
+      <label style={LBL}>{label}</label>
+      <span style={{ fontSize:13, color:"#00C896", fontFamily:"monospace" }}>{display}</span>
+    </div>
+    <input type="range" min={0} max={100} value={value} onChange={e=>onChange(e.target.value)} style={{ width:"100%", accentColor:"#00C896" }}/>
+  </div>
+);
+
+// ── Gear item card ────────────────────────────────────────────────────────────
+function GearCard({ item, features, isSelected, onClick, t }) {
+  const warn   = features.replacementWarningLevel;
+  const kmCol  = warn==="replace_now"?"#E05555":warn==="replace_soon"?"#EF9F27":"#7FA898";
+  const isPole = features.gearType === "pole";
+
+  return (
+    <motion.button onClick={onClick} whileTap={{ scale:0.98 }} style={{
+      display:"flex", justifyContent:"space-between", alignItems:"center",
+      padding:"12px 14px", background:"transparent", border:"1px solid",
+      borderRadius:9, cursor:"pointer", transition:"all 0.15s", textAlign:"left", width:"100%",
+      borderColor: isSelected?"rgba(0,200,150,0.35)":"#2D3A4F",
+      backgroundColor: isSelected?"rgba(0,200,150,0.05)":"transparent",
+    }}>
+      <div>
+        <span style={{ display:"block", fontSize:13, fontFamily:"monospace", color: isSelected?"#00C896":"#C8DED8" }}>
+          {isPole ? "🥢" : "👟"} {item.brand} {item.model}
+        </span>
+        {item.version && <span style={{ fontSize:12, color:"#7FA898", fontFamily:"monospace" }}>v{item.version}</span>}
+      </div>
+      <span style={{ fontSize:13, fontFamily:"monospace", color:kmCol }}>
+        {item.lifecycle?.totalKm ?? 0}km
+      </span>
+    </motion.button>
   );
+}
 
-  // Replacement warning
-  const replacementWarningLevel =
-    shoeLifecycleRemainingScore <= 0  ? "replace_now"  :
-    shoeLifecycleRemainingScore <= 15 ? "replace_soon" :
-    shoeLifecycleRemainingScore <= 30 ? "monitor"      : "ok";
+// ── Detail panel ──────────────────────────────────────────────────────────────
+function GearDetail({ item, features, onLogKm, t }) {
+  const [km,   setKm]   = useState("");
+  const [vert, setVert] = useState("");
+  const [logging, setLogging] = useState(false);
+  const [logDone, setLogDone] = useState(false);
 
-  // Terrain compatibility score — weighted by typical ultra terrain
-  const terrainCompatibilityScore = Math.round(
-    (terrainProfile?.trailTechnical ?? 50) * 0.35 +
-    (terrainProfile?.mountain        ?? 50) * 0.30 +
-    (terrainProfile?.trailEasy       ?? 70) * 0.20 +
-    (terrainProfile?.mud             ?? 40) * 0.15
-  );
+  const warn    = features.replacementWarningLevel;
+  const warnMsg = getWarningMessage(warn, t);
+  const warnCol = warn==="replace_now"?"#E05555":warn==="replace_soon"?"#EF9F27":"#EF9F27";
+  const isPole  = features.gearType === "pole";
+  const remaining = isPole ? features.lifecycleRemainingScore : features.shoeLifecycleRemainingScore;
 
-  // Fit suitability vs athlete foot morphology
-  let fitSuitabilityScore = 75; // default if no profile
-  if (athleteProfile?.footMorphology) {
-    const { footWidth, archType, pronation } = athleteProfile.footMorphology;
-    const widthMatch = {
-      narrow:       { narrow: 95, standard: 80, wide: 60, "extra-wide": 40 },
-      standard:     { narrow: 70, standard: 95, wide: 85, "extra-wide": 65 },
-      wide:         { narrow: 45, standard: 75, wide: 95, "extra-wide": 90 },
-      "extra-wide": { narrow: 30, standard: 55, wide: 85, "extra-wide": 98 },
-    };
-    const shoeToebox = geometry?.toebox ?? "standard";
-    const wScore = widthMatch[footWidth]?.[shoeToebox] ?? 70;
-
-    const archBonus = archType === "flat"
-      ? (geometry?.drop ?? 8) < 6 ? -10 : 5
-      : archType === "high"
-      ? (geometry?.drop ?? 8) > 6 ? -5 : 5
-      : 5;
-
-    fitSuitabilityScore = Math.min(100, Math.max(0, wScore + archBonus));
+  async function doLog() {
+    const k = toNum(km);
+    if (!k) return;
+    setLogging(true);
+    await onLogKm(item.id, k, toNum(vert), item);
+    setKm(""); setVert("");
+    setLogDone(true); setTimeout(() => setLogDone(false), 2000);
+    setLogging(false);
   }
 
-  // Lug depth requirement vs mountain terrain
-  const lugDepthRequirementIndex = Math.min(100, Math.round(
-    (geometry?.lugDepth ?? 3) / 6 * 100
-  ));
-
-  // Toe box safety score
-  const toeBoxSafetyScore = Math.min(100, Math.round(
-    { narrow: 70, standard: 85, wide: 95, "extra-wide": 100 }[geometry?.toebox ?? "standard"]
-  ));
-
-  // Race readiness flag
-  const raceReadinessFlag =
-    shoeLifecycleRemainingScore > 20 &&
-    fitSuitabilityScore > 70 &&
-    terrainCompatibilityScore > 60;
-
-  return {
-    fitSuitabilityScore:          Math.round(fitSuitabilityScore),
-    terrainCompatibilityScore,
-    shoeLifecycleRemainingScore,
-    replacementWarningLevel,
-    lugDepthRequirementIndex,
-    toeBoxSafetyScore,
-    raceReadinessFlag,
-    effectiveKm:                  Math.round(effectiveKm),
-  };
-}
-
-// ── Lifecycle ring ────────────────────────────────────────────────────────────
-function LifecycleRing({ remaining, size = 80 }) {
-  const R  = (size - 10) / 2;
-  const cx = size / 2, cy = size / 2;
-  const circ = 2 * Math.PI * R;
-  const color =
-    remaining <= 15 ? "#E05555" :
-    remaining <= 30 ? "#EF9F27" :
-    remaining <= 50 ? "#F7C940" : "#00C896";
-  const dash = (remaining / 100) * circ;
-
   return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-      <circle cx={cx} cy={cy} r={R} fill="none" stroke="#1E2535" strokeWidth={6}/>
-      <motion.circle
-        cx={cx} cy={cy} r={R} fill="none"
-        stroke={color} strokeWidth={6}
-        strokeLinecap="round"
-        strokeDasharray={circ}
-        strokeDashoffset={circ}
-        transform={`rotate(-90 ${cx} ${cy})`}
-        animate={{ strokeDashoffset: circ - dash }}
-        transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
-      />
-      <text x={cx} y={cy + 4} textAnchor="middle" fill={color}
-        fontSize={size < 70 ? 12 : 16} fontFamily="'DM Serif Display', serif">
-        {remaining}
-      </text>
-    </svg>
+    <motion.div initial={{ opacity:0, y:6 }} animate={{ opacity:1, y:0 }} style={{ marginTop:16 }}>
+      {/* Header */}
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:14 }}>
+        <div>
+          <div style={{ fontSize:18, color:"#E8F2EE", fontFamily:"'DM Serif Display',serif", marginBottom:2 }}>
+            {item.brand} {item.model}
+          </div>
+          {item.version && <div style={{ fontSize:12, color:"#7FA898", fontFamily:"monospace", letterSpacing:"0.1em" }}>v{item.version}</div>}
+        </div>
+        <div style={{
+          fontSize:12, letterSpacing:"0.1em", border:"1px solid",
+          padding:"4px 10px", borderRadius:5, fontFamily:"monospace", fontWeight:700,
+          borderColor: features.raceReadinessFlag?"rgba(0,200,150,0.3)":"rgba(224,85,85,0.3)",
+          color:        features.raceReadinessFlag?"#00C896":"#E05555",
+        }}>
+          {features.raceReadinessFlag ? t.gear.raceReady : t.gear.notReady}
+        </div>
+      </div>
+
+      {/* Lifecycle ring */}
+      <div style={{ display:"flex", alignItems:"center", gap:16, background:"#1E2535", border:"1px solid #2D3A4F", borderRadius:10, padding:"14px", marginBottom:10 }}>
+        <LifecycleRing remaining={remaining}/>
+        <div style={{ flex:1, display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
+          {[
+            [t.gear.effectiveKm, features.effectiveKm],
+            [t.gear.totalKm,     item.lifecycle?.totalKm ?? 0],
+            [t.gear.vertical,    `${item.lifecycle?.totalVerticalM ?? 0}m`],
+            [t.gear.target,      `${item.lifecycle?.targetLifespanKm ?? (isPole?1200:700)}km`],
+          ].map(([label, val]) => (
+            <div key={label}>
+              <div style={{ fontSize:11, color:"#4A5E72", letterSpacing:"0.1em", fontFamily:"monospace" }}>{label}</div>
+              <div style={{ fontSize:16, color:"#C8DED8", fontFamily:"'DM Serif Display',serif" }}>{val}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Warning */}
+      {warnMsg && (
+        <div style={{ border:`1px solid ${warnCol}40`, borderRadius:7, padding:"9px 12px", fontSize:13, color:warnCol, fontFamily:"monospace", marginBottom:10 }}>
+          {warnMsg}
+        </div>
+      )}
+
+      {/* Intelligence scores */}
+      <div style={{ background:"#1E2535", border:"1px solid #2D3A4F", borderRadius:10, padding:"12px 14px", marginBottom:10 }}>
+        <SectionLabel>{t.gear.gearIntel}</SectionLabel>
+        {isPole ? <>
+          <ScoreBar label={t.gear.poleScore}    value={features.poleSuitabilityScore}    color="#00C896"/>
+          <ScoreBar label={t.gear.tipWear}      value={features.tipWearIndex}            color="#EF9F27"/>
+          <ScoreBar label="Terrain Adapt"        value={features.terrainAdaptScore}       color="#6C7EF0"/>
+        </> : <>
+          <ScoreBar label={t.gear.fitScore}     value={features.fitSuitabilityScore}     color="#00C896"/>
+          <ScoreBar label={t.gear.terrainScore} value={features.terrainCompatibilityScore} color="#6C7EF0"/>
+          <ScoreBar label={t.gear.lugScore}     value={features.lugDepthRequirementIndex} color="#8B6FD4"/>
+          <ScoreBar label={t.gear.toeScore}     value={features.toeBoxSafetyScore}       color="#2A8A7E"/>
+        </>}
+      </div>
+
+      {/* Log KM */}
+      <div style={{ background:"#1E2535", border:"1px solid #2D3A4F", borderRadius:10, padding:"14px", marginBottom:20 }}>
+        <SectionLabel>{t.gear.logKm}</SectionLabel>
+        <div style={{ display:"flex", gap:8, marginBottom:8 }}>
+          <input style={{ ...INP, flex:1 }} type="number" inputMode="decimal" value={km}   onChange={e=>setKm(e.target.value)}   placeholder="km"/>
+          <input style={{ ...INP, flex:1 }} type="number" inputMode="decimal" value={vert} onChange={e=>setVert(e.target.value)} placeholder="vert m"/>
+        </div>
+        <SaveButton onClick={doLog} disabled={!km} saving={logging} saved={logDone} label="LOG →" savedLabel="✓ LOGGED"/>
+      </div>
+    </motion.div>
   );
 }
 
-// ── Score bar ─────────────────────────────────────────────────────────────────
-function ScoreBar({ label, value, color = "#00C896" }) {
-  return (
-    <div style={{ marginBottom: 8 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 3 }}>
-        <span style={f.barLabel}>{label}</span>
-        <span style={{ ...f.barLabel, color: "#CCE4DC" }}>{value}</span>
-      </div>
-      <div style={f.track}>
-        <motion.div
-          style={{ ...f.fill, background: color }}
-          initial={{ width: 0 }}
-          animate={{ width: `${value}%` }}
-          transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-        />
-      </div>
-    </div>
-  );
-}
-
-// ── Gear Page ─────────────────────────────────────────────────────────────────
+// ── Main page ─────────────────────────────────────────────────────────────────
 export default function GearPage({ uid, athleteProfile }) {
-  const [mode,   setMode]   = useState("shoes");   // "shoes" | "add"
-  const [shoes,  setShoes]  = useState([]);
-  const [saving, setSaving] = useState(false);
-  const [saved,  setSaved]  = useState(false);
+  const { t }  = useLang();
+  const [tab,      setTab]      = useState("shoes");   // shoes | poles
+  const [subMode,  setSubMode]  = useState("list");    // list | addShoe | addPole
+  const [shoes,    setShoes]    = useState([]);
+  const [poles,    setPoles]    = useState([]);
   const [selected, setSelected] = useState(null);
+  const [saving,   setSaving]   = useState(false);
+  const [saved,    setSaved]    = useState(false);
+  const [error,    setError]    = useState(null);
 
-  const [form, setForm] = useState({
-    brand: "", model: "", version: "",
-    drop: "8", lugDepth: "4", toebox: "standard", heelStability: "medium",
-    stackHeight: "28", weightGrams: "280",
-    targetLifespanKm: "700",
-    terrainRoad: "40", terrainTrailEasy: "70", terrainTrailTechnical: "60",
-    terrainMountain: "55", terrainMud: "45",
-    currentKm: "0", currentVertM: "0",
+  // Shoe form
+  const [shoeForm, setShoeForm] = useState({
+    brand:"", model:"", version:"",
+    drop:"8", lugDepth:"4", toebox:"standard", heelStability:"medium",
+    stackHeight:"28", weightGrams:"280", targetLifespanKm:"700",
+    terrainRoad:"40", terrainTrailEasy:"70", terrainTrailTechnical:"60",
+    terrainMountain:"55", terrainMud:"45", currentKm:"0", currentVertM:"0",
+  });
+  // Pole form
+  const [poleForm, setPoleForm] = useState({
+    brand:"", model:"", version:"",
+    lengthType:"adjustable", material:"carbon", tipType:"carbide",
+    gripType:"cork", hasStrap:"yes", weightGrams:"500",
+    targetLifespanKm:"1200", currentKm:"0", currentVertM:"0",
   });
 
-  const u = (k, v) => setForm(p => ({ ...p, [k]: v }));
-  const n = (v)    => parseFloat(v) || 0;
+  const sf = (k,v) => setShoeForm(p=>({...p,[k]:v}));
+  const pf = (k,v) => setPoleForm(p=>({...p,[k]:v}));
 
   useEffect(() => {
     if (!uid) return;
-    loadShoes();
+    loadAll();
   }, [uid]);
 
-  async function loadShoes() {
-    try {
-      const q    = query(shoesCol(uid), orderBy("createdAt", "desc"));
-      const snap = await getDocs(q);
-      const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      setShoes(list);
-      if (list.length > 0 && !selected) setSelected(list[0]);
-    } catch (e) { console.error(e); }
+  async function loadAll() {
+    const [sh, po] = await Promise.all([
+      getShoes(uid).catch(()=>[]),
+      getPoles(uid).catch(()=>[]),
+    ]);
+    setShoes(sh);
+    setPoles(po);
+    if (sh.length > 0 && !selected) setSelected({ id: sh[0].id, type:"shoe" });
   }
 
-  async function saveShoе() {
-    if (!uid || !form.brand || !form.model) return;
-    setSaving(true);
+  async function doAddShoe() {
+    if (!shoeForm.brand || !shoeForm.model) { setError(t.errors.enterBrand); return; }
+    setSaving(true); setError(null);
     try {
-      const shoeData = {
-        brand: form.brand, model: form.model, version: form.version,
-        geometry: {
-          drop: n(form.drop), lugDepth: n(form.lugDepth),
-          toebox: form.toebox, heelStability: form.heelStability,
-          stackHeight: n(form.stackHeight), weight: n(form.weightGrams),
-        },
-        terrainProfile: {
-          road:            n(form.terrainRoad),
-          trailEasy:       n(form.terrainTrailEasy),
-          trailTechnical:  n(form.terrainTrailTechnical),
-          mountain:        n(form.terrainMountain),
-          mud:             n(form.terrainMud),
-        },
-        lifecycle: {
-          totalKm:            n(form.currentKm),
-          totalVerticalM:     n(form.currentVertM),
-          targetLifespanKm:   n(form.targetLifespanKm),
-          isRetired: false,
-        },
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      };
-
-      // Compute features
-      const features = computeGearFeatures(shoeData, athleteProfile);
-      shoeData._features = features;
-
-      await addDoc(shoesCol(uid), shoeData);
-      await loadShoes();
-      setSaved(true);
-      setTimeout(() => { setSaved(false); setMode("shoes"); }, 1500);
-    } catch (e) { console.error(e); }
+      await addShoe(uid, {
+        brand: shoeForm.brand, model: shoeForm.model, version: shoeForm.version,
+        geometry: { drop:toNum(shoeForm.drop), lugDepth:toNum(shoeForm.lugDepth), toebox:shoeForm.toebox, heelStability:shoeForm.heelStability, stackHeight:toNum(shoeForm.stackHeight), weight:toNum(shoeForm.weightGrams) },
+        terrainProfile: { road:toNum(shoeForm.terrainRoad), trailEasy:toNum(shoeForm.terrainTrailEasy), trailTechnical:toNum(shoeForm.terrainTrailTechnical), mountain:toNum(shoeForm.terrainMountain), mud:toNum(shoeForm.terrainMud) },
+        lifecycle: { totalKm:toNum(shoeForm.currentKm), totalVerticalM:toNum(shoeForm.currentVertM), targetLifespanKm:toNum(shoeForm.targetLifespanKm), isRetired:false },
+      }, athleteProfile);
+      await loadAll();
+      setSaved(true); setTimeout(()=>{ setSaved(false); setSubMode("list"); }, 1500);
+    } catch(e) { setError(t.errors.saveFailed+": "+e.message); }
     finally { setSaving(false); }
   }
 
-  async function logKm(shoeId, addKm, addVert) {
-    if (!uid) return;
-    const shoe = shoes.find(s => s.id === shoeId);
-    if (!shoe) return;
-    const newKm   = (shoe.lifecycle?.totalKm ?? 0)        + addKm;
-    const newVert = (shoe.lifecycle?.totalVerticalM ?? 0)  + addVert;
-    const updated = {
-      ...shoe,
-      lifecycle: { ...shoe.lifecycle, totalKm: newKm, totalVerticalM: newVert },
-    };
-    const features = computeGearFeatures(updated, athleteProfile);
-    await updateDoc(doc(db, `users/${uid}/shoes/${shoeId}`), {
-      "lifecycle.totalKm":        newKm,
-      "lifecycle.totalVerticalM": newVert,
-      "_features": features,
-      updatedAt: serverTimestamp(),
-    });
-    await loadShoes();
+  async function doAddPole() {
+    if (!poleForm.brand || !poleForm.model) { setError(t.errors.enterBrand); return; }
+    setSaving(true); setError(null);
+    try {
+      await addPole(uid, {
+        brand: poleForm.brand, model: poleForm.model, version: poleForm.version,
+        specs: { lengthType:poleForm.lengthType, material:poleForm.material, tipType:poleForm.tipType, gripType:poleForm.gripType, hasStrap:poleForm.hasStrap==="yes", weight:toNum(poleForm.weightGrams) },
+        lifecycle: { totalKm:toNum(poleForm.currentKm), totalVerticalM:toNum(poleForm.currentVertM), targetLifespanKm:toNum(poleForm.targetLifespanKm), isRetired:false },
+      }, athleteProfile);
+      await loadAll();
+      setSaved(true); setTimeout(()=>{ setSaved(false); setSubMode("list"); setTab("poles"); }, 1500);
+    } catch(e) { setError(t.errors.saveFailed+": "+e.message); }
+    finally { setSaving(false); }
   }
 
-  const selectedShoe    = selected && shoes.find(s => s.id === selected.id);
-  const selectedFeatures = selectedShoe
-    ? computeGearFeatures(selectedShoe, athleteProfile)
+  async function doLogKm(gearId, km, vert, item) {
+    const isShoe = shoes.some(s=>s.id===gearId);
+    if (isShoe) {
+      await logShoeKm(uid, gearId, km, vert, item, athleteProfile);
+      const fresh = await getShoes(uid);
+      setShoes(fresh);
+    } else {
+      await logPoleKm(uid, gearId, km, vert, item, athleteProfile);
+      const fresh = await getPoles(uid);
+      setPoles(fresh);
+    }
+  }
+
+  const currentList = tab === "shoes" ? shoes : poles;
+  const selItem     = selected && [...shoes,...poles].find(g=>g.id===selected.id);
+  const selFeatures = selItem
+    ? (shoes.some(s=>s.id===selItem.id) ? computeShoeFeatures(selItem, athleteProfile) : computePoleFeatures(selItem, athleteProfile))
     : null;
 
   return (
-    <div style={f.page}>
-
-      {/* Mode tabs */}
-      <div style={f.tabs}>
-        {[["shoes","MY SHOES"], ["add","+ ADD SHOE"]].map(([id, label]) => (
-          <button key={id} style={{
-            ...f.tab,
-            borderBottomColor: mode === id ? "#00C896" : "transparent",
-            color: mode === id ? "#00C896" : "#C8E0D8",
-          }} onClick={() => setMode(id)}>{label}</button>
+    <div style={G.page}>
+      {/* Gear type tabs */}
+      <div style={G.tabs}>
+        {[["shoes","👟 "+t.gear.shoes],["poles","🥢 "+t.gear.poles]].map(([id,label])=>(
+          <button key={id} style={{ ...G.tab, borderBottomColor:tab===id?"#00C896":"transparent", color:tab===id?"#00C896":"#7FA898" }}
+            onClick={()=>{ setTab(id); setSubMode("list"); setError(null); }}>{label}</button>
         ))}
+        <button style={{ ...G.tab, flex:0, padding:"0 16px", color:"#00C896", borderBottomColor:"transparent" }}
+          onClick={()=>setSubMode(tab==="shoes"?"addShoe":"addPole")}>+</button>
       </div>
 
-      {/* ── SHOES VIEW ── */}
-      {mode === "shoes" && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-          {shoes.length === 0 ? (
-            <div style={f.empty}>
-              <p style={{ fontSize: 15, color: "#B8D4CC", fontFamily: "monospace", textAlign: "center", padding: "32px 0", letterSpacing: "0.06em" }}>
-                Chưa có shoes. Thêm giày đầu tiên →
-              </p>
-              <button style={f.addBtn} onClick={() => setMode("add")}>+ ADD SHOE</button>
+      <ErrorBanner message={error}/>
+
+      {/* ── LIST ── */}
+      {subMode === "list" && (
+        <motion.div initial={{ opacity:0 }} animate={{ opacity:1 }}>
+          {currentList.length === 0 ? (
+            <div style={{ textAlign:"center", padding:"32px 0" }}>
+              <p style={{ fontSize:13, color:"#7FA898", fontFamily:"monospace", marginBottom:16 }}>{t.gear.noGear}</p>
+              <button onClick={()=>setSubMode(tab==="shoes"?"addShoe":"addPole")} style={{ padding:"10px 24px", background:"transparent", border:"1px solid rgba(0,200,150,0.2)", borderRadius:7, color:"#00C896", fontSize:13, letterSpacing:"0.08em", cursor:"pointer", fontFamily:"monospace" }}>
+                + {tab==="shoes"?t.gear.addShoe:t.gear.addPole}
+              </button>
             </div>
           ) : (
             <>
-              {/* Shoe selector */}
-              <div style={f.shoeList}>
-                {shoes.map(shoe => {
-                  const ft = computeGearFeatures(shoe, athleteProfile);
-                  const isSelected = selected?.id === shoe.id;
+              <div style={{ display:"flex", flexDirection:"column", gap:6, marginBottom:8 }}>
+                {currentList.map(item => {
+                  const ft = shoes.some(s=>s.id===item.id) ? computeShoeFeatures(item, athleteProfile) : computePoleFeatures(item, athleteProfile);
                   return (
-                    <motion.button
-                      key={shoe.id}
-                      style={{
-                        ...f.shoeChip,
-                        borderColor: isSelected ? "rgba(0,200,150,0.3)" : "#B8D4CC",
-                        color: isSelected ? "#00C896" : "#C8E0D8",
-                        background: isSelected ? "rgba(0,200,150,0.06)" : "transparent",
-                      }}
-                      onClick={() => setSelected(shoe)}
-                      whileTap={{ scale: 0.97 }}
-                    >
-                      <span style={f.shoeName}>{shoe.brand} {shoe.model}</span>
-                      <span style={{ ...f.shoeKm, color: ft.replacementWarningLevel === "replace_now" ? "#E05555" : ft.replacementWarningLevel === "replace_soon" ? "#EF9F27" : "#C8E0D8" }}>
-                        {shoe.lifecycle?.totalKm ?? 0}km
-                      </span>
-                    </motion.button>
+                    <GearCard key={item.id} item={item} features={ft} isSelected={selected?.id===item.id}
+                      onClick={()=>setSelected({id:item.id})} t={t}/>
                   );
                 })}
               </div>
-
-              {/* Selected shoe detail */}
-              {selectedShoe && selectedFeatures && (
-                <motion.div
-                  key={selectedShoe.id}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                >
-                  {/* Header */}
-                  <div style={f.detailHeader}>
-                    <div>
-                      <div style={f.detailName}>{selectedShoe.brand} {selectedShoe.model}</div>
-                      {selectedShoe.version && (
-                        <div style={f.detailVersion}>v{selectedShoe.version}</div>
-                      )}
-                    </div>
-                    {/* Race ready flag */}
-                    <div style={{
-                      ...f.raceFlagBadge,
-                      borderColor: selectedFeatures.raceReadinessFlag ? "rgba(0,200,150,0.3)" : "rgba(224,85,85,0.3)",
-                      color: selectedFeatures.raceReadinessFlag ? "#00C896" : "#E05555",
-                    }}>
-                      {selectedFeatures.raceReadinessFlag ? "RACE READY" : "NOT READY"}
-                    </div>
-                  </div>
-
-                  {/* Lifecycle ring + warning */}
-                  <div style={f.lifecycleRow}>
-                    <LifecycleRing remaining={selectedFeatures.shoeLifecycleRemainingScore}/>
-                    <div style={f.lifecycleInfo}>
-                      <div style={f.lifecycleStat}>
-                        <span style={f.lcLabel}>EFFECTIVE KM</span>
-                        <span style={f.lcVal}>{selectedFeatures.effectiveKm}</span>
-                      </div>
-                      <div style={f.lifecycleStat}>
-                        <span style={f.lcLabel}>TOTAL KM</span>
-                        <span style={f.lcVal}>{selectedShoe.lifecycle?.totalKm ?? 0}</span>
-                      </div>
-                      <div style={f.lifecycleStat}>
-                        <span style={f.lcLabel}>VERTICAL</span>
-                        <span style={f.lcVal}>{selectedShoe.lifecycle?.totalVerticalM ?? 0}m</span>
-                      </div>
-                      <div style={f.lifecycleStat}>
-                        <span style={f.lcLabel}>TARGET</span>
-                        <span style={f.lcVal}>{selectedShoe.lifecycle?.targetLifespanKm ?? 700}km</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Warning banner */}
-                  {selectedFeatures.replacementWarningLevel !== "ok" && (
-                    <motion.div
-                      style={{
-                        ...f.warningBanner,
-                        borderColor: selectedFeatures.replacementWarningLevel === "replace_now"
-                          ? "rgba(224,85,85,0.3)"
-                          : "rgba(239,159,39,0.3)",
-                        color: selectedFeatures.replacementWarningLevel === "replace_now"
-                          ? "#E05555" : "#EF9F27",
-                      }}
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                    >
-                      {selectedFeatures.replacementWarningLevel === "replace_now"  && "⚠ REPLACE NOW — Cushioning compromised"}
-                      {selectedFeatures.replacementWarningLevel === "replace_soon" && "△ REPLACE SOON — Plan replacement"}
-                      {selectedFeatures.replacementWarningLevel === "monitor"      && "○ MONITOR — Entering end zone"}
-                    </motion.div>
-                  )}
-
-                  {/* Intelligence scores */}
-                  <div style={f.scoresCard}>
-                    <div style={f.sectionLabel}>GEAR INTELLIGENCE</div>
-                    <ScoreBar label="FIT SUITABILITY"      value={selectedFeatures.fitSuitabilityScore}     color="#00C896"/>
-                    <ScoreBar label="TERRAIN COMPATIBILITY" value={selectedFeatures.terrainCompatibilityScore} color="#6C7EF0"/>
-                    <ScoreBar label="LUG DEPTH INDEX"      value={selectedFeatures.lugDepthRequirementIndex} color="#8B6FD4"/>
-                    <ScoreBar label="TOE BOX SAFETY"       value={selectedFeatures.toeBoxSafetyScore}       color="#2A8A7E"/>
-                  </div>
-
-                  {/* Terrain profile */}
-                  <div style={f.scoresCard}>
-                    <div style={f.sectionLabel}>TERRAIN PROFILE</div>
-                    {[
-                      ["Road",           selectedShoe.terrainProfile?.road,           "#CCE4DC"],
-                      ["Trail Easy",     selectedShoe.terrainProfile?.trailEasy,      "#00C896"],
-                      ["Trail Technical",selectedShoe.terrainProfile?.trailTechnical, "#6C7EF0"],
-                      ["Mountain",       selectedShoe.terrainProfile?.mountain,       "#8B6FD4"],
-                      ["Mud",            selectedShoe.terrainProfile?.mud,            "#EF9F27"],
-                    ].map(([label, val, color]) => (
-                      <ScoreBar key={label} label={label} value={val ?? 0} color={color}/>
-                    ))}
-                  </div>
-
-                  {/* Log km quick add */}
-                  <QuickLogKm shoeId={selectedShoe.id} onLog={logKm}/>
-                </motion.div>
+              {selItem && selFeatures && selFeatures.gearType === (tab==="shoes"?"shoe":"pole") && (
+                <GearDetail item={selItem} features={selFeatures} onLogKm={doLogKm} t={t}/>
               )}
             </>
           )}
         </motion.div>
       )}
 
-      {/* ── ADD SHOE FORM ── */}
-      {mode === "add" && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ paddingBottom: 24 }}>
-
-          <div style={f.sectionLabel}>SHOE IDENTITY</div>
-          <div style={f.grid2}>
-            <TextInput label="BRAND"   value={form.brand}   onChange={v => u("brand", v)}   ph="Hoka"/>
-            <TextInput label="MODEL"   value={form.model}   onChange={v => u("model", v)}   ph="Speedgoat 6"/>
-            <TextInput label="VERSION" value={form.version} onChange={v => u("version", v)} ph="2024"/>
+      {/* ── ADD SHOE ── */}
+      {subMode === "addShoe" && (
+        <motion.div initial={{ opacity:0 }} animate={{ opacity:1 }} style={{ paddingBottom:32 }}>
+          <SectionLabel>{t.gear.addShoe}</SectionLabel>
+          <div style={G.grid2}>
+            <TI label={t.gear.brand}   value={shoeForm.brand}   onChange={v=>sf("brand",v)}   ph="Hoka"/>
+            <TI label={t.gear.model}   value={shoeForm.model}   onChange={v=>sf("model",v)}   ph="Speedgoat 6"/>
+            <TI label={t.gear.version} value={shoeForm.version} onChange={v=>sf("version",v)} ph="2024"/>
           </div>
-
-          <div style={f.sectionLabel}>GEOMETRY</div>
-          <div style={f.grid2}>
-            <NumInput label="DROP (mm)"   value={form.drop}         onChange={v => u("drop", v)}         ph="4"/>
-            <NumInput label="LUG (mm)"    value={form.lugDepth}     onChange={v => u("lugDepth", v)}     ph="5"/>
-            <NumInput label="STACK (mm)"  value={form.stackHeight}  onChange={v => u("stackHeight", v)}  ph="32"/>
-            <NumInput label="WEIGHT (g)"  value={form.weightGrams}  onChange={v => u("weightGrams", v)}  ph="290"/>
+          <SectionLabel>{t.gear.geometry}</SectionLabel>
+          <div style={G.grid2}>
+            <NI label={t.gear.drop}    value={shoeForm.drop}         onChange={v=>sf("drop",v)}         ph="4"/>
+            <NI label={t.gear.lugDepth} value={shoeForm.lugDepth}    onChange={v=>sf("lugDepth",v)}     ph="5"/>
+            <NI label={t.gear.stack}   value={shoeForm.stackHeight}  onChange={v=>sf("stackHeight",v)}  ph="32"/>
+            <NI label={t.gear.weight}  value={shoeForm.weightGrams}  onChange={v=>sf("weightGrams",v)}  ph="290"/>
           </div>
-
-          <SelectInput label="TOEBOX" value={form.toebox} onChange={v => u("toebox", v)}
-            options={[["narrow","Narrow"],["standard","Standard"],["wide","Wide"],["extra-wide","Extra Wide"]]}
-          />
-          <SelectInput label="HEEL STABILITY" value={form.heelStability} onChange={v => u("heelStability", v)}
-            options={[["low","Low"],["medium","Medium"],["high","High"]]}
-          />
-
-          <div style={f.sectionLabel}>TERRAIN SUITABILITY (0–100)</div>
-          {[
-            ["terrainRoad",           "ROAD"],
-            ["terrainTrailEasy",      "TRAIL EASY"],
-            ["terrainTrailTechnical", "TRAIL TECHNICAL"],
-            ["terrainMountain",       "MOUNTAIN"],
-            ["terrainMud",            "MUD"],
-          ].map(([key, label]) => (
-            <div key={key} style={{ marginBottom: 10 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
-                <label style={f.fieldLabel}>{label}</label>
-                <span style={{ fontSize: 14, color: "#00C896", fontFamily: "monospace" }}>{form[key]}</span>
-              </div>
-              <input
-                type="range" min={0} max={100} value={form[key]}
-                onChange={e => u(key, e.target.value)}
-                style={{ width: "100%", accentColor: "#00C896" }}
-              />
-            </div>
+          <SI label={t.gear.toebox}        value={shoeForm.toebox}       onChange={v=>sf("toebox",v)}       options={[["narrow","Narrow"],["standard","Standard"],["wide","Wide"],["extra-wide","Extra Wide"]]}/>
+          <SI label={t.gear.heelStability} value={shoeForm.heelStability} onChange={v=>sf("heelStability",v)} options={[["low","Low"],["medium","Medium"],["high","High"]]}/>
+          <SectionLabel>{t.gear.terrainSuit}</SectionLabel>
+          {[["terrainRoad","ROAD"],["terrainTrailEasy","TRAIL EASY"],["terrainTrailTechnical","TRAIL TECH"],["terrainMountain","MOUNTAIN"],["terrainMud","MUD"]].map(([k,l])=>(
+            <SLR key={k} label={l} value={shoeForm[k]} onChange={v=>sf(k,v)} display={shoeForm[k]}/>
           ))}
-
-          <div style={f.sectionLabel}>CURRENT MILEAGE</div>
-          <div style={f.grid2}>
-            <NumInput label="KM ON SHOE" value={form.currentKm}   onChange={v => u("currentKm", v)}   ph="0"/>
-            <NumInput label="VERT (m)"   value={form.currentVertM} onChange={v => u("currentVertM", v)} ph="0"/>
-            <NumInput label="LIFESPAN TARGET (km)" value={form.targetLifespanKm} onChange={v => u("targetLifespanKm", v)} ph="700"/>
+          <SectionLabel>CURRENT MILEAGE</SectionLabel>
+          <div style={G.grid2}>
+            <NI label={t.gear.currentKm}   value={shoeForm.currentKm}       onChange={v=>sf("currentKm",v)}       ph="0"/>
+            <NI label={t.gear.currentVert} value={shoeForm.currentVertM}    onChange={v=>sf("currentVertM",v)}    ph="0"/>
+            <NI label={t.gear.lifespan}    value={shoeForm.targetLifespanKm} onChange={v=>sf("targetLifespanKm",v)} ph="700"/>
           </div>
+          <SaveButton onClick={doAddShoe} disabled={!shoeForm.brand||!shoeForm.model} saving={saving} saved={saved} label={t.gear.addGear} savedLabel={t.gear.gearSaved}/>
+        </motion.div>
+      )}
 
-          <button
-            style={{
-              ...f.saveBtn,
-              opacity: !form.brand || !form.model || saving ? 0.4 : 1,
-              cursor:  !form.brand || !form.model || saving ? "not-allowed" : "pointer",
-              color: saved ? "#00C896" : "#00C896",
-            }}
-            onClick={saveShoе}
-            disabled={!form.brand || !form.model || saving}
-          >
-            {saved ? "✓ SHOE ADDED" : saving ? "SAVING..." : "ADD SHOE →"}
-          </button>
+      {/* ── ADD POLE ── */}
+      {subMode === "addPole" && (
+        <motion.div initial={{ opacity:0 }} animate={{ opacity:1 }} style={{ paddingBottom:32 }}>
+          <SectionLabel>{t.gear.addPole}</SectionLabel>
+          <div style={G.grid2}>
+            <TI label={t.gear.brand}   value={poleForm.brand}   onChange={v=>pf("brand",v)}   ph="Black Diamond"/>
+            <TI label={t.gear.model}   value={poleForm.model}   onChange={v=>pf("model",v)}   ph="Distance Carbon Z"/>
+            <TI label={t.gear.version} value={poleForm.version} onChange={v=>pf("version",v)} ph="2024"/>
+          </div>
+          <SI label={t.gear.poleLength}   value={poleForm.lengthType} onChange={v=>pf("lengthType",v)} options={[["fixed",t.gear.fixed],["adjustable",t.gear.adjustable]]}/>
+          <SI label={t.gear.poleMaterial} value={poleForm.material}   onChange={v=>pf("material",v)}   options={[["carbon",t.gear.carbon],["aluminum",t.gear.aluminum]]}/>
+          <SI label={t.gear.poleTip}      value={poleForm.tipType}    onChange={v=>pf("tipType",v)}    options={[["carbide",t.gear.carbide],["rubber",t.gear.rubber]]}/>
+          <SI label={t.gear.poleGrip}     value={poleForm.gripType}   onChange={v=>pf("gripType",v)}   options={[["cork",t.gear.cork],["foam",t.gear.foam],["rubber",t.gear.rubber]]}/>
+          <SI label={t.gear.poleStrap}    value={poleForm.hasStrap}   onChange={v=>pf("hasStrap",v)}   options={[["yes",t.gear.yes],["no",t.gear.no]]}/>
+          <div style={G.grid2}>
+            <NI label={t.gear.weight}      value={poleForm.weightGrams}     onChange={v=>pf("weightGrams",v)}     ph="500"/>
+            <NI label={t.gear.currentKm}   value={poleForm.currentKm}       onChange={v=>pf("currentKm",v)}       ph="0"/>
+            <NI label={t.gear.currentVert} value={poleForm.currentVertM}    onChange={v=>pf("currentVertM",v)}    ph="0"/>
+            <NI label={t.gear.lifespan}    value={poleForm.targetLifespanKm} onChange={v=>pf("targetLifespanKm",v)} ph="1200"/>
+          </div>
+          <SaveButton onClick={doAddPole} disabled={!poleForm.brand||!poleForm.model} saving={saving} saved={saved} label={t.gear.addGear} savedLabel={t.gear.gearSaved}/>
         </motion.div>
       )}
     </div>
   );
 }
 
-// ── Quick KM log ───────────────────────────────────────────────────────────────
-function QuickLogKm({ shoeId, onLog }) {
-  const [km,   setKm]   = useState("");
-  const [vert, setVert] = useState("");
-  const [done, setDone] = useState(false);
-
-  async function handle() {
-    const k = parseFloat(km) || 0;
-    const v = parseFloat(vert) || 0;
-    if (!k) return;
-    await onLog(shoeId, k, v);
-    setKm(""); setVert("");
-    setDone(true);
-    setTimeout(() => setDone(false), 2000);
-  }
-
-  return (
-    <div style={f.quickLog}>
-      <div style={f.sectionLabel}>LOG KM TO THIS SHOE</div>
-      <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
-        <input style={{ ...f.input, flex: 1 }} type="number" inputMode="decimal"
-          value={km} onChange={e => setKm(e.target.value)} placeholder="km"/>
-        <input style={{ ...f.input, flex: 1 }} type="number" inputMode="decimal"
-          value={vert} onChange={e => setVert(e.target.value)} placeholder="vert m"/>
-      </div>
-      <button
-        style={{ ...f.saveBtn, opacity: !km ? 0.4 : 1, cursor: !km ? "not-allowed" : "pointer" }}
-        onClick={handle} disabled={!km}
-      >
-        {done ? "✓ LOGGED" : "LOG →"}
-      </button>
-    </div>
-  );
-}
-
-// ── Field helpers ─────────────────────────────────────────────────────────────
-const TextInput = ({ label, value, onChange, ph }) => (
-  <div>
-    <label style={f.fieldLabel}>{label}</label>
-    <input style={{ ...f.input, marginTop: 4 }} value={value}
-      onChange={e => onChange(e.target.value)} placeholder={ph}/>
-  </div>
-);
-const NumInput = ({ label, value, onChange, ph }) => (
-  <div>
-    <label style={f.fieldLabel}>{label}</label>
-    <input style={{ ...f.input, marginTop: 4 }} type="number" inputMode="decimal"
-      value={value} onChange={e => onChange(e.target.value)} placeholder={ph}/>
-  </div>
-);
-const SelectInput = ({ label, value, onChange, options }) => (
-  <div style={{ marginBottom: 10 }}>
-    <label style={f.fieldLabel}>{label}</label>
-    <select style={{ ...f.input, marginTop: 4 }} value={value} onChange={e => onChange(e.target.value)}>
-      {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-    </select>
-  </div>
-);
-
-// ── Styles ────────────────────────────────────────────────────────────────────
-const f = {
-  page:      { padding: "14px 16px 0" },
-  tabs:      { display: "flex", borderBottom: "0.5px solid rgba(255,255,255,0.08)", marginBottom: 16 },
-  tab:       { flex: 1, padding: "8px 0", background: "none", border: "none", borderBottom: "1.5px solid", fontSize: 14, letterSpacing: "0.12em", cursor: "pointer", fontFamily: "monospace", fontWeight: 600, transition: "all 0.15s" },
-  sectionLabel: { fontSize: 14, letterSpacing: "0.16em", color: "#C8E0D8", fontFamily: "monospace", fontWeight: 600, marginBottom: 10, marginTop: 4 },
-  grid2:     { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 12 },
-  fieldLabel:{ fontSize: 14, letterSpacing: "0.12em", color: "#C8E0D8", fontFamily: "monospace", fontWeight: 600 },
-  input:     { width: "100%", background: "#1E2535", border: "0.5px solid #1A2840", borderRadius: 6, color: "#E8F2EE", fontSize: 15, padding: "9px 11px", outline: "none", fontFamily: "monospace", boxSizing: "border-box" },
-  saveBtn:   { width: "100%", padding: "13px", background: "transparent", border: "0.5px solid rgba(0,200,150,0.25)", borderRadius: 8, fontSize: 14, letterSpacing: "0.1em", fontFamily: "monospace", fontWeight: 600, marginTop: 4, transition: "all 0.2s" },
-  addBtn:    { display: "block", margin: "0 auto", padding: "10px 24px", background: "transparent", border: "0.5px solid rgba(0,200,150,0.2)", borderRadius: 7, color: "#00C896", fontSize: 14, letterSpacing: "0.1em", cursor: "pointer", fontFamily: "monospace" },
-  empty:     { textAlign: "center" },
-  shoeList:  { display: "flex", flexDirection: "column", gap: 6, marginBottom: 16 },
-  shoeChip:  { display: "flex", justifyContent: "space-between", alignItems: "center", padding: "11px 14px", background: "transparent", border: "0.5px solid", borderRadius: 8, cursor: "pointer", transition: "all 0.15s", textAlign: "left" },
-  shoeName:  { fontSize: 15, fontFamily: "monospace", display: "block" },
-  shoeKm:    { fontSize: 14, fontFamily: "monospace", letterSpacing: "0.06em" },
-  detailHeader: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 16 },
-  detailName:   { fontSize: 15, color: "#E8F2EE", fontFamily: "'DM Serif Display', serif", marginBottom: 2 },
-  detailVersion:{ fontSize: 14, color: "#C8E0D8", fontFamily: "monospace", letterSpacing: "0.1em" },
-  raceFlagBadge:{ fontSize: 14, letterSpacing: "0.1em", border: "0.5px solid", padding: "4px 8px", borderRadius: 4, fontFamily: "monospace", fontWeight: 600 },
-  lifecycleRow: { display: "flex", alignItems: "center", gap: 16, background: "#1E2535", border: "0.5px solid rgba(0,200,150,0.08)", borderRadius: 10, padding: "14px", marginBottom: 10 },
-  lifecycleInfo:{ flex: 1, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 },
-  lifecycleStat:{ display: "flex", flexDirection: "column", gap: 2 },
-  lcLabel:   { fontSize: 14, color: "#B8D4CC", letterSpacing: "0.1em", fontFamily: "monospace" },
-  lcVal:     { fontSize: 14, color: "#CCE4DC", fontFamily: "'DM Serif Display', serif" },
-  warningBanner:{ border: "0.5px solid", borderRadius: 7, padding: "9px 12px", fontSize: 14, letterSpacing: "0.04em", fontFamily: "monospace", marginBottom: 10 },
-  scoresCard:{ background: "#1E2535", border: "0.5px solid rgba(255,255,255,0.07)", borderRadius: 10, padding: "12px 14px", marginBottom: 10 },
-  quickLog:  { background: "#1E2535", border: "0.5px solid rgba(0,200,150,0.08)", borderRadius: 10, padding: "14px", marginBottom: 20 },
-  barLabel:  { fontSize: 14, color: "#C8E0D8", letterSpacing: "0.1em", fontFamily: "monospace" },
-  track:     { height: 2, background: "#B8D4CC", borderRadius: 1, overflow: "hidden" },
-  fill:      { height: "100%", borderRadius: 1 },
+const G = {
+  page:  { padding:"14px 16px 0" },
+  tabs:  { display:"flex", borderBottom:"1px solid #1E2D42", marginBottom:16 },
+  tab:   { flex:1, padding:"10px 0", background:"none", border:"none", borderBottom:"2px solid", fontSize:13, letterSpacing:"0.12em", cursor:"pointer", fontFamily:"monospace", fontWeight:700, transition:"all 0.15s" },
+  grid2: { display:"grid", gridTemplateColumns:"1fr 1fr", gap:8, marginBottom:12 },
 };

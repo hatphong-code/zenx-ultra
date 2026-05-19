@@ -3,6 +3,7 @@ import { onAuthStateChanged, signOut } from "firebase/auth";
 import { auth } from "./firebase";
 import Login     from "./components/Login";
 import Dashboard from "./pages/Dashboard";
+import { LangProvider } from "./lib/i18n/index.jsx";
 
 export default function App() {
   const [user,    setUser]    = useState(undefined); // undefined = loading
@@ -22,8 +23,23 @@ export default function App() {
   }
 
   if (loading) return <Splash />;
-  if (!user)   return <Login setUser={setUser} />;
-  return <Dashboard user={user} onSignOut={handleSignOut} />;
+
+  // Pass uid into LangProvider so it can sync preference to/from Firestore
+  const uid = user?.uid ?? null;
+
+  if (!user) {
+    return (
+      <LangProvider uid={null}>
+        <Login setUser={setUser} />
+      </LangProvider>
+    );
+  }
+
+  return (
+    <LangProvider uid={uid}>
+      <Dashboard user={user} onSignOut={handleSignOut} />
+    </LangProvider>
+  );
 }
 
 function Splash() {

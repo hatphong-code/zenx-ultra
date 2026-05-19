@@ -29,6 +29,17 @@ const en = {
     setup:      "SETUP",
   },
 
+  // Login
+  login: {
+    headline:       "Endure to",
+    headlineAccent: "Conquer.",
+    sub:            "Intelligence platform for ultra trail runners.\nMeasure · Model · Predict · Adapt.",
+    continueGoogle: "Continue with Google",
+    connecting:     "Connecting...",
+    loginFailed:    "Login failed. Please try again.",
+    footerNote:     "Encrypted data · Real-time sync · Multi-device",
+  },
+
   overview: {
     intelligenceOffline: "INTELLIGENCE OFFLINE",
     setupDesc:  "Complete your Athlete Profile to initialize 8 intelligence engines. Takes 2 minutes.",
@@ -150,6 +161,35 @@ const en = {
     trainingSigs: "TRAINING SIGNALS",
     raceSeverity: "RACE SEVERITY",
     predVersion:  "Prediction Engine v1.0 · Rule-based",
+    // Weather panel
+    envIntel:         "ENV INTEL · WEATHER",
+    fetchWeather:     "FETCH",
+    fetching:         "...",
+    cityPlaceholder:  "Da Lat, Ho Chi Minh City...",
+    forecastBadge:    (days) => `↑ FORECAST — ${days}d before race`,
+    currentBadge:     "↑ CURRENT WEATHER · used as race baseline",
+    forecastWarning:  "Race is 7+ days out — data may change",
+    weatherHint:      "Enter city → fetch weather → auto-feeds into RSI + Prediction",
+    cityNotFound:     "City not found. Try the English name (e.g. Ho Chi Minh City)",
+    weatherError:     "Weather service connection error",
+    fromWeather:      "↑ FROM WEATHER",
+    // Weather display
+    temp:             "TEMP",
+    feelsLike:        "FEELS LIKE",
+    heatStressLoad:   "HEAT STRESS LOAD",
+    humidityLoad:     "HUMIDITY LOAD",
+    hydrationDemand:  "HYDRATION DEMAND",
+    dataConfidence:   "DATA CONFIDENCE",
+    // Prediction display
+    currentFatigue:   "CURRENT FATIGUE",
+    raceDayProj:      "RACE DAY PROJ.",
+    confidence:       "CONFIDENCE",
+    riskFactors:      "RISK FACTORS",
+    // Env signals block
+    envSignalsActive: "ENV SIGNALS · ACTIVE",
+    envActive:        "ENV ACTIVE",
+    hydrationConf:    (mult, band) => `HYDRATION ×${mult} · THERMAL RISK: ${band}`,
+    envConf:          (pct) => `ENV CONF ${pct}%`,
   },
 
   gear: {
@@ -176,6 +216,10 @@ const en = {
     gearSaved:    "✓ ADDED",
     noGear:       "No gear yet. Add your first shoe or poles.",
     logKm:        "LOG KM TO THIS GEAR",
+    logBtn:       "LOG →",
+    logSaved:     "✓ LOGGED",
+    currentMileage: "CURRENT MILEAGE",
+    terrainAdapt: "Terrain Adapt",
     raceReady:    "RACE READY",
     notReady:     "NOT READY",
     gearIntel:    "GEAR INTELLIGENCE",

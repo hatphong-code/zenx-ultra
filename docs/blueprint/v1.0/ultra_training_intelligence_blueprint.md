@@ -1,4 +1,4 @@
-# Ultra Training Intelligence — Master Blueprint
+# ZenX Ultra — Master Blueprint
 
 Version: v1.0 (Architecture Baseline Edition)
 Status: Active Architecture Baseline

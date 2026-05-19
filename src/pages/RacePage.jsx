@@ -45,11 +45,12 @@ function RSIGauge({ rsi }) {
 
 // ── Weather Panel ──────────────────────────────────────────────────────────────
 function WeatherPanel({ raceDate, onEnvFeatures, savedSnapshot }) {
+  const { t } = useLang();
   const [city,       setCity]       = useState("");
   const [loading,    setLoading]    = useState(false);
   const [error,      setError]      = useState(null);
-  const [weather,    setWeather]    = useState(null);   // raw OWM response
-  const [envFeat,    setEnvFeat]    = useState(null);   // computed envFeatures
+  const [weather,    setWeather]    = useState(null);
+  const [envFeat,    setEnvFeat]    = useState(null);
   const [mode,       setMode]       = useState(null);   // "current"|"forecast"
   const [daysUntil,  setDaysUntil]  = useState(null);
 
@@ -76,19 +77,17 @@ function WeatherPanel({ raceDate, onEnvFeatures, savedSnapshot }) {
       const json = await res.json();
 
       if (!res.ok) {
-        if (json.error === "city_not_found") throw new Error("Không tìm thấy thành phố. Thử tên tiếng Anh (vd: Ho Chi Minh City)");
-        throw new Error(json.error ?? "Lỗi kết nối weather service");
+        if (json.error === "city_not_found") throw new Error(t.race.cityNotFound);
+        throw new Error(json.error ?? t.race.weatherError);
       }
 
       const { mode: m, daysUntil: du, data } = json;
       setMode(m); setDaysUntil(du);
 
-      // Parse OWM → weatherData shape
       const weatherData = m === "forecast"
         ? parseOpenWeatherForecast(data, raceDate)
         : parseOpenWeatherCurrent(data);
 
-      // Compute envFeatures
       const raceCtx = { altitudeMaxM: 0, durationEstimateHours: 10 };
       const ef = computeEnvFeatures(weatherData, raceCtx);
 
@@ -109,9 +108,9 @@ function WeatherPanel({ raceDate, onEnvFeatures, savedSnapshot }) {
   return (
     <div style={{ background:"#1A2030", border:"1px solid #2D3A4F", borderRadius:10, padding:"14px", marginBottom:14 }}>
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:10 }}>
-        <SectionLabel style={{ marginBottom:0 }}>ENV INTEL · WEATHER</SectionLabel>
+        <SectionLabel style={{ marginBottom:0 }}>{t.race.envIntel}</SectionLabel>
         {envFeat && (
-          <span style={{ fontSize:11, color: bandColor[envFeat.thermalRiskBand], border:`1px solid ${bandColor[envFeat.thermalRiskBand]}40`, padding:"2px 7px", borderRadius:3, fontFamily:"monospace", letterSpacing:"0.1em" }}>
+          <span style={{ fontSize:11, color:bandColor[envFeat.thermalRiskBand], border:`1px solid ${bandColor[envFeat.thermalRiskBand]}40`, padding:"2px 7px", borderRadius:3, fontFamily:"monospace", letterSpacing:"0.1em" }}>
             {envFeat.thermalRiskBand.toUpperCase()}
           </span>
         )}
@@ -124,10 +123,10 @@ function WeatherPanel({ raceDate, onEnvFeatures, savedSnapshot }) {
           value={city}
           onChange={e => setCity(e.target.value)}
           onKeyDown={e => e.key === "Enter" && fetchWeather()}
-          placeholder="Da Lat, Ho Chi Minh City..."
+          placeholder={t.race.cityPlaceholder}
         />
         <button onClick={fetchWeather} disabled={!city.trim() || loading} style={S.fetchBtn}>
-          {loading ? "..." : "FETCH"}
+          {loading ? t.race.fetching : t.race.fetchWeather}
         </button>
       </div>
 
@@ -141,9 +140,9 @@ function WeatherPanel({ raceDate, onEnvFeatures, savedSnapshot }) {
       {mode && !loading && (
         <div style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.08em", marginBottom:8 }}>
           {mode === "forecast"
-            ? `↑ FORECAST — ${daysUntil}d trước race`
-            : "↑ CURRENT WEATHER · used as race baseline"}
-          {weather?._meta?.forecastHorizonDays > 7 && " · Race ngoài 7 ngày — dữ liệu có thể thay đổi"}
+            ? t.race.forecastBadge(daysUntil)
+            : t.race.currentBadge}
+          {weather?._meta?.forecastHorizonDays > 7 && ` · ${t.race.forecastWarning}`}
         </div>
       )}
 
@@ -151,13 +150,13 @@ function WeatherPanel({ raceDate, onEnvFeatures, savedSnapshot }) {
       <AnimatePresence>
         {envFeat && weather && (
           <motion.div initial={{ opacity:0, y:4 }} animate={{ opacity:1, y:0 }} exit={{ opacity:0 }}>
-            {/* Temp + Feels Like */}
+            {/* Temp row */}
             <div style={{ display:"flex", gap:6, marginBottom:10 }}>
               {[
-                ["TEMP",       `${weather.tempCelsius}°C`,                "#E8F2EE"],
-                ["FEELS LIKE", `${envFeat.apparentTempCelsius}°C`,        weather.tempCelsius > 28 ? "#EF9F27" : "#7FA898"],
-                ["HUMIDITY",   `${weather.humidityPercent}%`,             weather.humidityPercent > 75 ? "#EF9F27" : "#7FA898"],
-                ["WIND",       `${weather.windSpeedKph}kph`,              "#7FA898"],
+                [t.race.temp,      `${weather.tempCelsius}°C`,            "#E8F2EE"],
+                [t.race.feelsLike, `${envFeat.apparentTempCelsius}°C`,    weather.tempCelsius > 28 ? "#EF9F27" : "#7FA898"],
+                ["HUMIDITY",       `${weather.humidityPercent}%`,          weather.humidityPercent > 75 ? "#EF9F27" : "#7FA898"],
+                ["WIND",           `${weather.windSpeedKph}kph`,           "#7FA898"],
               ].map(([lbl, val, col]) => (
                 <div key={lbl} style={{ flex:1, background:"rgba(0,0,0,0.2)", borderRadius:6, padding:"8px 6px", textAlign:"center" }}>
                   <div style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.08em", marginBottom:3 }}>{lbl}</div>
@@ -167,14 +166,14 @@ function WeatherPanel({ raceDate, onEnvFeatures, savedSnapshot }) {
             </div>
 
             {/* Env scores */}
-            <ScoreBar label="HEAT STRESS LOAD"      value={envFeat.heatStressLoad}   color="#EF9F27"/>
-            <ScoreBar label="HUMIDITY LOAD"         value={envFeat.humidityLoad}      color="#6C7EF0"/>
+            <ScoreBar label={t.race.heatStressLoad} value={envFeat.heatStressLoad}  color="#EF9F27"/>
+            <ScoreBar label={t.race.humidityLoad}   value={envFeat.humidityLoad}    color="#6C7EF0"/>
             <div style={{ display:"flex", justifyContent:"space-between", marginBottom:4 }}>
-              <span style={{ fontSize:12, color:"#A0BEB6", fontFamily:"monospace", letterSpacing:"0.06em" }}>HYDRATION DEMAND</span>
+              <span style={{ fontSize:12, color:"#A0BEB6", fontFamily:"monospace", letterSpacing:"0.06em" }}>{t.race.hydrationDemand}</span>
               <span style={{ fontSize:13, color:"#00C896", fontFamily:"monospace", fontWeight:600 }}>×{envFeat.hydrationDemandMultiplier}</span>
             </div>
             <div style={{ display:"flex", justifyContent:"space-between" }}>
-              <span style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.06em" }}>DATA CONFIDENCE</span>
+              <span style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.06em" }}>{t.race.dataConfidence}</span>
               <span style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace" }}>{envFeat.environmentalConfidence}%</span>
             </div>
           </motion.div>
@@ -184,7 +183,7 @@ function WeatherPanel({ raceDate, onEnvFeatures, savedSnapshot }) {
       {/* First time hint */}
       {!envFeat && !loading && (
         <p style={{ fontSize:12, color:"#4A5E72", fontFamily:"monospace", textAlign:"center", margin:"4px 0 0", letterSpacing:"0.06em" }}>
-          Nhập thành phố → fetch weather → tự động feed vào RSI + Prediction
+          {t.race.weatherHint}
         </p>
       )}
     </div>
@@ -193,6 +192,7 @@ function WeatherPanel({ raceDate, onEnvFeatures, savedSnapshot }) {
 
 // ── Probability Display ────────────────────────────────────────────────────────
 function ProbDisplay({ pred }) {
+  const { t } = useLang();
   if (!pred) return null;
   const { finishProbabilityScore:p, finishProbabilityBand, riskEscalationSignal, riskFactors, fatigueTrajectoryCurrent, fatigueTrajectoryRaceDay, confidenceScore } = pred;
   const col    = p >= 70 ? "#00C896" : p >= 50 ? "#EF9F27" : "#E05555";
@@ -200,7 +200,7 @@ function ProbDisplay({ pred }) {
   return (
     <motion.div style={S.predCard} initial={{ opacity:0, y:8 }} animate={{ opacity:1, y:0 }}>
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:10 }}>
-        <SectionLabel style={{ marginBottom:0 }}>FINISH PROBABILITY</SectionLabel>
+        <SectionLabel style={{ marginBottom:0 }}>{t.race.finishProb}</SectionLabel>
         <span style={{ fontSize:11, letterSpacing:"0.1em", color:sigCol, border:`1px solid ${sigCol}40`, padding:"2px 7px", borderRadius:3, fontFamily:"monospace" }}>
           {riskEscalationSignal.toUpperCase()}
         </span>
@@ -214,11 +214,11 @@ function ProbDisplay({ pred }) {
       </div>
       <div style={{ display:"flex", marginBottom:12 }}>
         {[
-          ["CURRENT FATIGUE", fatigueTrajectoryCurrent, fatigueTrajectoryCurrent > 70 ? "#EF9F27" : "#7FA898"],
-          ["RACE DAY PROJ.",  fatigueTrajectoryRaceDay, fatigueTrajectoryRaceDay  > 80 ? "#E05555" : fatigueTrajectoryCurrent > 60 ? "#EF9F27" : "#7FA898"],
-          ["CONFIDENCE",      confidenceScore + "%",    "#7FA898"],
+          [t.race.currentFatigue, fatigueTrajectoryCurrent, fatigueTrajectoryCurrent > 70 ? "#EF9F27" : "#7FA898"],
+          [t.race.raceDayProj,   fatigueTrajectoryRaceDay,  fatigueTrajectoryRaceDay  > 80 ? "#E05555" : fatigueTrajectoryCurrent > 60 ? "#EF9F27" : "#7FA898"],
+          [t.race.confidence,    confidenceScore + "%",     "#7FA898"],
         ].map(([label, val, c]) => (
-          <div key={label} style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", gap:3, borderRight:label!=="CONFIDENCE"?"1px solid #2D3A4F":"none" }}>
+          <div key={label} style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", gap:3, borderRight:label!==t.race.confidence?"1px solid #2D3A4F":"none" }}>
             <span style={{ fontSize:10, color:"#4A5E72", letterSpacing:"0.1em", fontFamily:"monospace", textAlign:"center" }}>{label}</span>
             <span style={{ fontSize:20, fontFamily:"'DM Serif Display',serif", color:c }}>{val}</span>
           </div>
@@ -226,7 +226,7 @@ function ProbDisplay({ pred }) {
       </div>
       {riskFactors.length > 0 && (
         <div style={{ borderTop:"1px solid #2D3A4F", paddingTop:10 }}>
-          <span style={{ fontSize:11, color:"#7FA898", letterSpacing:"0.12em", fontFamily:"monospace", display:"block", marginBottom:6 }}>RISK FACTORS</span>
+          <span style={{ fontSize:11, color:"#7FA898", letterSpacing:"0.12em", fontFamily:"monospace", display:"block", marginBottom:6 }}>{t.race.riskFactors}</span>
           <div style={{ display:"flex", flexWrap:"wrap", gap:5 }}>
             {riskFactors.map(rf => (
               <span key={rf} style={{ fontSize:11, color:"#E05555", border:"1px solid rgba(224,85,85,0.3)", padding:"2px 6px", borderRadius:3, fontFamily:"monospace", letterSpacing:"0.06em" }}>
@@ -279,10 +279,10 @@ export default function RacePage({ uid }) {
   const [weekFeat, setWeekFeat] = useState(null);
 
   // ── Environment state ────────────────────────────────────────────────────────
-  const [envFeatures,   setEnvFeatures]   = useState(null);  // computed envFeatures
-  const [envWeatherData,setEnvWeatherData]= useState(null);  // raw weatherData for saving
-  const [savedSnapshot, setSavedSnapshot] = useState(null);  // from Firestore
-  const [activeRaceId,  setActiveRaceId]  = useState(null);  // race being worked on
+  const [envFeatures,    setEnvFeatures]    = useState(null);
+  const [envWeatherData, setEnvWeatherData] = useState(null);
+  const [savedSnapshot,  setSavedSnapshot]  = useState(null);
+  const [activeRaceId,   setActiveRaceId]   = useState(null);
 
   const [form, setForm] = useState({
     name:"", raceDate:"", distanceKm:"", verticalGainM:"",
@@ -299,7 +299,6 @@ export default function RacePage({ uid }) {
     if (!uid) return;
     getRaces(uid).then(r => {
       setRaces(r);
-      // Pre-select most recent target/registered race for env snapshot restore
       const upcoming = r.find(x => x.status !== "completed");
       if (upcoming) setActiveRaceId(upcoming.id);
     }).catch(console.error);
@@ -315,7 +314,7 @@ export default function RacePage({ uid }) {
       .catch(() => {});
   }, [uid, activeRaceId]);
 
-  // ── Live RSI + Prediction (recomputes when form or envFeatures changes) ──────
+  // ── Live RSI + Prediction ────────────────────────────────────────────────────
   useEffect(() => {
     if (!form.distanceKm) { setLiveRSI(null); setLivePred(null); return; }
 
@@ -330,16 +329,15 @@ export default function RacePage({ uid }) {
       checkpointCount:      toNum(form.checkpointCount),
     };
     const environment = {
-      avgTempCelsius: toNum(form.avgTempCelsius),
-      maxTempCelsius: toNum(form.maxTempCelsius),
-      humidityPercent:toNum(form.humidityPercent),
-      windExposure:   form.windExposure,
+      avgTempCelsius:  toNum(form.avgTempCelsius),
+      maxTempCelsius:  toNum(form.maxTempCelsius),
+      humidityPercent: toNum(form.humidityPercent),
+      windExposure:    form.windExposure,
     };
     const rsi = computeRSI(structure, environment);
     setLiveRSI(rsi);
 
     if (athlFeat && weekFeat) {
-      // Wire envFeatures into prediction when available
       const pred = computePrediction(athlFeat, weekFeat, rsi, envFeatures ?? {});
       setLivePred(pred);
     }
@@ -350,13 +348,11 @@ export default function RacePage({ uid }) {
     setEnvFeatures(ef);
     if (rawWeatherData) setEnvWeatherData(rawWeatherData);
 
-    // Auto-populate form thermal fields from weather data
     if (rawWeatherData) {
       setForm(prev => ({
         ...prev,
-        maxTempCelsius:  String(rawWeatherData.tempCelsius   ?? prev.maxTempCelsius),
+        maxTempCelsius:  String(rawWeatherData.tempCelsius    ?? prev.maxTempCelsius),
         humidityPercent: String(rawWeatherData.humidityPercent ?? prev.humidityPercent),
-        // Wind: map kph → qualitative
         windExposure: rawWeatherData.windSpeedKph > 30 ? "exposed"
           : rawWeatherData.windSpeedKph > 10 ? "moderate" : "sheltered",
       }));
@@ -365,7 +361,7 @@ export default function RacePage({ uid }) {
 
   // ── Save race + snapshot ─────────────────────────────────────────────────────
   async function doSaveRace() {
-    if (!form.name || !form.distanceKm) { setError("Nhập tên và khoảng cách race"); return; }
+    if (!form.name || !form.distanceKm) { setError(t.errors.enterDistance); return; }
     setSaving(true); setError(null);
     try {
       const { id: raceId } = await addRace(uid, {
@@ -392,7 +388,6 @@ export default function RacePage({ uid }) {
         },
       });
 
-      // Persist env snapshot linked to this race
       if (raceId && envFeatures && envWeatherData) {
         await saveEnvironmentSnapshot(uid, raceId, envWeatherData, envFeatures);
         setActiveRaceId(raceId);
@@ -432,12 +427,12 @@ export default function RacePage({ uid }) {
             <SectionLabel>{t.race.rsiTitle}</SectionLabel>
             {liveRSI ? <>
               <RSIGauge rsi={liveRSI}/>
-              <ScoreBar label="Terrain Technicality"  value={liveRSI.terrainTechnicalityIndex}            color="#6C7EF0"/>
-              <ScoreBar label="Thermal Stress"        value={liveRSI.thermalStressIndex}                  color="#EF9F27"/>
-              <ScoreBar label="Altitude Stress"       value={liveRSI.altitudeStressIndex}                 color="#8B6FD4"/>
-              <ScoreBar label="Cutoff Pressure"       value={liveRSI.cutoffPressureIndex}                 color="#E05555"/>
-              <ScoreBar label="Night Exposure"        value={Math.round(liveRSI.nightExposureRatio*100)}  color="#4A5A9E"/>
-              <ScoreBar label="Checkpoint Complexity" value={liveRSI.checkpointComplexityIndex}           color="#2A8A7E"/>
+              <ScoreBar label="Terrain Technicality"  value={liveRSI.terrainTechnicalityIndex}           color="#6C7EF0"/>
+              <ScoreBar label="Thermal Stress"        value={liveRSI.thermalStressIndex}                 color="#EF9F27"/>
+              <ScoreBar label="Altitude Stress"       value={liveRSI.altitudeStressIndex}                color="#8B6FD4"/>
+              <ScoreBar label="Cutoff Pressure"       value={liveRSI.cutoffPressureIndex}                color="#E05555"/>
+              <ScoreBar label="Night Exposure"        value={Math.round(liveRSI.nightExposureRatio*100)} color="#4A5A9E"/>
+              <ScoreBar label="Checkpoint Complexity" value={liveRSI.checkpointComplexityIndex}          color="#2A8A7E"/>
             </> : (
               <div style={{ height:74, display:"flex", alignItems:"center", justifyContent:"center" }}>
                 <span style={{ fontSize:12, color:"#4A5E72", letterSpacing:"0.1em", fontFamily:"monospace" }}>{t.race.enterData}</span>
@@ -445,7 +440,7 @@ export default function RacePage({ uid }) {
             )}
           </div>
 
-          {/* ── WEATHER PANEL (new) ── */}
+          {/* Weather panel */}
           <WeatherPanel
             raceDate={form.raceDate}
             onEnvFeatures={handleEnvFeatures}
@@ -453,7 +448,7 @@ export default function RacePage({ uid }) {
           />
 
           {/* Race form */}
-          <SectionLabel>THÔNG TIN CUỘC ĐUA</SectionLabel>
+          <SectionLabel>{t.race.terrain}</SectionLabel>
           <div style={{ marginBottom:10 }}>
             <label style={S.lbl}>{t.race.raceName}</label>
             <input style={{ ...S.inp, marginTop:4 }} value={form.name} onChange={e=>f("name",e.target.value)} placeholder="Prenn Trail Summit 100KM"/>
@@ -468,17 +463,17 @@ export default function RacePage({ uid }) {
             <NI label={t.race.altMax}       value={form.altitudeMaxM}    onChange={v=>f("altitudeMaxM",v)}    ph="1500"/>
             <NI label={t.race.checkpoints}  value={form.checkpointCount} onChange={v=>f("checkpointCount",v)} ph="8"/>
           </div>
-          <SL label="TECHNICALITY"   min={1}  max={10}  value={form.technicalityIndex}     onChange={v=>f("technicalityIndex",v)}     display={`${form.technicalityIndex}/10`}/>
-          <SL label="NIGHT EXPOSURE" min={0}  max={100} value={form.nightExposurePercent}  onChange={v=>f("nightExposurePercent",v)}  display={`${form.nightExposurePercent}%`}/>
+          <SL label={t.race.technicality}   min={1}  max={10}  value={form.technicalityIndex}     onChange={v=>f("technicalityIndex",v)}     display={`${form.technicalityIndex}/10`}/>
+          <SL label={t.race.nightExposure}  min={0}  max={100} value={form.nightExposurePercent}  onChange={v=>f("nightExposurePercent",v)}  display={`${form.nightExposurePercent}%`}/>
           <SI label={t.race.cutoff} value={form.cutoffStructure} onChange={v=>f("cutoffStructure",v)}
             options={[["relaxed","Relaxed"],["moderate","Moderate"],["strict","Strict"],["extreme","Extreme"]]}/>
           <SI label={t.race.wind}   value={form.windExposure}   onChange={v=>f("windExposure",v)}
             options={[["sheltered","Sheltered"],["moderate","Moderate"],["exposed","Exposed"]]}/>
 
-          {/* Thermal fields — auto-populated by weather panel but editable */}
+          {/* Thermal fields */}
           <SectionLabel style={{ marginTop:8 }}>
             {t.race.thermalEnv}
-            {envFeatures && <span style={{ fontSize:10, color:"#00C896", marginLeft:6, fontFamily:"monospace" }}>↑ FROM WEATHER</span>}
+            {envFeatures && <span style={{ fontSize:10, color:"#00C896", marginLeft:6, fontFamily:"monospace" }}>{t.race.fromWeather}</span>}
           </SectionLabel>
           <div style={S.grid2}>
             <NI label={t.race.avgTemp}  value={form.avgTempCelsius}  onChange={v=>f("avgTempCelsius",v)}  ph="26"/>
@@ -494,7 +489,7 @@ export default function RacePage({ uid }) {
               borderColor:form.isMultiDay?"rgba(0,200,150,0.4)":"#2D3A4F",
               color:form.isMultiDay?"#00C896":"#A0BEB6",
               background:form.isMultiDay?"rgba(0,200,150,0.08)":"transparent",
-            }}>{form.isMultiDay?"YES":"NO"}</button>
+            }}>{form.isMultiDay ? t.gear.yes : t.gear.no}</button>
           </div>
           <SI label={t.race.status} value={form.status} onChange={v=>f("status",v)}
             options={[["target","Target"],["registered","Registered"],["completed","Completed"]]}/>
@@ -544,37 +539,41 @@ export default function RacePage({ uid }) {
           : <>
               <ProbDisplay pred={livePred}/>
 
-              {/* Env context block — shown when env data available */}
+              {/* Env context block */}
               {envFeatures && (
                 <motion.div initial={{ opacity:0 }} animate={{ opacity:1 }}
                   style={{ background:"#1A2030", border:"1px solid rgba(239,159,39,0.2)", borderRadius:9, padding:"12px 14px", marginBottom:12 }}>
-                  <SectionLabel style={{ marginBottom:8 }}>ENV SIGNALS · ACTIVE</SectionLabel>
-                  <ScoreBar label="Heat Stress Load"  value={envFeatures.heatStressLoad}   color="#EF9F27"/>
-                  <ScoreBar label="Humidity Load"     value={envFeatures.humidityLoad}      color="#6C7EF0"/>
+                  <SectionLabel style={{ marginBottom:8 }}>{t.race.envSignalsActive}</SectionLabel>
+                  <ScoreBar label={t.race.heatStressLoad} value={envFeatures.heatStressLoad}  color="#EF9F27"/>
+                  <ScoreBar label={t.race.humidityLoad}   value={envFeatures.humidityLoad}    color="#6C7EF0"/>
                   <div style={{ display:"flex", justifyContent:"space-between", marginTop:6 }}>
-                    <span style={{ fontSize:12, color:"#7FA898", fontFamily:"monospace", letterSpacing:"0.06em" }}>HYDRATION ×{envFeatures.hydrationDemandMultiplier} · THERMAL RISK: {envFeatures.thermalRiskBand.toUpperCase()}</span>
-                    <span style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace" }}>ENV CONF {envFeatures.environmentalConfidence}%</span>
+                    <span style={{ fontSize:12, color:"#7FA898", fontFamily:"monospace", letterSpacing:"0.06em" }}>
+                      {t.race.hydrationConf(envFeatures.hydrationDemandMultiplier, envFeatures.thermalRiskBand.toUpperCase())}
+                    </span>
+                    <span style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace" }}>
+                      {t.race.envConf(envFeatures.environmentalConfidence)}
+                    </span>
                   </div>
                 </motion.div>
               )}
 
               <div style={{ background:"#1E2535", border:"1px solid #2D3A4F", borderRadius:10, padding:"14px", marginTop:0 }}>
                 <SectionLabel>{t.race.athleteSigs}</SectionLabel>
-                <ScoreBar label="Adaptation Capacity" value={athlFeat.adaptationCapacityScore}             color="#00C896"/>
-                <ScoreBar label="Fatigue Tolerance"   value={athlFeat.fatigueTolerance}                    color="#6C7EF0"/>
+                <ScoreBar label="Adaptation Capacity" value={athlFeat.adaptationCapacityScore}              color="#00C896"/>
+                <ScoreBar label="Fatigue Tolerance"   value={athlFeat.fatigueTolerance}                     color="#6C7EF0"/>
                 <ScoreBar label="Experience Factor"   value={Math.round(athlFeat.experienceWeightFactor*100)} color="#8B6FD4"/>
-                <ScoreBar label="Injury Sensitivity"  value={athlFeat.injuryRiskSensitivity}               color="#EF9F27"/>
+                <ScoreBar label="Injury Sensitivity"  value={athlFeat.injuryRiskSensitivity}                color="#EF9F27"/>
                 <SectionLabel style={{ marginTop:12 }}>{t.race.trainingSigs}</SectionLabel>
-                <ScoreBar label="Weekly Readiness"    value={weekFeat.overallWeeklyReadiness}              color="#00C896"/>
-                <ScoreBar label="Long Run Ready"      value={weekFeat.longRunReadinessScore}               color="#6C7EF0"/>
-                <ScoreBar label="Vertical Stress"     value={weekFeat.verticalStressIndex}                 color="#EF9F27"/>
+                <ScoreBar label="Weekly Readiness"    value={weekFeat.overallWeeklyReadiness}               color="#00C896"/>
+                <ScoreBar label="Long Run Ready"      value={weekFeat.longRunReadinessScore}                color="#6C7EF0"/>
+                <ScoreBar label="Vertical Stress"     value={weekFeat.verticalStressIndex}                  color="#EF9F27"/>
                 <SectionLabel style={{ marginTop:12 }}>{t.race.raceSeverity}</SectionLabel>
                 <ScoreBar label="RSI"            value={liveRSI.raceSeverityIndex}  color="#E05555"/>
                 <ScoreBar label="Thermal Stress" value={liveRSI.thermalStressIndex} color="#EF9F27"/>
               </div>
               <p style={{ textAlign:"center", fontSize:12, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.06em", marginTop:12 }}>
                 {t.race.predVersion} · {livePred?.confidenceScore}% confidence
-                {envFeatures && " · ENV ACTIVE"}
+                {envFeatures && ` · ${t.race.envActive}`}
               </p>
             </>
           }

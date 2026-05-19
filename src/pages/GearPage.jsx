@@ -143,14 +143,14 @@ function GearDetail({ item, features, onLogKm, t }) {
       <div style={{ background:"#1E2535", border:"1px solid #2D3A4F", borderRadius:10, padding:"12px 14px", marginBottom:10 }}>
         <SectionLabel>{t.gear.gearIntel}</SectionLabel>
         {isPole ? <>
-          <ScoreBar label={t.gear.poleScore}    value={features.poleSuitabilityScore}    color="#00C896"/>
-          <ScoreBar label={t.gear.tipWear}      value={features.tipWearIndex}            color="#EF9F27"/>
-          <ScoreBar label="Terrain Adapt"        value={features.terrainAdaptScore}       color="#6C7EF0"/>
+          <ScoreBar label={t.gear.poleScore}    value={features.poleSuitabilityScore}      color="#00C896"/>
+          <ScoreBar label={t.gear.tipWear}      value={features.tipWearIndex}              color="#EF9F27"/>
+          <ScoreBar label={t.gear.terrainAdapt} value={features.terrainAdaptScore}         color="#6C7EF0"/>
         </> : <>
-          <ScoreBar label={t.gear.fitScore}     value={features.fitSuitabilityScore}     color="#00C896"/>
+          <ScoreBar label={t.gear.fitScore}     value={features.fitSuitabilityScore}       color="#00C896"/>
           <ScoreBar label={t.gear.terrainScore} value={features.terrainCompatibilityScore} color="#6C7EF0"/>
-          <ScoreBar label={t.gear.lugScore}     value={features.lugDepthRequirementIndex} color="#8B6FD4"/>
-          <ScoreBar label={t.gear.toeScore}     value={features.toeBoxSafetyScore}       color="#2A8A7E"/>
+          <ScoreBar label={t.gear.lugScore}     value={features.lugDepthRequirementIndex}  color="#8B6FD4"/>
+          <ScoreBar label={t.gear.toeScore}     value={features.toeBoxSafetyScore}         color="#2A8A7E"/>
         </>}
       </div>
 
@@ -161,7 +161,7 @@ function GearDetail({ item, features, onLogKm, t }) {
           <input style={{ ...INP, flex:1 }} type="number" inputMode="decimal" value={km}   onChange={e=>setKm(e.target.value)}   placeholder="km"/>
           <input style={{ ...INP, flex:1 }} type="number" inputMode="decimal" value={vert} onChange={e=>setVert(e.target.value)} placeholder="vert m"/>
         </div>
-        <SaveButton onClick={doLog} disabled={!km} saving={logging} saved={logDone} label="LOG →" savedLabel="✓ LOGGED"/>
+        <SaveButton onClick={doLog} disabled={!km} saving={logging} saved={logDone} label={t.gear.logBtn} savedLabel={t.gear.logSaved}/>
       </div>
     </motion.div>
   );
@@ -170,8 +170,8 @@ function GearDetail({ item, features, onLogKm, t }) {
 // ── Main page ─────────────────────────────────────────────────────────────────
 export default function GearPage({ uid, athleteProfile }) {
   const { t }  = useLang();
-  const [tab,      setTab]      = useState("shoes");   // shoes | poles
-  const [subMode,  setSubMode]  = useState("list");    // list | addShoe | addPole
+  const [tab,      setTab]      = useState("shoes");
+  const [subMode,  setSubMode]  = useState("list");
   const [shoes,    setShoes]    = useState([]);
   const [poles,    setPoles]    = useState([]);
   const [selected, setSelected] = useState(null);
@@ -317,21 +317,21 @@ export default function GearPage({ uid, athleteProfile }) {
           </div>
           <SectionLabel>{t.gear.geometry}</SectionLabel>
           <div style={G.grid2}>
-            <NI label={t.gear.drop}    value={shoeForm.drop}         onChange={v=>sf("drop",v)}         ph="4"/>
+            <NI label={t.gear.drop}     value={shoeForm.drop}         onChange={v=>sf("drop",v)}         ph="4"/>
             <NI label={t.gear.lugDepth} value={shoeForm.lugDepth}    onChange={v=>sf("lugDepth",v)}     ph="5"/>
-            <NI label={t.gear.stack}   value={shoeForm.stackHeight}  onChange={v=>sf("stackHeight",v)}  ph="32"/>
-            <NI label={t.gear.weight}  value={shoeForm.weightGrams}  onChange={v=>sf("weightGrams",v)}  ph="290"/>
+            <NI label={t.gear.stack}    value={shoeForm.stackHeight}  onChange={v=>sf("stackHeight",v)}  ph="32"/>
+            <NI label={t.gear.weight}   value={shoeForm.weightGrams}  onChange={v=>sf("weightGrams",v)}  ph="290"/>
           </div>
-          <SI label={t.gear.toebox}        value={shoeForm.toebox}       onChange={v=>sf("toebox",v)}       options={[["narrow","Narrow"],["standard","Standard"],["wide","Wide"],["extra-wide","Extra Wide"]]}/>
+          <SI label={t.gear.toebox}        value={shoeForm.toebox}        onChange={v=>sf("toebox",v)}        options={[["narrow","Narrow"],["standard","Standard"],["wide","Wide"],["extra-wide","Extra Wide"]]}/>
           <SI label={t.gear.heelStability} value={shoeForm.heelStability} onChange={v=>sf("heelStability",v)} options={[["low","Low"],["medium","Medium"],["high","High"]]}/>
           <SectionLabel>{t.gear.terrainSuit}</SectionLabel>
           {[["terrainRoad","ROAD"],["terrainTrailEasy","TRAIL EASY"],["terrainTrailTechnical","TRAIL TECH"],["terrainMountain","MOUNTAIN"],["terrainMud","MUD"]].map(([k,l])=>(
             <SLR key={k} label={l} value={shoeForm[k]} onChange={v=>sf(k,v)} display={shoeForm[k]}/>
           ))}
-          <SectionLabel>CURRENT MILEAGE</SectionLabel>
+          <SectionLabel>{t.gear.currentMileage}</SectionLabel>
           <div style={G.grid2}>
-            <NI label={t.gear.currentKm}   value={shoeForm.currentKm}       onChange={v=>sf("currentKm",v)}       ph="0"/>
-            <NI label={t.gear.currentVert} value={shoeForm.currentVertM}    onChange={v=>sf("currentVertM",v)}    ph="0"/>
+            <NI label={t.gear.currentKm}   value={shoeForm.currentKm}        onChange={v=>sf("currentKm",v)}        ph="0"/>
+            <NI label={t.gear.currentVert} value={shoeForm.currentVertM}     onChange={v=>sf("currentVertM",v)}     ph="0"/>
             <NI label={t.gear.lifespan}    value={shoeForm.targetLifespanKm} onChange={v=>sf("targetLifespanKm",v)} ph="700"/>
           </div>
           <SaveButton onClick={doAddShoe} disabled={!shoeForm.brand||!shoeForm.model} saving={saving} saved={saved} label={t.gear.addGear} savedLabel={t.gear.gearSaved}/>
@@ -353,9 +353,9 @@ export default function GearPage({ uid, athleteProfile }) {
           <SI label={t.gear.poleGrip}     value={poleForm.gripType}   onChange={v=>pf("gripType",v)}   options={[["cork",t.gear.cork],["foam",t.gear.foam],["rubber",t.gear.rubber]]}/>
           <SI label={t.gear.poleStrap}    value={poleForm.hasStrap}   onChange={v=>pf("hasStrap",v)}   options={[["yes",t.gear.yes],["no",t.gear.no]]}/>
           <div style={G.grid2}>
-            <NI label={t.gear.weight}      value={poleForm.weightGrams}     onChange={v=>pf("weightGrams",v)}     ph="500"/>
-            <NI label={t.gear.currentKm}   value={poleForm.currentKm}       onChange={v=>pf("currentKm",v)}       ph="0"/>
-            <NI label={t.gear.currentVert} value={poleForm.currentVertM}    onChange={v=>pf("currentVertM",v)}    ph="0"/>
+            <NI label={t.gear.weight}      value={poleForm.weightGrams}      onChange={v=>pf("weightGrams",v)}      ph="500"/>
+            <NI label={t.gear.currentKm}   value={poleForm.currentKm}        onChange={v=>pf("currentKm",v)}        ph="0"/>
+            <NI label={t.gear.currentVert} value={poleForm.currentVertM}     onChange={v=>pf("currentVertM",v)}     ph="0"/>
             <NI label={t.gear.lifespan}    value={poleForm.targetLifespanKm} onChange={v=>pf("targetLifespanKm",v)} ph="1200"/>
           </div>
           <SaveButton onClick={doAddPole} disabled={!poleForm.brand||!poleForm.model} saving={saving} saved={saved} label={t.gear.addGear} savedLabel={t.gear.gearSaved}/>

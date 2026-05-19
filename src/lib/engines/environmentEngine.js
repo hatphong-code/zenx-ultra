@@ -1,197 +1,165 @@
 // ZenX Ultra — Environment Engine v1.0
-// Context Engine: weather → envFeatures → feeds predictionEngine
-// Does NOT replace raceEngine thermal logic — runs in parallel
 import { clamp } from "../utils";
 
-/**
- * computeEnvFeatures(weatherData, raceContext)
- *
- * Input: raw weather snapshot + optional race context
- * Output: envFeatures object consumed by computePrediction()
- *
- * envFeatures shape:
- *   hydrationDemandMultiplier  — 1.0 baseline, up to ~2.0
- *   heatStressLoad             — 0-100
- *   humidityLoad               — 0-100
- *   windChillAdjustment        — -20 to +20 (negative = harder)
- *   apparentTempCelsius        — feels-like temp
- *   thermalRiskBand            — "low"|"moderate"|"high"|"extreme"
- *   environmentalConfidence    — 0-100 (based on data freshness + completeness)
- *   _raw                       — original weather snapshot
- *   _meta                      — source, fetchedAt, forecastHorizonDays
- */
-export function computeEnvFeatures(weatherData = {}, raceContext = {}) {
+// ── Parse OpenWeatherMap /weather (current) response ─────────────────────────
+export function parseOpenWeatherCurrent(owm) {
+  const temp     = owm.main?.temp         ?? 25;
+  const feelsLike= owm.main?.feels_like   ?? temp;
+  const humidity = owm.main?.humidity     ?? 60;
+  const windMs   = owm.wind?.speed        ?? 0;
+  const windKph  = Math.round(windMs * 3.6);
+  const desc     = owm.weather?.[0]?.description ?? "";
+  const rain1h   = owm.rain?.["1h"]       ?? 0;
+
+  return {
+    tempCelsius:      Math.round(temp * 10) / 10,
+    feelsLikeCelsius: Math.round(feelsLike * 10) / 10,
+    humidityPercent:  humidity,
+    windSpeedKph:     windKph,
+    description:      desc,
+    precipMmPerHour:  rain1h,
+    _meta: { source: "current", forecastHorizonDays: 0 },
+  };
+}
+
+// ── Parse OpenWeatherMap /forecast (5d/3h) response for a target race date ───
+export function parseOpenWeatherForecast(owm, raceDate) {
+  const list = owm.list ?? [];
+  if (!list.length) return parseOpenWeatherCurrent({});
+
+  // Find entries closest to race date (noon window)
+  const raceTs = raceDate ? new Date(raceDate).getTime() : null;
+
+  let entries = list;
+  if (raceTs) {
+    // Prefer entries within ±12h of race date noon
+    const noonTs = raceTs + 12 * 3600 * 1000;
+    const sorted = [...list].sort((a, b) =>
+      Math.abs(a.dt * 1000 - noonTs) - Math.abs(b.dt * 1000 - noonTs)
+    );
+    entries = sorted.slice(0, 8); // use 8 closest = ~24h window
+  }
+
+  const temps     = entries.map(e => e.main?.temp    ?? 25);
+  const feelsLike = entries.map(e => e.main?.feels_like ?? temps[0]);
+  const humids    = entries.map(e => e.main?.humidity ?? 60);
+  const winds     = entries.map(e => (e.wind?.speed ?? 0) * 3.6);
+  const rains     = entries.map(e => e.rain?.["3h"] ?? 0);
+
+  const maxTemp  = Math.round(Math.max(...temps) * 10) / 10;
+  const avgTemp  = Math.round((temps.reduce((s, v) => s + v, 0) / temps.length) * 10) / 10;
+  const avgHumid = Math.round(humids.reduce((s, v) => s + v, 0) / humids.length);
+  const maxWind  = Math.round(Math.max(...winds));
+  const totalRain= Math.round(rains.reduce((s, v) => s + v, 0) * 10) / 10;
+  const avgFeels = Math.round((feelsLike.reduce((s, v) => s + v, 0) / feelsLike.length) * 10) / 10;
+
+  // Days until race
+  const now = Date.now();
+  const daysUntil = raceTs ? Math.round((raceTs - now) / 86400000) : null;
+
+  return {
+    tempCelsius:      avgTemp,
+    maxTempCelsius:   maxTemp,
+    feelsLikeCelsius: avgFeels,
+    humidityPercent:  avgHumid,
+    windSpeedKph:     maxWind,
+    precipMmPerHour:  totalRain / 24,
+    description:      entries[0]?.weather?.[0]?.description ?? "",
+    _meta: {
+      source: "forecast",
+      forecastHorizonDays: daysUntil,
+      sampledEntries: entries.length,
+    },
+  };
+}
+
+// ── Compute Environment Features ─────────────────────────────────────────────
+// weatherData: output of parseOpenWeatherCurrent/Forecast
+// raceCtx: { altitudeMaxM, durationEstimateHours }
+export function computeEnvFeatures(weatherData = {}, raceCtx = {}) {
   const {
-    tempCelsius       = 25,
-    feelsLikeCelsius  = null,
-    humidityPercent   = 60,
-    windSpeedKph      = 10,
-    uvIndex           = 5,
-    precipMm          = 0,
-    cloudCoverPercent = 50,
-    source            = "manual",
-    fetchedAt         = null,
-    forecastHorizonDays = null,
+    tempCelsius      = 25,
+    maxTempCelsius,
+    feelsLikeCelsius,
+    humidityPercent  = 60,
+    windSpeedKph     = 10,
+    precipMmPerHour  = 0,
   } = weatherData;
 
-  const { altitudeMaxM = 0, durationEstimateHours = 10 } = raceContext;
+  const {
+    altitudeMaxM          = 0,
+    durationEstimateHours = 10,
+  } = raceCtx;
 
-  // ── Apparent temperature (Heat Index when hot, Wind Chill when cold) ─────────
-  const apparentTemp = feelsLikeCelsius !== null
-    ? feelsLikeCelsius
-    : _apparentTemp(tempCelsius, humidityPercent, windSpeedKph);
+  // ── Apparent temperature (Heat Index simplified) ──────────────────────────
+  const apparentTempCelsius = feelsLikeCelsius
+    ?? Math.round((tempCelsius + (humidityPercent / 100) * (tempCelsius - 14)) * 10) / 10;
 
-  // ── Heat Stress Load (0-100) ─────────────────────────────────────────────────
-  // Baseline above 20°C feels-like, amplified by UV + duration
-  const heatBase   = clamp(Math.round(Math.max(0, apparentTemp - 20) * 3.5));
-  const uvBonus    = clamp(Math.round((uvIndex / 11) * 20));
-  const durationM  = clamp(Math.round((durationEstimateHours / 24) * 15));
-  const altPenalty = altitudeMaxM > 2000 ? clamp(Math.round((altitudeMaxM - 2000) / 200)) : 0;
-  const heatStressLoad = clamp(heatBase + uvBonus + durationM + altPenalty);
+  const effectiveMaxTemp = maxTempCelsius ?? (tempCelsius + 4);
 
-  // ── Humidity Load (0-100) ────────────────────────────────────────────────────
-  // High humidity impairs evaporative cooling — exponential above 70%
+  // ── Heat Stress Load (0–100) ──────────────────────────────────────────────
+  // Based on effective max temp + apparent temp
+  const tempBase  = Math.max(0, effectiveMaxTemp - 20);   // starts at 20°C
+  const heatIndex = Math.max(0, apparentTempCelsius - 22);
+  const heatStressLoad = clamp(Math.round(tempBase * 3.5 + heatIndex * 2));
+
+  // ── Humidity Load (0–100) ─────────────────────────────────────────────────
   const humidityLoad = clamp(Math.round(
-    humidityPercent <= 40 ? 0
-    : humidityPercent <= 70 ? ((humidityPercent - 40) / 30) * 30
-    : 30 + ((humidityPercent - 70) / 30) * 70
+    humidityPercent <= 50 ? humidityPercent * 0.4
+    : humidityPercent <= 70 ? 20 + (humidityPercent - 50) * 1.5
+    : 50 + (humidityPercent - 70) * 2.5
   ));
 
-  // ── Wind Chill Adjustment (-20 to +20) ───────────────────────────────────────
-  // Negative = wind makes it harder (cold amplified); Positive = relief in heat
-  const windChillAdjustment = tempCelsius < 15
-    ? clamp(Math.round(-windSpeedKph * 0.3), -20, 0)
-    : tempCelsius > 28
-    ? clamp(Math.round(windSpeedKph * 0.15), 0, 20)  // cooling benefit
-    : 0;
-
-  // ── Hydration Demand Multiplier (1.0 – 2.0) ─────────────────────────────────
-  // 1.0 = normal conditions, 2.0 = extreme heat+humidity, long race, high altitude
-  const tempFactor     = Math.max(0, (apparentTemp - 20) / 20);         // 0-1.5 range
-  const humFactor      = humidityLoad / 100;                             // 0-1
-  const durationFactor = Math.min(1, durationEstimateHours / 20);       // 0-1
-  const altFactor      = altitudeMaxM > 3000 ? 0.15 : altitudeMaxM > 1500 ? 0.08 : 0;
-  const rainPenalty    = precipMm > 10 ? -0.1 : 0;                      // heavy rain reduces heat load
-
-  const hydrationDemandMultiplier = parseFloat(clamp(
-    1 + tempFactor * 0.5 + humFactor * 0.25 + durationFactor * 0.15 + altFactor + rainPenalty,
-    1.0, 2.0
-  ).toFixed(2));
-
-  // ── Thermal Risk Band ────────────────────────────────────────────────────────
+  // ── Thermal Risk Band ─────────────────────────────────────────────────────
   const combinedThermal = heatStressLoad * 0.6 + humidityLoad * 0.4;
   const thermalRiskBand =
     combinedThermal >= 75 ? "extreme"  :
-    combinedThermal >= 50 ? "high"     :
-    combinedThermal >= 25 ? "moderate" : "low";
+    combinedThermal >= 55 ? "high"     :
+    combinedThermal >= 35 ? "moderate" : "low";
 
-  // ── Environmental Confidence (0-100) ────────────────────────────────────────
-  // Based on: data source, forecast horizon, completeness
-  const sourceScore = { live: 40, forecast: 35, manual: 15 }[source] ?? 15;
-  const freshnessScore = forecastHorizonDays === null ? 20
-    : forecastHorizonDays <= 1  ? 30
-    : forecastHorizonDays <= 3  ? 20
-    : forecastHorizonDays <= 7  ? 10 : 5;
-  const completenessScore = [
-    weatherData.tempCelsius    !== undefined,
-    weatherData.humidityPercent !== undefined,
-    weatherData.windSpeedKph   !== undefined,
-    weatherData.uvIndex        !== undefined,
-  ].filter(Boolean).length * 7; // max 28
+  // ── Hydration Demand Multiplier (1.0–2.5) ─────────────────────────────────
+  // Base: 1.0 · +heat · +humidity · +altitude · +duration
+  let hydration = 1.0;
+  if (effectiveMaxTemp > 20) hydration += (effectiveMaxTemp - 20) * 0.025;
+  if (humidityPercent  > 60) hydration += (humidityPercent  - 60) * 0.005;
+  if (altitudeMaxM     > 2000) hydration += ((altitudeMaxM - 2000) / 1000) * 0.1;
+  if (durationEstimateHours > 8) hydration += (durationEstimateHours - 8) * 0.015;
+  const hydrationDemandMultiplier = Math.round(Math.min(2.5, hydration) * 10) / 10;
 
-  const environmentalConfidence = clamp(sourceScore + freshnessScore + completenessScore);
+  // ── Thermal Stress Index for RSI integration (0–100) ─────────────────────
+  const thermalStressIndex = clamp(Math.round(
+    Math.max(0, effectiveMaxTemp - 20) * 3 +
+    (humidityPercent > 70 ? (humidityPercent - 70) * 0.5 : 0) +
+    (windSpeedKph > 30 ? -5 : windSpeedKph < 10 ? 5 : 0)
+  ));
+
+  // ── Precipitation Risk ────────────────────────────────────────────────────
+  const precipRiskBand =
+    precipMmPerHour >= 4  ? "heavy" :
+    precipMmPerHour >= 1  ? "moderate" :
+    precipMmPerHour > 0   ? "light" : "none";
+
+  // ── Environmental Confidence score (0–100) ────────────────────────────────
+  // Higher when data is fresh current weather vs far-out forecast
+  const horizon = weatherData._meta?.forecastHorizonDays ?? 0;
+  const environmentalConfidence =
+    horizon === 0  ? 90 :
+    horizon <= 2   ? 80 :
+    horizon <= 5   ? 65 :
+    horizon <= 7   ? 50 : 35;
 
   return {
-    hydrationDemandMultiplier,
+    // Core scores
     heatStressLoad,
     humidityLoad,
-    windChillAdjustment,
-    apparentTempCelsius: Math.round(apparentTemp),
+    thermalStressIndex,
     thermalRiskBand,
+    hydrationDemandMultiplier,
+    // Derived
+    apparentTempCelsius,
+    precipRiskBand,
     environmentalConfidence,
-    _raw: { tempCelsius, humidityPercent, windSpeedKph, uvIndex, precipMm, cloudCoverPercent },
-    _meta: { source, fetchedAt, forecastHorizonDays },
+    // Meta
+    _source: weatherData._meta?.source ?? "manual",
   };
-}
-
-/**
- * parseOpenWeatherCurrent(apiResponse)
- * Normalize OWM current weather → weatherData shape
- */
-export function parseOpenWeatherCurrent(res) {
-  return {
-    tempCelsius:        Math.round(res.main?.temp ?? 25),
-    feelsLikeCelsius:   Math.round(res.main?.feels_like ?? null),
-    humidityPercent:    res.main?.humidity ?? 60,
-    windSpeedKph:       Math.round((res.wind?.speed ?? 3) * 3.6), // m/s → kph
-    uvIndex:            res.uvi ?? null,                           // not in current, need /onecall
-    precipMm:           res.rain?.["1h"] ?? res.rain?.["3h"] ?? 0,
-    cloudCoverPercent:  res.clouds?.all ?? 50,
-    source:             "live",
-    fetchedAt:          new Date().toISOString(),
-    forecastHorizonDays: 0,
-  };
-}
-
-/**
- * parseOpenWeatherForecast(apiResponse, targetDate)
- * Pick the forecast entry closest to noon on targetDate
- */
-export function parseOpenWeatherForecast(res, targetDate) {
-  const target = new Date(targetDate);
-  target.setHours(12, 0, 0, 0);
-  const targetTs = target.getTime() / 1000;
-
-  const list = res.list ?? [];
-  const entry = list.reduce((best, item) =>
-    Math.abs(item.dt - targetTs) < Math.abs(best.dt - targetTs) ? item : best,
-    list[0] ?? {}
-  );
-
-  const daysOut = Math.round((target.getTime() - Date.now()) / 86400000);
-
-  return {
-    tempCelsius:        Math.round(entry.main?.temp ?? 25),
-    feelsLikeCelsius:   Math.round(entry.main?.feels_like ?? null),
-    humidityPercent:    entry.main?.humidity ?? 60,
-    windSpeedKph:       Math.round((entry.wind?.speed ?? 3) * 3.6),
-    uvIndex:            null,
-    precipMm:           entry.rain?.["3h"] ?? 0,
-    cloudCoverPercent:  entry.clouds?.all ?? 50,
-    source:             "forecast",
-    fetchedAt:          new Date().toISOString(),
-    forecastHorizonDays: Math.max(0, daysOut),
-  };
-}
-
-// ── Private helpers ─────────────────────────────────────────────────────────
-
-// Simplified apparent temp: heat index above 27°C, wind chill below 10°C
-function _apparentTemp(tempC, humidity, windKph) {
-  if (tempC >= 27 && humidity >= 40) {
-    // Rothfusz heat index (°C approximation)
-    const T = tempC;
-    const R = humidity;
-    return Math.round(
-      -8.78469475556 +
-      1.61139411   * T +
-      2.33854883889 * R +
-      -0.14611605  * T * R +
-      -0.012308094 * T * T +
-      -0.0164248277778 * R * R +
-      0.002211732  * T * T * R +
-      0.00072546   * T * R * R +
-      -0.000003582 * T * T * R * R
-    );
-  }
-  if (tempC <= 10 && windKph > 5) {
-    // Wind chill
-    const V = windKph;
-    return Math.round(
-      13.12 + 0.6215 * tempC -
-      11.37 * Math.pow(V, 0.16) +
-      0.3965 * tempC * Math.pow(V, 0.16)
-    );
-  }
-  return tempC;
 }

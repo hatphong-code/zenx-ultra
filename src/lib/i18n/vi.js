@@ -31,6 +31,17 @@ const vi = {
     setup:      "SETUP",
   },
 
+  // Login
+  login: {
+    headline:       "Bền bỉ để",
+    headlineAccent: "Chinh phục.",
+    sub:            "Intelligence platform cho ultra trail runners.\nMeasure · Model · Predict · Adapt.",
+    continueGoogle: "Tiếp tục với Google",
+    connecting:     "Đang kết nối...",
+    loginFailed:    "Đăng nhập thất bại. Vui lòng thử lại.",
+    footerNote:     "Dữ liệu được mã hóa · Đồng bộ thời gian thực · Đa thiết bị",
+  },
+
   // Overview
   overview: {
     intelligenceOffline: "INTELLIGENCE OFFLINE",
@@ -156,6 +167,35 @@ const vi = {
     trainingSigs: "TRAINING SIGNALS",
     raceSeverity: "RACE SEVERITY",
     predVersion:  "Prediction Engine v1.0 · Rule-based",
+    // Weather panel
+    envIntel:         "ENV INTEL · WEATHER",
+    fetchWeather:     "FETCH",
+    fetching:         "...",
+    cityPlaceholder:  "Da Lat, Ho Chi Minh City...",
+    forecastBadge:    (days) => `↑ FORECAST — ${days}d trước race`,
+    currentBadge:     "↑ CURRENT WEATHER · used as race baseline",
+    forecastWarning:  "Race ngoài 7 ngày — dữ liệu có thể thay đổi",
+    weatherHint:      "Nhập thành phố → fetch weather → tự động feed vào RSI + Prediction",
+    cityNotFound:     "Không tìm thấy thành phố. Thử tên tiếng Anh (vd: Ho Chi Minh City)",
+    weatherError:     "Lỗi kết nối weather service",
+    fromWeather:      "↑ FROM WEATHER",
+    // Weather display
+    temp:             "TEMP",
+    feelsLike:        "FEELS LIKE",
+    heatStressLoad:   "HEAT STRESS LOAD",
+    humidityLoad:     "HUMIDITY LOAD",
+    hydrationDemand:  "HYDRATION DEMAND",
+    dataConfidence:   "DATA CONFIDENCE",
+    // Prediction display
+    currentFatigue:   "CURRENT FATIGUE",
+    raceDayProj:      "RACE DAY PROJ.",
+    confidence:       "CONFIDENCE",
+    riskFactors:      "RISK FACTORS",
+    // Env signals block
+    envSignalsActive: "ENV SIGNALS · ACTIVE",
+    envActive:        "ENV ACTIVE",
+    hydrationConf:    (mult, band) => `HYDRATION ×${mult} · THERMAL RISK: ${band}`,
+    envConf:          (pct) => `ENV CONF ${pct}%`,
   },
 
   // Gear
@@ -183,6 +223,10 @@ const vi = {
     gearSaved:    "✓ ADDED",
     noGear:       "Chưa có gear. Thêm giày hoặc gậy đầu tiên.",
     logKm:        "LOG KM TO THIS GEAR",
+    logBtn:       "LOG →",
+    logSaved:     "✓ LOGGED",
+    currentMileage: "CURRENT MILEAGE",
+    terrainAdapt: "Terrain Adapt",
     raceReady:    "RACE READY",
     notReady:     "NOT READY",
     gearIntel:    "GEAR INTELLIGENCE",

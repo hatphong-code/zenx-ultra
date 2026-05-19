@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useLang } from "../lib/i18n";
 
 // ─── ZenX brand tokens ───────────────────────────────────────────────────────
 // Dark: #080C14  Surface: #0D1321  Border: #1A2235
@@ -8,8 +9,9 @@ import { motion, AnimatePresence } from "framer-motion";
 // Font: DM Serif Display (display) + DM Mono (data)
 
 export default function Login({ setUser }) {
+  const { t } = useLang();
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const [error,   setError]   = useState(null);
 
   async function handleGoogleLogin() {
     setLoading(true);
@@ -21,7 +23,7 @@ export default function Login({ setUser }) {
       const result = await signInWithPopup(auth, provider);
       setUser(result.user);
     } catch (e) {
-      setError("Đăng nhập thất bại. Vui lòng thử lại.");
+      setError(t.login.loginFailed);
       setLoading(false);
     }
   }
@@ -56,7 +58,6 @@ export default function Login({ setUser }) {
           transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
         >
           <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
-            {/* Z mark — angular, precise */}
             <rect width="48" height="48" rx="4" fill="#00C896" fillOpacity="0.08" stroke="#00C896" strokeWidth="0.5"/>
             <path
               d="M12 14h24L12 34h24"
@@ -77,12 +78,13 @@ export default function Login({ setUser }) {
           transition={{ duration: 0.7, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
         >
           <h1 style={styles.headline}>
-            Bền bỉ để<br />
-            <span style={styles.headlineAccent}>Chinh phục.</span>
+            {t.login.headline}<br />
+            <span style={styles.headlineAccent}>{t.login.headlineAccent}</span>
           </h1>
           <p style={styles.sub}>
-            Intelligence platform cho ultra trail runners.
-            <br />Measure · Model · Predict · Adapt.
+            {t.login.sub.split("\n").map((line, i) => (
+              <span key={i}>{line}{i === 0 && <br />}</span>
+            ))}
           </p>
         </motion.div>
 
@@ -97,7 +99,7 @@ export default function Login({ setUser }) {
             { label: "RSI", hint: "Race Severity Index" },
             { label: "FTP", hint: "Fatigue Trajectory" },
             { label: "ACS", hint: "Adaptation Capacity" },
-          ].map((m, i) => (
+          ].map((m) => (
             <div key={m.label} style={styles.metricChip}>
               <span style={styles.metricLabel}>{m.label}</span>
               <span style={styles.metricHint}>{m.hint}</span>
@@ -123,12 +125,12 @@ export default function Login({ setUser }) {
             {loading ? (
               <span style={styles.btnInner}>
                 <Spinner />
-                <span>Đang kết nối...</span>
+                <span>{t.login.connecting}</span>
               </span>
             ) : (
               <span style={styles.btnInner}>
                 <GoogleIcon />
-                <span>Tiếp tục với Google</span>
+                <span>{t.login.continueGoogle}</span>
               </span>
             )}
           </button>
@@ -154,7 +156,7 @@ export default function Login({ setUser }) {
           animate={{ opacity: 1 }}
           transition={{ duration: 0.6, delay: 0.6 }}
         >
-          Dữ liệu được mã hóa · Đồng bộ thời gian thực · Đa thiết bị
+          {t.login.footerNote}
         </motion.p>
       </div>
 

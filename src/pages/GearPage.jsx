@@ -44,11 +44,20 @@ const SLR = ({ label, value, onChange, display }) => (
   </div>
 );
 
-// ── Gear item card ────────────────────────────────────────────────────────────
+// ── Lifecycle status helper (consistent with Dashboard/Training/Race pattern) ──
+function lifecycleStatus(remaining) {
+  if (remaining > 40) return { label:"GOOD",    color:"#00C896" };
+  if (remaining > 15) return { label:"WORN",    color:"#EF9F27" };
+  return                     { label:"REPLACE", color:"#E05555" };
+}
+
+// ── Gear item card ─────────────────────────────────────────────────────────────
 function GearCard({ item, features, isSelected, onClick, t }) {
-  const warn   = features.replacementWarningLevel;
-  const kmCol  = warn==="replace_now"?"#E05555":warn==="replace_soon"?"#EF9F27":"#7FA898";
-  const isPole = features.gearType === "pole";
+  const warn    = features.replacementWarningLevel;
+  const warnCol = warn==="replace_now"?"#E05555":warn==="replace_soon"?"#EF9F27":"#7FA898";
+  const isPole  = features.gearType === "pole";
+  const remaining = isPole ? features.lifecycleRemainingScore : features.shoeLifecycleRemainingScore;
+  const { label: statusLabel, color: statusColor } = lifecycleStatus(remaining);
 
   return (
     <motion.button onClick={onClick} whileTap={{ scale:0.98 }} style={{
@@ -58,31 +67,45 @@ function GearCard({ item, features, isSelected, onClick, t }) {
       borderColor: isSelected?"rgba(0,200,150,0.35)":"#2D3A4F",
       backgroundColor: isSelected?"rgba(0,200,150,0.05)":"transparent",
     }}>
-      <div>
-        <span style={{ display:"block", fontSize:13, fontFamily:"monospace", color: isSelected?"#00C896":"#C8DED8" }}>
+      {/* Left: icon + name + version */}
+      <div style={{ flex:1, minWidth:0 }}>
+        <span style={{ display:"block", fontSize:13, fontFamily:"monospace", color: isSelected?"#00C896":"#C8DED8", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>
           {isPole ? "🥢" : "👟"} {item.brand} {item.model}
         </span>
-        {item.version && <span style={{ fontSize:12, color:"#7FA898", fontFamily:"monospace" }}>v{item.version}</span>}
+        {item.version && <span style={{ fontSize:11, color:"#7FA898", fontFamily:"monospace" }}>v{item.version}</span>}
       </div>
-      <span style={{ fontSize:13, fontFamily:"monospace", color:kmCol }}>
-        {item.lifecycle?.totalKm ?? 0}km
-      </span>
+
+      {/* Right: km + lifecycle status badge */}
+      <div style={{ display:"flex", alignItems:"center", gap:8, flexShrink:0 }}>
+        <span style={{ fontSize:13, fontFamily:"monospace", color:warnCol }}>
+          {item.lifecycle?.totalKm ?? 0}km
+        </span>
+        <span style={{
+          fontSize:10, letterSpacing:"0.1em", fontFamily:"monospace", fontWeight:700,
+          padding:"2px 7px", borderRadius:4,
+          background:`${statusColor}18`, color:statusColor, border:`1px solid ${statusColor}40`,
+        }}>
+          {statusLabel}
+        </span>
+      </div>
     </motion.button>
   );
 }
 
 // ── Detail panel ──────────────────────────────────────────────────────────────
 function GearDetail({ item, features, onLogKm, t }) {
-  const [km,   setKm]   = useState("");
-  const [vert, setVert] = useState("");
-  const [logging, setLogging] = useState(false);
-  const [logDone, setLogDone] = useState(false);
+  const [km,      setKm]      = useState("");
+  const [vert,    setVert]    = useState("");
+  const [logging,  setLogging]  = useState(false);
+  const [logDone,  setLogDone]  = useState(false);
 
   const warn    = features.replacementWarningLevel;
   const warnMsg = getWarningMessage(warn, t);
-  const warnCol = warn==="replace_now"?"#E05555":warn==="replace_soon"?"#EF9F27":"#EF9F27";
+  // Fix: correct color mapping for each warning level
+  const warnCol = warn==="replace_now"?"#E05555":warn==="replace_soon"?"#EF9F27":"#7FA898";
   const isPole  = features.gearType === "pole";
   const remaining = isPole ? features.lifecycleRemainingScore : features.shoeLifecycleRemainingScore;
+  const { label: statusLabel, color: statusColor } = lifecycleStatus(remaining);
 
   async function doLog() {
     const k = toNum(km);
@@ -96,13 +119,16 @@ function GearDetail({ item, features, onLogKm, t }) {
 
   return (
     <motion.div initial={{ opacity:0, y:6 }} animate={{ opacity:1, y:0 }} style={{ marginTop:16 }}>
+
       {/* Header */}
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:14 }}>
         <div>
           <div style={{ fontSize:18, color:"#E8F2EE", fontFamily:"'DM Serif Display',serif", marginBottom:2 }}>
             {item.brand} {item.model}
           </div>
-          {item.version && <div style={{ fontSize:12, color:"#7FA898", fontFamily:"monospace", letterSpacing:"0.1em" }}>v{item.version}</div>}
+          {item.version && (
+            <div style={{ fontSize:12, color:"#7FA898", fontFamily:"monospace", letterSpacing:"0.1em" }}>v{item.version}</div>
+          )}
         </div>
         <div style={{
           fontSize:12, letterSpacing:"0.1em", border:"1px solid",
@@ -114,25 +140,38 @@ function GearDetail({ item, features, onLogKm, t }) {
         </div>
       </div>
 
-      {/* Lifecycle ring */}
-      <div style={{ display:"flex", alignItems:"center", gap:16, background:"#1E2535", border:"1px solid #2D3A4F", borderRadius:10, padding:"14px", marginBottom:10 }}>
-        <LifecycleRing remaining={remaining}/>
-        <div style={{ flex:1, display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
-          {[
-            [t.gear.effectiveKm, features.effectiveKm],
-            [t.gear.totalKm,     item.lifecycle?.totalKm ?? 0],
-            [t.gear.vertical,    `${item.lifecycle?.totalVerticalM ?? 0}m`],
-            [t.gear.target,      `${item.lifecycle?.targetLifespanKm ?? (isPole?1200:700)}km`],
-          ].map(([label, val]) => (
-            <div key={label}>
-              <div style={{ fontSize:11, color:"#4A5E72", letterSpacing:"0.1em", fontFamily:"monospace" }}>{label}</div>
-              <div style={{ fontSize:16, color:"#C8DED8", fontFamily:"'DM Serif Display',serif" }}>{val}</div>
-            </div>
-          ))}
+      {/* Lifecycle block */}
+      <div style={{ background:"#1E2535", border:"1px solid #2D3A4F", borderRadius:10, padding:"14px", marginBottom:10 }}>
+        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:12 }}>
+          <span style={{ fontSize:11, letterSpacing:"0.12em", color:"#4A5E72", fontFamily:"monospace", fontWeight:700 }}>{t.gear.lifecycle}</span>
+          <span style={{
+            fontSize:11, letterSpacing:"0.1em", fontFamily:"monospace", fontWeight:700,
+            padding:"2px 9px", borderRadius:4,
+            background:`${statusColor}18`, color:statusColor, border:`1px solid ${statusColor}40`,
+          }}>
+            {statusLabel} · {remaining}%
+          </span>
+        </div>
+
+        <div style={{ display:"flex", alignItems:"center", gap:16 }}>
+          <LifecycleRing remaining={remaining}/>
+          <div style={{ flex:1, display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
+            {[
+              [t.gear.effectiveKm, `${features.effectiveKm}km`],
+              [t.gear.totalKm,     `${item.lifecycle?.totalKm ?? 0}km`],
+              [t.gear.vertical,    `${item.lifecycle?.totalVerticalM ?? 0}m`],
+              [t.gear.target,      `${item.lifecycle?.targetLifespanKm ?? (isPole?1200:700)}km`],
+            ].map(([label, val]) => (
+              <div key={label}>
+                <div style={{ fontSize:11, color:"#4A5E72", letterSpacing:"0.1em", fontFamily:"monospace" }}>{label}</div>
+                <div style={{ fontSize:16, color:"#C8DED8", fontFamily:"'DM Serif Display',serif" }}>{val}</div>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 
-      {/* Warning */}
+      {/* Warning banner */}
       {warnMsg && (
         <div style={{ border:`1px solid ${warnCol}40`, borderRadius:7, padding:"9px 12px", fontSize:13, color:warnCol, fontFamily:"monospace", marginBottom:10 }}>
           {warnMsg}
@@ -141,22 +180,22 @@ function GearDetail({ item, features, onLogKm, t }) {
 
       {/* Intelligence scores */}
       <div style={{ background:"#1E2535", border:"1px solid #2D3A4F", borderRadius:10, padding:"12px 14px", marginBottom:10 }}>
-        <SectionLabel>{t.gear.gearIntel}</SectionLabel>
+        <SectionLabel variant="group">{t.gear.gearIntel}</SectionLabel>
         {isPole ? <>
-          <ScoreBar label={t.gear.poleScore}    value={features.poleSuitabilityScore}      color="#00C896"/>
-          <ScoreBar label={t.gear.tipWear}      value={features.tipWearIndex}              color="#EF9F27"/>
-          <ScoreBar label={t.gear.terrainAdapt} value={features.terrainAdaptScore}         color="#6C7EF0"/>
+          <ScoreBar label={t.gear.poleScore}    value={features.poleSuitabilityScore}      color="#00C896" hint={t.gear.hintPoleScore}/>
+          <ScoreBar label={t.gear.tipWear}      value={features.tipWearIndex}              color="#EF9F27" hint={t.gear.hintTipWear} invert/>
+          <ScoreBar label={t.gear.terrainAdapt} value={features.terrainAdaptScore}         color="#6C7EF0" hint={t.gear.hintTerrainAdapt}/>
         </> : <>
-          <ScoreBar label={t.gear.fitScore}     value={features.fitSuitabilityScore}       color="#00C896"/>
-          <ScoreBar label={t.gear.terrainScore} value={features.terrainCompatibilityScore} color="#6C7EF0"/>
-          <ScoreBar label={t.gear.lugScore}     value={features.lugDepthRequirementIndex}  color="#8B6FD4"/>
-          <ScoreBar label={t.gear.toeScore}     value={features.toeBoxSafetyScore}         color="#2A8A7E"/>
+          <ScoreBar label={t.gear.fitScore}     value={features.fitSuitabilityScore}       color="#00C896" hint={t.gear.hintFitScore}/>
+          <ScoreBar label={t.gear.terrainScore} value={features.terrainCompatibilityScore} color="#6C7EF0" hint={t.gear.hintTerrainScore}/>
+          <ScoreBar label={t.gear.lugScore}     value={features.lugDepthRequirementIndex}  color="#8B6FD4" hint={t.gear.hintLugScore}/>
+          <ScoreBar label={t.gear.toeScore}     value={features.toeBoxSafetyScore}         color="#2A8A7E" hint={t.gear.hintToeScore}/>
         </>}
       </div>
 
       {/* Log KM */}
       <div style={{ background:"#1E2535", border:"1px solid #2D3A4F", borderRadius:10, padding:"14px", marginBottom:20 }}>
-        <SectionLabel>{t.gear.logKm}</SectionLabel>
+        <SectionLabel variant="group">{t.gear.logKm}</SectionLabel>
         <div style={{ display:"flex", gap:8, marginBottom:8 }}>
           <input style={{ ...INP, flex:1 }} type="number" inputMode="decimal" value={km}   onChange={e=>setKm(e.target.value)}   placeholder="km"/>
           <input style={{ ...INP, flex:1 }} type="number" inputMode="decimal" value={vert} onChange={e=>setVert(e.target.value)} placeholder="vert m"/>
@@ -298,9 +337,11 @@ export default function GearPage({ uid, athleteProfile }) {
                   );
                 })}
               </div>
-              {selItem && selFeatures && selFeatures.gearType === (tab==="shoes"?"shoe":"pole") && (
-                <GearDetail item={selItem} features={selFeatures} onLogKm={doLogKm} t={t}/>
-              )}
+              <AnimatePresence>
+                {selItem && selFeatures && selFeatures.gearType === (tab==="shoes"?"shoe":"pole") && (
+                  <GearDetail item={selItem} features={selFeatures} onLogKm={doLogKm} t={t}/>
+                )}
+              </AnimatePresence>
             </>
           )}
         </motion.div>
@@ -318,9 +359,9 @@ export default function GearPage({ uid, athleteProfile }) {
           <SectionLabel>{t.gear.geometry}</SectionLabel>
           <div style={G.grid2}>
             <NI label={t.gear.drop}     value={shoeForm.drop}         onChange={v=>sf("drop",v)}         ph="4"/>
-            <NI label={t.gear.lugDepth} value={shoeForm.lugDepth}    onChange={v=>sf("lugDepth",v)}     ph="5"/>
-            <NI label={t.gear.stack}    value={shoeForm.stackHeight}  onChange={v=>sf("stackHeight",v)}  ph="32"/>
-            <NI label={t.gear.weight}   value={shoeForm.weightGrams}  onChange={v=>sf("weightGrams",v)}  ph="290"/>
+            <NI label={t.gear.lugDepth} value={shoeForm.lugDepth}     onChange={v=>sf("lugDepth",v)}     ph="5"/>
+            <NI label={t.gear.stack}    value={shoeForm.stackHeight}   onChange={v=>sf("stackHeight",v)}  ph="32"/>
+            <NI label={t.gear.weight}   value={shoeForm.weightGrams}   onChange={v=>sf("weightGrams",v)}  ph="290"/>
           </div>
           <SI label={t.gear.toebox}        value={shoeForm.toebox}        onChange={v=>sf("toebox",v)}        options={[["narrow","Narrow"],["standard","Standard"],["wide","Wide"],["extra-wide","Extra Wide"]]}/>
           <SI label={t.gear.heelStability} value={shoeForm.heelStability} onChange={v=>sf("heelStability",v)} options={[["low","Low"],["medium","Medium"],["high","High"]]}/>
@@ -331,8 +372,8 @@ export default function GearPage({ uid, athleteProfile }) {
           <SectionLabel>{t.gear.currentMileage}</SectionLabel>
           <div style={G.grid2}>
             <NI label={t.gear.currentKm}   value={shoeForm.currentKm}        onChange={v=>sf("currentKm",v)}        ph="0"/>
-            <NI label={t.gear.currentVert} value={shoeForm.currentVertM}     onChange={v=>sf("currentVertM",v)}     ph="0"/>
-            <NI label={t.gear.lifespan}    value={shoeForm.targetLifespanKm} onChange={v=>sf("targetLifespanKm",v)} ph="700"/>
+            <NI label={t.gear.currentVert} value={shoeForm.currentVertM}      onChange={v=>sf("currentVertM",v)}     ph="0"/>
+            <NI label={t.gear.lifespan}    value={shoeForm.targetLifespanKm}  onChange={v=>sf("targetLifespanKm",v)} ph="700"/>
           </div>
           <SaveButton onClick={doAddShoe} disabled={!shoeForm.brand||!shoeForm.model} saving={saving} saved={saved} label={t.gear.addGear} savedLabel={t.gear.gearSaved}/>
         </motion.div>
@@ -355,8 +396,8 @@ export default function GearPage({ uid, athleteProfile }) {
           <div style={G.grid2}>
             <NI label={t.gear.weight}      value={poleForm.weightGrams}      onChange={v=>pf("weightGrams",v)}      ph="500"/>
             <NI label={t.gear.currentKm}   value={poleForm.currentKm}        onChange={v=>pf("currentKm",v)}        ph="0"/>
-            <NI label={t.gear.currentVert} value={poleForm.currentVertM}     onChange={v=>pf("currentVertM",v)}     ph="0"/>
-            <NI label={t.gear.lifespan}    value={poleForm.targetLifespanKm} onChange={v=>pf("targetLifespanKm",v)} ph="1200"/>
+            <NI label={t.gear.currentVert} value={poleForm.currentVertM}      onChange={v=>pf("currentVertM",v)}     ph="0"/>
+            <NI label={t.gear.lifespan}    value={poleForm.targetLifespanKm}  onChange={v=>pf("targetLifespanKm",v)} ph="1200"/>
           </div>
           <SaveButton onClick={doAddPole} disabled={!poleForm.brand||!poleForm.model} saving={saving} saved={saved} label={t.gear.addGear} savedLabel={t.gear.gearSaved}/>
         </motion.div>

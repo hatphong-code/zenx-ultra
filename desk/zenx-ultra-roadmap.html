@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ZenX Ultra — Journey Roadmap</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,400&family=DM+Serif+Display:ital@0;1&display=swap');
+
+  :root {
+    --bg:        #080C14;
+    --surface:   #0D1622;
+    --border:    #1E2D42;
+    --border2:   #2D3A4F;
+    --green:     #00C896;
+    --green-dim: rgba(0,200,150,0.12);
+    --green-glow:rgba(0,200,150,0.06);
+    --orange:    #EF9F27;
+    --purple:    #8B6FD4;
+    --blue:      #6C7EF0;
+    --red:       #E05555;
+    --text:      #E8F2EE;
+    --text-dim:  #7FA898;
+    --text-muted:#4A5E72;
+    --mono:      'DM Mono', monospace;
+    --serif:     'DM Serif Display', serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── background grid ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,200,150,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,200,150,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+  }
+
+  .container {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 48px 24px 80px;
+  }
+
+  /* ── HEADER ── */
+  .header {
+    text-align: center;
+    margin-bottom: 64px;
+    position: relative;
+  }
+  .header-mark {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 48px; height: 48px;
+    border: 1px solid var(--green); border-radius: 6px;
+    background: var(--green-glow);
+    margin-bottom: 20px;
+  }
+  .header-mark svg { width: 28px; height: 28px; }
+  .header-eyebrow {
+    font-size: 11px; letter-spacing: 0.2em; color: var(--green);
+    margin-bottom: 10px; text-transform: uppercase;
+  }
+  .header-title {
+    font-family: var(--serif);
+    font-size: clamp(32px, 5vw, 48px);
+    color: var(--text); font-weight: 400;
+    margin-bottom: 10px; line-height: 1.1;
+  }
+  .header-sub {
+    font-size: 13px; color: var(--text-dim); letter-spacing: 0.08em;
+    line-height: 1.8;
+  }
+  .header-line {
+    width: 1px; height: 40px;
+    background: linear-gradient(to bottom, var(--green), transparent);
+    margin: 28px auto 0;
+  }
+
+  /* ── PHASE block ── */
+  .phase-block {
+    position: relative;
+    margin-bottom: 0;
+  }
+
+  /* vertical spine */
+  .spine {
+    position: absolute;
+    left: 23px; top: 0; bottom: 0;
+    width: 1px;
+    background: linear-gradient(to bottom, var(--border2), var(--border2) 80%, transparent);
+  }
+
+  /* ── PHASE HEADER ── */
+  .phase-header {
+    display: flex; align-items: center; gap: 16px;
+    margin-bottom: 20px;
+    position: relative;
+  }
+  .phase-node {
+    width: 48px; height: 48px; border-radius: 50%;
+    border: 2px solid; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; letter-spacing: 0.1em; font-weight: 500;
+    position: relative; z-index: 2;
+    background: var(--bg);
+  }
+  .phase-node.done   { border-color: var(--green);  color: var(--green); background: var(--green-glow); }
+  .phase-node.active { border-color: var(--orange); color: var(--orange); background: rgba(239,159,39,0.08); }
+  .phase-node.future { border-color: var(--border2);color: var(--text-muted); }
+
+  .phase-meta { flex: 1; }
+  .phase-label {
+    font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase;
+    margin-bottom: 3px;
+  }
+  .phase-label.done   { color: var(--green); }
+  .phase-label.active { color: var(--orange); }
+  .phase-label.future { color: var(--text-muted); }
+
+  .phase-name {
+    font-family: var(--serif); font-size: 20px; font-weight: 400;
+    color: var(--text); line-height: 1.2;
+  }
+  .phase-date {
+    font-size: 11px; color: var(--text-muted); letter-spacing: 0.08em; margin-top: 4px;
+  }
+
+  /* ── MODULES grid ── */
+  .modules {
+    margin-left: 64px;
+    margin-bottom: 16px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+
+  .module {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    position: relative;
+    transition: border-color 0.2s;
+  }
+  .module.done   { border-color: rgba(0,200,150,0.15); }
+  .module.blocked{ border-color: rgba(239,159,39,0.12); }
+  .module.pending{ border-color: var(--border); }
+  .module.planned{ border-color: rgba(139,111,212,0.2); background: rgba(139,111,212,0.04); }
+
+  .module-dot {
+    width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; margin-top: 5px;
+  }
+  .module-dot.done    { background: var(--green); box-shadow: 0 0 6px rgba(0,200,150,0.4); }
+  .module-dot.blocked { background: var(--orange); }
+  .module-dot.pending { background: var(--border2); }
+  .module-dot.planned { background: var(--purple); }
+
+  .module-body { flex: 1; }
+  .module-name {
+    font-size: 13px; font-weight: 500; color: var(--text);
+    letter-spacing: 0.04em; margin-bottom: 3px;
+  }
+  .module-desc {
+    font-size: 11px; color: var(--text-dim); line-height: 1.6; letter-spacing: 0.02em;
+  }
+  .module-tag {
+    font-size: 10px; letter-spacing: 0.1em; padding: 2px 8px; border-radius: 4px;
+    border: 1px solid; flex-shrink: 0; margin-top: 2px; align-self: flex-start;
+  }
+  .module-tag.done    { color: var(--green);  border-color: rgba(0,200,150,0.25); background: rgba(0,200,150,0.06); }
+  .module-tag.blocked { color: var(--orange); border-color: rgba(239,159,39,0.25); background: rgba(239,159,39,0.06); }
+  .module-tag.pending { color: var(--text-muted); border-color: var(--border2); }
+  .module-tag.planned { color: var(--purple); border-color: rgba(139,111,212,0.3); background: rgba(139,111,212,0.06); }
+
+  /* sub-items inside modules */
+  .sub-items {
+    margin-top: 8px; padding-top: 8px;
+    border-top: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .sub-item {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 11px; color: var(--text-dim); letter-spacing: 0.04em;
+  }
+  .sub-item::before {
+    content: '↳';
+    color: var(--text-muted); font-size: 10px; flex-shrink: 0;
+  }
+  .sub-item.done { color: var(--green); opacity: 0.8; }
+
+  /* ── CONNECTOR between phases ── */
+  .connector {
+    display: flex; align-items: center; gap: 0;
+    margin: 0 0 0 23px;
+    height: 32px;
+    position: relative;
+  }
+  .connector-line {
+    width: 1px; height: 100%;
+    background: var(--border2);
+    margin: 0;
+  }
+
+  /* ── CURRENT POSITION badge ── */
+  .current-badge {
+    margin-left: 64px; margin-bottom: 12px;
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 6px 12px;
+    border: 1px solid rgba(239,159,39,0.3);
+    border-radius: 20px;
+    background: rgba(239,159,39,0.06);
+    font-size: 11px; letter-spacing: 0.12em; color: var(--orange);
+  }
+  .current-badge .pulse {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--orange);
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  /* ── ENGINE LAYER DIAGRAM ── */
+  .engine-section {
+    margin: 56px 0;
+    padding: 24px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+  }
+  .engine-title {
+    font-size: 11px; letter-spacing: 0.18em; color: var(--text-muted);
+    margin-bottom: 20px; text-align: center;
+  }
+  .engine-flow {
+    display: flex; flex-direction: column; align-items: center; gap: 0;
+  }
+  .engine-row {
+    display: flex; align-items: center; gap: 8px; width: 100%;
+    justify-content: center;
+  }
+  .engine-node {
+    padding: 9px 16px; border: 1px solid; border-radius: 6px;
+    font-size: 11px; letter-spacing: 0.1em; text-align: center;
+    flex: 1; max-width: 180px;
+  }
+  .engine-node.done   { border-color: rgba(0,200,150,0.3); color: var(--green); background: rgba(0,200,150,0.05); }
+  .engine-node.active { border-color: rgba(239,159,39,0.3); color: var(--orange); background: rgba(239,159,39,0.05); }
+  .engine-node.future { border-color: var(--border2); color: var(--text-muted); }
+  .engine-node.ai     { border-color: rgba(139,111,212,0.3); color: var(--purple); background: rgba(139,111,212,0.05); }
+
+  .engine-arrow {
+    width: 1px; height: 20px;
+    background: linear-gradient(to bottom, var(--border2), rgba(0,200,150,0.3));
+    margin: 0 auto;
+  }
+  .engine-arrow-label {
+    font-size: 10px; color: var(--text-muted); letter-spacing: 0.08em;
+    text-align: center; margin: -8px 0; position: relative; z-index: 2;
+    background: var(--surface); padding: 0 8px; display: inline-block;
+    width: fit-content; margin: -6px auto;
+  }
+
+  /* ── UPCOMING section ── */
+  .upcoming-section {
+    margin-top: 56px;
+  }
+  .section-label {
+    font-size: 11px; letter-spacing: 0.18em; color: var(--text-muted);
+    margin-bottom: 20px; padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* ── PREREQ tags ── */
+  .prereq {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 10px; color: var(--orange); letter-spacing: 0.08em;
+    margin-top: 6px;
+  }
+  .prereq::before { content: '⚠'; font-size: 9px; }
+
+  /* ── FOOTER motto ── */
+  .footer {
+    margin-top: 64px; text-align: center;
+    padding-top: 24px; border-top: 1px solid var(--border);
+  }
+  .footer-flow {
+    font-size: 12px; color: var(--text-muted); letter-spacing: 0.14em;
+    line-height: 2;
+  }
+  .footer-flow span { color: var(--green); }
+
+  /* ── VERSION stamp ── */
+  .version-stamp {
+    display: flex; align-items: center; justify-content: center; gap: 12px;
+    margin-top: 16px;
+    font-size: 11px; color: var(--text-muted); letter-spacing: 0.1em;
+  }
+  .version-stamp .dot { width: 3px; height: 3px; border-radius: 50%; background: var(--border2); }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.85); }
+  }
+
+  /* legend */
+  .legend {
+    display: flex; flex-wrap: wrap; gap: 16px;
+    margin-bottom: 40px; padding: 14px 16px;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: var(--surface);
+  }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-dim); }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+  /* deploy section */
+  .deploy-box {
+    margin-top: 32px; padding: 16px;
+    border: 1px solid rgba(0,200,150,0.15); border-radius: 8px;
+    background: rgba(0,200,150,0.04);
+  }
+  .deploy-title {
+    font-size: 11px; letter-spacing: 0.14em; color: var(--green); margin-bottom: 12px;
+  }
+  .deploy-cmd {
+    font-size: 12px; color: #A8EED8; line-height: 2;
+    padding: 10px 14px; background: var(--bg); border-radius: 6px;
+    border: 1px solid var(--border);
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-mark">
+      <svg viewBox="0 0 28 28" fill="none">
+        <rect width="28" height="28" rx="3" fill="rgba(0,200,150,0.1)" stroke="#00C896" stroke-width="0.5"/>
+        <path d="M7 8h14L7 20h14" stroke="#00C896" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <p class="header-eyebrow">ZenX Ultra · Intelligence Roadmap</p>
+    <h1 class="header-title">Journey from Zero<br><em>to Intelligence</em></h1>
+    <p class="header-sub">
+      Measure · Model · Predict · Adapt<br>
+      Last updated: 2026-05-23 · Phase D2 active
+    </p>
+    <div class="header-line"></div>
+  </div>
+
+  <!-- LEGEND -->
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:#00C896;box-shadow:0 0 5px rgba(0,200,150,0.5)"></div> DONE — deployed & live</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#EF9F27"></div> ACTIVE / IN-PROGRESS</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#8B6FD4"></div> PLANNED — ready to implement</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#2D3A4F"></div> PENDING — waiting on prerequisite</div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════ -->
+  <!-- PHASE D0 — Architecture Foundation -->
+  <!-- ═══════════════════════════════════════════════════ -->
+  <div class="phase-block">
+    <div class="spine"></div>
+
+    <div class="phase-header">
+      <div class="phase-node done">D0</div>
+      <div class="phase-meta">
+        <div class="phase-label done">✓ COMPLETE</div>
+        <div class="phase-name">Architecture Foundation</div>
+        <div class="phase-date">2026-05-09</div>
+      </div>
+    </div>
+
+    <div class="modules">
+      <div class="module done">
+        <div class="module-dot done"></div>
+        <div class="module-body">
+          <div class="module-name">D0.1 — Canonical Architecture Document</div>
+          <div class="module-desc">ZENX_CANONICAL_ARCHITECTURE.md · ZENX_CANONICAL_ROADMAP.md · Source of truth established</div>
+          <div class="sub-items">
+            <div class="sub-item done">Ecosystem topology: ZenX Core → Trade / Ultra</div>
+            <div class="sub-item done">8 canonical intelligence engines defined</div>
+            <div class="sub-item done">AI governance model: deterministic-first + AI adviser</div>
+            <div class="sub-item done">Monorepo structure planned</div>
+          </div>
+        </div>
+        <div class="module-tag done">DONE</div>
+      </div>
+
+      <div class="module done">
+        <div class="module-dot done"></div>
+        <div class="module-body">
+          <div class="module-name">D0.2 — Core Engine Stack Design</div>
+          <div class="module-desc">Signal → Context → Behavior → Prediction → Adaptation → Feedback → Optimization</div>
+        </div>
+        <div class="module-tag done">DONE</div>
+      </div>
+
+      <div class="module done">
+        <div class="module-dot done"></div>
+        <div class="module-body">
+          <div class="module-name">D0.3 — Tech Stack Selection</div>
+          <div class="module-desc">React + Vite + Firebase + Framer Motion + Anthropic Claude · zenx-ultra.web.app</div>
+        </div>
+        <div class="module-tag done">DONE</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="connector"><div class="connector-line"></div></div>
+
+  <!-- ═══════════════════════════════════════════════════ -->
+  <!-- PHASE D1 — Core Engine Implementation -->
+  <!-- ═══════════════════════════════════════════════════ -->
+  <div class="phase-block">
+    <div class="spine"></div>
+
+    <div class="phase-header">
+      <div class="phase-node done">D1</div>
+      <div class="phase-meta">
+        <div class="phase-label done">✓ COMPLETE</div>
+        <div class="phase-name">Core Engine Implementation</div>
+        <div class="phase-date">2026-03 → 2026-05-09</div>
+      </div>
+    </div>
+
+    <div class="modules">
+      <div class="module done">
+        <div class="module-dot done"></div>
+        <div class="module-body">
+          <div class="module-name">Athlete Profile Engine · <code>athleteEngine.js</code></div>
+          <div class="module-desc">4-step onboarding · adaptationCapacityScore · fatigueTolerance · experienceWeightFactor · injuryRiskSensitivity</div>
+        </div>
+        <div class="module-tag done">v1.0</div>
+      </div>
+
+      <div class="module done">
+        <div class="module-dot done"></div>
+        <div class="module-body">
+          <div class="module-name">Training Signal Engine · <code>signalEngine.js</code></div>
+          <div class="module-desc">Weekly signals · overallWeeklyReadiness · loadDensity · longRunReadiness · verticalStress · fuelingConsistency</div>
+        </div>
+        <div class="module-tag done">v1.0</div>
+      </div>
+
+      <div class="module done">
+        <div class="module-dot done"></div>
+        <div class="module-body">
+          <div class="module-name">Race Model Engine — RSI · <code>raceEngine.js</code></div>
+          <div class="module-desc">Race Severity Index · terrain · elevation · cutoff pressure · night exposure · checkpoint complexity</div>
+        </div>
+        <div class="module-tag done">v1.0</div>
+      </div>
+
+      <div class="module done">
+        <div class="module-dot done"></div>
+        <div class="module-body">
+          <div class="module-name">Prediction Engine · <code>predictionEngine.js</code></div>
+          <div class="module-desc">Rule-based finish probability · predictedFinishTime · cutoffSafetyMargin · fuelingStrategy · confidenceScore</div>
+        </div>
+        <div class="module-tag done">v1.0</div>
+      </div>
+
+      <div class="module done">
+        <div class="module-dot done"></div>
+        <div class="module-body">
+          <div class="module-name">Gear Engine · <code>gearEngine.js</code></div>
+          <div class="module-desc">Shoe lifecycle · trail pole lifecycle · terrain match · replacement alerts · fitScore · lugScore</div>
+        </div>
+        <div class="module-tag done">v1.1</div>
+      </div>
+
+      <div class="module done">
+        <div class="module-dot done"></div>
+        <div class="module-body">
+          <div class="module-name">AI Coach Engine · <code>functions/index.js</code></div>
+          <div class="module-desc">Claude Sonnet via Cloud Function · context-injected system prompt · coaching plan storage</div>
+        </div>
+        <div class="module-tag done">v1.0</div>
+      </div>
+
+      <div class="module done">
+        <div class="module-dot done"></div>
+        <div class="module-body">
+          <div class="module-name">Full App Pages</div>
+          <div class="module-desc">Dashboard · TrainingPage · RacePage · GearPage · CoachPage · i18n VI/EN · Firebase Auth</div>
+        </div>
+        <div class="module-tag done">DONE</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="connector"><div class="connector-line"></div></div>
+
+  <!-- ═══════════════════════════════════════════════════ -->
+  <!-- PHASE D2 — Intelligence Expansion (ACTIVE) -->
+  <!-- ═══════════════════════════════════════════════════ -->
+  <div class="phase-block">
+    <div class="spine"></div>
+
+    <div class="phase-header">
+      <div class="phase-node active">D2</div>
+      <div class="phase-meta">
+        <div class="phase-label active">● ACTIVE PHASE</div>
+        <div class="phase-name">Intelligence Expansion</div>
+        <div class="phase-date">2026-05-09 → now</div>
+      </div>
+    </div>
+
+    <div class="current-badge">
+      <span class="pulse"></span>
+      YOU ARE HERE · 2026-05-23
+    </div>
+
+    <div class="modules">
+      <div class="module done">
+        <div class="module-dot done"></div>
+        <div class="module-body">
+          <div class="module-name">P1 — AI Coach API Key Fix</div>
+          <div class="module-desc">Diagnosed invalid key · archived old key · new key zenx-ultra-pro-2 · debug logging · model string fixed to claude-sonnet-4-5</div>
+        </div>
+        <div class="module-tag done">DONE 05-18</div>
+      </div>
+
+      <div class="module done">
+        <div class="module-dot done"></div>
+        <div class="module-body">
+          <div class="module-name">P2 — Environment Engine</div>
+          <div class="module-desc">OpenWeather proxy · <code>environmentEngine.js</code> · <code>environmentDb.js</code> · thermalStressIndex · hydrationDemandMultiplier · wired into RSI + Prediction</div>
+        </div>
+        <div class="module-tag done">DONE 05-19</div>
+      </div>
+
+      <div class="module done">
+        <div class="module-dot done"></div>
+        <div class="module-body">
+          <div class="module-name">P5 — i18n Complete</div>
+          <div class="module-desc">All pages wired to vi.js + en.js · Dashboard · CoachPage · no hardcoded strings remaining</div>
+        </div>
+        <div class="module-tag done">DONE 05-20</div>
+      </div>
+
+      <div class="module done">
+        <div class="module-dot done"></div>
+        <div class="module-body">
+          <div class="module-name">Polish — All 5 Pages</div>
+          <div class="module-desc">scoreStatus() pattern · OPTIMAL/WATCH/CRITICAL · trend arrows · session type icons · RSI severity labels · GearPage lifecycle · CoachPage fetch fix</div>
+          <div class="sub-items">
+            <div class="sub-item done">Dashboard Overview — 05-22</div>
+            <div class="sub-item done">TrainingPage — 05-23</div>
+            <div class="sub-item done">RacePage — 05-23</div>
+            <div class="sub-item done">GearPage — 05-23</div>
+            <div class="sub-item done">CoachPage — 05-23</div>
+          </div>
+        </div>
+        <div class="module-tag done">DONE 05-23</div>
+      </div>
+
+      <div class="module planned">
+        <div class="module-dot planned"></div>
+        <div class="module-body">
+          <div class="module-name">CoachPage v2 — CHAT / PLAN / HISTORY</div>
+          <div class="module-desc">3 tabs · <code>generatePlan</code> Cloud Function · structured 7-day plan · Monday Dashboard banner · TrainingPage post-save trigger · plan history stored in Firestore</div>
+          <div class="prereq">Ready to deploy — pending deployment window</div>
+        </div>
+        <div class="module-tag planned">BUILT · PENDING DEPLOY</div>
+      </div>
+
+      <div class="module blocked">
+        <div class="module-dot blocked"></div>
+        <div class="module-body">
+          <div class="module-name">P3 — Behavior Engine</div>
+          <div class="module-desc">Overtraining detection · behavior risk score 0–100 · load spike · recovery neglect · Dashboard alert banner when risk &gt; 70</div>
+          <div class="prereq">Blocked — needs 3–4 weeks of real weeklySignals data</div>
+        </div>
+        <div class="module-tag blocked">BLOCKED</div>
+      </div>
+
+      <div class="module pending">
+        <div class="module-dot pending"></div>
+        <div class="module-body">
+          <div class="module-name">P4 — Season Engine</div>
+          <div class="module-desc">Multi-race periodization · peak → taper → race → recovery · season readiness score · conflict detection</div>
+          <div class="prereq">Pending — needs 2+ races registered in Firestore</div>
+        </div>
+        <div class="module-tag pending">PENDING</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="connector"><div class="connector-line"></div></div>
+
+  <!-- ═══════════════════════════════════════════════════ -->
+  <!-- PHASE D3 — Prediction Maturity -->
+  <!-- ═══════════════════════════════════════════════════ -->
+  <div class="phase-block">
+    <div class="spine"></div>
+
+    <div class="phase-header">
+      <div class="phase-node future">D3</div>
+      <div class="phase-meta">
+        <div class="phase-label future">FUTURE</div>
+        <div class="phase-name">Prediction Maturity</div>
+        <div class="phase-date">after D2 complete</div>
+      </div>
+    </div>
+
+    <div class="modules">
+      <div class="module pending">
+        <div class="module-dot pending"></div>
+        <div class="module-body">
+          <div class="module-name">Prediction Engine v2.0</div>
+          <div class="module-desc">ML-ready pipeline · Course Distance Drift Estimator · Course Confidence Score Engine · Prediction Versioning</div>
+        </div>
+        <div class="module-tag pending">PLANNED</div>
+      </div>
+
+      <div class="module pending">
+        <div class="module-dot pending"></div>
+        <div class="module-body">
+          <div class="module-name">AI Coach v2.0</div>
+          <div class="module-desc">Enhanced context window · race-specific coaching · longitudinal trend analysis · multi-week planning</div>
+        </div>
+        <div class="module-tag pending">PLANNED</div>
+      </div>
+
+      <div class="module pending">
+        <div class="module-dot pending"></div>
+        <div class="module-body">
+          <div class="module-name">ZenX Trade — Platform Expansion</div>
+          <div class="module-desc">Shared intelligence primitives between Ultra + Trade · ZenX Core shared packages</div>
+        </div>
+        <div class="module-tag pending">PLANNED</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="connector"><div class="connector-line"></div></div>
+
+  <!-- ═══════════════════════════════════════════════════ -->
+  <!-- PHASE D4 — Scale -->
+  <!-- ═══════════════════════════════════════════════════ -->
+  <div class="phase-block">
+    <div class="phase-header">
+      <div class="phase-node future">D4</div>
+      <div class="phase-meta">
+        <div class="phase-label future">FUTURE</div>
+        <div class="phase-name">Scale & Integration</div>
+        <div class="phase-date">long term</div>
+      </div>
+    </div>
+
+    <div class="modules">
+      <div class="module pending">
+        <div class="module-dot pending"></div>
+        <div class="module-body">
+          <div class="module-name">Garmin / Strava Integration</div>
+          <div class="module-desc">Automatic signal ingestion · replace manual weekly log · real-time data pipeline</div>
+        </div>
+        <div class="module-tag pending">FUTURE</div>
+      </div>
+
+      <div class="module pending">
+        <div class="module-dot pending"></div>
+        <div class="module-body">
+          <div class="module-name">Monorepo Migration</div>
+          <div class="module-desc">zenx/ monorepo · apps/trade + apps/ultra · shared packages/core · packages/ai · packages/ui</div>
+        </div>
+        <div class="module-tag pending">FUTURE</div>
+      </div>
+
+      <div class="module pending">
+        <div class="module-dot pending"></div>
+        <div class="module-body">
+          <div class="module-name">ML Pipeline</div>
+          <div class="module-desc">Feature store · derived intelligence layers · reusable primitives · model versioning</div>
+        </div>
+        <div class="module-tag pending">FUTURE</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════ -->
+  <!-- ENGINE FLOW DIAGRAM -->
+  <!-- ═══════════════════════════════════════════════════ -->
+  <div class="engine-section">
+    <div class="engine-title">CANONICAL INTELLIGENCE FLOW · CURRENT STATE</div>
+    <div class="engine-flow">
+
+      <div class="engine-row">
+        <div class="engine-node done">Signal Engine<br><small>weeklySignals · sessions</small></div>
+        <div class="engine-node done">Athlete Profile Engine<br><small>adaptation · fatigue · risk</small></div>
+      </div>
+      <div class="engine-arrow"></div>
+
+      <div class="engine-row">
+        <div class="engine-node done">Environment Engine<br><small>weather · thermal · hydration</small></div>
+        <div class="engine-node done">Gear Engine<br><small>shoe · pole lifecycle</small></div>
+      </div>
+      <div class="engine-arrow"></div>
+
+      <div class="engine-row">
+        <div class="engine-node done" style="max-width:240px">Race Model Engine · RSI<br><small>severity index · terrain · cutoff</small></div>
+      </div>
+      <div class="engine-arrow"></div>
+
+      <div class="engine-row">
+        <div class="engine-node done" style="max-width:240px">Prediction Engine<br><small>finish probability · time · fueling</small></div>
+      </div>
+      <div class="engine-arrow"></div>
+
+      <div class="engine-row">
+        <div class="engine-node active">Behavior Engine<br><small>⚠ blocked · needs data</small></div>
+        <div class="engine-node active">Season Engine<br><small>⚠ pending · needs races</small></div>
+      </div>
+      <div class="engine-arrow"></div>
+
+      <div class="engine-row">
+        <div class="engine-node ai" style="max-width:280px">AI Coach Engine · v2<br><small>CHAT · PLAN · HISTORY · adviser only</small></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════ -->
+  <!-- NEXT DEPLOY -->
+  <!-- ═══════════════════════════════════════════════════ -->
+  <div class="upcoming-section">
+    <div class="section-label">IMMEDIATE NEXT ACTION · WHEN YOU'RE BACK</div>
+
+    <div class="deploy-box">
+      <div class="deploy-title">DEPLOY — CoachPage v2 + generatePlan Function</div>
+      <div class="deploy-cmd">
+        # 1. Deploy functions first (new generatePlan endpoint)<br>
+        firebase deploy --only functions<br><br>
+        # 2. Deploy frontend<br>
+        npm run build && firebase deploy --only hosting
+      </div>
+    </div>
+
+    <div style="margin-top:20px; display:flex; flex-direction:column; gap:8px;">
+      <div class="module planned" style="margin-left:0">
+        <div class="module-dot planned"></div>
+        <div class="module-body">
+          <div class="module-name">After deploy → collect real data</div>
+          <div class="module-desc">Use app weekly to build weeklySignals in Firestore. After 3–4 weeks → unlock P3 Behavior Engine. Register 2+ target races → unlock P4 Season Engine.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <div class="footer">
+    <div class="footer-flow">
+      <span>Measure</span> · Model · Predict · Adapt · Execute · Feedback · <span>Optimize</span>
+    </div>
+    <div class="version-stamp">
+      <span>ZenX Ultra</span>
+      <span class="dot"></span>
+      <span>Architecture-first</span>
+      <span class="dot"></span>
+      <span>System over Emotion</span>
+      <span class="dot"></span>
+      <span>Stillness in Motion</span>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

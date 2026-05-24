@@ -5,6 +5,7 @@ import { auth } from "../firebase";
 import { useLang } from "../lib/i18n";
 import { getAthleteProfile, saveAthleteProfile } from "../lib/db/profileDb";
 import { ensureUserDoc } from "../lib/db/userDb";
+import { getRecentWeeklySignals } from "../lib/db/trainingDb";
 import { computeAthleteFeatures } from "../lib/engines/athleteEngine";
 import { toNum } from "../lib/utils";
 import LangToggle    from "../components/ui/LangToggle";
@@ -26,6 +27,11 @@ const Ic = {
   Chevron:  () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18l6-6-6-6"/></svg>,
   Switch:   () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>,
   Edit:     () => <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>,
+  // Action icons
+  PenLine:  () => <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>,
+  Flag:     () => <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>,
+  MessageCircle: () => <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>,
+  Shield:   () => <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>,
 };
 
 const NAV_ITEMS = [
@@ -137,14 +143,14 @@ export default function Dashboard({ user, onSignOut }) {
                   <p style={S.menuEmail}>{user?.email}</p>
                   <div style={S.menuDivider}/>
                   <button style={S.menuItem} onClick={() => { setShowUserMenu(false); setTab("profile"); }}>
-                    <Ic.User /><span>Profile</span>
+                    <Ic.User /><span>{t.userMenu.profile}</span>
                   </button>
                   <button style={S.menuItem} onClick={handleSwitchAccount}>
-                    <Ic.Switch /><span>Switch account</span>
+                    <Ic.Switch /><span>{t.userMenu.switchAccount}</span>
                   </button>
                   <div style={S.menuDivider}/>
                   <button style={{ ...S.menuItem, color: "#E05555" }} onClick={() => { setShowUserMenu(false); onSignOut(); }}>
-                    <Ic.LogOut /><span>Sign out</span>
+                    <Ic.LogOut /><span>{t.userMenu.signOut}</span>
                   </button>
                 </motion.div>
               )}
@@ -161,7 +167,7 @@ export default function Dashboard({ user, onSignOut }) {
             exit={{ opacity: 0, y: -3 }} transition={{ duration: 0.16 }}
             style={{ minHeight: "100%" }}>
             {tab === "overview" && <OverviewPage user={user} profile={profile} ready={ready} goTo={setTab}/>}
-            {tab === "training" && (hasProfile ? <TrainingPage uid={user?.uid}/> : <Gate label="Signal Engine" goTo={setTab}/>)}
+            {tab === "training" && (hasProfile ? <TrainingPage uid={user?.uid} onCoachTrigger={() => setTab("coach")}/> : <Gate label="Signal Engine" goTo={setTab}/>)}
             {tab === "race"     && (hasProfile ? <RacePage     uid={user?.uid}/> : <Gate label="Race Intelligence" goTo={setTab}/>)}
             {tab === "coach"    && (hasProfile ? <CoachPage    uid={user?.uid}/> : <Gate label="AI Coach" goTo={setTab}/>)}
             {tab === "gear"     && (hasProfile ? <GearPage     uid={user?.uid} athleteProfile={profile}/> : <Gate label="Gear Engine" goTo={setTab}/>)}
@@ -194,13 +200,41 @@ export default function Dashboard({ user, onSignOut }) {
   );
 }
 
+// ── Score card status helpers ─────────────────────────────────────────────────
+function scoreStatus(val, invert = false) {
+  const high = invert ? val <= 30 : val >= 75;
+  const mid  = invert ? val <= 55 : val >= 45;
+  if (high) return { label: "OPTIMAL", col: "#00C896" };
+  if (mid)  return { label: "WATCH",   col: "#EF9F27" };
+  return      { label: "CRITICAL",  col: "#E05555" };
+}
+
 // ── Overview ──────────────────────────────────────────────────────────────────
 function OverviewPage({ user, profile, ready, goTo }) {
-  const { t } = useLang();
-  const f    = profile?._features;
-  const name = user?.displayName?.split(" ")[0] ?? "Athlete";
-  const h    = new Date().getHours();
-  const hi   = h < 12 ? t.overview.goodMorning : h < 18 ? t.overview.goodAfternoon : t.overview.goodEvening;
+  const { t }  = useLang();
+  const f      = profile?._features;
+  const name   = user?.displayName?.split(" ")[0] ?? "Athlete";
+  const h      = new Date().getHours();
+  const hi     = h < 12 ? t.overview.goodMorning : h < 18 ? t.overview.goodAfternoon : t.overview.goodEvening;
+  const [lastWeek, setLastWeek] = useState(null);
+
+  // Monday banner: show if today is Mon + profile exists + no plan this week
+  const isMonday    = new Date().getDay() === 1;
+  const [showBanner, setShowBanner] = useState(false);
+
+  useEffect(() => {
+    if (!user?.uid || !profile || !isMonday) return;
+    getRecentWeeklySignals(user.uid, 1)
+      .then(rows => {
+        if (rows.length) setLastWeek(rows[0]);
+      })
+      .catch(() => {});
+  }, [user?.uid, profile]);
+
+  // Show Monday banner if Monday + has profile + has training data
+  useEffect(() => {
+    if (isMonday && profile && lastWeek) setShowBanner(true);
+  }, [isMonday, profile, lastWeek]);
 
   return (
     <div style={P.page}>
@@ -231,28 +265,121 @@ function OverviewPage({ user, profile, ready, goTo }) {
         </motion.div>
       )}
 
+      {/* Monday banner — new week plan prompt */}
+      <AnimatePresence>
+        {showBanner && (
+          <motion.div
+            style={P.mondayBanner}
+            initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
+          >
+            <div style={{ display:"flex", alignItems:"flex-start", justifyContent:"space-between", gap:8 }}>
+              <div style={{ flex:1 }}>
+                <div style={{ display:"flex", alignItems:"center", gap:6, marginBottom:5 }}>
+                  <span style={{ width:5, height:5, borderRadius:"50%", background:"#8B6FD4", display:"inline-block" }}/>
+                  <span style={{ fontSize:11, letterSpacing:"0.14em", color:"#8B6FD4", fontFamily:"monospace", fontWeight:700 }}>
+                    {t.mondayBanner.title}
+                  </span>
+                </div>
+                <p style={{ fontSize:12, color:"#7FA898", fontFamily:"monospace", lineHeight:1.6, margin:0, marginBottom:10 }}>
+                  {t.mondayBanner.desc}
+                </p>
+                <button
+                  style={{ padding:"8px 12px", background:"rgba(139,111,212,0.1)", border:"1px solid rgba(139,111,212,0.25)", borderRadius:6, color:"#8B6FD4", fontSize:12, letterSpacing:"0.08em", fontFamily:"monospace", fontWeight:700, cursor:"pointer" }}
+                  onClick={() => goTo("coach")}
+                >
+                  {t.mondayBanner.cta}
+                </button>
+              </div>
+              <button
+                style={{ background:"none", border:"none", color:"#4A5E72", cursor:"pointer", fontSize:16, padding:0, lineHeight:1, flexShrink:0 }}
+                onClick={() => setShowBanner(false)}
+              >✕</button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Score cards */}
       {f && (
         <>
           <div style={P.scoreGrid}>
-            <SCard label="ADAPTATION"   val={f.adaptationCapacityScore}              col="#00C896"/>
-            <SCard label="FATIGUE TOL." val={f.fatigueTolerance}                     col="#6C7EF0"/>
-            <SCard label="EXP FACTOR"   val={Math.round(f.experienceWeightFactor*100)} col="#8B6FD4"/>
-            <SCard label="INJ. RISK"    val={f.injuryRiskSensitivity}                col={f.injuryRiskSensitivity > 50 ? "#E05555" : "#EF9F27"}/>
+            <SCard
+              label={t.profile.adaptation}
+              val={f.adaptationCapacityScore}
+              col="#00C896"
+              status={scoreStatus(f.adaptationCapacityScore)}
+              hint={t.overview.hintAdaptation}
+            />
+            <SCard
+              label={t.profile.fatigueTol}
+              val={f.fatigueTolerance}
+              col="#6C7EF0"
+              status={scoreStatus(f.fatigueTolerance)}
+              hint={t.overview.hintFatigue}
+            />
+            <SCard
+              label={t.profile.expFactor}
+              val={Math.round(f.experienceWeightFactor * 100)}
+              col="#8B6FD4"
+              status={scoreStatus(Math.round(f.experienceWeightFactor * 100))}
+              hint={t.overview.hintExp}
+            />
+            <SCard
+              label={t.profile.injRisk}
+              val={f.injuryRiskSensitivity}
+              col={f.injuryRiskSensitivity > 50 ? "#E05555" : "#EF9F27"}
+              status={scoreStatus(f.injuryRiskSensitivity, true)}
+              hint={t.overview.hintInjury}
+            />
           </div>
+
+          {/* Weekly training snapshot */}
+          {lastWeek && (
+            <motion.div
+              style={P.weekBlock}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3, delay: 0.1 }}
+            >
+              <div style={P.weekHeader}>
+                <span style={P.weekTitle}>{t.overview.lastWeek}</span>
+                <span style={P.weekId}>{lastWeek.weekId}</span>
+              </div>
+              <div style={P.weekStats}>
+                <WeekStat value={lastWeek.totalDistance ?? "—"} unit={lastWeek.totalDistance ? "km" : ""} label={t.overview.wkKm} />
+                <WeekStatDivider />
+                <WeekStat value={lastWeek.totalVertical ?? "—"} unit={lastWeek.totalVertical ? "m+" : ""} label={t.overview.wkVert} />
+                <WeekStatDivider />
+                <WeekStat
+                  value={lastWeek._features?.overallWeeklyReadiness ?? "—"}
+                  unit="/100"
+                  label={t.overview.wkReadiness}
+                  valueCol={
+                    (lastWeek._features?.overallWeeklyReadiness ?? 0) >= 70 ? "#00C896" :
+                    (lastWeek._features?.overallWeeklyReadiness ?? 0) >= 45 ? "#EF9F27" : "#E05555"
+                  }
+                />
+              </div>
+            </motion.div>
+          )}
 
           <SectionLabel>{t.overview.quickActions}</SectionLabel>
           <div style={P.actionList}>
             {[
-              { label: t.overview.logTraining,  hint: "Signal Engine",   tab: "training" },
-              { label: t.overview.calcRSI,       hint: "RSI v1.0",        tab: "race"     },
-              { label: t.overview.askCoach,      hint: "Claude Sonnet 4", tab: "coach"    },
-              { label: t.overview.checkGear,     hint: "Gear Engine",     tab: "gear"     },
+              { label: t.overview.logTraining, hint: "Signal Engine",   tab: "training", Icon: Ic.PenLine,        accentCol: "#00C896" },
+              { label: t.overview.calcRSI,     hint: "RSI v1.0",        tab: "race",     Icon: Ic.Flag,           accentCol: "#6C7EF0" },
+              { label: t.overview.askCoach,    hint: "Claude Sonnet 4", tab: "coach",    Icon: Ic.MessageCircle,  accentCol: "#8B6FD4" },
+              { label: t.overview.checkGear,   hint: "Gear Engine",     tab: "gear",     Icon: Ic.Shield,         accentCol: "#EF9F27" },
             ].map(a => (
               <motion.button key={a.tab} style={P.actionBtn} onClick={() => goTo(a.tab)} whileTap={{ scale: 0.98 }}>
-                <div>
-                  <span style={P.actionLabel}>{a.label}</span>
-                  <span style={P.actionHint}>{a.hint}</span>
+                <div style={P.actionLeft}>
+                  <div style={{ ...P.actionIconWrap, background: `${a.accentCol}12`, color: a.accentCol }}>
+                    <a.Icon />
+                  </div>
+                  <div>
+                    <span style={P.actionLabel}>{a.label}</span>
+                    <span style={P.actionHint}>{a.hint}</span>
+                  </div>
                 </div>
                 <Ic.Chevron/>
               </motion.button>
@@ -266,14 +393,35 @@ function OverviewPage({ user, profile, ready, goTo }) {
   );
 }
 
-function SCard({ label, val, col }) {
+function WeekStat({ value, unit, label, valueCol }) {
+  return (
+    <div style={P.weekStat}>
+      <div style={{ display: "flex", alignItems: "baseline", gap: 2 }}>
+        <span style={{ ...P.weekStatVal, color: valueCol ?? "#E8F2EE" }}>{value}</span>
+        <span style={P.weekStatUnit}>{unit}</span>
+      </div>
+      <span style={P.weekStatLabel}>{label}</span>
+    </div>
+  );
+}
+function WeekStatDivider() {
+  return <div style={{ width: 1, height: 32, background: "#2D3A4F", flexShrink: 0 }} />;
+}
+
+function SCard({ label, val, col, status, hint }) {
   return (
     <div style={P.sCard}>
-      <span style={{ ...P.sVal, color: col }}>{val}</span>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 2 }}>
+        <span style={{ ...P.sVal, color: col }}>{val}</span>
+        <span style={{ ...P.sStatus, color: status.col, borderColor: `${status.col}30`, background: `${status.col}0d` }}>
+          {status.label}
+        </span>
+      </div>
       <span style={P.sLabel}>{label}</span>
-      <div style={P.sTrack}>
+      {hint && <span style={P.sHint}>{hint}</span>}
+      <div style={{ ...P.sTrack, marginTop: 8 }}>
         <motion.div style={{ ...P.sFill, background: col }}
-          initial={{ width: 0 }} animate={{ width: `${val}%` }}
+          initial={{ width: 0 }} animate={{ width: `${Math.min(val, 100)}%` }}
           transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}/>
       </div>
     </div>
@@ -285,9 +433,9 @@ function Gate({ label, goTo }) {
   const { t } = useLang();
   return (
     <div style={{ display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", minHeight:"55vh", gap:16, padding:"0 32px" }}>
-      <p style={{ fontSize:13, color:"#4A5E72", letterSpacing:"0.16em", fontFamily:"monospace" }}>ENGINE LOCKED</p>
+      <p style={{ fontSize:13, color:"#4A5E72", letterSpacing:"0.16em", fontFamily:"monospace" }}>{t.overview.engineLocked}</p>
       <p style={{ fontSize:20, color:"#3A4A5E", fontFamily:"'DM Serif Display',serif", textAlign:"center" }}>{label}</p>
-      <p style={{ fontSize:13, color:"#4A5E72", fontFamily:"monospace", textAlign:"center" }}>Requires Athlete Profile</p>
+      <p style={{ fontSize:13, color:"#4A5E72", fontFamily:"monospace", textAlign:"center" }}>{t.overview.requiresProfile}</p>
       <button style={gateBtn} onClick={() => goTo("profile")}>
         <span>{t.overview.setupBtn}</span><Ic.Chevron/>
       </button>
@@ -338,7 +486,7 @@ function ProfileSummary({ profile: p, onEdit, t }) {
           onClick={onEdit}
           whileTap={{ scale: 0.96 }}
         >
-          <Ic.Edit /><span>EDIT</span>
+          <Ic.Edit /><span>{t.profile.editBtn}</span>
         </motion.button>
       </div>
 
@@ -358,22 +506,22 @@ function ProfileSummary({ profile: p, onEdit, t }) {
 
       {p._features && (
         <div style={{ marginTop:8, marginBottom:24 }}>
-          <p style={SUM.sectionLabel}>ENGINE SCORES</p>
+          <p style={SUM.sectionLabel}>{t.profile.engineScores}</p>
           <div style={SUM.grid}>
             <div style={SUM.cell}>
-              <span style={SUM.cellLabel}>ADAPTATION</span>
+              <span style={SUM.cellLabel}>{t.profile.adaptation}</span>
               <span style={{ ...SUM.cellVal, color:"#00C896" }}>{p._features.adaptationCapacityScore}</span>
             </div>
             <div style={SUM.cell}>
-              <span style={SUM.cellLabel}>FATIGUE TOL.</span>
+              <span style={SUM.cellLabel}>{t.profile.fatigueTol}</span>
               <span style={{ ...SUM.cellVal, color:"#6C7EF0" }}>{p._features.fatigueTolerance}</span>
             </div>
             <div style={SUM.cell}>
-              <span style={SUM.cellLabel}>EXP FACTOR</span>
+              <span style={SUM.cellLabel}>{t.profile.expFactor}</span>
               <span style={{ ...SUM.cellVal, color:"#8B6FD4" }}>{Math.round(p._features.experienceWeightFactor * 100)}</span>
             </div>
             <div style={SUM.cell}>
-              <span style={SUM.cellLabel}>INJ. RISK</span>
+              <span style={SUM.cellLabel}>{t.profile.injRisk}</span>
               <span style={{ ...SUM.cellVal, color: p._features.injuryRiskSensitivity > 50 ? "#E05555" : "#EF9F27" }}>
                 {p._features.injuryRiskSensitivity}
               </span>
@@ -460,12 +608,12 @@ function ProfilePage({ uid, existing, onSaved }) {
       {/* Edit mode header — show cancel if editing existing */}
       {existing && editMode && (
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:16 }}>
-          <span style={{ fontSize:11, letterSpacing:"0.14em", color:"#EF9F27", fontFamily:"monospace", fontWeight:700 }}>EDITING PROFILE</span>
+          <span style={{ fontSize:11, letterSpacing:"0.14em", color:"#EF9F27", fontFamily:"monospace", fontWeight:700 }}>{t.profile.editingProfile}</span>
           <button
             style={{ background:"none", border:"1px solid #2D3A4F", borderRadius:6, color:"#7FA898", fontSize:11, letterSpacing:"0.1em", fontFamily:"monospace", padding:"5px 10px", cursor:"pointer" }}
             onClick={() => setEditMode(false)}
           >
-            CANCEL
+            {t.profile.cancelEdit}
           </button>
         </div>
       )}
@@ -534,7 +682,7 @@ function ProfilePage({ uid, existing, onSaved }) {
             <SLR label={t.profile.avgSleep} min={4} max={10} step={0.5} val={form.avgSleep} set={v=>u("avgSleep",v)} display={`${form.avgSleep}h`}/>
             <SLR label={t.profile.recoveryQuality} min={1} max={10} val={form.recoveryQuality} set={v=>u("recoveryQuality",v)} display={`${form.recoveryQuality}/10`}/>
             <PNav onBack={()=>setStep(2)} onNext={finish} ok={true} t={t}
-              label={saving ? "SAVING..." : existing ? "SAVE CHANGES" : t.profile.initEngines}/>
+              label={saving ? t.profile.saving : existing ? t.profile.saveChanges : t.profile.initEngines}/>
           </Slide>
         )}
       </AnimatePresence>
@@ -647,17 +795,33 @@ const P = {
   setupLabel:  { fontSize:13,letterSpacing:"0.14em",color:"#EF9F27",fontFamily:"monospace",fontWeight:700 },
   setupDesc:   { fontSize:13,color:"#7FA898",lineHeight:1.6,marginBottom:14,fontFamily:"monospace" },
   setupBtn:    { display:"flex",alignItems:"center",justifyContent:"space-between",width:"100%",padding:"11px 14px",background:"rgba(0,200,150,0.06)",border:"1px solid rgba(0,200,150,0.2)",borderRadius:7,color:"#00C896",fontSize:13,letterSpacing:"0.08em",cursor:"pointer",fontFamily:"monospace",fontWeight:700 },
-  scoreGrid:   { display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:20 },
-  sCard:       { background:"#1E2535",border:"1px solid #2D3A4F",borderRadius:8,padding:"14px 14px 12px" },
-  sVal:        { display:"block",fontSize:26,fontFamily:"'DM Serif Display',serif",marginBottom:3 },
-  sLabel:      { display:"block",fontSize:12,color:"#7FA898",letterSpacing:"0.12em",fontFamily:"monospace",marginBottom:8 },
+  scoreGrid:   { display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:14 },
+  sCard:       { background:"#1E2535",border:"1px solid #2D3A4F",borderRadius:8,padding:"12px 14px 12px" },
+  sVal:        { display:"block",fontSize:26,fontFamily:"'DM Serif Display',serif",lineHeight:1 },
+  sStatus:     { fontSize:10,letterSpacing:"0.1em",fontFamily:"monospace",fontWeight:700,padding:"2px 6px",borderRadius:4,border:"1px solid",flexShrink:0,marginTop:2 },
+  sLabel:      { display:"block",fontSize:11,color:"#7FA898",letterSpacing:"0.12em",fontFamily:"monospace",marginTop:5,marginBottom:2 },
+  sHint:       { display:"block",fontSize:10,color:"#4A5E72",letterSpacing:"0.06em",fontFamily:"monospace",lineHeight:1.4,marginBottom:4 },
   sTrack:      { height:2,background:"#2D3A4F",borderRadius:1,overflow:"hidden" },
   sFill:       { height:"100%",borderRadius:1 },
+  // Weekly block
+  weekBlock:   { background:"#1E2535",border:"1px solid #2D3A4F",borderRadius:8,padding:"12px 14px",marginBottom:16 },
+  weekHeader:  { display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12 },
+  weekTitle:   { fontSize:11,letterSpacing:"0.14em",color:"#4A5E72",fontFamily:"monospace",fontWeight:700 },
+  weekId:      { fontSize:11,color:"#2D3A4F",fontFamily:"monospace",letterSpacing:"0.08em" },
+  weekStats:   { display:"flex",alignItems:"center",gap:0,justifyContent:"space-around" },
+  weekStat:    { display:"flex",flexDirection:"column",alignItems:"center",gap:3,flex:1 },
+  weekStatVal: { fontSize:20,fontFamily:"'DM Serif Display',serif",fontWeight:400,lineHeight:1 },
+  weekStatUnit:{ fontSize:10,color:"#4A5E72",fontFamily:"monospace",letterSpacing:"0.06em" },
+  weekStatLabel:{ fontSize:10,color:"#4A5E72",letterSpacing:"0.1em",fontFamily:"monospace",textAlign:"center" },
+  // Actions
   actionList:  { display:"flex",flexDirection:"column",gap:8,marginBottom:20 },
-  actionBtn:   { display:"flex",alignItems:"center",justifyContent:"space-between",padding:"14px 16px",background:"#1E2535",border:"1px solid #2D3A4F",borderRadius:9,cursor:"pointer",color:"#7FA898",textAlign:"left" },
-  actionLabel: { display:"block",fontSize:14,color:"#C8DED8",fontFamily:"monospace",marginBottom:3 },
-  actionHint:  { display:"block",fontSize:12,color:"#7FA898",letterSpacing:"0.08em",fontFamily:"monospace" },
+  actionBtn:   { display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 14px",background:"#1E2535",border:"1px solid #2D3A4F",borderRadius:9,cursor:"pointer",color:"#7FA898",textAlign:"left" },
+  actionLeft:  { display:"flex",alignItems:"center",gap:12 },
+  actionIconWrap: { width:34,height:34,borderRadius:8,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0 },
+  actionLabel: { display:"block",fontSize:13,color:"#C8DED8",fontFamily:"monospace",marginBottom:2 },
+  actionHint:  { display:"block",fontSize:11,color:"#7FA898",letterSpacing:"0.08em",fontFamily:"monospace" },
   motto:       { textAlign:"center",fontSize:12,color:"#4A5E72",letterSpacing:"0.12em",fontFamily:"monospace",paddingTop:16,paddingBottom:8,borderTop:"1px solid #1E2D42" },
+  mondayBanner:{ background:"rgba(139,111,212,0.06)",border:"1px solid rgba(139,111,212,0.2)",borderRadius:10,padding:"12px 14px",marginBottom:16 },
 };
 
 const PR = {

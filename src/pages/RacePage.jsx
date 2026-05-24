@@ -8,6 +8,7 @@ import { saveEnvironmentSnapshot, getEnvironmentSnapshot } from "../lib/db/envir
 import { computeRSI } from "../lib/engines/raceEngine";
 import { computePrediction } from "../lib/engines/predictionEngine";
 import { computeEnvFeatures, parseOpenWeatherCurrent, parseOpenWeatherForecast } from "../lib/engines/environmentEngine";
+import { computeFuelingPlan } from "../lib/engines/fuelingEngine";
 import { toNum } from "../lib/utils";
 import SectionLabel from "../components/ui/SectionLabel";
 import ScoreBar     from "../components/ui/ScoreBar";
@@ -240,6 +241,164 @@ function ProbDisplay({ pred }) {
   );
 }
 
+// ── Fueling Panel ──────────────────────────────────────────────────────────────
+function FuelingPanel({ plan }) {
+  const { t } = useLang();
+  const [expanded, setExpanded] = useState(false);
+  if (!plan) return null;
+
+  const { gelUnitsTotal, realFoodGramsTotal, gelRatioPct, realFoodRatioPct,
+    totalEnergyDemand, absorbableKcal, deficitPercent, energyDeficitKcal,
+    fuelingEvents, fuelingFrequencyMin, estimatedFinishHrs,
+    checkpoints, riskFlags, confidenceScore, confidenceNote, phase } = plan;
+
+  const deficitCol = deficitPercent > 30 ? "#E05555" : deficitPercent > 15 ? "#EF9F27" : "#00C896";
+  const confCol    = confidenceScore >= 60 ? "#00C896" : confidenceScore >= 40 ? "#F7C940" : "#7FA898";
+
+  return (
+    <motion.div initial={{ opacity:0, y:8 }} animate={{ opacity:1, y:0 }}
+      style={{ background:"#1A2030", border:"1px solid rgba(0,200,150,0.15)", borderRadius:10, padding:"14px", marginTop:12 }}>
+
+      {/* Header */}
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:12 }}>
+        <SectionLabel style={{ marginBottom:0 }}>{t.fueling.title}</SectionLabel>
+        <span style={{ fontSize:10, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.1em",
+          background:"#1E2535", border:"1px solid #2D3A4F", padding:"2px 7px", borderRadius:3 }}>
+          PHASE 1 · MANUAL
+        </span>
+      </div>
+
+      {/* Summary stats row */}
+      <div style={{ display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:6, marginBottom:12 }}>
+        {[
+          [t.fueling.totalDemand,   `${totalEnergyDemand} kcal`, "#E8F2EE"],
+          [t.fueling.absorbable,    `${absorbableKcal} kcal`,    "#00C896"],
+          [t.fueling.deficit,       `${deficitPercent}%`,        deficitCol],
+        ].map(([lbl, val, col]) => (
+          <div key={lbl} style={{ background:"rgba(0,0,0,0.2)", borderRadius:7, padding:"8px 6px", textAlign:"center" }}>
+            <div style={{ fontSize:10, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.07em", marginBottom:3 }}>{lbl}</div>
+            <div style={{ fontSize:15, color:col, fontFamily:"'DM Serif Display',serif" }}>{val}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* Gel/Real food split bar */}
+      <div style={{ marginBottom:12 }}>
+        <div style={{ display:"flex", justifyContent:"space-between", marginBottom:5 }}>
+          <span style={{ fontSize:11, color:"#A0BEB6", fontFamily:"monospace", letterSpacing:"0.07em" }}>{t.fueling.splitLabel}</span>
+          <span style={{ fontSize:12, color:"#E8F2EE", fontFamily:"monospace" }}>
+            🧃 {gelRatioPct}% gel · 🍌 {realFoodRatioPct}% real
+          </span>
+        </div>
+        <div style={{ height:6, background:"#2D3A4F", borderRadius:3, overflow:"hidden", display:"flex" }}>
+          <motion.div style={{ height:"100%", background:"#6C7EF0", borderRadius:"3px 0 0 3px" }}
+            initial={{ width:0 }} animate={{ width:`${gelRatioPct}%` }} transition={{ duration:0.8 }}/>
+          <motion.div style={{ height:"100%", background:"#00C896", borderRadius:"0 3px 3px 0" }}
+            initial={{ width:0 }} animate={{ width:`${realFoodRatioPct}%` }} transition={{ duration:0.8, delay:0.1 }}/>
+        </div>
+        <div style={{ display:"flex", justifyContent:"space-between", marginTop:5 }}>
+          <span style={{ fontSize:11, color:"#7FA898", fontFamily:"monospace" }}>
+            {gelUnitsTotal} {t.fueling.gelUnits}
+          </span>
+          <span style={{ fontSize:11, color:"#7FA898", fontFamily:"monospace" }}>
+            {realFoodGramsTotal}g {t.fueling.realFood}
+          </span>
+        </div>
+      </div>
+
+      {/* Fueling cadence */}
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center",
+        background:"rgba(0,0,0,0.15)", borderRadius:7, padding:"8px 12px", marginBottom:12 }}>
+        <span style={{ fontSize:12, color:"#A0BEB6", fontFamily:"monospace", letterSpacing:"0.07em" }}>
+          {t.fueling.cadence}
+        </span>
+        <span style={{ fontSize:13, color:"#E8F2EE", fontFamily:"monospace" }}>
+          every {fuelingFrequencyMin}min · {fuelingEvents}× total
+        </span>
+      </div>
+
+      {/* Risk flags */}
+      {riskFlags.length > 0 && (
+        <div style={{ marginBottom:12 }}>
+          {riskFlags.map(rf => {
+            const col = rf.severity === "warning" ? "#EF9F27" : "#6C7EF0";
+            return (
+              <div key={rf.flag} style={{ background:`${col}10`, border:`1px solid ${col}30`,
+                borderRadius:7, padding:"8px 10px", marginBottom:6 }}>
+                <div style={{ fontSize:11, color:col, fontFamily:"monospace", letterSpacing:"0.08em", marginBottom:3 }}>
+                  ⚠ {rf.flag.replace(/_/g," ")}
+                </div>
+                <div style={{ fontSize:12, color:"#A0BEB6", fontFamily:"monospace", lineHeight:1.5 }}>
+                  {rf.detail}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Per-checkpoint toggle */}
+      <button onClick={() => setExpanded(p => !p)} style={{
+        width:"100%", padding:"8px 0", background:"rgba(0,200,150,0.05)",
+        border:"1px solid rgba(0,200,150,0.2)", borderRadius:7,
+        color:"#00C896", fontSize:12, fontFamily:"monospace", letterSpacing:"0.1em",
+        cursor:"pointer", marginBottom: expanded ? 10 : 0, transition:"all 0.15s",
+      }}>
+        {expanded ? `▲ ${t.fueling.hideCP}` : `▼ ${t.fueling.showCP}`}
+      </button>
+
+      <AnimatePresence>
+        {expanded && (
+          <motion.div initial={{ opacity:0, height:0 }} animate={{ opacity:1, height:"auto" }} exit={{ opacity:0, height:0 }} style={{ overflow:"hidden" }}>
+            {/* Column headers */}
+            <div style={{ display:"grid", gridTemplateColumns:"56px 1fr 1fr 1fr 1fr",
+              gap:4, marginBottom:6, paddingBottom:6, borderBottom:"1px solid #2D3A4F" }}>
+              {["CP", "KM", "KCAL", "GEL", "WATER"].map(h => (
+                <span key={h} style={{ fontSize:10, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.1em", textAlign:"center" }}>{h}</span>
+              ))}
+            </div>
+            {checkpoints.map((cp, i) => {
+              const isFinish = cp.cp === "FINISH";
+              return (
+                <motion.div key={cp.cp} initial={{ opacity:0, x:-4 }} animate={{ opacity:1, x:0 }} transition={{ delay: i * 0.04 }}
+                  style={{ display:"grid", gridTemplateColumns:"56px 1fr 1fr 1fr 1fr", gap:4,
+                    padding:"7px 0", borderBottom: i < checkpoints.length-1 ? "1px solid #1E2D3A" : "none" }}>
+                  <span style={{ fontSize:12, color: isFinish ? "#00C896" : "#E8F2EE", fontFamily:"monospace",
+                    fontWeight: isFinish ? 700 : 400, textAlign:"center", alignSelf:"center" }}>
+                    {cp.cp}
+                  </span>
+                  <span style={{ fontSize:12, color:"#7FA898", fontFamily:"monospace", textAlign:"center", alignSelf:"center" }}>
+                    {cp.kmMark}km
+                  </span>
+                  <span style={{ fontSize:12, color:"#A0BEB6", fontFamily:"monospace", textAlign:"center", alignSelf:"center" }}>
+                    {cp.kcalNeeded}
+                  </span>
+                  <span style={{ fontSize:12, color:"#6C7EF0", fontFamily:"monospace", textAlign:"center", alignSelf:"center" }}>
+                    {cp.gelUnits}×
+                  </span>
+                  <span style={{ fontSize:12, color:"#4ABFAB", fontFamily:"monospace", textAlign:"center", alignSelf:"center" }}>
+                    {cp.hydrationMl >= 1000 ? `${(cp.hydrationMl/1000).toFixed(1)}L` : `${cp.hydrationMl}ml`}
+                  </span>
+                </motion.div>
+              );
+            })}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Confidence */}
+      <div style={{ marginTop:10, display:"flex", justifyContent:"space-between", alignItems:"center" }}>
+        <span style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.06em" }}>
+          {t.fueling.confidence}
+        </span>
+        <span style={{ fontSize:12, color:confCol, fontFamily:"monospace" }}>
+          {confidenceScore}% — {confidenceNote.split("—")[0].trim()}
+        </span>
+      </div>
+    </motion.div>
+  );
+}
+
 // ── Field helpers ──────────────────────────────────────────────────────────────
 const NI = ({ label, value, onChange, ph }) => (
   <div>
@@ -275,7 +434,9 @@ export default function RacePage({ uid }) {
   const [races,    setRaces]    = useState([]);
   const [liveRSI,  setLiveRSI]  = useState(null);
   const [livePred, setLivePred] = useState(null);
-  const [athlFeat, setAthlFeat] = useState(null);
+  const [liveFueling, setLiveFueling] = useState(null);
+  const [athlFeat,  setAthlFeat]  = useState(null);
+  const [rawProfile, setRawProfile] = useState(null);
   const [weekFeat, setWeekFeat] = useState(null);
 
   // ── Environment state ────────────────────────────────────────────────────────
@@ -294,6 +455,39 @@ export default function RacePage({ uid }) {
 
   const f = (k,v) => setForm(p => ({ ...p, [k]:v }));
 
+  // ── Load saved race into RSI Calc form ───────────────────────────────────────
+  function loadRaceToForm(race) {
+    const s = race.structure ?? {};
+    const e = race.environment ?? {};
+    let dateStr = "";
+    if (race.raceDate) {
+      try {
+        const d = race.raceDate.toDate ? race.raceDate.toDate() : new Date(race.raceDate);
+        dateStr = d.toISOString().split("T")[0];
+      } catch {}
+    }
+    setForm({
+      name:                 race.name ?? "",
+      raceDate:             dateStr,
+      distanceKm:           String(s.distanceKm ?? ""),
+      verticalGainM:        String(s.verticalGainM ?? ""),
+      technicalityIndex:    String(s.technicalityIndex ?? "5"),
+      cutoffStructure:      s.cutoffStructure ?? "moderate",
+      nightExposurePercent: String(s.nightExposurePercent ?? "0"),
+      altitudeMaxM:         String(s.altitudeMaxM ?? "500"),
+      isMultiDay:           s.isMultiDay ?? false,
+      checkpointCount:      String(s.checkpointCount ?? "5"),
+      avgTempCelsius:       String(e.avgTempCelsius ?? "25"),
+      maxTempCelsius:       String(e.maxTempCelsius ?? "30"),
+      humidityPercent:      String(e.humidityPercent ?? "65"),
+      windExposure:         e.windExposure ?? "moderate",
+      status:               race.status ?? "target",
+    });
+    setActiveRaceId(race.id);
+    setMode("rsi");
+    setError(null);
+  }
+
   // ── Load initial data ────────────────────────────────────────────────────────
   useEffect(() => {
     if (!uid) return;
@@ -302,7 +496,10 @@ export default function RacePage({ uid }) {
       const upcoming = r.find(x => x.status !== "completed");
       if (upcoming) setActiveRaceId(upcoming.id);
     }).catch(console.error);
-    getAthleteProfile(uid).then(p => { if (p?._features) setAthlFeat(p._features); }).catch(() => {});
+    getAthleteProfile(uid).then(p => {
+      if (p?._features) setAthlFeat(p._features);
+      if (p) setRawProfile(p);
+    }).catch(() => {});
     getRecentWeeklySignals(uid, 1).then(w => { if (w[0]?._features) setWeekFeat(w[0]._features); }).catch(() => {});
   }, [uid]);
 
@@ -340,8 +537,26 @@ export default function RacePage({ uid }) {
     if (athlFeat && weekFeat) {
       const pred = computePrediction(athlFeat, weekFeat, rsi, envFeatures ?? {});
       setLivePred(pred);
+
+      // Fueling plan — needs distanceKm to be valid
+      if (form.distanceKm) {
+        const athleteInput = {
+          weight:              rawProfile?.physiology?.weight ?? 65,
+          avgGelRatio:         weekFeat.avgGelRatio ?? 50,
+          fuelingFrequencyMin: weekFeat.avgFuelingFrequencyMin ?? 45,
+        };
+        const raceInput = {
+          distanceKm:        toNum(form.distanceKm),
+          verticalGainM:     toNum(form.verticalGainM),
+          expectedFinishHrs: null,
+          checkpointCount:   toNum(form.checkpointCount) || 5,
+          maxTempCelsius:    toNum(form.maxTempCelsius),
+          humidityPercent:   toNum(form.humidityPercent),
+        };
+        setLiveFueling(computeFuelingPlan(athleteInput, raceInput));
+      }
     }
-  }, [form, athlFeat, weekFeat, envFeatures]);
+  }, [form, athlFeat, weekFeat, envFeatures, rawProfile]);
 
   // ── Handle weather fetch callback ────────────────────────────────────────────
   const handleEnvFeatures = useCallback((ef, rawWeatherData) => {
@@ -427,12 +642,12 @@ export default function RacePage({ uid }) {
             <SectionLabel>{t.race.rsiTitle}</SectionLabel>
             {liveRSI ? <>
               <RSIGauge rsi={liveRSI}/>
-              <ScoreBar label="Terrain Technicality"  value={liveRSI.terrainTechnicalityIndex}           color="#6C7EF0"/>
-              <ScoreBar label="Thermal Stress"        value={liveRSI.thermalStressIndex}                 color="#EF9F27"/>
-              <ScoreBar label="Altitude Stress"       value={liveRSI.altitudeStressIndex}                color="#8B6FD4"/>
-              <ScoreBar label="Cutoff Pressure"       value={liveRSI.cutoffPressureIndex}                color="#E05555"/>
-              <ScoreBar label="Night Exposure"        value={Math.round(liveRSI.nightExposureRatio*100)} color="#4A5A9E"/>
-              <ScoreBar label="Checkpoint Complexity" value={liveRSI.checkpointComplexityIndex}          color="#2A8A7E"/>
+              <ScoreBar label={t.race.rsiTerrain}    value={liveRSI.terrainTechnicalityIndex}           color="#6C7EF0"/>
+              <ScoreBar label={t.race.rsiThermal}    value={liveRSI.thermalStressIndex}                 color="#EF9F27"/>
+              <ScoreBar label={t.race.rsiAltitude}   value={liveRSI.altitudeStressIndex}                color="#8B6FD4"/>
+              <ScoreBar label={t.race.rsiCutoff}     value={liveRSI.cutoffPressureIndex}                color="#E05555"/>
+              <ScoreBar label={t.race.rsiNight}      value={Math.round(liveRSI.nightExposureRatio*100)} color="#4A5A9E"/>
+              <ScoreBar label={t.race.rsiCheckpoint} value={liveRSI.checkpointComplexityIndex}          color="#2A8A7E"/>
             </> : (
               <div style={{ height:74, display:"flex", alignItems:"center", justifyContent:"center" }}>
                 <span style={{ fontSize:12, color:"#4A5E72", letterSpacing:"0.1em", fontFamily:"monospace" }}>{t.race.enterData}</span>
@@ -504,25 +719,62 @@ export default function RacePage({ uid }) {
           {races.length === 0 ? <p style={S.empty}>{t.race.noRaces}</p> : races.map((race, i) => {
             const rsi = race._rsi?.raceSeverityIndex ?? 0;
             const col = rsi >= 80?"#E05555":rsi >= 60?"#EF9F27":rsi >= 40?"#F7C940":"#00C896";
+            const sevLabel = rsi >= 80 ? t.race.sevExtreme : rsi >= 60 ? t.race.sevSevere : rsi >= 40 ? t.race.sevModerate : t.race.sevManageable;
+
+            // Format race date
+            let dateLabel = t.race.raceCardNoDt;
+            if (race.raceDate) {
+              try {
+                const d = race.raceDate.toDate ? race.raceDate.toDate() : new Date(race.raceDate);
+                dateLabel = t.race.raceCardDate(d.toLocaleDateString(undefined, { day:"2-digit", month:"short", year:"numeric" }));
+              } catch {}
+            }
+
+            // Null guard for stats
+            const distKm  = race.structure?.distanceKm  ?? "—";
+            const vertM   = race.structure?.verticalGainM != null ? race.structure.verticalGainM : "—";
+
+            // Tag colors
+            const statusCol = { target:"#6C7EF0", registered:"#00C896", completed:"#7FA898" }[race.status] ?? "#7FA898";
+
             return (
-              <motion.div key={race.id} style={S.raceCard} initial={{ opacity:0,y:6 }} animate={{ opacity:1,y:0 }} transition={{ delay:i*0.05 }}>
-                <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:8 }}>
-                  <div>
+              <motion.div key={race.id} style={{ ...S.raceCard, cursor:"pointer" }}
+                initial={{ opacity:0,y:6 }} animate={{ opacity:1,y:0 }} transition={{ delay:i*0.05 }}
+                onClick={() => loadRaceToForm(race)}
+                whileHover={{ borderColor:"rgba(0,200,150,0.3)" }}>
+                <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:6 }}>
+                  <div style={{ flex:1, marginRight:12 }}>
                     <div style={{ fontSize:14, color:"#C8DED8", fontFamily:"monospace", marginBottom:2 }}>{race.name}</div>
+                    <div style={{ fontSize:11, color:"#4A5E72", letterSpacing:"0.06em", fontFamily:"monospace", marginBottom:5 }}>
+                      {dateLabel}
+                    </div>
                     <div style={{ fontSize:12, color:"#7FA898", letterSpacing:"0.04em", fontFamily:"monospace" }}>
-                      {race.structure?.distanceKm}km · {race.structure?.verticalGainM}m D+
+                      {distKm}km · {vertM}m D+
                     </div>
                   </div>
-                  <div style={{ textAlign:"right" }}>
-                    <div style={{ fontSize:24, fontFamily:"'DM Serif Display',serif", color:col }}>{rsi}</div>
-                    <div style={{ fontSize:10, color:"#7FA898", letterSpacing:"0.1em", fontFamily:"monospace" }}>RSI</div>
+                  <div style={{ textAlign:"right", flexShrink:0 }}>
+                    <div style={{ fontSize:26, fontFamily:"'DM Serif Display',serif", color:col, lineHeight:1 }}>{rsi}</div>
+                    <div style={{ fontSize:9, color:col, letterSpacing:"0.1em", fontFamily:"monospace", opacity:0.8 }}>{sevLabel}</div>
                   </div>
                 </div>
-                <div style={{ display:"flex", gap:5, flexWrap:"wrap" }}>
-                  {[race.status?.toUpperCase(), race._rsi?.thermalStressIndex>50&&"HEAT", race.structure?.nightExposurePercent>20&&"NIGHT", race.structure?.isMultiDay&&"MULTI-DAY"]
-                    .filter(Boolean).map(tag => (
-                    <span key={tag} style={{ fontSize:11, color:"#7FA898", border:"1px solid #2D3A4F", padding:"2px 5px", borderRadius:3, fontFamily:"monospace", letterSpacing:"0.06em" }}>{tag}</span>
-                  ))}
+                <div style={{ display:"flex", gap:5, flexWrap:"wrap", marginTop:4 }}>
+                  {race.status && (
+                    <span style={{ fontSize:11, color:statusCol, border:`1px solid ${statusCol}40`, background:`${statusCol}10`, padding:"2px 6px", borderRadius:3, fontFamily:"monospace", letterSpacing:"0.06em" }}>
+                      {race.status.toUpperCase()}
+                    </span>
+                  )}
+                  {race._rsi?.thermalStressIndex > 50 && (
+                    <span style={{ fontSize:11, color:"#EF9F27", border:"1px solid rgba(239,159,39,0.3)", background:"rgba(239,159,39,0.08)", padding:"2px 6px", borderRadius:3, fontFamily:"monospace", letterSpacing:"0.06em" }}>HEAT</span>
+                  )}
+                  {race.structure?.nightExposurePercent > 20 && (
+                    <span style={{ fontSize:11, color:"#8B6FD4", border:"1px solid rgba(139,111,212,0.3)", background:"rgba(139,111,212,0.08)", padding:"2px 6px", borderRadius:3, fontFamily:"monospace", letterSpacing:"0.06em" }}>NIGHT</span>
+                  )}
+                  {race.structure?.isMultiDay && (
+                    <span style={{ fontSize:11, color:"#6C7EF0", border:"1px solid rgba(108,126,240,0.3)", background:"rgba(108,126,240,0.08)", padding:"2px 6px", borderRadius:3, fontFamily:"monospace", letterSpacing:"0.06em" }}>MULTI-DAY</span>
+                  )}
+                </div>
+                <div style={{ marginTop:8, fontSize:11, color:"#2D3A4F", fontFamily:"monospace", letterSpacing:"0.06em", textAlign:"right" }}>
+                  → {t.race.rsiCalc}
                 </div>
               </motion.div>
             );
@@ -557,19 +809,21 @@ export default function RacePage({ uid }) {
                 </motion.div>
               )}
 
-              <div style={{ background:"#1E2535", border:"1px solid #2D3A4F", borderRadius:10, padding:"14px", marginTop:0 }}>
-                <SectionLabel>{t.race.athleteSigs}</SectionLabel>
-                <ScoreBar label="Adaptation Capacity" value={athlFeat.adaptationCapacityScore}              color="#00C896"/>
-                <ScoreBar label="Fatigue Tolerance"   value={athlFeat.fatigueTolerance}                     color="#6C7EF0"/>
-                <ScoreBar label="Experience Factor"   value={Math.round(athlFeat.experienceWeightFactor*100)} color="#8B6FD4"/>
-                <ScoreBar label="Injury Sensitivity"  value={athlFeat.injuryRiskSensitivity}                color="#EF9F27"/>
-                <SectionLabel style={{ marginTop:12 }}>{t.race.trainingSigs}</SectionLabel>
-                <ScoreBar label="Weekly Readiness"    value={weekFeat.overallWeeklyReadiness}               color="#00C896"/>
-                <ScoreBar label="Long Run Ready"      value={weekFeat.longRunReadinessScore}                color="#6C7EF0"/>
-                <ScoreBar label="Vertical Stress"     value={weekFeat.verticalStressIndex}                  color="#EF9F27"/>
-                <SectionLabel style={{ marginTop:12 }}>{t.race.raceSeverity}</SectionLabel>
-                <ScoreBar label="RSI"            value={liveRSI.raceSeverityIndex}  color="#E05555"/>
-                <ScoreBar label="Thermal Stress" value={liveRSI.thermalStressIndex} color="#EF9F27"/>
+              <FuelingPanel plan={liveFueling}/>
+
+              <div style={{ background:"#1E2535", border:"1px solid #2D3A4F", borderRadius:10, padding:"14px", marginTop:12 }}>
+                <SectionLabel variant="group">{t.race.athleteSigs}</SectionLabel>
+                <ScoreBar label={t.race.predAdaptation} value={athlFeat.adaptationCapacityScore}              color="#00C896"/>
+                <ScoreBar label={t.race.predFatigue}    value={athlFeat.fatigueTolerance}                     color="#6C7EF0"/>
+                <ScoreBar label={t.race.predExpFactor}  value={Math.round(athlFeat.experienceWeightFactor*100)} color="#8B6FD4"/>
+                <ScoreBar label={t.race.predInjury}     value={athlFeat.injuryRiskSensitivity}                color="#EF9F27"/>
+                <SectionLabel variant="group">{t.race.trainingSigs}</SectionLabel>
+                <ScoreBar label={t.race.predReadiness}  value={weekFeat.overallWeeklyReadiness}               color="#00C896"/>
+                <ScoreBar label={t.race.predLongRun}    value={weekFeat.longRunReadinessScore}                color="#6C7EF0"/>
+                <ScoreBar label={t.race.predVertStress} value={weekFeat.verticalStressIndex}                  color="#EF9F27"/>
+                <SectionLabel variant="group">{t.race.raceSeverity}</SectionLabel>
+                <ScoreBar label={t.race.predRSI}        value={liveRSI.raceSeverityIndex}  color="#E05555"/>
+                <ScoreBar label={t.race.predThermal}    value={liveRSI.thermalStressIndex} color="#EF9F27"/>
               </div>
               <p style={{ textAlign:"center", fontSize:12, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.06em", marginTop:12 }}>
                 {t.race.predVersion} · {livePred?.confidenceScore}% confidence

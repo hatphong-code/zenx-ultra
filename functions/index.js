@@ -1,4 +1,4 @@
-// ZenX Ultra — Cloud Functions
+// ZenX Ultra — Cloud Functions v2.1
 // functions/index.js
 //
 // Exports:
@@ -36,7 +36,7 @@ exports.askCoach = onRequest(
           "anthropic-version": "2023-06-01",
         },
         body: JSON.stringify({
-          model: "claude-opus-4-6",
+          model: "claude-sonnet-4-5",
           max_tokens,
           system,
           messages,
@@ -46,6 +46,41 @@ exports.askCoach = onRequest(
       res.json(data);
     } catch (err) {
       logger.error("askCoach error", err);
+      res.status(500).json({ error: err.message });
+    }
+  }
+);
+
+// ── generatePlan ──────────────────────────────────────────────────────────────
+// POST /generatePlan
+// Body: { system, weekId, athleteContext }
+// Returns: Anthropic response with structured weekly plan
+exports.generatePlan = onRequest(
+  { secrets: [anthropicKey], region: "asia-southeast1" },
+  async (req, res) => {
+    setCORS(res);
+    if (req.method === "OPTIONS") return res.status(204).send("");
+
+    try {
+      const { system, messages, max_tokens = 1500 } = req.body;
+      const response = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-api-key":    anthropicKey.value(),
+          "anthropic-version": "2023-06-01",
+        },
+        body: JSON.stringify({
+          model: "claude-sonnet-4-5",
+          max_tokens,
+          system,
+          messages,
+        }),
+      });
+      const data = await response.json();
+      res.json(data);
+    } catch (err) {
+      logger.error("generatePlan error", err);
       res.status(500).json({ error: err.message });
     }
   }

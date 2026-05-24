@@ -1,5 +1,6 @@
 // ZenX Ultra — English strings
 const en = {
+// Navigation
   nav: {
     home:     "Home",
     training: "Training",
@@ -9,6 +10,7 @@ const en = {
     profile:  "Profile",
   },
 
+  // Common
   common: {
     save:       "Save",
     saving:     "Saving...",
@@ -29,6 +31,18 @@ const en = {
     setup:      "SETUP",
   },
 
+  // Login
+  login: {
+    headline:       "Endure to",
+    headlineAccent: "Conquer.",
+    sub:            "Intelligence platform for ultra trail runners.\nMeasure · Model · Predict · Adapt.",
+    continueGoogle: "Continue with Google",
+    connecting:     "Connecting...",
+    loginFailed:    "Login failed. Please try again.",
+    footerNote:     "Encrypted data · Real-time sync · Multi-device",
+  },
+
+// Overview
   overview: {
     intelligenceOffline: "INTELLIGENCE OFFLINE",
     setupDesc:  "Complete your Athlete Profile to initialize 8 intelligence engines. Takes 2 minutes.",
@@ -42,8 +56,22 @@ const en = {
     goodMorning:  "Good morning",
     goodAfternoon:"Good afternoon",
     goodEvening:  "Good evening",
+    // Gate
+    engineLocked:    "ENGINE LOCKED",
+    requiresProfile: "Requires Athlete Profile",
+    // Weekly snapshot
+    lastWeek:        "LAST WEEK",
+    wkKm:            "KM",
+    wkVert:          "VERTICAL",
+    wkReadiness:     "READINESS",
+    // Score card hints
+    hintAdaptation:  "Load adaptation capacity",
+    hintFatigue:     "Fatigue resistance index",
+    hintExp:         "Experience weight factor",
+    hintInjury:      "Injury risk sensitivity",
   },
 
+// Profile
   profile: {
     title:          "Athlete Profile",
     physiology:     "Physiological Baseline",
@@ -71,6 +99,16 @@ const en = {
     avgSleep:       "AVG SLEEP",
     recoveryQuality:"RECOVERY QUALITY",
     initEngines:    "INITIALIZE ENGINES →",
+    editingProfile: "EDITING PROFILE",
+    cancelEdit:     "CANCEL",
+    saving:         "SAVING...",
+    saveChanges:    "SAVE CHANGES →",
+    editBtn:        "EDIT",
+    engineScores:   "ENGINE SCORES",
+    adaptation:     "ADAPTATION",
+    fatigueTol:     "FATIGUE TOL.",
+    expFactor:      "EXP FACTOR",
+    injRisk:        "INJ. RISK",
     levels: {
       beginner:     "Beginner",
       intermediate: "Intermediate",
@@ -79,6 +117,7 @@ const en = {
     },
   },
 
+// Training
   training: {
     weekLog:      "WEEK LOG",
     session:      "SESSION",
@@ -114,8 +153,61 @@ const en = {
     recentSess:   "RECENT SESSIONS",
     noWeekly:     "No data yet. Log your first week.",
     noSessions:   "No sessions yet.",
+    // Signal labels (ScoreBar)
+    sigLoad:     "WEEKLY LOAD",
+    sigVert:     "VERTICAL STRESS",
+    sigLongRun:  "LONG RUN",
+    sigFueling:  "FUELING",
+    sigStrength: "STRENGTH",
+    sigB2B:      "BACK-TO-BACK",
+    sigNight:    "NIGHT RUN",
+
+    // Show/hide signals in history card
+    showSignals: "view signals",
+    hideSignals: "hide signals",
+
+    // Stat labels
+    statDist:    "Dist",
+    statVert:    "Vert",
+    statLong:    "Long",
+    statSess:    "Sessions",
+    statTime:    "Time",
+    statTerrain: "Terrain",
+
+    // v2 — Activity / session restructure
+    activityType:   "ACTIVITY TYPE",
+    runType:        "RUN TYPE",
+    modifiers:      "MODIFIERS",
+    strengthFocus:  "STRENGTH FOCUS",
+
+    // Night modifier
+    nightDuration:     "NIGHT DURATION",
+    nightDurationHint: "Hours of running in darkness",
+
+    // Fueling (trail only)
+    fuelingUsed:    "Fueling used",
+    gelRatio:       "GEL / REAL FOOD RATIO",
+    gelRatioHint:   "Drag to set gel%. Real food = remaining %",
+    fuelingFreq:    "FUELING FREQUENCY",
+
+    // Weekly log — auto-aggregate
+    aggregatedFromSessions: "AUTO-AGGREGATED FROM THIS WEEK'S SESSIONS",
+    noSessionsYet:          "No sessions logged this week yet. Log sessions first.",
+    noSessionsToAggregate:  "No sessions this week to aggregate. Log at least 1 session first.",
+
+    // Context hints
+    sleepHint:  "Affects readiness score",
+    stressHint: "High stress reduces readiness",
+
+    // Signal modifiers display
+    sleepModifier:  "SLEEP MOD",
+    stressModifier: "STRESS MOD",
+
+    // Fueling data in history/weekly card
+    fuelingData: "FUELING",
   },
 
+// Race
   race: {
     rsiCalc:      "RSI CALC",
     myRaces:      "MY RACES",
@@ -150,8 +242,63 @@ const en = {
     trainingSigs: "TRAINING SIGNALS",
     raceSeverity: "RACE SEVERITY",
     predVersion:  "Prediction Engine v1.0 · Rule-based",
+    // Weather panel
+    envIntel:         "ENV INTEL · WEATHER",
+    fetchWeather:     "FETCH",
+    fetching:         "...",
+    cityPlaceholder:  "Da Lat, Ho Chi Minh City...",
+    forecastBadge:    (days) => `↑ FORECAST — ${days}d before race`,
+    currentBadge:     "↑ CURRENT WEATHER · used as race baseline",
+    forecastWarning:  "Race is 7+ days out — data may change",
+    weatherHint:      "Enter city → fetch weather → auto-feeds into RSI + Prediction",
+    cityNotFound:     "City not found. Try the English name (e.g. Ho Chi Minh City)",
+    weatherError:     "Weather service connection error",
+    fromWeather:      "↑ FROM WEATHER",
+    // Weather display
+    temp:             "TEMP",
+    feelsLike:        "FEELS LIKE",
+    heatStressLoad:   "HEAT STRESS LOAD",
+    humidityLoad:     "HUMIDITY LOAD",
+    hydrationDemand:  "HYDRATION DEMAND",
+    dataConfidence:   "DATA CONFIDENCE",
+    // Prediction display
+    currentFatigue:   "CURRENT FATIGUE",
+    raceDayProj:      "RACE DAY PROJ.",
+    confidence:       "CONFIDENCE",
+    riskFactors:      "RISK FACTORS",
+    // RSI sub-labels
+    rsiTerrain:     "TERRAIN TECHNICALITY",
+    rsiThermal:     "THERMAL STRESS",
+    rsiAltitude:    "ALTITUDE STRESS",
+    rsiCutoff:      "CUTOFF PRESSURE",
+    rsiNight:       "NIGHT EXPOSURE",
+    rsiCheckpoint:  "CHECKPOINT COMPLEXITY",
+    // Prediction signal labels
+    predAdaptation: "ADAPTATION CAPACITY",
+    predFatigue:    "FATIGUE TOLERANCE",
+    predExpFactor:  "EXPERIENCE FACTOR",
+    predInjury:     "INJURY SENSITIVITY",
+    predReadiness:  "WEEKLY READINESS",
+    predLongRun:    "LONG RUN READY",
+    predVertStress: "VERTICAL STRESS",
+    predRSI:        "RSI",
+    predThermal:    "THERMAL STRESS",
+    // Race card
+    raceCardDate:   (d) => `RACE · ${d}`,
+    raceCardNoDt:   "DATE TBD",
+    // Severity labels
+    sevExtreme:     "EXTREME",
+    sevSevere:      "SEVERE",
+    sevModerate:    "MODERATE",
+    sevManageable:  "MANAGEABLE",
+    // Env signals block
+    envSignalsActive: "ENV SIGNALS · ACTIVE",
+    envActive:        "ENV ACTIVE",
+    hydrationConf:    (mult, band) => `HYDRATION ×${mult} · THERMAL RISK: ${band}`,
+    envConf:          (pct) => `ENV CONF ${pct}%`,
   },
 
+// Gear
   gear: {
     myGear:       "MY GEAR",
     addShoe:      "ADD SHOE",
@@ -176,6 +323,10 @@ const en = {
     gearSaved:    "✓ ADDED",
     noGear:       "No gear yet. Add your first shoe or poles.",
     logKm:        "LOG KM TO THIS GEAR",
+    logBtn:       "LOG →",
+    logSaved:     "✓ LOGGED",
+    currentMileage: "CURRENT MILEAGE",
+    terrainAdapt: "Terrain Adapt",
     raceReady:    "RACE READY",
     notReady:     "NOT READY",
     gearIntel:    "GEAR INTELLIGENCE",
@@ -193,6 +344,7 @@ const en = {
     totalKm:      "TOTAL KM",
     vertical:     "VERTICAL",
     target:       "TARGET",
+  // Pole specific
     poleLength:   "LENGTH TYPE",
     poleMaterial: "MATERIAL",
     poleTip:      "TIP TYPE",
@@ -208,11 +360,34 @@ const en = {
     foam:         "Foam",
     yes:          "Yes",
     no:           "No",
+    // Score hints
+    hintFitScore:     "Foot morphology fit match",
+    hintTerrainScore: "Target terrain compatibility",
+    hintLugScore:     "Technical terrain grip depth",
+    hintToeScore:     "Toe box space for descents",
+    hintPoleScore:    "Material + athlete weight suitability",
+    hintTipWear:      "Tip wear level (lower = better)",
+    hintTerrainAdapt: "Variable terrain adaptability",
   },
 
+  // User menu
+  userMenu: {
+    profile:       "Profile",
+    switchAccount: "Switch account",
+    signOut:       "Sign out",
+  },
+
+  // Coach
   coach: {
     placeholder:    "Ask AI Coach...",
     placeholderOff: "Complete Profile + Training first...",
+    ctxProfile:     "PROFILE",
+    ctxTraining:    "TRAINING",
+    ctxRaces:       "RACES",
+    versionLabel:   "AI COACH · v1.0",
+    greetNoProfile: "No Athlete Profile yet. Complete your Profile first — I need physiological and experience data to coach you accurately.",
+    greetNoTraining:"Profile loaded. No training data yet — log your first training week in the Training tab.",
+    greetReady:     (weekId, km, vert, readiness) => `Context loaded.\n\nWeek ${weekId}: ${km}km · ${vert}m vert · Readiness ${readiness}/100\n\nWhat do you want to analyze?`,
     suggested: [
       "Analyze my last training week",
       "Plan next week based on current data",
@@ -222,8 +397,49 @@ const en = {
       "Am I overtraining?",
     ],
     errorConnect: "Connection error. Check network and retry.",
+    rrorProxy:   "⚠ Anthropic API needs Cloud Function proxy. Check configuration of Firebase Functions.",
+    shiftEnterHint: "Shift+Enter for new line",
+  
+  // v2 tabs
+    tabChat:      "CHAT",
+    tabPlan:      "PLAN",
+    tabHistory:   "HISTORY",
+ 
+    // Plan tab
+    planTitle:      "NEXT WEEK PLAN",
+    planSubtitle:   "Based on engine outputs — AI recommends weekly training structure",
+    planGenerate:   "GENERATE PLAN →",
+    planGenerating: "ANALYZING...",
+    planNoCtx:      "Profile + Training data required to generate plan.",
+    planBasis:      "ANALYSIS BASIS",
+    planReadiness:  "Last week readiness",
+    planRisk:       "Injury Risk",
+    planAdapt:      "Adaptation Capacity",
+    planRSI:        "Race target RSI",
+    planNote:       "Plan is an AI recommendation based on engine outputs — does not replace athlete judgment.",
+    planSaved:      "✓ SAVED TO HISTORY",
+ 
+    // History tab
+    historyTitle:   "PLAN HISTORY",
+    historyEmpty:   "No plans yet. Generate your first plan in the PLAN tab.",
+    historyWeek:    "Week",
+    historyView:    "VIEW",
+    historyClose:   "CLOSE",
+  },
+ 
+  // Dashboard Monday banner
+  mondayBanner: {
+    title:  "NEW WEEK",
+    desc:   "No plan for this week yet. AI Coach can analyze your data and suggest a training structure.",
+    cta:    "GET WEEKLY PLAN →",
+  },
+ 
+  // TrainingPage post-save coach trigger
+  coachTrigger: {
+    label: "Ask AI Coach to analyze this week →",
   },
 
+// Errors
   errors: {
     enterKm:       "Enter total km first",
     enterDistance: "Enter distance first",

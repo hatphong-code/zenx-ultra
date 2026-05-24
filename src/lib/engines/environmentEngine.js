@@ -10,9 +10,18 @@ export function parseOpenWeatherCurrent(owm) {
   const windKph  = Math.round(windMs * 3.6);
   const desc     = owm.weather?.[0]?.description ?? "";
   const rain1h   = owm.rain?.["1h"]       ?? 0;
+  // OWM current: temp_max = daytime high, temp_min = overnight low
+  const tempMax  = owm.main?.temp_max != null
+    ? Math.round(owm.main.temp_max * 10) / 10
+    : Math.round((temp + 5) * 10) / 10;
+  const tempMin  = owm.main?.temp_min != null
+    ? Math.round(owm.main.temp_min * 10) / 10
+    : Math.round((temp - 3) * 10) / 10;
 
   return {
     tempCelsius:      Math.round(temp * 10) / 10,
+    maxTempCelsius:   tempMax,
+    tempMinCelsius:   tempMin,
     feelsLikeCelsius: Math.round(feelsLike * 10) / 10,
     humidityPercent:  humidity,
     windSpeedKph:     windKph,

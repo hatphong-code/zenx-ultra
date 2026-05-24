@@ -6,6 +6,7 @@ export function computeAthleteFeatures(profile = {}) {
   const exp = profile.experience     ?? {};
   const fm  = profile.footMorphology ?? {};
   const inj = profile.injuries       ?? [];
+  const gut = profile.gutProfile     ?? {};
 
   const h        = (phy.height ?? 170) / 100;
   const bmi      = (phy.weight ?? 65) / (h * h);
@@ -33,6 +34,15 @@ export function computeAthleteFeatures(profile = {}) {
   const archBonus  = { neutral: 10, flat: -5, high: 0 }[fm.archType ?? "neutral"] ?? 5;
   const footMorphologyFitIndex = clamp(widthScore + archBonus);
 
+  // ── Gut Profile passthrough (used by fuelingEngine) ─────────────────────────
+  const gutProfile = {
+    gelTolerance:    gut.gelTolerance    ?? null,   // "none"|"low"|"moderate"|"high"
+    realFoodRaceOk:  gut.realFoodRaceOk  ?? true,
+    preferredSplit:  gut.preferredSplit  ?? null,   // % gel, null = not set
+    liquidCarbsOk:   gut.liquidCarbsOk   ?? true,
+    primaryFuelType: gut.primaryFuelType ?? null,   // "gel"|"real_food"|"liquid"|"mixed"
+  };
+
   return {
     adaptationCapacityScore:  Math.round(adaptationCapacityScore),
     fatigueTolerance:         Math.round(fatigueTolerance),
@@ -40,5 +50,6 @@ export function computeAthleteFeatures(profile = {}) {
     injuryRiskSensitivity:    Math.round(injuryRiskSensitivity),
     bodyMassImpactMultiplier,
     footMorphologyFitIndex:   Math.round(footMorphologyFitIndex),
+    gutProfile,
   };
 }

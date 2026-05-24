@@ -189,7 +189,7 @@ function GearDetail({ item, features, onLogKm, t }) {
           <ScoreBar label={t.gear.fitScore}     value={features.fitSuitabilityScore}       color="#00C896" hint={t.gear.hintFitScore}/>
           <ScoreBar label={t.gear.terrainScore} value={features.terrainCompatibilityScore} color="#6C7EF0" hint={t.gear.hintTerrainScore}/>
           <ScoreBar label={t.gear.lugScore}     value={features.lugDepthRequirementIndex}  color="#8B6FD4" hint={t.gear.hintLugScore}/>
-          <ScoreBar label={t.gear.toeScore}     value={features.toeBoxSafetyScore}         color="#2A8A7E" hint={t.gear.hintToeScore}/>
+          <ScoreBar label={t.gear.toeScore}     value={features.toeBoxSafetyScore}         color="#6C7EF0" hint={t.gear.hintToeScore}/>
         </>}
       </div>
 

@@ -11,19 +11,119 @@ const GEL_KCAL               = 100;   // avg kcal per gel pack
 const REAL_FOOD_KCAL_PER_G   = 2.5;   // avg kcal per gram real food
 
 /**
+ * resolveFuelingProfile — Hierarchy-based gel ratio resolver
+ *
+ * Priority:
+ *   1. raceHistory.avgGelRatio    ← completed races (best signal)
+ *   2. gutProfile.preferredSplit  ← user explicitly set
+ *   3. gutProfile.gelTolerance    ← physiological constraint
+ *   4. race.cpFoodAvailability    ← CP supply constraint
+ *   5. firstTimer recommend       ← ultraCount === 0
+ *   6. default 40%                ← safe fallback
+ *
+ * @param {object} gutProfile       — from athleteProfile.gutProfile
+ * @param {object} raceHistory      — { avgGelRatio, raceCount } from completed races
+ * @param {string} cpFoodAvailability — "full"|"limited"|"gel_only"
+ * @param {number} ultraCount       — from experience.ultraCount
+ * @returns {{ gelRatio: number, source: string, note: string }}
+ */
+export function resolveFuelingProfile(
+  gutProfile = {},
+  raceHistory = {},
+  cpFoodAvailability = "full",
+  ultraCount = 0,
+) {
+  const gp = gutProfile;
+
+  // 1. Race history — most reliable
+  if (raceHistory?.avgGelRatio != null && raceHistory?.raceCount >= 1) {
+    return {
+      gelRatio: clamp(raceHistory.avgGelRatio),
+      source:   "race_history",
+      note:     `Based on ${raceHistory.raceCount} completed race(s)`,
+    };
+  }
+
+  // 2. User explicitly set preferred split
+  if (gp.preferredSplit != null) {
+    return {
+      gelRatio: clamp(gp.preferredSplit),
+      source:   "athlete_preference",
+      note:     "Set manually in athlete profile",
+    };
+  }
+
+  // 3. Physiological constraint — cannot tolerate gel
+  if (gp.gelTolerance === "none") {
+    return {
+      gelRatio: 0,
+      source:   "gut_constraint",
+      note:     "Gel intolerance — 100% real food strategy",
+    };
+  }
+
+  // 4. CP supply constraint — forced gel
+  if (cpFoodAvailability === "gel_only") {
+    const ratio = gp.gelTolerance === "low" ? 70 : 90;
+    return {
+      gelRatio: ratio,
+      source:   "cp_constraint",
+      note:     "CP food limited — gel-heavy strategy required",
+    };
+  }
+
+  // 5. First-timer — safe conservative recommend
+  if (ultraCount === 0) {
+    return {
+      gelRatio: 40,
+      source:   "first_timer_recommend",
+      note:     "First ultra — recommended 40% gel for gut safety",
+    };
+  }
+
+  // 6. Low tolerance without history
+  if (gp.gelTolerance === "low") {
+    return {
+      gelRatio: 15,
+      source:   "gut_tolerance",
+      note:     "Low gel tolerance — conservative split",
+    };
+  }
+
+  // 7. Default fallback
+  return {
+    gelRatio: 40,
+    source:   "default",
+    note:     "No race history yet — log completed races to calibrate",
+  };
+}
+
+/**
  * computeFuelingPlan — Phase 1 estimate
  *
- * @param {object} athleteProfile   — { weight, height, avgGelRatio, fuelingFrequency }
+ * @param {object} athleteProfile   — { weight, gutProfile, raceHistory, ultraCount, fuelingFrequencyMin }
  * @param {object} raceData         — { distanceKm, verticalGainM, expectedFinishHrs,
- *                                      checkpointCount, maxTempCelsius, humidityPercent }
+ *                                      checkpointCount, maxTempCelsius, humidityPercent,
+ *                                      cpFoodAvailability }
  * @returns {object}                — full fueling plan with per-checkpoint breakdown
  */
 export function computeFuelingPlan(athleteProfile = {}, raceData = {}) {
   const {
     weight              = 65,
-    avgGelRatio         = 50,   // % gel vs real food from training habit
-    fuelingFrequencyMin = 45,   // minutes between fueling events
+    gutProfile          = {},
+    raceHistory         = {},
+    ultraCount          = 0,
+    fuelingFrequencyMin = 45,
   } = athleteProfile;
+
+  // Resolve gel ratio via hierarchy
+  const resolved = resolveFuelingProfile(
+    gutProfile,
+    raceHistory,
+    raceData.cpFoodAvailability ?? "full",
+    ultraCount,
+  );
+  const avgGelRatio = resolved.gelRatio;
 
   const {
     distanceKm        = 50,
@@ -110,8 +210,11 @@ export function computeFuelingPlan(athleteProfile = {}, raceData = {}) {
   if (deficitPercent > 20)
     riskFlags.push({
       flag: "ENERGY_DEFICIT",
-      severity: "warning",
-      detail: `Body needs ${totalEnergyDemand} kcal — gut can absorb ~${absorbableKcal} kcal (${deficitPercent}% deficit). Prioritize absorbable foods.`,
+      severity: deficitPercent > 40 ? "warning" : "info",
+      detail: `Body needs ${totalEnergyDemand} kcal — gut can absorb ~${absorbableKcal} kcal (${deficitPercent}% gap). `
+        + (deficitPercent > 40
+          ? "High deficit — body will burn fat reserves. Prioritize absorbable carbs, avoid heavy foods mid-race."
+          : "Normal for ultras — body uses fat reserves for the deficit. Stay consistent with fueling cadence."),
     });
 
   if (gelRatio > 0.7)
@@ -166,9 +269,299 @@ export function computeFuelingPlan(athleteProfile = {}, raceData = {}) {
     // Risk
     riskFlags,
 
+    // Fueling profile resolution
+    fuelingSource:  resolved.source,
+    fuelingSrcNote: resolved.note,
+
     // Meta
     confidenceScore,
     confidenceNote,
     phase: "1_manual",
+  };
+}
+
+// ── Carried Food Item Types ───────────────────────────────────────────────────
+// Catalog of item types ZenX knows how to recommend.
+// Phase 2 (D3): user can customize this list per race.
+const ITEM_CATALOG = {
+  gel: {
+    name:      "Energy Gel",
+    nameVi:    "Gel năng lượng",
+    kcalEach:  100,
+    weightG:   32,
+    category:  "gel",
+    cadenceKm: 20,   // 1 per 20km default
+  },
+  liquidCarbs: {
+    name:      "Liquid Carbs (500ml)",
+    nameVi:    "Nước carbs (500ml)",
+    kcalEach:  200,
+    weightG:   500,
+    category:  "liquid",
+    cadenceKm: 25,
+  },
+  solidBar: {
+    name:      "Energy Bar / Lương khô",
+    nameVi:    "Lương khô / thanh năng lượng",
+    kcalEach:  100,
+    weightG:   40,
+    category:  "solid",
+    cadenceKm: 20,
+  },
+  cracker: {
+    name:      "Crackers / Bánh quy",
+    nameVi:    "Bánh quy",
+    kcalEach:  20,
+    weightG:   15,
+    category:  "solid",
+    cadenceKm: null,  // snack, not cadence-based
+  },
+  instantNoodle: {
+    name:      "Instant Noodle / Phở gói",
+    nameVi:    "Mì / Phở gói",
+    kcalEach:  200,
+    weightG:   65,
+    category:  "hot_food",
+    cadenceKm: null,  // drop bag only
+  },
+  bcaa: {
+    name:      "BCAA / Electrolytes",
+    nameVi:    "BCAA / Điện giải",
+    kcalEach:  0,
+    weightG:   5,
+    category:  "supplement",
+    cadenceKm: null,
+  },
+};
+
+/**
+ * computeCarriedFoodList — What to carry for the race
+ *
+ * Builds a concrete packing list split across:
+ *   vest/pack (on body), drop bag (at specific CPs)
+ *
+ * @param {object} fuelingPlan        — output of computeFuelingPlan()
+ * @param {object} raceData           — { distanceKm, checkpointCount, cpFoodAvailability,
+ *                                       hasDropBag, dropBagCpKm }
+ * @param {object} gutProfile         — { gelTolerance, liquidCarbsOk, realFoodRaceOk }
+ * @param {object} predictionOutputs  — { perCpCutoffStatus[], cpTimeline[], estimatedPaceMinPerKm }
+ * @returns {object}                  — { vest[], dropBag[], cpStrategy[], packingNotes[] }
+ */
+export function computeCarriedFoodList(
+  fuelingPlan       = {},
+  raceData          = {},
+  gutProfile        = {},
+  predictionOutputs = {},
+) {
+  const {
+    distanceKm        = 50,
+    checkpointCount   = 5,
+    cpFoodAvailability = "full",
+    hasDropBag        = false,
+    dropBagCpKm       = null,   // km mark of drop bag CP
+    estimatedFinishHrs = fuelingPlan.estimatedFinishHrs ?? 10,
+  } = raceData;
+
+  const gelRatio      = (fuelingPlan.gelRatioPct ?? 10) / 100;
+  const canUseLiquid  = gutProfile.liquidCarbsOk !== false;
+  const canUseGel     = (gutProfile.gelTolerance ?? "moderate") !== "none";
+  const cpHasHotFood  = cpFoodAvailability === "full";
+  const cpHasSnacks   = cpFoodAvailability !== "gel_only";
+
+  // ── Gel packs ──────────────────────────────────────────────────────────────
+  // Use gelUnitsTotal from fuelingPlan directly — it's already computed correctly
+  // from absorbableKcal × gelRatio / 100kcal per gel.
+  // Split: ~60% in vest (between CPs), remainder in drop bag if available.
+  const gelUnitsTotal  = fuelingPlan.gelUnitsTotal ?? 0;
+  const gelCarried     = canUseGel && gelUnitsTotal > 0
+    ? (hasDropBag ? Math.ceil(gelUnitsTotal * 0.6) : gelUnitsTotal)
+    : 0;
+  const gelDropBag     = hasDropBag && canUseGel
+    ? Math.max(0, gelUnitsTotal - gelCarried)
+    : 0;
+  const gelCadenceKm   = gelCarried > 0
+    ? Math.round(distanceKm / gelUnitsTotal)  // cadence over full race
+    : 20;
+
+  // ── Liquid carbs ───────────────────────────────────────────────────────────
+  const liquidUnitsCarried = canUseLiquid ? 2 : 0;  // 2 soft flasks in vest
+  const liquidDropBag      = hasDropBag && canUseLiquid ? 2 : 0;
+
+  // ── Solid backup (lương khô, bánh quy) ────────────────────────────────────
+  // 1 per 20km as backup — reduced if CP has full food
+  const cpReliefFactor  = cpHasHotFood ? 0.4 : cpHasSnacks ? 0.6 : 1.0;
+  const solidUnits      = Math.max(2, Math.ceil((distanceKm / 20) * cpReliefFactor));
+  const solidVest       = hasDropBag ? Math.ceil(solidUnits * 0.6) : solidUnits;
+  const solidDropBag    = hasDropBag ? Math.ceil(solidUnits * 0.4) : 0;
+
+  // ── Crackers / light snacks ────────────────────────────────────────────────
+  const crackerUnits    = cpHasSnacks ? 4 : 10;
+  const crackerVest     = hasDropBag ? Math.ceil(crackerUnits * 0.6) : crackerUnits;
+  const crackerDropBag  = hasDropBag ? Math.ceil(crackerUnits * 0.4) : 0;
+
+  // ── Hot food drop bag ──────────────────────────────────────────────────────
+  const hotFoodDropBag  = hasDropBag && estimatedFinishHrs > 12 ? 1 : 0;
+
+  // ── BCAA / electrolytes ────────────────────────────────────────────────────
+  // 1 per 45-60min. Cap vest at 8 — rest in drop bag if available.
+  const bcaaTotal   = Math.round(estimatedFinishHrs);
+  const bcaaVestMax = 8;
+  const bcaaVest    = Math.min(bcaaVestMax, bcaaTotal);
+  const bcaaDropBag = hasDropBag ? Math.max(0, bcaaTotal - bcaaVest) : 0;
+
+  // ── Build item lists ───────────────────────────────────────────────────────
+  const vest = [];
+  const dropBag = [];
+
+  if (canUseGel && gelCarried > 0)
+    vest.push({ ...ITEM_CATALOG.gel, qty: gelCarried,
+      note: `1 per ~${gelCadenceKm}km · ${gelUnitsTotal} total race` });
+
+  if (canUseLiquid)
+    vest.push({ ...ITEM_CATALOG.liquidCarbs, qty: liquidUnitsCarried,
+      note: "2 soft flasks in vest — refill at CPs" });
+
+  if (solidVest > 0)
+    vest.push({ ...ITEM_CATALOG.solidBar, qty: solidVest,
+      note: cpHasHotFood ? "Backup between CPs" : "Primary carried fuel" });
+
+  if (crackerVest > 0)
+    vest.push({ ...ITEM_CATALOG.cracker, qty: crackerVest,
+      note: "Light snack — easy to eat on the move" });
+
+  if (bcaaVest > 0)
+    vest.push({ ...ITEM_CATALOG.bcaa, qty: bcaaVest,
+      note: bcaaTotal > bcaaVestMax
+        ? `${bcaaVest} in vest · ${bcaaDropBag} in drop bag`
+        : `~1/hr · ${bcaaVest} packs total` });
+
+  // Drop bag items
+  if (hasDropBag) {
+    if (gelDropBag > 0)
+      dropBag.push({ ...ITEM_CATALOG.gel, qty: gelDropBag,
+        note: `Restock at drop bag CP (km ${dropBagCpKm ?? "?"})` });
+
+    if (liquidDropBag > 0)
+      dropBag.push({ ...ITEM_CATALOG.liquidCarbs, qty: liquidDropBag,
+        note: "Refill flasks at drop bag CP" });
+
+    if (solidDropBag > 0)
+      dropBag.push({ ...ITEM_CATALOG.solidBar, qty: solidDropBag,
+        note: "Restock solid backup" });
+
+    if (crackerDropBag > 0)
+      dropBag.push({ ...ITEM_CATALOG.cracker, qty: crackerDropBag, note: "" });
+
+    if (hotFoodDropBag > 0)
+      dropBag.push({ ...ITEM_CATALOG.instantNoodle, qty: 1,
+        note: "Hot meal at drop bag — critical for races >12hrs" });
+
+    if (bcaaDropBag > 0)
+      dropBag.push({ ...ITEM_CATALOG.bcaa, qty: bcaaDropBag,
+        note: "Restock supplements" });
+  }
+
+  // ── Per-CP eating strategy ─────────────────────────────────────────────────
+  // Real-world ultra pattern (from race data):
+  //   MAIN meal every ~30km (hot food: cơm, mì ly, trứng...)
+  //   SNACK between mains every ~10km (bánh mì, khoai, cháo gói...)
+  //   GEL_ONLY if CP has no food supply
+  //
+  // v2.0: merge with perCpCutoffStatus from predictionEngine for COT timing
+  const kmPerCP         = distanceKm / Math.max(checkpointCount, 1);
+  const mainMealEveryKm = 30;
+  let   nextMainKm      = mainMealEveryKm;
+
+  const { perCpCutoffStatus = [], cpTimeline = [] } = predictionOutputs;
+
+  // Build lookup maps keyed by cpLabel for O(1) merge
+  const cutoffByLabel  = {};
+  const timelineByLabel = {};
+  perCpCutoffStatus.forEach(cp => { cutoffByLabel[cp.cpLabel]   = cp; });
+  cpTimeline.forEach(cp        => { timelineByLabel[cp.cpLabel] = cp; });
+
+  const cpStrategy = Array.from({ length: checkpointCount }, (_, i) => {
+    const cpKm     = Math.round(kmPerCP * (i + 1));
+    const cpLabel  = `CP${i + 1}`;
+    const isDropBagCP = hasDropBag && dropBagCpKm
+      && Math.abs(cpKm - dropBagCpKm) < kmPerCP / 2;
+    const isLastCP = i === checkpointCount - 1;
+
+    // Meal type
+    let mealType;
+    if (!cpHasSnacks) {
+      mealType = "gel_only";
+    } else if (isDropBagCP || isLastCP || cpKm >= nextMainKm) {
+      mealType = "main";
+      while (nextMainKm <= cpKm) nextMainKm += mainMealEveryKm;
+    } else {
+      mealType = "snack";
+    }
+
+    const kcalTarget    = mealType === "main" ? 450 : mealType === "snack" ? 180 : 100;
+    const mainExamples  = "Cơm / mì ly / cháo nóng · trứng · thịt";
+    const snackExamples = "Bánh mì / khoai luộc / cháo gói";
+
+    const action = isDropBagCP
+      ? `Restock drop bag · ${mainExamples} · check gear`
+      : mealType === "main"
+        ? `Sit down · ${mainExamples} · refill flasks`
+        : mealType === "snack"
+          ? `Quick stop · ${snackExamples} · refill water`
+          : "Keep moving · take gel · refill at station";
+
+    // COT intelligence from predictionEngine
+    const cutoffInfo  = cutoffByLabel[cpLabel]  ?? null;
+    const timelineInfo = timelineByLabel[cpLabel] ?? null;
+
+    return {
+      cpLabel,
+      kmMark:             cpKm,
+      isDropBagCP,
+      mealType,
+      kcalTarget,
+      action,
+      // COT data — null if no perCpCutoffs provided
+      cotHrsFromStart:      cutoffInfo?.cotHrsFromStart    ?? null,
+      estimatedTimeAtCpHrs: cutoffInfo?.estimatedTimeAtCpHrs ?? null,
+      marginHrs:            cutoffInfo?.marginHrs           ?? null,
+      cutoffStatus:         cutoffInfo?.cutoffStatus        ?? null,
+      estimatedVnTime:      timelineInfo?.estimatedVnTime   ?? null,
+      dayOffset:            timelineInfo?.dayOffset          ?? null,
+    };
+  });
+
+  // ── Packing notes ──────────────────────────────────────────────────────────
+  const packingNotes = [];
+
+  if (!canUseGel)
+    packingNotes.push({ type:"info", text:"Gel excluded — gut intolerance. Rely on liquid carbs + real food." });
+
+  if (cpFoodAvailability === "gel_only")
+    packingNotes.push({ type:"warning", text:"CPs only provide gel/liquid — pack more solid food than usual." });
+
+  if (estimatedFinishHrs > 20)
+    packingNotes.push({ type:"warning", text:"Race >20hrs — night segment likely. Pack extra solid food for low-appetite hours." });
+
+  if (!hasDropBag && distanceKm > 80)
+    packingNotes.push({ type:"info", text:"No drop bag — all nutrition must fit in vest. Consider asking race org about drop bag option." });
+
+  if (cpHasHotFood)
+    packingNotes.push({ type:"info", text:"BTC provides hot food at major CPs — eat main meals there, carry lighter." });
+
+  // ── Total carried weight estimate ──────────────────────────────────────────
+  const totalCarriedWeightG = vest.reduce((sum, item) => {
+    return sum + (item.weightG ?? 0) * item.qty;
+  }, 0);
+
+  return {
+    vest,
+    dropBag,
+    cpStrategy,
+    packingNotes,
+    totalCarriedWeightG,
+    hasDropBag,
+    dropBagCpKm,
+    phase: "1_manual",  // Phase 2 (D3): GPX-informed per-segment packing
   };
 }

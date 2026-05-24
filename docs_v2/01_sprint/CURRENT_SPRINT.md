@@ -1,5 +1,5 @@
 # ZENX ULTRA — CURRENT SPRINT
-## Last updated: 2026-05-24
+## Last updated: 2026-05-25
 
 ---
 
@@ -7,29 +7,40 @@
 
 | Module | Status | Notes |
 |--------|--------|-------|
-| P1 · AI Coach API Key Fix | ✅ DONE 05-18 | Key mới active, Coach hoạt động |
-| P2 · Environment Engine   | ✅ DONE 05-19 | Weather fetch, env features, wired vào RSI + Prediction |
-| P3 · Behavior Engine      | 🔲 BLOCKED | Cần 3-4 tuần data thực tế (schema v2) |
+| P1 · AI Coach API Key Fix | ✅ DONE 05-18 | Key v6 active |
+| P2 · Environment Engine   | ✅ DONE 05-19 | Weather → RSI + Prediction |
+| P3 · Behavior Engine      | 🔲 BLOCKED | Cần 3-4 tuần data schema v2 |
 | P4 · Season Engine        | 🔲 PENDING | Cần 2+ races registered |
-| P5 · i18n Complete        | ✅ DONE 05-20 | Dashboard + CoachPage wired, vi.js + en.js updated |
+| P5 · i18n Complete        | ✅ DONE 05-20 | Full VI/EN coverage |
 
 ## POLISH
 
 | Module | Status |
 |--------|--------|
 | D2 - Polish — Dashboard Overview | ✅ DONE 2026-05-22 |
-| D2 - Polish — TrainingPage | ✅ DONE 2026-05-23 |
-| D2 - Polish — RacePage | ✅ DONE 2026-05-23 |
-| D2 - Polish — GearPage | ✅ DONE 2026-05-23 |
-| D2 - Polish — CoachPage | ✅ DONE 2026-05-23 |
+| D2 - Polish — TrainingPage       | ✅ DONE 2026-05-23 |
+| D2 - Polish — RacePage           | ✅ DONE 2026-05-23 |
+| D2 - Polish — GearPage           | ✅ DONE 2026-05-23 |
+| D2 - Polish — CoachPage          | ✅ DONE 2026-05-23 |
+| UI Polish — Full Review          | ✅ DONE 2026-05-25 |
 
 ## D2 FEATURES
 
-| Module | Status |
-|--------|--------|
-| D2 - CoachPage v2 (CHAT/PLAN/HISTORY) | ✅ DONE 2026-05-23 |
-| D2 - Landing Page zenx.asia | ✅ DONE 2026-05-23 |
-| D2 - Training Architecture Fix | ✅ DONE 2026-05-24 | Session schema v2.1: Road/Trail split, Uphill Training group, Treadmill D+ equiv |
+| Module | Status | Notes |
+|--------|--------|-------|
+| D2 - CoachPage v2 (CHAT/PLAN/HISTORY)    | ✅ DONE 05-23 | |
+| D2 - Landing Page zenx.asia              | ✅ DONE 05-23 | Live |
+| D2 - Training Architecture Fix v2.1      | ✅ DONE 05-24 | Road/Trail/Treadmill |
+| D2 - Race Fueling Intelligence           | ✅ DONE 05-24 | ⚠ pending deploy |
+| D2 - Race Intelligence (Engine v2 + UX)  | ✅ DONE 05-24 | ⚠ pending deploy |
+| D2 - RSI CALC Tab Polish                 | ✅ DONE 05-25 | Read-only env snapshot |
+| D2 - Post-Race Status Logic (Sprint B1)  | ✅ DONE 05-25 | Cancel/DNF/DNS + date-based |
+| D2 - RaceForm UX Reorder                 | ✅ DONE 05-25 | Field order + Multi-Day auto |
+| D2 - Weather Intelligence Fix            | ✅ DONE 05-25 | Forecast always, real min/max |
+| D2 - Post-Race Intelligence Sprint B2    | ✅ DONE 05-25 | raceOutcomes schema |
+| D2 - Post-Race Intelligence Sprint B3    | ✅ DONE 05-25 | AI Coach re-plan |
+| Behavior Engine (P3)                     | 🔲 BLOCKED | |
+| Season Engine (P4)                       | 🔲 PENDING | |
 
 ---
 
@@ -37,75 +48,65 @@
 
 | Component | Status |
 |-----------|--------|
-| Firebase Hosting | ✅ Live — zenx-ultra.web.app |
-| Custom Domain | ✅ Live — zenx.asia (DNS verified, SSL active) |
-| Landing Page | ✅ Live — zenx.asia/landing |
-| Cloud Functions (askCoach) | ✅ Active — asia-southeast1 |
-| Cloud Functions (getWeather) | ✅ Active — asia-southeast1 |
-| Cloud Functions (generatePlan) | ✅ Active — asia-southeast1 |
-| Anthropic API Key | ✅ Valid — version 6 |
-| OpenWeather API Key | ✅ Valid — version 2 |
-| Firestore | ✅ Active |
-| Auth (Google + Email) | ✅ Active |
-| AI Coach | ✅ Working |
-| Environment Engine | ✅ Working |
-| i18n VI/EN | ✅ Complete |
-| Training Architecture v2 | ✅ Built — pending deploy |
-| Fueling Engine v1 | ✅ Built — pending wire to RacePage |
+| Firebase Hosting          | ✅ Live — zenx-ultra.web.app |
+| Custom Domain             | ✅ Live — zenx.asia |
+| Landing Page              | ✅ Live — zenx.asia/landing |
+| Cloud Functions (askCoach)    | ✅ Active |
+| Cloud Functions (getWeather)  | ✅ Active — v2.3 always forecast |
+| Cloud Functions (generatePlan)| ✅ Active |
+| Anthropic API Key         | ✅ Valid — version 6 |
+| OpenWeather API Key       | ✅ Valid — version 2 |
+| Firestore + Auth          | ✅ Active |
+| raceEngine.js             | ✅ v2.0 — ⚠ pending deploy |
+| predictionEngine.js       | ✅ v2.0 — ⚠ pending deploy |
+| fuelingEngine.js          | ✅ v1.1 — ⚠ pending deploy |
+| athleteEngine.js          | ✅ v1.1 — ⚠ pending deploy |
+| environmentEngine.js      | ✅ v1.1 — ⚠ pending deploy |
+| raceDb.js                 | ✅ v2.2 — ⚠ pending deploy |
+| RacePage.jsx              | ✅ v3.2 — ⚠ pending deploy |
+| functions/index.js        | ✅ v2.3 — ⚠ pending deploy |
+| ScoreBar.jsx              | ✅ UI Polish — ⚠ pending deploy |
+| SectionLabel.jsx          | ✅ UI Polish — ⚠ pending deploy |
+| ErrorBanner.jsx           | ✅ UI Polish — ⚠ pending deploy |
+| SaveButton.jsx            | ✅ UI Polish — ⚠ pending deploy |
+| LifecycleRing.jsx         | ✅ UI Polish — ⚠ pending deploy |
 
 ---
 
 ## NEXT OPTIONS
 
-### Option A: D2 - Race Fueling Display
-**Chat name:** `D2 - Race Fueling Display`
-**Prerequisites:** `fuelingEngine.js` done ✅, RacePage.jsx, raceDb.js, athleteEngine.js
-**Deliverables:**
-- Wire fuelingEngine vào RacePage
-- Hiển thị fueling plan per checkpoint dưới Prediction section
-- Input: weight từ profile, avgGelRatio từ weeklySignals, raceData từ form
-- Output: kcal demand, gel units, real food grams, per-CP breakdown, risk flags
+### Option A: D2 - Post-Race Intelligence Sprint B2 (next)
+**Chat name:** `D2 - Post-Race Intelligence Sprint B2`
+**Scope:**
+- Firestore: `users/{uid}/raceOutcomes/{raceId}`
+- COMPLETED checklist: finish time, injury notes, health status, fueling assessment, rating
+- DNF root cause analysis form
+- DNS reason capture
+- RacePage: expand RaceActionPanel với full checklist UI
 
-### Option B: Deploy D2
-**Prerequisites:** về đến máy tính
-**Steps:**
-firebase deploy --only functions
-npm run build
-firebase deploy --only hosting
+### Option B: Deploy D2 batch
+**Files cần deploy cùng lúc:**
+```
+raceEngine.js
+predictionEngine.js
+fuelingEngine.js
+athleteEngine.js
+environmentEngine.js v1.1
+raceDb.js v2.2
+RacePage.jsx v3.2
+functions/index.js v2.3
+ScoreBar.jsx, SectionLabel.jsx, ErrorBanner.jsx, SaveButton.jsx, LifecycleRing.jsx
+en.js / vi.js (với tất cả keys mới)
+GearPage.jsx (1 line: toeScore #6C7EF0)
+Dashboard.jsx (Monday banner touch target + ErrorBanner inline)
+```
 
-**Note:** TrainingPage v2 thay đổi Firestore schema — sessions giờ có activityType,
-runSubType, nightDurationHours, fuelingUsed, gelRatio, strengthFocus.
-Old sessions vẫn đọc được (backward compat qua defaults).
+### Option C: D2 - Post-Race Intelligence Sprint B3
+**Prerequisites:** B2 done
+**Scope:** AI Coach Post-Race Re-Plan Cloud Function
 
-### Option C: P3 — Behavior Engine (khi đủ data)
-**Chat name:** `P3 — Behavior Engine`
-**Prerequisites:**
-- Cần 3–4 tuần weeklySignals với schema v2 (có gelRatio, nightTotalHours, legFatigueLoad)
-- Upload: signalEngine.js v2, trainingDb.js v2, Dashboard.jsx
-**Deliverables:**
-- Overtraining detection (load spike, recovery neglect, fatigue accumulation)
-- Behavior risk score (0–100)
-- Alert banner trên Dashboard khi risk > 70
+### Option D: P3 — Behavior Engine (khi đủ data)
+**Prerequisites:** 3–4 tuần weeklySignals schema v2
 
-### Option D: P4 — Season Engine (khi đủ races)
-**Chat name:** `P4 — Season Engine`
-**Prerequisites:** 2+ races với status "registered" hoặc "target"
-**Deliverables:**
-- Season periodization logic (peak → taper → race → recovery)
-- Season readiness score
-- Multi-race conflict detection
-
-### Option E: D3 — Pre-Race Intelligence (GPX)
-**Chat name:** `D3 - GPX Parser + Race Preparation Engine`
-**Prerequisites:**
-- BTC release file GPX (thường 2–4 tuần trước race)
-- fuelingEngine.js v1 đã wire vào RacePage
-**Deliverables:**
-- GPX Parser Engine: waypoints → checkpoint positions, elevation per segment, gradient %
-- Race Plan Refinement: upgrade Phase 1 estimates → exact per-CP plan
-- Fueling Plan v2: kcal per segment (exact), gel/real food per CP, hydration per segment
-- AI Coach Race Week Briefing: segment-by-segment narrative, risk segments, fueling schedule
-
-### Option F: ZenX Trade — Alpha Planning
-**Chat name:** `ZenX Trade — Architecture`
-**When:** Sau khi D2 fully deployed và stable
+### Option E: P4 — Season Engine (khi đủ races)
+**Prerequisites:** 2+ races registered/target

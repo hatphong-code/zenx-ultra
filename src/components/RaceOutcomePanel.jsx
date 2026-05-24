@@ -1,0 +1,588 @@
+// ZenX Ultra — RaceOutcomePanel.jsx
+// Sprint B2: Post-race checklist (COMPLETED / DNF / DNS)
+// Sprint B3: AI Re-Plan CTA + inline result display
+import { useState, useEffect } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { collection, addDoc, serverTimestamp } from "firebase/firestore";
+import { db } from "../firebase";
+import { saveRaceOutcome, getRaceOutcome } from "../lib/db/raceDb";
+import { getAthleteProfile } from "../lib/db/profileDb";
+import { getRecentWeeklySignals } from "../lib/db/trainingDb";
+
+const POST_RACE_URL = "https://asia-southeast1-zenx-ultra.cloudfunctions.net/generatePostRacePlan";
+const plansCol = (uid) => collection(db, `users/${uid}/coachPlans`);
+
+// ─── Labels & options ──────────────────────────────────────────────────────────
+const HEALTH_STATUS_OPTIONS = ["excellent", "good", "sore_but_ok", "injury_minor", "injury_serious"];
+const FUELING_OPTIONS        = ["excellent", "good", "struggled_late", "bonked", "gi_issues"];
+const DNF_CAUSES             = [
+  "training_volume", "pace", "fueling", "health",
+  "weather", "gear", "mental", "cutoff",
+];
+const DNS_REASONS            = ["injury", "illness", "personal", "scheduling"];
+
+// ─── Star Rating ───────────────────────────────────────────────────────────────
+function StarRating({ value, onChange, disabled }) {
+  const [hover, setHover] = useState(0);
+  return (
+    <div style={{ display: "flex", gap: 4 }}>
+      {[1, 2, 3, 4, 5].map(s => (
+        <button
+          key={s}
+          disabled={disabled}
+          style={{
+            background: "none", border: "none", cursor: disabled ? "default" : "pointer",
+            fontSize: 20, color: s <= (hover || value) ? "#F7C940" : "#2D3A4F",
+            padding: "2px 3px", lineHeight: 1, transition: "color 0.15s",
+          }}
+          onMouseEnter={() => !disabled && setHover(s)}
+          onMouseLeave={() => setHover(0)}
+          onClick={() => !disabled && onChange(s)}
+        >★</button>
+      ))}
+    </div>
+  );
+}
+
+// ─── Chip selector ─────────────────────────────────────────────────────────────
+function ChipSelect({ options, value, onChange, disabled, getLabel }) {
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+      {options.map(opt => (
+        <button
+          key={opt}
+          disabled={disabled}
+          style={{
+            padding: "5px 11px",
+            background: value === opt ? "rgba(0,200,150,0.12)" : "transparent",
+            border: `1px solid ${value === opt ? "rgba(0,200,150,0.4)" : "#2D3A4F"}`,
+            borderRadius: 4, cursor: disabled ? "default" : "pointer",
+            fontSize: 11, fontFamily: "monospace", letterSpacing: "0.06em",
+            color: value === opt ? "#00C896" : "#7FA898",
+            transition: "all 0.15s",
+          }}
+          onClick={() => !disabled && onChange(opt === value ? null : opt)}
+        >
+          {getLabel ? getLabel(opt) : opt}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ─── Field label ───────────────────────────────────────────────────────────────
+function FieldLabel({ children }) {
+  return (
+    <span style={{ fontSize: 10, letterSpacing: "0.14em", color: "#7FA898", fontFamily: "monospace", textTransform: "uppercase", display: "block", marginBottom: 6 }}>
+      {children}
+    </span>
+  );
+}
+
+// ─── AI Re-Plan Panel ──────────────────────────────────────────────────────────
+function AiRePlanPanel({ raceOutcome, uid, lang, t }) {
+  const [loading,   setLoading]   = useState(false);
+  const [planText,  setPlanText]  = useState(null);
+  const [saved,     setSaved]     = useState(false);
+  const [err,       setErr]       = useState(null);
+  const [expanded,  setExpanded]  = useState(false);
+
+  async function generateRePlan() {
+    if (loading) return;
+    setLoading(true); setErr(null); setPlanText(null); setSaved(false);
+    try {
+      // Load athlete + latest weekly for context
+      const [athlete, weeklies] = await Promise.all([
+        getAthleteProfile(uid).catch(() => null),
+        getRecentWeeklySignals(uid, 1).catch(() => []),
+      ]);
+
+      const res = await fetch(POST_RACE_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          raceOutcome,
+          athlete,
+          weekly: weeklies[0] ?? null,
+          lang,
+        }),
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error ?? `HTTP ${res.status}`);
+      }
+
+      const data = await res.json();
+      const text = data.content?.[0]?.text;
+      if (!text) throw new Error("Empty response");
+
+      setPlanText(text);
+      setExpanded(true);
+
+      // Auto-save to coachPlans
+      await addDoc(plansCol(uid), {
+        weekId:        `post_race_${raceOutcome.raceId ?? "unknown"}`,
+        generatedAt:   serverTimestamp(),
+        type:          "post_race_recovery",
+        raceId:        raceOutcome.raceId ?? null,
+        raceName:      raceOutcome.raceName ?? null,
+        raceStatus:    raceOutcome.status,
+        prompt:        `Post-race recovery plan for ${raceOutcome.raceName ?? "race"}`,
+        response:      text,
+        contextSnapshot: { raceOutcome },
+      });
+      setSaved(true);
+    } catch (e) {
+      setErr(e.message?.includes("fetch") ? t.raceOutcome.replanError : `${t.raceOutcome.replanError}: ${e.message}`);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div style={{ marginTop: 12, borderTop: "1px solid #1E2D42", paddingTop: 12 }}>
+      {/* Header */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+        <span style={{ fontSize: 11, letterSpacing: "0.14em", color: "#8B6FD4", fontFamily: "monospace", textTransform: "uppercase" }}>
+          ✦ {t.raceOutcome.replanTitle}
+        </span>
+        {planText && (
+          <button
+            style={{ fontSize: 10, color: "#7FA898", background: "none", border: "1px solid #2D3A4F", borderRadius: 4, padding: "3px 9px", cursor: "pointer", fontFamily: "monospace", letterSpacing: "0.08em" }}
+            onClick={() => setExpanded(e => !e)}
+          >
+            {expanded ? t.raceOutcome.replanCollapse : t.raceOutcome.replanExpand}
+          </button>
+        )}
+      </div>
+
+      {/* Subtitle */}
+      {!planText && !loading && (
+        <p style={{ fontSize: 12, color: "#7FA898", fontFamily: "monospace", lineHeight: 1.55, margin: "0 0 12px" }}>
+          {t.raceOutcome.replanSubtitle}
+        </p>
+      )}
+
+      {/* Error */}
+      {err && (
+        <div style={{ padding: "8px 12px", background: "rgba(224,85,85,0.07)", border: "1px solid rgba(224,85,85,0.18)", borderRadius: 7, marginBottom: 10 }}>
+          <span style={{ fontSize: 11, color: "#E05555", fontFamily: "monospace" }}>⚠ {err}</span>
+        </div>
+      )}
+
+      {/* Generate button */}
+      {!planText && (
+        <button
+          style={{
+            display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
+            width: "100%", padding: "12px",
+            background: "rgba(139,111,212,0.08)", border: "1px solid rgba(139,111,212,0.25)",
+            borderRadius: 8, color: "#8B6FD4", fontSize: 12, letterSpacing: "0.1em",
+            fontFamily: "monospace", fontWeight: 700, cursor: loading ? "not-allowed" : "pointer",
+            opacity: loading ? 0.65 : 1, transition: "opacity 0.2s",
+          }}
+          onClick={generateRePlan}
+          disabled={loading}
+        >
+          {loading ? (
+            <>
+              <motion.span
+                style={{ width: 7, height: 7, borderRadius: "50%", background: "#8B6FD4", display: "inline-block" }}
+                animate={{ opacity: [0.3, 1, 0.3] }}
+                transition={{ duration: 1.1, repeat: Infinity }}
+              />
+              {t.raceOutcome.replanGenerating}
+            </>
+          ) : `✦ ${t.raceOutcome.replanGenerate}`}
+        </button>
+      )}
+
+      {/* Plan output */}
+      <AnimatePresence>
+        {planText && expanded && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            style={{ overflow: "hidden" }}
+          >
+            <div style={{ marginTop: 10, background: "rgba(139,111,212,0.04)", border: "1px solid rgba(139,111,212,0.15)", borderRadius: 8, padding: "14px 14px" }}>
+              {saved && (
+                <div style={{ marginBottom: 8, fontSize: 10, color: "#00C896", fontFamily: "monospace", letterSpacing: "0.1em" }}>
+                  ✓ {t.raceOutcome.replanSaved}
+                </div>
+              )}
+              <pre style={{ fontSize: 12, color: "#C8DED8", fontFamily: "monospace", whiteSpace: "pre-wrap", lineHeight: 1.75, margin: 0 }}>
+                {planText}
+              </pre>
+              <div style={{ marginTop: 12, fontSize: 10, color: "#4A5E72", fontFamily: "monospace", lineHeight: 1.5 }}>
+                ⓘ {t.raceOutcome.replanNote}
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Regenerate after first plan */}
+      {planText && !loading && (
+        <button
+          style={{ marginTop: 8, background: "none", border: "none", color: "#4A5E72", fontSize: 11, fontFamily: "monospace", cursor: "pointer", padding: 0, letterSpacing: "0.06em" }}
+          onClick={generateRePlan}
+        >
+          ↻ {t.raceOutcome.replanRegenerate}
+        </button>
+      )}
+    </div>
+  );
+}
+
+// ─── Main component ────────────────────────────────────────────────────────────
+export default function RaceOutcomePanel({ race, uid, t, onSaved }) {
+  const lang = t?.lang ?? "en";
+
+  const [loading,  setLoading]  = useState(false);
+  const [saving,   setSaving]   = useState(false);
+  const [saved,    setSaved]    = useState(false);
+  const [editing,  setEditing]  = useState(false);
+  const [outcome,  setOutcome]  = useState(null); // saved outcome from Firestore
+
+  // COMPLETED fields
+  const [finishTime,         setFinishTime]         = useState("");
+  const [healthStatus,       setHealthStatus]        = useState(null);
+  const [fuelingAssessment,  setFuelingAssessment]   = useState(null);
+  const [injuryNotes,        setInjuryNotes]         = useState("");
+  const [notes,              setNotes]               = useState("");
+  const [rating,             setRating]              = useState(0);
+
+  // DNF fields
+  const [dnfKm,       setDnfKm]       = useState("");
+  const [dnfRootCause, setDnfRootCause] = useState(null);
+  const [dnfNotes,    setDnfNotes]    = useState("");
+
+  // DNS fields
+  const [dnsReason,   setDnsReason]   = useState(null);
+  const [dnsNotes,    setDnsNotes]    = useState("");
+
+  const status = race?.status;
+
+  // Load existing outcome on mount
+  useEffect(() => {
+    if (!uid || !race?.id) return;
+    setLoading(true);
+    getRaceOutcome(uid, race.id)
+      .then(data => {
+        if (data) {
+          setOutcome(data);
+          // Populate edit fields
+          if (status === "completed") {
+            setFinishTime(data.officialFinishTime ?? "");
+            setHealthStatus(data.healthStatus ?? null);
+            setFuelingAssessment(data.fuelingAssessment ?? null);
+            setInjuryNotes(data.injuryNotes ?? "");
+            setNotes(data.notes ?? "");
+            setRating(data.rating ?? 0);
+          } else if (status === "dnf") {
+            setDnfKm(data.dnfKm ?? "");
+            setDnfRootCause(data.dnfRootCause ?? null);
+            setDnfNotes(data.dnfNotes ?? "");
+          } else if (status === "dns") {
+            setDnsReason(data.dnsReason ?? null);
+            setDnsNotes(data.dnsNotes ?? "");
+          }
+        }
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [uid, race?.id]);
+
+  async function handleSave() {
+    if (saving) return;
+    setSaving(true);
+    try {
+      let payload = { raceId: race.id, status };
+      if (status === "completed") {
+        payload = { ...payload, officialFinishTime: finishTime, healthStatus, fuelingAssessment, injuryNotes, notes, rating };
+      } else if (status === "dnf") {
+        payload = { ...payload, dnfKm: dnfKm ? parseFloat(dnfKm) : null, dnfRootCause, dnfNotes };
+      } else if (status === "dns") {
+        payload = { ...payload, dnsReason, dnsNotes };
+      }
+      await saveRaceOutcome(uid, race.id, payload);
+      setOutcome(payload);
+      setSaved(true);
+      setEditing(false);
+      onSaved?.();
+    } catch {
+      // silent — user can retry
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // i18n helpers
+  const lo = t?.raceOutcome ?? {};
+  const getHealthLabel   = (v) => lo[`health_${v}`]   ?? v;
+  const getFuelingLabel  = (v) => lo[`fueling_${v}`]  ?? v;
+  const getDnfCauseLabel = (v) => lo[`dnf_${v}`]      ?? v;
+  const getDnsLabel      = (v) => lo[`dns_${v}`]      ?? v;
+
+  const showForm   = !outcome || editing;
+  const showPanel  = outcome && !editing;
+
+  const panelBorderColor =
+    status === "completed" ? "rgba(0,200,150,0.2)" :
+    status === "dnf"       ? "rgba(239,159,39,0.2)" :
+    "rgba(74,94,114,0.3)";
+
+  const panelHeaderColor =
+    status === "completed" ? "#00C896" :
+    status === "dnf"       ? "#EF9F27" :
+    "#7FA898";
+
+  const statusBadge =
+    status === "completed" ? (lo.badgeCompleted ?? "COMPLETED") :
+    status === "dnf"       ? (lo.badgeDNF ?? "DNF") :
+    (lo.badgeDNS ?? "DNS");
+
+  if (!status || !["completed", "dnf", "dns"].includes(status)) return null;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      style={{ background: "#1E2535", border: `1px solid ${panelBorderColor}`, borderRadius: 9, padding: "14px 16px", marginTop: 10 }}
+    >
+      {/* Header */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <span style={{ fontSize: 10, letterSpacing: "0.16em", color: panelHeaderColor, fontFamily: "monospace", textTransform: "uppercase", fontWeight: 700 }}>
+            {lo.title ?? "RACE OUTCOME"}
+          </span>
+          <span style={{ fontSize: 10, padding: "2px 7px", background: `${panelHeaderColor}1A`, border: `1px solid ${panelHeaderColor}33`, borderRadius: 4, color: panelHeaderColor, fontFamily: "monospace", letterSpacing: "0.08em" }}>
+            {statusBadge}
+          </span>
+        </div>
+        {showPanel && (
+          <button
+            style={{ fontSize: 10, color: "#7FA898", background: "none", border: "1px solid #2D3A4F", borderRadius: 4, padding: "3px 9px", cursor: "pointer", fontFamily: "monospace", letterSpacing: "0.08em" }}
+            onClick={() => { setEditing(true); setSaved(false); }}
+          >
+            {lo.edit ?? "EDIT"}
+          </button>
+        )}
+      </div>
+
+      {loading && (
+        <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
+          {[70, 50, 60].map((w, i) => (
+            <motion.div key={i} style={{ height: 10, borderRadius: 3, background: "#2D3A4F", width: `${w}%` }}
+              animate={{ opacity: [0.4, 0.7, 0.4] }} transition={{ duration: 1.4, repeat: Infinity, delay: i * 0.15 }} />
+          ))}
+        </div>
+      )}
+
+      {/* ── Read-only summary ── */}
+      {showPanel && !loading && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          {status === "completed" && (
+            <>
+              {outcome.officialFinishTime && (
+                <Row label={lo.finishTimeLabel ?? "Finish Time"} value={outcome.officialFinishTime} />
+              )}
+              {outcome.healthStatus && (
+                <Row label={lo.healthStatusLabel ?? "Health"} value={getHealthLabel(outcome.healthStatus)} />
+              )}
+              {outcome.fuelingAssessment && (
+                <Row label={lo.fuelingLabel ?? "Fueling"} value={getFuelingLabel(outcome.fuelingAssessment)} />
+              )}
+              {outcome.injuryNotes && (
+                <Row label={lo.injuryNotesLabel ?? "Injuries"} value={outcome.injuryNotes} />
+              )}
+              {outcome.rating > 0 && (
+                <Row label={lo.ratingLabel ?? "Rating"} value={"★".repeat(outcome.rating) + "☆".repeat(5 - outcome.rating)} />
+              )}
+              {outcome.notes && (
+                <Row label={lo.notesLabel ?? "Notes"} value={outcome.notes} />
+              )}
+            </>
+          )}
+          {status === "dnf" && (
+            <>
+              {outcome.dnfKm && <Row label={lo.dnfKmLabel ?? "DNF at km"} value={`km ${outcome.dnfKm}`} />}
+              {outcome.dnfRootCause && <Row label={lo.dnfCauseLabel ?? "Root Cause"} value={getDnfCauseLabel(outcome.dnfRootCause)} />}
+              {outcome.dnfNotes && <Row label={lo.dnfNotesLabel ?? "Notes"} value={outcome.dnfNotes} />}
+            </>
+          )}
+          {status === "dns" && (
+            <>
+              {outcome.dnsReason && <Row label={lo.dnsReasonLabel ?? "Reason"} value={getDnsLabel(outcome.dnsReason)} />}
+              {outcome.dnsNotes  && <Row label={lo.dnsNotesLabel  ?? "Notes"} value={outcome.dnsNotes} />}
+            </>
+          )}
+        </div>
+      )}
+
+      {/* ── Edit / Create form ── */}
+      {showForm && !loading && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+
+          {/* COMPLETED form */}
+          {status === "completed" && (
+            <>
+              <div>
+                <FieldLabel>{lo.finishTimeLabel ?? "Official Finish Time"}</FieldLabel>
+                <input
+                  type="text"
+                  value={finishTime}
+                  onChange={e => setFinishTime(e.target.value)}
+                  placeholder="HH:MM:SS"
+                  style={{ ...inputStyle }}
+                />
+              </div>
+              <div>
+                <FieldLabel>{lo.healthStatusLabel ?? "Health Status"}</FieldLabel>
+                <ChipSelect options={HEALTH_STATUS_OPTIONS} value={healthStatus} onChange={setHealthStatus} getLabel={getHealthLabel} />
+              </div>
+              <div>
+                <FieldLabel>{lo.fuelingLabel ?? "Fueling Assessment"}</FieldLabel>
+                <ChipSelect options={FUELING_OPTIONS} value={fuelingAssessment} onChange={setFuelingAssessment} getLabel={getFuelingLabel} />
+              </div>
+              <div>
+                <FieldLabel>{lo.injuryNotesLabel ?? "Injury Notes"}</FieldLabel>
+                <textarea value={injuryNotes} onChange={e => setInjuryNotes(e.target.value)}
+                  placeholder={lo.injuryNotesPlaceholder ?? "Any injuries or pain points..."}
+                  style={{ ...inputStyle, minHeight: 56, resize: "vertical" }} />
+              </div>
+              <div>
+                <FieldLabel>{lo.ratingLabel ?? "Race Experience Rating"}</FieldLabel>
+                <StarRating value={rating} onChange={setRating} />
+              </div>
+              <div>
+                <FieldLabel>{lo.notesLabel ?? "Overall Notes"}</FieldLabel>
+                <textarea value={notes} onChange={e => setNotes(e.target.value)}
+                  placeholder={lo.notesPlaceholder ?? "What went well, what to improve..."}
+                  style={{ ...inputStyle, minHeight: 64, resize: "vertical" }} />
+              </div>
+            </>
+          )}
+
+          {/* DNF form */}
+          {status === "dnf" && (
+            <>
+              <div>
+                <FieldLabel>{lo.dnfKmLabel ?? "DNF at km"}</FieldLabel>
+                <input type="number" value={dnfKm} onChange={e => setDnfKm(e.target.value)}
+                  placeholder="e.g. 42" style={{ ...inputStyle, width: 100 }} />
+              </div>
+              <div>
+                <FieldLabel>{lo.dnfCauseLabel ?? "Root Cause"}</FieldLabel>
+                <ChipSelect options={DNF_CAUSES} value={dnfRootCause} onChange={setDnfRootCause} getLabel={getDnfCauseLabel} />
+              </div>
+              <div>
+                <FieldLabel>{lo.dnfNotesLabel ?? "Notes"}</FieldLabel>
+                <textarea value={dnfNotes} onChange={e => setDnfNotes(e.target.value)}
+                  placeholder={lo.dnfNotesPlaceholder ?? "What happened?"}
+                  style={{ ...inputStyle, minHeight: 64, resize: "vertical" }} />
+              </div>
+            </>
+          )}
+
+          {/* DNS form */}
+          {status === "dns" && (
+            <>
+              <div>
+                <FieldLabel>{lo.dnsReasonLabel ?? "Reason"}</FieldLabel>
+                <ChipSelect options={DNS_REASONS} value={dnsReason} onChange={setDnsReason} getLabel={getDnsLabel} />
+              </div>
+              <div>
+                <FieldLabel>{lo.dnsNotesLabel ?? "Notes"}</FieldLabel>
+                <textarea value={dnsNotes} onChange={e => setDnsNotes(e.target.value)}
+                  placeholder={lo.dnsNotesPlaceholder ?? "Any additional context..."}
+                  style={{ ...inputStyle, minHeight: 56, resize: "vertical" }} />
+              </div>
+            </>
+          )}
+
+          {/* Save button */}
+          <div style={{ display: "flex", gap: 8 }}>
+            <button
+              style={{
+                flex: 1, padding: "12px",
+                background: "rgba(0,200,150,0.08)", border: "1px solid rgba(0,200,150,0.25)",
+                borderRadius: 8, color: "#00C896", fontSize: 12, letterSpacing: "0.1em",
+                fontFamily: "monospace", fontWeight: 700, cursor: saving ? "not-allowed" : "pointer",
+                opacity: saving ? 0.65 : 1, transition: "opacity 0.2s",
+              }}
+              onClick={handleSave}
+              disabled={saving}
+            >
+              {saving ? (lo.saving ?? "SAVING...") : (lo.save ?? "SAVE OUTCOME")}
+            </button>
+            {editing && (
+              <button
+                style={{ padding: "12px 16px", background: "none", border: "1px solid #2D3A4F", borderRadius: 8, color: "#7FA898", fontSize: 12, fontFamily: "monospace", cursor: "pointer" }}
+                onClick={() => { setEditing(false); setSaved(false); }}
+              >
+                {lo.cancel ?? "CANCEL"}
+              </button>
+            )}
+          </div>
+
+          {saved && (
+            <div style={{ fontSize: 11, color: "#00C896", fontFamily: "monospace", letterSpacing: "0.08em", textAlign: "center" }}>
+              ✓ {lo.savedConfirm ?? "Outcome saved"}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── AI Re-Plan (Sprint B3) — only shown when outcome is saved ── */}
+      {outcome && !editing && (
+        <AiRePlanPanel
+          raceOutcome={{
+            raceId:          race.id,
+            raceName:        race.name,
+            raceDistanceKm:  race.structure?.distanceKm,
+            raceVerticalM:   race.structure?.verticalGainM,
+            status,
+            // completed
+            officialFinishTime: outcome.officialFinishTime,
+            healthStatus:       outcome.healthStatus,
+            fuelingAssessment:  outcome.fuelingAssessment,
+            injuryNotes:        outcome.injuryNotes,
+            notes:              outcome.notes,
+            rating:             outcome.rating,
+            // dnf
+            dnfKm:       outcome.dnfKm,
+            dnfRootCause: outcome.dnfRootCause,
+            dnfNotes:    outcome.dnfNotes,
+            // dns
+            dnsReason:   outcome.dnsReason,
+            dnsNotes:    outcome.dnsNotes,
+          }}
+          uid={uid}
+          lang={lang}
+          t={t}
+        />
+      )}
+    </motion.div>
+  );
+}
+
+// ─── Helpers ───────────────────────────────────────────────────────────────────
+function Row({ label, value }) {
+  return (
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
+      <span style={{ fontSize: 10, letterSpacing: "0.1em", color: "#7FA898", fontFamily: "monospace", textTransform: "uppercase", flexShrink: 0, paddingTop: 1 }}>{label}</span>
+      <span style={{ fontSize: 12, color: "#C8DED8", fontFamily: "monospace", textAlign: "right" }}>{value}</span>
+    </div>
+  );
+}
+
+const inputStyle = {
+  width: "100%", boxSizing: "border-box",
+  background: "#141C2A", border: "1px solid #2D3A4F", borderRadius: 7,
+  color: "#E8F2EE", fontSize: 13, padding: "9px 12px", outline: "none",
+  fontFamily: "monospace", lineHeight: 1.5, transition: "border-color 0.2s",
+};

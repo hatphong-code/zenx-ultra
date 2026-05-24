@@ -1,9 +1,5 @@
-// ZenX Ultra — Cloud Functions v2.1
+// ZenX Ultra — Cloud Functions v2.3
 // functions/index.js
-//
-// Exports:
-//   askCoach   — Anthropic proxy (existing)
-//   getWeather — OpenWeather proxy (new, P2)
 
 const { onRequest } = require("firebase-functions/v2/https");
 const { defineSecret } = require("firebase-functions/params");
@@ -13,19 +9,28 @@ const anthropicKey    = defineSecret("ANTHROPIC_API_KEY");
 const openWeatherKey  = defineSecret("OPENWEATHER_API_KEY");
 
 // ── CORS helper ───────────────────────────────────────────────────────────────
-function setCORS(res) {
-  res.set("Access-Control-Allow-Origin",  "https://zenx-ultra.web.app");
+const ALLOWED_ORIGINS = [
+  "https://zenx-ultra.web.app",
+  "https://zenx.asia",
+  "http://localhost:5173",
+  "http://localhost:3000",
+];
+
+function setCORS(req, res) {
+  const origin = req.headers.origin;
+  if (ALLOWED_ORIGINS.includes(origin)) {
+    res.set("Access-Control-Allow-Origin", origin);
+  }
   res.set("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
   res.set("Access-Control-Allow-Headers", "Content-Type,Authorization");
 }
 
-// ── askCoach (existing — keep as-is) ─────────────────────────────────────────
+// ── askCoach ──────────────────────────────────────────────────────────────────
 exports.askCoach = onRequest(
   { secrets: [anthropicKey], region: "asia-southeast1" },
   async (req, res) => {
-    setCORS(res);
+    setCORS(req, res);
     if (req.method === "OPTIONS") return res.status(204).send("");
-
     try {
       const { messages, system, max_tokens = 1000 } = req.body;
       const response = await fetch("https://api.anthropic.com/v1/messages", {
@@ -35,15 +40,9 @@ exports.askCoach = onRequest(
           "x-api-key":    anthropicKey.value(),
           "anthropic-version": "2023-06-01",
         },
-        body: JSON.stringify({
-          model: "claude-sonnet-4-5",
-          max_tokens,
-          system,
-          messages,
-        }),
+        body: JSON.stringify({ model: "claude-sonnet-4-5", max_tokens, system, messages }),
       });
-      const data = await response.json();
-      res.json(data);
+      res.json(await response.json());
     } catch (err) {
       logger.error("askCoach error", err);
       res.status(500).json({ error: err.message });
@@ -52,15 +51,11 @@ exports.askCoach = onRequest(
 );
 
 // ── generatePlan ──────────────────────────────────────────────────────────────
-// POST /generatePlan
-// Body: { system, weekId, athleteContext }
-// Returns: Anthropic response with structured weekly plan
 exports.generatePlan = onRequest(
   { secrets: [anthropicKey], region: "asia-southeast1" },
   async (req, res) => {
-    setCORS(res);
+    setCORS(req, res);
     if (req.method === "OPTIONS") return res.status(204).send("");
-
     try {
       const { system, messages, max_tokens = 1500 } = req.body;
       const response = await fetch("https://api.anthropic.com/v1/messages", {
@@ -70,15 +65,9 @@ exports.generatePlan = onRequest(
           "x-api-key":    anthropicKey.value(),
           "anthropic-version": "2023-06-01",
         },
-        body: JSON.stringify({
-          model: "claude-sonnet-4-5",
-          max_tokens,
-          system,
-          messages,
-        }),
+        body: JSON.stringify({ model: "claude-sonnet-4-5", max_tokens, system, messages }),
       });
-      const data = await response.json();
-      res.json(data);
+      res.json(await response.json());
     } catch (err) {
       logger.error("generatePlan error", err);
       res.status(500).json({ error: err.message });
@@ -86,68 +75,209 @@ exports.generatePlan = onRequest(
   }
 );
 
-// ── getWeather (new) ──────────────────────────────────────────────────────────
+// ── getWeather ────────────────────────────────────────────────────────────────
 // GET /getWeather?city=<city>&raceDate=<YYYY-MM-DD>
 //
-// Logic:
-//   raceDate missing or today         → current weather
-//   raceDate within 7 days (future)   → 5-day forecast (3h intervals), pick closest noon
-//   raceDate > 7 days or past         → current weather as baseline
-//                                        (OWM free tier has no historical)
+// Strategy: ALWAYS use /forecast (5d/3h) endpoint
+//   - Race within 5 days  → pick entries closest to race date → actual forecast
+//   - Race > 5 days or no date → pick next 24h entries → real daily min/max
+//
+// Why: /weather current only returns a single temp point (temp_min == temp_max == temp).
+// /forecast gives 3h intervals → we can extract true daily min/max from 24h window.
+// Athletes need day/night temp range for race planning regardless of how far out.
 exports.getWeather = onRequest(
   { secrets: [openWeatherKey], region: "asia-southeast1" },
   async (req, res) => {
-    setCORS(res);
+    setCORS(req, res);
     if (req.method === "OPTIONS") return res.status(204).send("");
 
     const { city, raceDate } = req.query;
-
-    if (!city) {
-      return res.status(400).json({ error: "city is required" });
-    }
+    if (!city) return res.status(400).json({ error: "city is required" });
 
     const apiKey  = openWeatherKey.value();
     const baseUrl = "https://api.openweathermap.org/data/2.5";
     const units   = "metric";
 
-    // Determine mode
-    const now        = new Date();
-    const raceDt     = raceDate ? new Date(raceDate) : null;
-    const daysUntil  = raceDt
-      ? Math.round((raceDt.setHours(12,0,0,0) - now.getTime()) / 86400000)
+    const now       = new Date();
+    const raceDt    = raceDate ? new Date(raceDate) : null;
+    const daysUntil = raceDt
+      ? Math.round((raceDt.setHours(12, 0, 0, 0) - now.getTime()) / 86400000)
       : null;
 
-    const useForecast = daysUntil !== null && daysUntil >= 1 && daysUntil <= 7;
-
     try {
-      let data, mode;
+      // Always use /forecast — gives 3h intervals for 5 days
+      const url = `${baseUrl}/forecast?q=${encodeURIComponent(city)}&units=${units}&appid=${apiKey}`;
+      const raw = await fetch(url);
+      if (!raw.ok) {
+        const txt = await raw.text();
+        if (raw.status === 404) return res.status(404).json({ error: "city_not_found", city });
+        throw new Error(`OWM forecast ${raw.status}: ${txt}`);
+      }
+      const data = await raw.json();
+      const list = data.list ?? [];
 
-      if (useForecast) {
-        // 5-day / 3-hour forecast — free tier supports this
-        const url = `${baseUrl}/forecast?q=${encodeURIComponent(city)}&units=${units}&appid=${apiKey}`;
-        const raw = await fetch(url);
-        if (!raw.ok) throw new Error(`OWM forecast ${raw.status}: ${await raw.text()}`);
-        data = await raw.json();
+      // Determine target window
+      const useRaceDate = daysUntil !== null && daysUntil >= 0 && daysUntil <= 5;
+      let targetEntries;
+      let mode;
+
+      if (useRaceDate) {
+        // Forecast mode: entries within ±12h of race date noon
+        const noonTs = raceDt.getTime();
+        const sorted = [...list].sort((a, b) =>
+          Math.abs(a.dt * 1000 - noonTs) - Math.abs(b.dt * 1000 - noonTs)
+        );
+        targetEntries = sorted.slice(0, 8); // ~24h window
         mode = "forecast";
       } else {
-        // Current weather
-        const url = `${baseUrl}/weather?q=${encodeURIComponent(city)}&units=${units}&appid=${apiKey}`;
-        const raw = await fetch(url);
-        if (!raw.ok) throw new Error(`OWM current ${raw.status}: ${await raw.text()}`);
-        data = await raw.json();
-        mode = "current";
+        // Baseline mode: next 24h from now (8 entries × 3h = 24h)
+        // This gives real daily min/max for the location right now
+        targetEntries = list.slice(0, 8);
+        mode = "current"; // still "current" semantically — used as climate baseline
       }
 
-      logger.info("getWeather", { city, mode, daysUntil });
-      res.json({ mode, daysUntil, data });
+      // Extract min/max/avg from target window
+      const temps  = targetEntries.map(e => e.main?.temp      ?? 25);
+      const minTemp = Math.round(Math.min(...temps) * 10) / 10;
+      const maxTemp = Math.round(Math.max(...temps) * 10) / 10;
+      const avgTemp = Math.round((temps.reduce((s, v) => s + v, 0) / temps.length) * 10) / 10;
+
+      logger.info("getWeather", { city, mode, daysUntil, minTemp, maxTemp });
+
+      // Return both the processed summary AND raw forecast list
+      // so parseOpenWeatherForecast in environmentEngine can work normally
+      res.json({
+        mode,
+        daysUntil,
+        // Augmented summary for RacePage to use directly
+        summary: { minTemp, maxTemp, avgTemp },
+        // Full forecast data — passed to parseOpenWeatherForecast as normal
+        data,
+      });
 
     } catch (err) {
       logger.error("getWeather error", { city, err: err.message });
-
-      // Handle OWM city-not-found gracefully
       if (err.message.includes("404")) {
         return res.status(404).json({ error: "city_not_found", city });
       }
+      res.status(500).json({ error: err.message });
+    }
+  }
+);
+// ── generatePostRacePlan ──────────────────────────────────────────────────────
+exports.generatePostRacePlan = onRequest(
+  { secrets: [anthropicKey], region: "asia-southeast1" },
+  async (req, res) => {
+    setCORS(req, res);
+    if (req.method === "OPTIONS") return res.status(204).send("");
+    if (req.method !== "POST")   return res.status(405).json({ error: "Method Not Allowed" });
+
+    try {
+      const { raceOutcome, athlete, weekly, lang } = req.body;
+      if (!raceOutcome) return res.status(400).json({ error: "raceOutcome required" });
+
+      const isVi = lang === "vi";
+
+      const systemPrompt = `You are ZenX Ultra AI Coach generating a POST-RACE RECOVERY AND RETURN-TO-TRAINING PLAN.
+
+Philosophy: "System over Emotion" · "Stillness in Motion"
+Respond in ${isVi ? "Vietnamese" : "English"}.
+
+CRITICAL RULES:
+- Base ALL recommendations on the race outcome data provided below.
+- Acknowledge what happened (finish, DNF, DNS) before prescribing anything.
+- Recovery timeline MUST match race distance and athlete health status.
+- Be specific: days, intensities, volume targets.
+- Flag any injury or health signals FIRST.
+- Do NOT fabricate data. If data is missing, note it.
+
+RACE OUTCOME:
+- Race: ${raceOutcome.raceName ?? "Unknown race"}
+- Distance: ${raceOutcome.raceDistanceKm ?? "N/A"}km · D+: ${raceOutcome.raceVerticalM ?? "N/A"}m
+- Status: ${raceOutcome.status?.toUpperCase() ?? "UNKNOWN"}
+${raceOutcome.status === "completed" ? `
+- Official Finish Time: ${raceOutcome.officialFinishTime ?? "not recorded"}
+- Health Status Post-Race: ${raceOutcome.healthStatus ?? "not recorded"}
+- Fueling Assessment: ${raceOutcome.fuelingAssessment ?? "not recorded"}
+- Injury Notes: ${raceOutcome.injuryNotes ?? "none"}
+- Rating: ${raceOutcome.rating ?? "not rated"} / 5
+- Notes: ${raceOutcome.notes ?? "none"}` : ""}
+${raceOutcome.status === "dnf" ? `
+- DNF at km: ${raceOutcome.dnfKm ?? "unknown"}
+- Root Cause: ${raceOutcome.dnfRootCause ?? "not specified"}
+- DNF Notes: ${raceOutcome.dnfNotes ?? "none"}` : ""}
+${raceOutcome.status === "dns" ? `
+- DNS Reason: ${raceOutcome.dnsReason ?? "not specified"}
+- DNS Notes: ${raceOutcome.dnsNotes ?? "none"}` : ""}
+
+ATHLETE ENGINE OUTPUTS:
+- Adaptation Capacity: ${athlete?._features?.adaptationCapacityScore ?? "N/A"} / 100
+- Fatigue Tolerance: ${athlete?._features?.fatigueTolerance ?? "N/A"} / 100
+- Injury Risk Sensitivity: ${athlete?._features?.injuryRiskSensitivity ?? "N/A"} / 100
+- Level: ${athlete?.experience?.level ?? "N/A"} · Training age: ${athlete?.experience?.trainingAge ?? "N/A"}yr
+
+LAST TRAINING WEEK:
+- Volume: ${weekly?.totalDistance ?? "N/A"}km · Vertical: ${weekly?.totalVertical ?? "N/A"}m
+- Readiness: ${weekly?._features?.overallWeeklyReadiness ?? "N/A"} / 100
+
+OUTPUT FORMAT — return exactly this structure:
+
+## POST-RACE PLAN · ${raceOutcome.raceName ?? "RACE"}
+
+### OUTCOME ASSESSMENT
+[2-3 sentences acknowledging what happened, citing specific data points]
+
+### HEALTH & INJURY FLAGS
+[List any flags from health status or injury notes. If none: "No immediate flags."]
+
+### RECOVERY TIMELINE
+**Week 1 (Complete Rest):** [specific guidance]
+**Week 2 (Active Recovery):** [specific guidance — light movement, no running]
+**Week 3 (Return-to-Run):** [specific volume + intensity targets]
+**Week 4 (Build-back):** [targets if no flags, or extended recovery if injured]
+
+### NEXT RACE READINESS
+- Earliest return to full training: [timeframe]
+- Next race recommendation: [type + distance range]
+- Key focus before next race: [1-2 specific items based on outcome]
+
+### COACH NOTE
+[1-2 sentences citing at least one specific data point from outcome.]`;
+
+      const response = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: {
+          "Content-Type":      "application/json",
+          "x-api-key":         anthropicKey.value(),
+          "anthropic-version": "2023-06-01",
+        },
+        body: JSON.stringify({
+          model:      "claude-sonnet-4-5",
+          max_tokens: 1500,
+          system:     systemPrompt,
+          messages: [{
+            role:    "user",
+            content: isVi
+              ? `Tạo kế hoạch phục hồi sau race "${raceOutcome.raceName ?? "race"}".`
+              : `Generate the post-race recovery plan for "${raceOutcome.raceName ?? "this race"}".`,
+          }],
+        }),
+      });
+
+      if (!response.ok) {
+        const errBody = await response.json().catch(() => ({}));
+        logger.error("generatePostRacePlan anthropic error", errBody);
+        return res.status(502).json({ error: errBody?.error?.message ?? `Anthropic HTTP ${response.status}` });
+      }
+
+      const data = await response.json();
+      const text = data.content?.[0]?.text;
+      if (!text) return res.status(502).json({ error: "Empty response from model" });
+
+      res.json({ content: [{ type: "text", text }] });
+
+    } catch (err) {
+      logger.error("generatePostRacePlan error", err);
       res.status(500).json({ error: err.message });
     }
   }

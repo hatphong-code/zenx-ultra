@@ -65,7 +65,7 @@
 - `resolveFuelingProfile()` — 7-level hierarchy
 - `gutProfile` trong athleteEngine
 - `saveRaceFuelingOutcome()` + `getRaceHistory()` + `updateRaceStatus()` trong raceDb
-- **⚠ CHƯA DEPLOY**
+- **Deployed**
 
 ---
 
@@ -73,7 +73,7 @@
 - `raceEngine.js` v2.0: totalCutoffHrs, perCpAnalysis, classifyCutoffStructure
 - `predictionEngine.js` v2.0: estimatedFinishHrs, cutoffSafetyMargin, perCpCutoffStatus
 - `RacePage.jsx` v3.0: MY RACES | RSI CALC | PREDICTION flow
-- **⚠ CHƯA DEPLOY**
+- **Deployed**
 
 ---
 
@@ -170,11 +170,7 @@
 
 ### Palette fixes
 - `#4ABFAB` → `#00C896` (RacePage CAT_COL liquid)
-- `#2A8A7E` → `#6C7EF0` (GearPage toeScore) — apply khi deploy
-
-### Inline fixes pending deploy
-- Dashboard.jsx: Monday banner touch target, ErrorBanner inline
-- GearPage.jsx: toeScore color
+- `#2A8A7E` → `#6C7EF0` (GearPage toeScore)
 
 ---
 
@@ -190,16 +186,136 @@
 - DNS: dnsReason (4 options) + dnsNotes
 - RaceOutcomePanel self-contained: load on mount, read-only summary khi saved, edit toggle
 - Chỉ hiện cho status: completed / dnf / dns — không hiện cho cancelled
-### Lưu ý cho Sprint B3
-generatePostRacePlan Cloud Function cần đọc users/{uid}/raceOutcomes/{raceId} làm input.
 
 ---
 
-## Phase D3 — Pre-Race Intelligence Phase (PLANNED)
+## [D2 - Post-Race Intelligence Sprint B3] — DONE 2026-05-25
 
-Trigger: GPX available (thường 2-4 tuần trước race)
+### Vấn đề gặp phải
+- `_features` không được persist vào Firestore khi save athlete profile → Cloud Function nhận N/A
+- `lang` không được truyền từ RacePage vào RaceOutcomePanel → VI users nhận EN plan
 
-### D3-F1: checklistEngine.js
+### Giải pháp đã chọn
+- Compute `_features` on-the-fly trong `AiRePlanPanel` sau khi fetch raw profile từ Firestore
+- Document fix 2 dòng cần áp dụng thủ công trong RacePage.jsx
+
+### Implementation Notes
+- **Files mới/sửa:**
+  - `functions/index.js` v2.4 — thêm `generatePostRacePlan` export
+  - `RaceOutcomePanel.jsx` v1.1 — thêm `AiRePlanPanel` section (Sprint B3)
+  - `en.js` / `vi.js` — thêm ~50 keys vào `raceOutcome` namespace (chip aliases + B3 replan keys)
+- **Cloud Function:** `generatePostRacePlan` — region asia-southeast1, secret anthropicKey
+  - Input: `{ raceOutcome, athlete, weekly, lang }`
+  - System prompt: inject outcome (status-specific) + athlete engine features + weekly readiness
+  - Output: 5-section plan (Assessment → Health Flags → Recovery Timeline → Next Race → Coach Note)
+  - Auto-save plan vào `users/{uid}/coachPlans` với `type: "post_race_recovery"`
+- **Firestore path:** `users/{uid}/coachPlans` (same collection as generatePlan)
+- **AiRePlanPanel:** chỉ render sau khi outcome đã được save — không hiện trên empty state
+- **Bug fixed (test phase):**
+  - `computeAthleteFeatures` import thêm vào RaceOutcomePanel để compute `_features` on-the-fly
+  - `lang` propagation: `const { t, lang } = useLang()` + `t={{ ...t, lang }}` trong RacePage caller
+
+### Lưu ý cho D3
+- `generatePostRacePlan` viết response theo markdown headings — nếu D3 cần render structured plan, có thể parse `##` sections
+- `type: "post_race_recovery"` trong coachPlans cho phép CoachPage HISTORY tab filter by type sau này
+
+---
+
+## Phase D3 — Pre-Race Intelligence (ACTIVE)
+
+**Next:** D3-F1 — `checklistEngine.js`
+Trigger: GPX available từ BTC (thường 2-4 tuần trước race) cho D3-F3+
+
+## [D3 - F1b · Race Template System] — DONE 2026-05-25
+### Implementation Notes
+- Files mới: raceTemplates/ (templateSchema.js, index.js, vmm.js, prenn.js, generic.js)
+- checklistEngine.js → v2.0: computeGearChecklist() nhận raceTemplate param
+- Merge logic: template items override engine items on same id
+- VMM: 14 mandatory (DSQ), 11 recommended — food 200kcal/hr rule
+- Prenn: 6 distance bands (250K/100M/103K/55K/25K/10K), penalty DSQ + time
+- Prenn vs VMM: GPS watch DSQ (Prenn), backup headlamp DSQ (VMM), thermal pants DSQ (Prenn)
+- AVAILABLE_ORGS exported từ index.js → dùng cho RacePage org selector
+- raceData cần thêm field raceOrg cho D3-F2
+### Lưu ý cho D3-F2
+- RacePage cần thêm raceOrg field vào RaceForm + raceDb schema
+- ChecklistPage nhận templateMeta từ computeChecklist() output để hiển thị badge BTC + notes
+- UI phân biệt source: race_org (badge BTC màu đỏ) vs engine (badge ZenX màu xanh)
+- Penalty badge: DSQ màu đỏ, +time màu cam
+
+## [D3 - F2 · ChecklistPage UI] — DONE 2026-05-25
+### Implementation Notes
+- Files mới: ChecklistPage.jsx (src/pages/)
+- Data fetch: ultraProfile + races/{id} + weeklySignals + environmentSnapshots + predictions (parallel)
+- computeChecklist() called client-side — no Firestore write in this sprint
+- BTC badge: _source === "template", ZenX badge: engine items
+- Check-off: local state only — persistence deferred to D3-F4 (PDF export sprint)
+- RaceForm cần thêm raceOrg field để template system hoạt động
+- Priority filter: all / critical / high
+- Category collapse với default open: mandatory, safety, gel, liquid
+
+---
+
+## [D3 - F2 · ChecklistPage UI] — DONE 2026-05-25
+### Vấn đề gặp phải
+- AVAILABLE_ORGS là array of {value,label} không phải object → Object.entries crash
+- isUpcoming() + sort không handle Firestore Timestamp → races không hiện
+- race.name vs race.raceName, distanceKm trong structure không phải root
+- engine không set _source → tất cả badge ZENX, không có BTC
+- ChecklistPage dùng custom C palette riêng → font/size/weight không sync với ZenX
+- Category header color flat #4A5E72 → không phân biệt critical/high/normal
+- fontWeight 600 trên monospace → bold glow artifact
+- Typography hierarchy ngược: item label (12px) > category header (10px)
+### Giải pháp
+- AVAILABLE_ORGS.map(o => [o.value, o.label]) thay Object.entries
+- isUpcoming dùng .toDate() cho Timestamp
+- Flatten race.structure vào raceData trước khi pass engine
+- resolveTemplate sau engine → tag _source + normalize _penalty
+- Rewrite v2.0 toàn bộ style system: monospace + DM Serif Display, tokens từ RacePage
+- headerColor: critical=#E05555, high=#EF9F27, normal=#7FA898
+- fontWeight 400/500 max, item label 11px, category header 11px 700
+### Files
+- ChecklistPage.jsx v2.0, RacePage.jsx v3.3
+
+---
+## [D3 - F0a · Race Database Schema + Seed Data] — DONE 2026-05-25
+
+### Vấn đề gặp phải
+- Architecture ban đầu dùng file JS per race (vmm.js, prenn.js...) → không scalable
+- mandatoryGear là string[] → không mang được penalty rules
+- Không có model cho race bị dời ngày, thay đổi route, thay đổi cự ly
+
+### Giải pháp đã chọn
+- gearItemRegistry.js: JS vocabulary file duy nhất, affiliate-ready products[]
+- Edition model: editionId không đổi dù bị dời, currentRaceDate là field update
+- mandatoryGear: [{ itemId, penaltyType }] → lookup từ registry
+- distances{} nằm trong edition doc (atomic read, không sub-collection)
+- distanceKey trong race doc → link sang edition.distances[key]
+- _staleFlags: { rsi, prediction, fueling } → prep cho distance change flow
+
+### Implementation Notes
+- Files mới: gearItemRegistry.js, seedRaces.js (rewrite), racesDb.js (rewrite)
+- Files đổi tên: raceDb.js → userRaceDb.js, racesDb.js → raceRegistryDb.js
+- Files xóa: src/lib/raceTemplates/ (toàn bộ folder)
+- Seed: 5 regions, 9 events, 9 editions, 50 distance configs
+- getActiveEdition() → status in ["announced","active"], sort by currentRaceDate
+- buildRaceFormPrefill() → output gồm distanceKey + _staleFlags
+
+### Lưu ý cho D3 - Admin UI (sprint tiếp theo)
+- Bootstrap lần đầu: Firebase Console → users/{your_uid} → set role: "admin" thủ công
+- Sau đó Admin UI tự quản lý hoàn toàn
+- users/{uid} cần thêm field role: "user" | "admin"
+- Route /admin guard bằng role === "admin"
+- Scope: /admin/users, /admin/races, /admin/races/[id]/[editionId], /admin/gear
+- raceDb.js → đổi thành userRaceDb.js (done), import trong CoachPage.jsx đã fix
+- ChecklistPage.jsx: import từ racesDb → raceRegistryDb (làm trong F0b)
+
+### Lưu ý cho D3-F0b
+ChecklistPage.jsx      ← import từ racesDb → raceRegistryDb (sau F0b)
+Làm trong sprint F0b khi đụng vào RacePage — không cần sprint riêng, rename inline khi patch.
+Confirm thì note vào PROGRESS_CLAUDE.md để không quên khi mở chat F0b.
+
+---
+### D3-F1: checklistEngine.js — không cần GPX
 ### D3-F2: ChecklistPage.jsx
-### D3-F3: GPX Parser + Race Plan Refinement
+### D3-F3: GPX Parser + Race Plan Refinement — cần GPX
 ### D3-F4: PDF Export

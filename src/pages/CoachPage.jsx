@@ -5,7 +5,7 @@ import { db } from "../firebase";
 import { useLang } from "../lib/i18n/index.jsx";
 import { getAthleteProfile } from "../lib/db/profileDb";
 import { getRecentWeeklySignals } from "../lib/db/trainingDb";
-import { getRaces } from "../lib/db/raceDb";
+import { getRaces } from "../lib/db/userRaceDb";
 import { getWeekId } from "../lib/utils";
 
 const plansCol = (uid) => collection(db, `users/${uid}/coachPlans`);
@@ -346,7 +346,7 @@ export default function CoachPage({ uid, initialTab }) {
     } finally { setLoading(false); }
   }
 
-  // ── Plan generation ──────────────────────────────────────────────────────
+  // ── Plan generation ─────────────────────────────────────────────────────
   async function generatePlan() {
     if (planLoading) return;
     setPlanLoading(true); setPlanError(null); setPlanSaved(false); setPlanText(null);

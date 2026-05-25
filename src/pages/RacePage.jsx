@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLang } from "../lib/i18n";
-import { addRace, getRaces, updateRace, deleteRace, saveRaceFuelingOutcome, getRaceHistory, updateRaceStatus, cancelRace, markRaceDNF, markRaceDNS } from "../lib/db/raceDb";
+import { addRace, getRaces, updateRace, deleteRace, saveRaceFuelingOutcome, getRaceHistory, updateRaceStatus, cancelRace, markRaceDNF, markRaceDNS } from "../lib/db/userRaceDb.js";
 import { classifyCutoffStructure } from "../lib/engines/raceEngine";
 import { getAthleteProfile } from "../lib/db/profileDb";
 import { getRecentWeeklySignals } from "../lib/db/trainingDb";
@@ -16,6 +16,8 @@ import ScoreBar     from "../components/ui/ScoreBar";
 import ErrorBanner  from "../components/ui/ErrorBanner";
 import SaveButton   from "../components/ui/SaveButton";
 import RaceOutcomePanel from "../components/RaceOutcomePanel";
+import ChecklistPage    from "./ChecklistPage";
+import { AVAILABLE_ORGS } from "../lib/engines/raceTemplates/index.js";
 
 // Cloud Function URL — same region as askCoach
 const WEATHER_FN = "https://asia-southeast1-zenx-ultra.cloudfunctions.net/getWeather";
@@ -1209,6 +1211,14 @@ function RaceForm({ form, f, t, S, liveRSI, envFeatures, handleEnvFeatures, save
         <label style={S.lbl}>{t.race.raceName}</label>
         <input style={{ ...S.inp, marginTop:4 }} value={form.name} onChange={e=>f("name",e.target.value)} placeholder="Prenn Trail Summit 100KM"/>
       </div>
+      {/* ── 1b. Race Org (BTC) — right after name for template resolution ── */}
+      <div style={{ marginBottom:10 }}>
+        <SI label={t.race.raceOrg ?? "RACE ORG (BTC)"} value={form.raceOrg ?? ""} onChange={v=>f("raceOrg",v)}
+          options={AVAILABLE_ORGS.map(o => [o.value, o.label])}/>
+        <div style={{ fontSize:10, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.06em", marginTop:-4 }}>
+          {t.race.raceOrgHint ?? "Chọn BTC để nhận mandatory gear list chính xác"}
+        </div>
+      </div>
       {/* ── 2. Race Date ── */}
       <div style={{ marginBottom:10 }}>
         <label style={S.lbl}>{t.race.raceDate}</label>
@@ -1397,6 +1407,7 @@ export default function RacePage({ uid }) {
     avgTempCelsius:"25", maxTempCelsius:"30",
     humidityPercent:"65", windExposure:"moderate", status:"target",
     weatherCity:"",
+    raceOrg: "",
     cpFoodAvailability:"full",
     hasDropBag: false,
     dropBags: [],
@@ -1416,6 +1427,7 @@ export default function RacePage({ uid }) {
       avgTempCelsius:"25", maxTempCelsius:"30",
       humidityPercent:"65", windExposure:"moderate", status:"target",
       weatherCity:"",
+      raceOrg:"",
       cpFoodAvailability:"full", hasDropBag:false, dropBags:[],
       totalCutoffHrs:"", startTime:"08:00", perCpCutoffs:[],
     });
@@ -1456,6 +1468,7 @@ export default function RacePage({ uid }) {
       humidityPercent:      String(e.humidityPercent ?? "65"),
       windExposure:         e.windExposure ?? "moderate",
       weatherCity:          e.weatherCity ?? race.environment?.weatherCity ?? "",
+      raceOrg:              race.raceOrg ?? "",
       status:               race.status ?? "target",
       cpFoodAvailability:   s.cpFoodAvailability ?? "full",
       hasDropBag:           s.dropBags?.length > 0 || !!s.dropBagCpKm,
@@ -1617,6 +1630,7 @@ export default function RacePage({ uid }) {
         name:     form.name,
         raceDate: form.raceDate ? new Date(form.raceDate) : new Date(),
         status:   form.status,
+        raceOrg:  form.raceOrg ?? "",
         isCustom: true,
         structure: {
           distanceKm:           toNum(form.distanceKm),
@@ -1716,7 +1730,7 @@ export default function RacePage({ uid }) {
     <div style={S.page}>
       {/* Tabs */}
       <div style={S.tabs}>
-        {[["races", t.race.myRaces], ["rsi", t.race.rsiCalc], ["predict", t.race.prediction]].map(([id, label]) => (
+        {[["races", t.race.myRaces], ["rsi", t.race.rsiCalc], ["predict", t.race.prediction], ["checklist", t.race.checklist ?? "CHECKLIST"]].map(([id, label]) => (
           <button key={id}
             style={{ ...S.tab, borderBottomColor:mode===id?"#00C896":"transparent", color:mode===id?"#00C896":"#7FA898" }}
             onClick={() => {
@@ -2193,9 +2207,16 @@ export default function RacePage({ uid }) {
           })()}
         </motion.div>
       )}
+
+      {/* ── CHECKLIST ── */}
+      {mode === "checklist" && (
+        <motion.div initial={{ opacity:0 }} animate={{ opacity:1 }} style={{ paddingBottom:32 }}>
+          <ChecklistPage uid={uid} activeRaceId={activeRaceId} races={races} />
+        </motion.div>
+      )}
     </div>
   );
-}
+} 
 
 // ── Styles ─────────────────────────────────────────────────────────────────────
 const S = {

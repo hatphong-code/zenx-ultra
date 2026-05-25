@@ -221,13 +221,13 @@ const en = {
   // race object
     newRace:       "NEW RACE",
     updateRace:    "UPDATE RACE",
-    saveRace:      "SAVE RACE",
+    saveRaceShort: "SAVE RACE",
     updated:       "UPDATED ✓",
     saved:         "SAVED ✓",
     editRace:      "EDIT",
-    deleteConfirm: "Delete this race?" / "Xóa race này?",
-    cutoffAuto:    "CUTOFF TYPE" / "LOẠI CUTOFF",
-    noDropBag:     "No drop bags — click + ADD" / "Chưa có drop bag",
+    deleteConfirm: "Delete this race?",
+    cutoffAuto:    "CUTOFF TYPE",
+    noDropBag:     "No drop bags — click + ADD",
     // en.js + vi.js, trong race object:
     saveAndRSI:       "SAVE & VIEW RSI",
     selectRaceFirst:  "Select a race from MY RACES to view RSI analysis",
@@ -462,7 +462,6 @@ fueling: {
     fuelingUnderfueled: "Underfueled",
     fuelingOverfueled:  "Overfueled",
     injuryNotes:    "Injury / physical notes",
-    injuryNotesPlaceholder: "Any injuries, cramps, blisters...",
     rating:         "Overall rating",
     dnfKm:          "Dropout at km",
     dnfKmPlaceholder: "e.g. 42",
@@ -557,6 +556,148 @@ carry: {
   dropBagNote: "Items in drop bag — collected mid-race",
 },
 
+// ─────────────────────────────────────────────
+// APPEND TO en.js — checklist namespace
+// D3-F1: Nutrition Checklist Engine
+// ─────────────────────────────────────────────
+
+checklist: {
+  // Page / section titles
+  title:              "Pre-Race Checklist",
+  nutritionTitle:     "Nutrition Plan",
+  gearTitle:          "Gear List",
+  confidence:         "Checklist Confidence",
+  generatedFor:       "Generated for",
+  estimatedDuration:  "Estimated Duration",
+  totalKcal:          "Total Kcal Target",
+  totalWater:         "Total Water Target",
+
+  // Categories — Nutrition
+  catGel:         "Energy Gels",
+  catLiquid:      "Hydration",
+  catSolid:       "Real Food",
+  catHotFood:     "Hot Meals",
+  catSupplement:  "Supplements",
+  catElectrolyte: "Electrolytes",
+
+  // Categories — Gear
+  catMandatory:   "Mandatory",
+  catSafety:      "Safety",
+  catNavigation:  "Navigation",
+  catClothing:    "Clothing",
+  catFootwear:    "Footwear",
+  catHydration:   "Hydration Gear",
+  catRecovery:    "Recovery",
+  catOptional:    "Optional",
+
+  // Priority labels
+  priorityCritical: "Critical",
+  priorityHigh:     "High",
+  priorityMedium:   "Medium",
+  priorityLow:      "Low",
+
+  // Nutrition items
+  gelMain:        "Energy Gels",
+  solidBars:      "Energy Bars / Real Food",
+  hotFood:        "Hot Meals at CP",
+  water:          "Water (carry capacity)",
+  electrolyte:    "Electrolyte Tabs / Powder",
+  caffeine:       "Caffeine Gels / Tabs",
+  antiNausea:     "Anti-Nausea Tabs",
+  saltTabs:       "Salt Tabs",
+
+  // Gear items
+  raceVest:         "Trail Running Vest / Backpack",
+  hydrationFlask:   "Soft Flask / Bottles",
+  headlamp:         "Headlamp + Backup Batteries",
+  emergencyBlanket: "Emergency Blanket",
+  whistle:          "Emergency Whistle",
+  firstAid:         "Basic First Aid Kit",
+  phone:            "Charged Phone (offline maps)",
+  rainJacket:       "Waterproof / Wind Jacket",
+  warmLayer:        "Warm Layer (Fleece / Midlayer)",
+  gloves:           "Lightweight Gloves",
+  sunProtection:    "Sun Protection Set",
+  cap:              "Running Cap",
+  trailShoes:       "Trail Running Shoes",
+  gaiters:          "Trail Gaiters",
+  blisterKit:       "Blister Prevention Kit",
+  trailPoles:       "Trail Poles",
+  gpsWatch:         "GPS Watch (GPX loaded)",
+  compressionSocks: "Compression Socks",
+  chafeCreams:      "Anti-Chafe Cream",
+  powerBank:        "Power Bank",
+
+  // Checklist UI
+  checked:        "Packed",
+  unchecked:      "Not packed",
+  checkAll:       "Check All",
+  uncheckAll:     "Uncheck All",
+  saveProgress:   "Save Progress",
+  printChecklist: "Print / Export PDF",
+  resetChecklist: "Reset",
+  noRaceSelected: "Select a race to generate your checklist",
+  loading:        "Generating checklist...",
+
+  // Summary chips
+  nightRace:    "Night Segments",
+  multiDay:     "Multi-Day",
+  heatHigh:     "High Heat",
+  heatMod:      "Moderate Heat",
+  rainExpected: "Rain Expected",
+
+  // Confidence labels
+  confidenceHigh:   "High Confidence",
+  confidenceMed:    "Moderate — add more race details for better accuracy",
+  confidenceLow:    "Low — please complete race profile first",
+
+// ─────────────────────────────────────────────
+// APPEND TO en.js — checklist namespace additions
+// D3-F1b: Race Template System
+// Add these keys inside the existing checklist: { ... } object
+// ─────────────────────────────────────────────
+
+  // Race org selector
+  raceOrg:          "Race Organization",
+  raceOrgPlaceholder: "Select race org for accurate checklist",
+  raceOrgGeneric:   "Other / Generic",
+  checklist:    "CHECKLIST",
+  raceOrgNone:  "— Generic (no template)",
+  raceOrgHint:  "Select race org for accurate mandatory gear list",
+
+  // Template attribution
+  templateSource:   "Mandatory list from",
+  templateVerify:   "Always verify with official race rules",
+  penaltyDSQ:       "Penalty: DSQ",
+  penaltyTime:      "Penalty",
+  sourceRaceOrg:    "Race Org",
+  sourceEngine:     "ZenX",
+
+  // New gear items added in v1.1
+  backupHeadlamp:   "Second backup headlamp",
+  headlampBatteries:"Spare batteries for headlamp",
+  foodMandatory:    "Food (200 kcal/hr — mandatory)",
+  thermalPants:     "Thermal pants",
+  collapsibleCup:   "Collapsible cup",
+  bowl:             "Bowl",
+  spoon:            "Spoon",
+  idCopy:           "ID copy / Passport",
+  longTrousers:     "Long trousers / leggings",
+  sunblock:         "Sunblock",
+  sunglasses:       "Sunglasses",
+  cash:             "Cash",
+  extraWater:       "Extra 1 litre of water",
+  raceBib:          "Race bib",
+  gearBag:          "Gear bag (vest / belt / balo)",
+
+  // Race org names
+  orgVmm:   "Vietnam Mountain Marathon",
+  orgPrenn: "Prenn Trail Summit",
+  orgGeneric: "Generic / Other",
+
+  // Template notes section
+  orgNotes: "Race Org Notes",
+}, // end checklist
 
   // User menu
   userMenu: {
@@ -585,7 +726,7 @@ carry: {
       "Am I overtraining?",
     ],
     errorConnect: "Connection error. Check network and retry.",
-    rrorProxy:   "⚠ Anthropic API needs Cloud Function proxy. Check configuration of Firebase Functions.",
+    errorProxy:   "⚠ Anthropic API needs Cloud Function proxy. Check configuration of Firebase Functions.",
     shiftEnterHint: "Shift+Enter for new line",
   
   // v2 tabs

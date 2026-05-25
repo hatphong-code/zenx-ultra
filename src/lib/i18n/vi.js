@@ -218,13 +218,13 @@ const vi = {
   // race object
     newRace:       "RACE MỚI",
     updateRace:    "CẬP NHẬT",
-    saveRace:      "LƯU RACE",
+    saveRaceShort: "LƯU RACE",
     updated:       "ĐÃ CẬP NHẬT ✓",
     saved:         "ĐÃ LƯU ✓",
     editRace:      "SỬA",
     deleteConfirm: "Xóa race này?",
-    cutoffAuto:    "CUTOFF TYPE" / "LOẠI CUTOFF",
-    noDropBag:     "No drop bags — click + ADD" / "Chưa có drop bag",
+    cutoffAuto:    "LOẠI CUTOFF",
+    noDropBag:     "Chưa có drop bag — nhấn + THÊM",
     // en.js + vi.js, trong race object:
     saveAndRSI:     "LƯU & XEM RSI",
     selectRaceFirst:"Chọn 1 race từ CUỘC ĐUA ĐỦA TÔI",
@@ -455,7 +455,6 @@ fueling: {
     fuelingUnderfueled: "Thiếu năng lượng",
     fuelingOverfueled:  "Nạp quá nhiều",
     injuryNotes:    "Ghi chú thương tích / thể chất",
-    injuryNotesPlaceholder: "Thương tích, chuột rút, phồng rộp...",
     rating:         "Đánh giá tổng thể",
     dnfKm:          "Bỏ cuộc tại km",
     dnfKmPlaceholder: "VD: 42",
@@ -545,6 +544,149 @@ carry: {
   dropBagNote: "Đồ trong drop bag — lấy giữa chừng",
 },
 
+// ─────────────────────────────────────────────
+// APPEND TO vi.js — checklist namespace
+// D3-F1: Nutrition Checklist Engine
+// ─────────────────────────────────────────────
+
+checklist: {
+  // Page / section titles
+  title:              "Checklist Trước Race",
+  nutritionTitle:     "Kế Hoạch Dinh Dưỡng",
+  gearTitle:          "Danh Sách Đồ Đạc",
+  confidence:         "Độ Tin Cậy Checklist",
+  generatedFor:       "Tạo cho",
+  estimatedDuration:  "Thời Gian Ước Tính",
+  totalKcal:          "Tổng Kcal Mục Tiêu",
+  totalWater:         "Tổng Nước Mục Tiêu",
+
+  // Categories — Nutrition
+  catGel:         "Gel Năng Lượng",
+  catLiquid:      "Nước Uống",
+  catSolid:       "Thức Ăn Thật",
+  catHotFood:     "Đồ Ăn Nóng",
+  catSupplement:  "Bổ Sung",
+  catElectrolyte: "Điện Giải",
+
+  // Categories — Gear
+  catMandatory:   "Bắt Buộc",
+  catSafety:      "An Toàn",
+  catNavigation:  "Dẫn Đường",
+  catClothing:    "Trang Phục",
+  catFootwear:    "Giày Dép",
+  catHydration:   "Thiết Bị Nước",
+  catRecovery:    "Hồi Phục",
+  catOptional:    "Tùy Chọn",
+
+  // Priority labels
+  priorityCritical: "Thiết Yếu",
+  priorityHigh:     "Cao",
+  priorityMedium:   "Trung Bình",
+  priorityLow:      "Thấp",
+
+  // Nutrition items
+  gelMain:        "Gel Năng Lượng",
+  solidBars:      "Thanh Năng Lượng / Thức Ăn Thật",
+  hotFood:        "Đồ Ăn Nóng Tại CP",
+  water:          "Nước (sức chứa mang theo)",
+  electrolyte:    "Viên / Bột Điện Giải",
+  caffeine:       "Gel / Viên Caffeine",
+  antiNausea:     "Viên Chống Buồn Nôn",
+  saltTabs:       "Viên Muối",
+
+  // Gear items
+  raceVest:         "Áo Ba Lô Trail",
+  hydrationFlask:   "Bình Mềm / Chai",
+  headlamp:         "Đèn Đầu + Pin Dự Phòng",
+  emergencyBlanket: "Chăn Cứu Thương",
+  whistle:          "Còi Khẩn Cấp",
+  firstAid:         "Bộ Sơ Cứu Cơ Bản",
+  phone:            "Điện Thoại Đã Sạc (bản đồ offline)",
+  rainJacket:       "Áo Mưa / Chắn Gió",
+  warmLayer:        "Áo Giữ Nhiệt (Fleece / Midlayer)",
+  gloves:           "Găng Tay Nhẹ",
+  sunProtection:    "Bộ Chống Nắng",
+  cap:              "Mũ Chạy",
+  trailShoes:       "Giày Trail",
+  gaiters:          "Gaiters Chắn Đất / Đá",
+  blisterKit:       "Bộ Phòng Chống Rộp",
+  trailPoles:       "Gậy Trail",
+  gpsWatch:         "Đồng Hồ GPS (đã tải GPX)",
+  compressionSocks: "Vớ Nén",
+  chafeCreams:      "Kem Chống Ma Sát",
+  powerBank:        "Pin Sạc Dự Phòng",
+
+  // Checklist UI
+  checked:        "Đã Chuẩn Bị",
+  unchecked:      "Chưa Chuẩn Bị",
+  checkAll:       "Đánh Dấu Tất Cả",
+  uncheckAll:     "Bỏ Đánh Dấu",
+  saveProgress:   "Lưu Tiến Độ",
+  printChecklist: "In / Xuất PDF",
+  resetChecklist: "Đặt Lại",
+  noRaceSelected: "Chọn race để tạo checklist",
+  loading:        "Đang tạo checklist...",
+
+  // Summary chips
+  nightRace:    "Có Đoạn Ban Đêm",
+  multiDay:     "Nhiều Ngày",
+  heatHigh:     "Nhiệt Độ Cao",
+  heatMod:      "Nhiệt Độ Vừa",
+  rainExpected: "Dự Báo Có Mưa",
+
+  // Confidence labels
+  confidenceHigh:   "Độ Tin Cậy Cao",
+  confidenceMed:    "Trung Bình — thêm thông tin race để cải thiện",
+  confidenceLow:    "Thấp — vui lòng hoàn thiện hồ sơ race trước",
+
+// ─────────────────────────────────────────────
+// APPEND TO vi.js — checklist namespace additions
+// D3-F1b: Race Template System
+// Add these keys inside the existing checklist: { ... } object
+// ─────────────────────────────────────────────
+
+  // Race org selector
+  raceOrg:          "Ban Tổ Chức",
+  raceOrgPlaceholder: "Chọn BTC để có checklist chính xác hơn",
+  raceOrgGeneric:   "Khác / Generic",
+  checklist:    "CHECKLIST",
+  raceOrgNone:  "— Chung (không có template)",
+  raceOrgHint:  "Chọn BTC để nhận Danh sách dụng cụ bắt buộc chính xác",
+
+  // Template attribution
+  templateSource:   "Danh sách bắt buộc từ",
+  templateVerify:   "Luôn kiểm tra với quy định chính thức của race",
+  penaltyDSQ:       "Phạt: Hủy kết quả",
+  penaltyTime:      "Phạt thời gian",
+  sourceRaceOrg:    "Ban Tổ Chức",
+  sourceEngine:     "ZenX",
+
+  // New gear items added in v1.1
+  backupHeadlamp:   "Đèn đầu dự phòng",
+  headlampBatteries:"Pin dự phòng cho đèn đầu",
+  foodMandatory:    "Dinh dưỡng (200 kcal/giờ — bắt buộc)",
+  thermalPants:     "Quần dài giữ ấm",
+  collapsibleCup:   "Ly gấp gọn",
+  bowl:             "Chén",
+  spoon:            "Muỗng",
+  idCopy:           "CCCD / Hộ chiếu bản photo",
+  longTrousers:     "Quần dài / quần legging",
+  sunblock:         "Kem chống nắng",
+  sunglasses:       "Kính râm",
+  cash:             "Tiền mặt",
+  extraWater:       "Một lít nước dự phòng",
+  raceBib:          "Số chạy chính chủ",
+  gearBag:          "Túi đựng đồ (vest / belt / balo)",
+
+  // Race org names
+  orgVmm:   "Vietnam Mountain Marathon",
+  orgPrenn: "Prenn Trail Summit",
+  orgGeneric: "Khác / Generic",
+
+  // Template notes section
+  orgNotes: "Lưu Ý Từ Ban Tổ Chức",
+}, // end checklist
+
   // User menu
   userMenu: {
     profile:       "Hồ sơ",
@@ -560,7 +702,7 @@ carry: {
     ctxTraining:    "TẬP LUYỆN",
     ctxRaces:       "CUỘC ĐUA",
     versionLabel:   "AI COACH · v1.0",
-    greetNoProfile: "Chưa có Hồ sơ Vận động viên. Hoàn thiện trước — tôi cần dữ liệu sinh lý và kinh nghiệm để coaching chính xác.",
+    greetNoProfile: "Chưa có Hồ sơ Vận động viên. Hãy hoàn thiện dữ liệu thể chất và kinh nghiệm tập luyện, thi đấu để coaching chính xác.",
     greetNoTraining:"Hồ sơ đã tải. Chưa có dữ liệu tập luyện — hãy ghi nhận tuần tập đầu tiên trong tab Tập luyện.",
     greetReady:     (weekId, km, vert, readiness) => `Ngữ cảnh đã tải.\n\nTuần ${weekId}: ${km}km · ${vert}m D+ · Độ sẵn sàng ${readiness}/100\n\nBắt đầu với câu hỏi nào?`,
     suggested: [

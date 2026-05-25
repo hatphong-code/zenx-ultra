@@ -3,6 +3,7 @@ import { onAuthStateChanged, signOut } from "firebase/auth";
 import { auth } from "./firebase";
 import Login     from "./components/Login";
 import Dashboard from "./pages/Dashboard";
+import ChecklistPage from "./pages/ChecklistPage";
 import { LangProvider } from "./lib/i18n/index.jsx";
 
 export default function App() {

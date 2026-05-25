@@ -5,9 +5,10 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "../firebase";
-import { saveRaceOutcome, getRaceOutcome } from "../lib/db/raceDb";
+import { saveRaceOutcome, getRaceOutcome } from "../lib/db/userRaceDb";
 import { getAthleteProfile } from "../lib/db/profileDb";
 import { getRecentWeeklySignals } from "../lib/db/trainingDb";
+import { computeAthleteFeatures } from "../lib/engines/athleteEngine";
 
 const POST_RACE_URL = "https://asia-southeast1-zenx-ultra.cloudfunctions.net/generatePostRacePlan";
 const plansCol = (uid) => collection(db, `users/${uid}/coachPlans`);
@@ -92,10 +93,14 @@ function AiRePlanPanel({ raceOutcome, uid, lang, t }) {
     setLoading(true); setErr(null); setPlanText(null); setSaved(false);
     try {
       // Load athlete + latest weekly for context
-      const [athlete, weeklies] = await Promise.all([
+      const [rawProfile, weeklies] = await Promise.all([
         getAthleteProfile(uid).catch(() => null),
         getRecentWeeklySignals(uid, 1).catch(() => []),
       ]);
+      // _features is not persisted to Firestore — compute on-the-fly from raw profile
+      const athlete = rawProfile
+        ? { ...rawProfile, _features: computeAthleteFeatures(rawProfile) }
+        : null;
 
       const res = await fetch(POST_RACE_URL, {
         method: "POST",

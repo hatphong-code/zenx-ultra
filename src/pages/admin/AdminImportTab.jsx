@@ -30,75 +30,104 @@ import {
   formatFileSize,
 } from "../../lib/engines/gpxParser";
 
+// ─── TOPO ATLAS TOKENS ────────────────────────────────────────────────────────
+const T = {
+  bg:           "#0A0E12",
+  surface:      "#11171E",
+  surfaceAlt:   "#161D26",
+  surfaceInset: "#0D1217",
+  border:       "#1E2731",
+  borderStrong: "#2A3540",
+  ink:          "#EAEFE9",
+  inkMuted:     "#9FAEA7",
+  inkSubtle:    "#5C6E73",
+  inkFaint:     "#3C4853",
+  summit:       "#F4B860",
+  summitBg:     "rgba(244,184,96,0.10)",
+  summitBorder: "rgba(244,184,96,0.30)",
+  glacier:      "#4FB3A9",
+  glacierBg:    "rgba(79,179,169,0.10)",
+  glacierBorder:"rgba(79,179,169,0.30)",
+  trail:        "#E27D60",
+  trailBg:      "rgba(226,125,96,0.10)",
+  trailBorder:  "rgba(226,125,96,0.30)",
+  blood:        "#C25450",
+  bloodBg:      "rgba(194,84,80,0.12)",
+  bloodBorder:  "rgba(194,84,80,0.30)",
+  sky:          "#7FA2C8",
+  skyBg:        "rgba(127,162,200,0.10)",
+  skyBorder:    "rgba(127,162,200,0.30)",
+  fontDisplay:  "'Space Grotesk', 'IBM Plex Sans', sans-serif",
+  fontBody:     "'IBM Plex Sans', system-ui, sans-serif",
+  fontMono:     "'JetBrains Mono', ui-monospace, monospace",
+};
+
+// ─── SHARED STYLE OBJECT (used by Mode1/2/3 sub-components) ──────────────────
 const S = {
-  root: { padding: "0 0 40px" },
-  modeBar: { display: "flex", gap: 8, marginBottom: 20 },
-  modeBtn: {
-    padding: "8px 16px", borderRadius: 7, border: "none", cursor: "pointer",
-    fontSize: 12, fontWeight: 600, letterSpacing: "0.06em",
-  },
-  modeActive: { background: "#00C896", color: "#080C14" },
-  modeInactive: { background: "#2D3A4F", color: "#A0BEB6" },
+  root: { color: T.ink, fontFamily: T.fontBody },
   card: {
-    background: "#1E2535", border: "1px solid #1E2D42", borderRadius: 9,
-    padding: "16px 18px", marginBottom: 16,
+    background: T.surface, border: `1px solid ${T.border}`,
+    borderRadius: 10, padding: "18px 20px", marginBottom: 14,
   },
-  label: { fontSize: 11, color: "#7FA898", marginBottom: 4, display: "block", letterSpacing: "0.08em" },
+  label: {
+    fontSize: 10, color: T.inkSubtle, marginBottom: 6, display: "block",
+    letterSpacing: "0.14em", textTransform: "uppercase",
+    fontFamily: T.fontMono, fontWeight: 600,
+  },
   input: {
-    background: "#141C2A", border: "1px solid #1E2D42", borderRadius: 7,
-    color: "#E8F2EE", fontSize: 13, padding: "8px 10px", width: "100%",
-    outline: "none", boxSizing: "border-box",
+    background: T.surfaceInset, border: `1px solid ${T.border}`, borderRadius: 6,
+    color: T.ink, fontSize: 13, padding: "8px 10px", width: "100%",
+    outline: "none", boxSizing: "border-box", fontFamily: T.fontBody,
   },
   textarea: {
-    background: "#141C2A", border: "1px solid #1E2D42", borderRadius: 7,
-    color: "#E8F2EE", fontSize: 12, padding: "10px", width: "100%",
-    outline: "none", boxSizing: "border-box", resize: "vertical", fontFamily: "monospace",
+    background: T.surfaceInset, border: `1px solid ${T.border}`, borderRadius: 6,
+    color: T.ink, fontSize: 13, padding: "10px 12px", width: "100%",
+    outline: "none", boxSizing: "border-box", resize: "vertical",
+    fontFamily: T.fontBody, minHeight: 100,
   },
   btn: {
-    padding: "8px 16px", borderRadius: 7, border: "none", cursor: "pointer",
-    fontSize: 12, fontWeight: 600,
+    padding: "8px 16px", borderRadius: 6, border: "none", cursor: "pointer",
+    fontSize: 12, fontWeight: 600, fontFamily: T.fontBody,
   },
-  btnPrimary: { background: "#00C896", color: "#080C14" },
-  btnSecondary: { background: "#2D3A4F", color: "#C8DED8" },
-  btnDanger: { background: "rgba(224,85,85,0.15)", color: "#E05555", border: "1px solid rgba(224,85,85,0.3)" },
+  btnPrimary: { background: T.trail, color: "#0A0E12" },
+  btnSecondary: { background: T.surfaceAlt, color: T.inkMuted, border: `1px solid ${T.border}` },
+  btnDanger: { background: T.bloodBg, color: T.blood, border: `1px solid ${T.bloodBorder}` },
   row: { display: "flex", gap: 8, alignItems: "center" },
-  formGroup: { marginBottom: 12 },
+  formGroup: { marginBottom: 14 },
   dropzone: {
-    border: "2px dashed #1E2D42", borderRadius: 8, padding: "24px",
-    textAlign: "center", cursor: "pointer", marginBottom: 12,
-    transition: "border-color 0.2s",
+    border: `2px dashed ${T.borderStrong}`, borderRadius: 10, padding: "40px 24px",
+    textAlign: "center", cursor: "pointer",
+    background: T.surfaceInset, transition: "all 0.2s",
   },
-  dropzoneActive: { borderColor: "#00C896", background: "rgba(0,200,150,0.05)" },
+  dropzoneActive: { borderColor: T.glacier, background: T.glacierBg },
   preview: {
-    background: "#0D1622", border: "1px solid #1E2D42", borderRadius: 8,
-    padding: 12, fontSize: 12, color: "#A0BEB6", fontFamily: "monospace",
+    background: T.surfaceInset, border: `1px solid ${T.border}`, borderRadius: 8,
+    padding: 12, fontSize: 11, color: T.inkMuted, fontFamily: T.fontMono,
     maxHeight: 300, overflow: "auto",
   },
   cpRow: {
     display: "grid", gridTemplateColumns: "80px 1fr 80px 80px 100px",
     gap: 8, alignItems: "center", padding: "6px 0",
-    borderBottom: "1px solid #1E2D4220",
+    borderBottom: `1px solid ${T.border}22`,
   },
   badge: {
     fontSize: 9, padding: "2px 5px", borderRadius: 3, fontWeight: 700,
-    letterSpacing: "0.06em", textTransform: "uppercase",
-    display: "inline-block",
+    letterSpacing: "0.06em", textTransform: "uppercase", display: "inline-block",
   },
   progressBar: {
-    background: "#141C2A", borderRadius: 4, height: 6, overflow: "hidden",
-    marginTop: 8,
+    background: T.surfaceInset, borderRadius: 4, height: 6, overflow: "hidden", marginTop: 8,
   },
-  progressFill: { background: "#00C896", height: "100%", transition: "width 0.3s" },
+  progressFill: { background: T.glacier, height: "100%", transition: "width 0.3s" },
 };
 
-function Badge({ label, color = "#4A5E72" }) {
+function Badge({ label, color = "#3C4853" }) {
   return <span style={{ ...S.badge, background: `${color}22`, color, border: `1px solid ${color}44` }}>{label}</span>;
 }
 
 function Dropzone({ accept, onFile, label }) {
   const [dragOver, setDragOver] = useState(false);
   const [fileName, setFileName] = useState(null);
-  const inputRef = useRef();
+  const inputRef = React.useRef();
 
   function handleFile(file) {
     if (!file) return;
@@ -114,22 +143,33 @@ function Dropzone({ accept, onFile, label }) {
       onDrop={e => { e.preventDefault(); setDragOver(false); handleFile(e.dataTransfer.files[0]); }}
       onClick={() => inputRef.current?.click()}
     >
-      <input
-        ref={inputRef}
-        type="file"
-        accept={accept}
-        style={{ display: "none" }}
-        onChange={e => handleFile(e.target.files[0])}
-      />
-      <div style={{ fontSize: 13, color: "#7FA898" }}>{label || "Drop file or click to browse"}</div>
-      {fileName && <div style={{ fontSize: 12, color: "#00C896", marginTop: 6 }}>📎 {fileName}</div>}
+      <input ref={inputRef} type="file" accept={accept} style={{ display: "none" }}
+        onChange={e => handleFile(e.target.files[0])} />
+      <div style={{
+        width: 44, height: 44, borderRadius: 10, margin: "0 auto 12px",
+        background: T.surface, border: `1px solid ${T.border}`,
+        display: "flex", alignItems: "center", justifyContent: "center",
+      }}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={T.summit} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/>
+        </svg>
+      </div>
+      <div style={{ fontFamily: T.fontDisplay, fontSize: 15, fontWeight: 700, color: T.ink }}>
+        {label || "Drop a file"}
+      </div>
+      {fileName
+        ? <div style={{ fontSize: 12, color: T.glacier, marginTop: 6 }}>📎 {fileName}</div>
+        : null
+      }
+      <button style={{
+        marginTop: 14, padding: "6px 14px", borderRadius: 6, cursor: "pointer",
+        background: T.surfaceAlt, border: `1px solid ${T.border}`,
+        color: T.inkMuted, fontFamily: T.fontBody, fontSize: 12, fontWeight: 600,
+      }}>or browse files</button>
     </div>
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// MODE 1: Full Race Import (unchanged from D2 but integrated)
-// ─────────────────────────────────────────────────────────────────────────────
 
 function Mode1Import({ db }) {
   const [step, setStep] = useState("input"); // input | review | done
@@ -153,32 +193,25 @@ function Mode1Import({ db }) {
         }))
       );
 
-      const response = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: "claude-sonnet-4-20250514",
-          max_tokens: 1000,
-          messages: [{
-            role: "user",
-            content: [
-              ...base64Images.map(b64 => ({
-                type: "image",
-                source: { type: "base64", media_type: "image/jpeg", data: b64 },
-              })),
-              {
-                type: "text",
-                text: `Extract race data and return ONLY valid JSON matching ZenX schema v3.0. No markdown, no explanation.
-Schema: { event: { id, nameShort, nameLong, countryCode, location, characterNotes, tags[] }, edition: { id, displayName, eventStartDate, eventEndDate, organizer, website, status }, races: [{ id, name, distanceKm, elevationGain, totalCutoffHrs, startDate, startTime, terrainType, isMultiDay, difficultyTier, raceCategory, runningStones, mandatoryGear[], recommendedGear[], specialRules[], dataPhase }] }
-Input text: ${inputText || "(see images)"}`,
-              },
-            ],
-          }],
-        }),
-      });
-
-      const data = await response.json();
-      const text = data.content?.find(c => c.type === "text")?.text || "";
+      // Call Cloud Function via fetch (onRequest — avoids direct API key exposure)
+      const fnResponse = await fetch(
+        "https://asia-southeast1-zenx-ultra.cloudfunctions.net/extractRaceData",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            images: base64Images,   // raw base64 strings — function handles both formats
+            text: inputText || "",
+            mode: "race",
+          }),
+        }
+      );
+      if (!fnResponse.ok) {
+        const errData = await fnResponse.json().catch(() => ({}));
+        throw new Error(errData.error || `Function error ${fnResponse.status}`);
+      }
+      const fnData = await fnResponse.json();
+      const text = fnData.text || fnData.result || "";
       const clean = text.replace(/```json|```/g, "").trim();
       setResult(JSON.parse(clean));
       setStep("review");
@@ -193,7 +226,23 @@ Input text: ${inputText || "(see images)"}`,
     setLoading(true);
     setError(null);
     try {
-      const res = await writeAiImport(db, result);
+      // Transform Cloud Function schema → writeAiImport schema
+      // CF returns: { raceEvent: { id, ... }, edition: { editionId, ... }, distances: [] }
+      // writeAiImport expects: { event: { id, ... }, edition: { id, ... }, races: [] }
+      let importPayload = result;
+      if (result?.raceEvent && !result?.event) {
+        const { editionId, ...editionRest } = result.edition || {};
+        importPayload = {
+          event: { ...result.raceEvent },
+          edition: { id: editionId, ...editionRest },
+          races: (result.distances || []).map((d, i) => ({
+            id: d.key ? `${result.edition?.editionId}_${d.key}` : `${result.edition?.editionId}_race_${i}`,
+            name: d.key || `Race ${i + 1}`,
+            ...d,
+          })),
+        };
+      }
+      const res = await writeAiImport(db, importPayload);
       setImportResult(res);
       setStep("done");
     } catch (e) {
@@ -322,40 +371,35 @@ function Mode2Import({ db }) {
         }))
       );
 
-      const response = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: "claude-sonnet-4-20250514",
-          max_tokens: 1000,
-          messages: [{
-            role: "user",
-            content: [
-              ...base64Images.map(b64 => ({
-                type: "image",
-                source: { type: "base64", media_type: "image/jpeg", data: b64 },
-              })),
-              {
-                type: "text",
-                text: `Extract checkpoint/cut-off table data. Return ONLY JSON array, no markdown.
-Format: [{ "id": "cp_001", "code": "CP101", "name": "Checkpoint Name or null", "order": 1, "distanceFromStartKm": 15.5, "segmentDistanceKm": 15.5, "segmentElevGain": 800, "segmentElevLoss": 200, "cutoffArrivalDatetime": "2026-03-07T10:00:00 or null", "cutoffDepartureDatetime": "2026-03-07T11:00:00 or null", "hasDroppingBag": false, "hasServices": true, "assistanceAllowed": true, "lat": null, "lon": null, "elevationM": null, "dataSource": "ai_parsed" }]
-Rules:
-- id: "cp_" + zero-padded 3-digit order (cp_001, cp_002...)
-- code: extract from table header or row label (CP1, A1, W4, AS1...)  
-- START checkpoint always order=0, FINISH is last
-- cutoffDatetime: ISO format with date if available, otherwise null
-- Parse cumulative distance for distanceFromStartKm
-- Segment = cumulative[i] - cumulative[i-1]`,
-              },
-            ],
-          }],
-        }),
-      });
-
-      const data = await response.json();
-      const text = data.content?.find(c => c.type === "text")?.text || "";
-      const clean = text.replace(/```json|```/g, "").trim();
-      const parsed = JSON.parse(clean);
+      // Call Cloud Function via fetch
+      const fnResponse = await fetch(
+        "https://asia-southeast1-zenx-ultra.cloudfunctions.net/extractRaceData",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            images: base64Images,
+            mode: "checkpoints",
+            text: "",
+          }),
+        }
+      );
+      const fnData = await fnResponse.json().catch(() => ({}));
+      // Extract JSON array from any string (handles fences, preamble, 502 raw)
+      function extractJsonArray(str) {
+        if (!str) return null;
+        const start = str.indexOf("[");
+        const end = str.lastIndexOf("]");
+        if (start === -1 || end <= start) return null;
+        try { return JSON.parse(str.slice(start, end + 1)); } catch { return null; }
+      }
+      // Try success response first, then fallback to raw (server parse failed but model was OK)
+      const sourceStr = fnData.text || fnData.result || fnData.raw || "";
+      const parsed = extractJsonArray(sourceStr);
+      if (!parsed) {
+        const detail = fnData.raw ? `\nModel said: ${fnData.raw.slice(0, 200)}` : "";
+        throw new Error((fnData.error || "No JSON array in response") + detail);
+      }
       setCheckpoints(Array.isArray(parsed) ? parsed : []);
       setStep("review");
     } catch (e) {
@@ -679,12 +723,29 @@ function Mode3Import({ db }) {
           </div>
         )}
 
-        {raceId && step === "select" && (
-          <Dropzone
-            accept=".gpx,application/gpx+xml"
-            label="Drop .gpx file (track or stations)"
-            onFile={handleGpxFile}
-          />
+        {step === "select" && (
+          <>
+            {!raceId && (
+              <div style={{
+                padding: "12px 14px", borderRadius: 6, marginBottom: 10,
+                background: "rgba(244,184,96,0.08)", border: "1px solid rgba(244,184,96,0.25)",
+                fontSize: 12, color: "#F4B860",
+              }}>
+                ⚠ Select an event, edition, and race above before uploading the GPX file.
+              </div>
+            )}
+            <Dropzone
+              accept=".gpx,application/gpx+xml"
+              label="Drop .gpx file (track or stations)"
+              onFile={file => {
+                if (!raceId) {
+                  setError("Please select a race first before uploading GPX.");
+                  return;
+                }
+                handleGpxFile(file);
+              }}
+            />
+          </>
         )}
 
         {loading && <div style={{ color: "#A0BEB6", fontSize: 12 }}>{progress || "Processing..."}</div>}
@@ -780,30 +841,136 @@ function Mode3Import({ db }) {
 // MAIN
 // ─────────────────────────────────────────────────────────────────────────────
 
+// ─── ICONS ────────────────────────────────────────────────────────────────────
+const ICONS = {
+  flag:     (c, s=16) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 21V4l8 3 8-3v13l-8 3-8-3z"/><path d="M4 4v17"/></svg>,
+  clock:    (c, s=16) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>,
+  mountain: (c, s=16) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 20l5-9 4 7 3-5 6 7H3z"/></svg>,
+};
+
+const MODES = [
+  { id: 1, kicker: "Mode 01", name: "Race Import",          desc: "Posters, race sheets → event + edition + races",     icon: ICONS.flag,     color: "#F4B860" },
+  { id: 2, kicker: "Mode 02", name: "Checkpoint Table",     desc: "Cut-off table images → checkpoints with cutoffs",    icon: ICONS.clock,    color: "#E27D60" },
+  { id: 3, kicker: "Mode 03", name: "GPX Track / Stations", desc: "Track file → distance & D+ · Stations → CP coords",  icon: ICONS.mountain, color: "#4FB3A9" },
+];
+
 export default function AdminImportTab({ db }) {
   const [mode, setMode] = useState(1);
 
   return (
-    <div style={S.root}>
-      <div style={S.modeBar}>
-        {[
-          [1, "Mode 1 · Race Import"],
-          [2, "Mode 2 · Checkpoints from Image"],
-          [3, "Mode 3 · GPX Import"],
-        ].map(([m, label]) => (
-          <button
-            key={m}
-            style={{ ...S.modeBtn, ...(mode === m ? S.modeActive : S.modeInactive) }}
-            onClick={() => setMode(m)}
-          >
-            {label}
-          </button>
-        ))}
+    <div style={{ color: T.ink, fontFamily: T.fontBody }}>
+      {/* Header */}
+      <div style={{ marginBottom: 20 }}>
+        <div style={{
+          fontFamily: T.fontMono, fontSize: 9, fontWeight: 600,
+          letterSpacing: "0.20em", textTransform: "uppercase",
+          color: T.inkFaint, marginBottom: 8,
+        }}>AI Ingestion</div>
+        <div style={{
+          fontFamily: T.fontDisplay, fontSize: 28, fontWeight: 700,
+          color: T.ink, letterSpacing: "-0.015em", lineHeight: 1.05,
+        }}>Drop a poster. Get a race.</div>
+        <div style={{ fontFamily: T.fontBody, fontSize: 13, color: T.inkMuted, marginTop: 6, maxWidth: 580 }}>
+          Claude vision extracts structured race data from posters, cut-off tables, and GPX files — review then commit.
+        </div>
       </div>
 
-      {mode === 1 && <Mode1Import db={db} />}
-      {mode === 2 && <Mode2Import db={db} />}
-      {mode === 3 && <Mode3Import db={db} />}
+      {/* Mode cards */}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, marginBottom: 20 }}>
+        {MODES.map(m => {
+          const active = mode === m.id;
+          return (
+            <button key={m.id} onClick={() => setMode(m.id)} style={{
+              background: active ? T.surface : T.surfaceAlt,
+              border: `1px solid ${active ? m.color : T.border}`,
+              borderRadius: 10, padding: "14px 16px", textAlign: "left", cursor: "pointer",
+              boxShadow: active ? `0 0 0 3px ${m.color}20` : "none",
+              transition: "all 0.15s",
+            }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                <div style={{
+                  width: 32, height: 32, borderRadius: 6,
+                  background: `${m.color}1F`, border: `1px solid ${m.color}55`,
+                  display: "flex", alignItems: "center", justifyContent: "center",
+                }}>{m.icon(m.color, 15)}</div>
+                <span style={{
+                  fontFamily: T.fontMono, fontSize: 9, fontWeight: 700,
+                  letterSpacing: "0.18em", textTransform: "uppercase", color: m.color,
+                }}>{m.kicker}</span>
+              </div>
+              <div style={{ fontFamily: T.fontDisplay, fontSize: 15, fontWeight: 700, color: T.ink, letterSpacing: "-0.005em" }}>{m.name}</div>
+              <div style={{ fontFamily: T.fontBody, fontSize: 12, color: T.inkMuted, marginTop: 4, lineHeight: 1.5 }}>{m.desc}</div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Workbench — 2 col: left=mode content, right=recent imports */}
+      <div style={{
+        background: T.surface, border: `1px solid ${T.border}`,
+        borderRadius: 12, overflow: "hidden",
+        display: "grid", gridTemplateColumns: "1fr 1fr",
+      }}>
+        {/* Left: mode content — key forces remount on mode switch, resetting all state */}
+        <div style={{ padding: 24, borderRight: `1px solid ${T.border}` }}>
+          {mode === 1 && <Mode1Import key="m1" db={db} />}
+          {mode === 2 && <Mode2Import key="m2" db={db} />}
+          {mode === 3 && <Mode3Import key="m3" db={db} />}
+        </div>
+
+        {/* Right: recent imports (static for now) */}
+        <div style={{ padding: 24, display: "flex", flexDirection: "column", gap: 12 }}>
+          <div style={{
+            fontFamily: T.fontMono, fontSize: 9, fontWeight: 600,
+            letterSpacing: "0.18em", textTransform: "uppercase", color: T.inkFaint,
+            marginBottom: 4,
+          }}>Recent imports</div>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {[
+              { kind: "race",       label: "VHU 2027 — poster",      ago: "12 min ago", items: 4,  status: "success" },
+              { kind: "checkpoint", label: "VMM 100M — cutoffs.jpg",  ago: "1 hr ago",   items: 14, status: "success" },
+              { kind: "gpx",        label: "VHU 100K — track.gpx",   ago: "3 hr ago",   items: 1,  status: "success" },
+              { kind: "race",       label: "CMTR 2026 — flyer.png",  ago: "Yesterday",  items: 3,  status: "review"  },
+            ].map((imp, i) => {
+              const statusColor = imp.status === "success" ? T.glacier : imp.status === "review" ? T.summit : T.blood;
+              const KindIcon = imp.kind === "race" ? ICONS.flag : imp.kind === "checkpoint" ? ICONS.clock : ICONS.mountain;
+              return (
+                <div key={i} style={{
+                  display: "flex", alignItems: "center", gap: 12, padding: "10px 12px",
+                  background: T.surfaceInset, border: `1px solid ${T.border}`,
+                  borderLeft: `3px solid ${statusColor}`, borderRadius: 6,
+                }}>
+                  <div style={{
+                    width: 28, height: 28, borderRadius: 6, background: `${statusColor}1A`,
+                    display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
+                  }}>{KindIcon(statusColor, 13)}</div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontFamily: T.fontBody, fontSize: 12, fontWeight: 600, color: T.ink }}>{imp.label}</div>
+                    <div style={{ fontFamily: T.fontMono, fontSize: 10, color: T.inkSubtle, marginTop: 1 }}>
+                      {imp.ago} · {imp.items} items
+                    </div>
+                  </div>
+                  <span style={{
+                    padding: "2px 8px", borderRadius: 3, fontFamily: T.fontMono,
+                    fontSize: 9, fontWeight: 700, letterSpacing: "0.10em", textTransform: "uppercase",
+                    background: `${statusColor}18`, color: statusColor, border: `1px solid ${statusColor}30`,
+                  }}>{imp.status}</span>
+                </div>
+              );
+            })}
+          </div>
+
+          <div style={{
+            marginTop: 8, padding: "12px 14px",
+            background: T.skyBg, border: `1px solid ${T.skyBorder}`,
+            borderRadius: 8, fontFamily: T.fontBody, fontSize: 12, color: T.sky, lineHeight: 1.5,
+          }}>
+            <strong style={{ color: T.ink }}>💡 Tip.</strong> For best results, include the full event poster
+            plus a clear shot of the distances/dates table. Claude handles Vietnamese and English.
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

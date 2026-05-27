@@ -35,59 +35,47 @@ const S = {
   topBar: {
     background: "#FFFFFF",
     borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
-    padding: "0 20px",
+    padding: "0 24px",
     display: "flex", alignItems: "center",
-    height: 48, gap: 12, flexShrink: 0,
-    boxShadow: "0 1px 3px rgba(0,0,0,0.05)",
+    height: 52, gap: 12, flexShrink: 0,
+    boxShadow: "0 1px 4px rgba(0,0,0,0.06)",
   },
 
   logo: {
-    fontSize: 14, fontWeight: 800, letterSpacing: "0.06em",
-    color: ADMIN_COLORS.textPrimary, textTransform: "uppercase",
+    fontSize: 15, fontWeight: 900, letterSpacing: "0.08em",
+    color: "#111827", textTransform: "uppercase",
     fontFamily: "'Inter', sans-serif",
   },
 
   adminBadge: {
     fontSize: 9, fontWeight: 700, letterSpacing: "0.14em",
-    textTransform: "uppercase", padding: "2px 6px", borderRadius: 3,
-    background: ADMIN_COLORS.accentRedBg,
-    color: ADMIN_COLORS.accentRed,
-    border: `1px solid ${ADMIN_COLORS.accentRedBorder}`,
+    textTransform: "uppercase", padding: "2px 7px", borderRadius: 3,
+    background: "#FEF2F2", color: "#DC2626",
+    border: "1px solid #FECACA",
   },
 
   divider: {
-    width: 1, height: 18,
-    background: ADMIN_COLORS.surfaceBorder,
+    width: 1, height: 20,
+    background: "#E5E7EB",
     marginLeft: 4, flexShrink: 0,
   },
 
   tabs: {
-    display: "flex", gap: 1, marginLeft: 4,
+    display: "flex", gap: 2, marginLeft: 4,
   },
 
   tab: (active, accent) => ({
-    fontSize: 11, fontWeight: active ? 600 : 500,
-    letterSpacing: "0.03em",
-    padding: "6px 14px", borderRadius: 6,
+    fontSize: 12, fontWeight: active ? 700 : 500,
+    letterSpacing: "0.02em",
+    padding: "7px 16px", borderRadius: 7,
     cursor: "pointer", whiteSpace: "nowrap", border: "none",
     background: active
-      ? (accent ? accent + "15" : ADMIN_COLORS.accentBlueBg)
+      ? (accent ? accent + "18" : "#EFF6FF")
       : "transparent",
     color: active
-      ? (accent || ADMIN_COLORS.accentBlue)
-      : ADMIN_COLORS.textMuted,
+      ? (accent || "#1D4ED8")
+      : "#6B7280",
     transition: "all 0.12s",
-    position: "relative",
-  }),
-
-  tabIndicator: (active, accent) => ({
-    position: "absolute", bottom: 0, left: "50%",
-    transform: "translateX(-50%)",
-    width: active ? "70%" : 0,
-    height: 2,
-    borderRadius: 2,
-    background: accent || ADMIN_COLORS.accentBlue,
-    transition: "width 0.15s",
   }),
 
   closeBtn: {

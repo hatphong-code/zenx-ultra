@@ -283,6 +283,8 @@ OUTPUT FORMAT — return exactly this structure:
   }
 );
 // ── extractRaceData ───────────────────────────────────────────────────────────
+// mode="race"        — extract event/edition/races from poster (Mode 1)
+// mode="checkpoints" — extract checkpoint table from image (Mode 2)
 exports.extractRaceData = onRequest(
   { secrets: [anthropicKey], region: "asia-southeast1" },
   async (req, res) => {
@@ -291,103 +293,69 @@ exports.extractRaceData = onRequest(
     if (req.method !== "POST")   return res.status(405).json({ error: "Method Not Allowed" });
 
     try {
-      const { text, knownItemIds, images = [] } = req.body;
+      const { text, knownItemIds, images = [], mode = "race" } = req.body;
       if (!text && (!images || images.length === 0)) {
         return res.status(400).json({ error: "text or images required" });
       }
 
-      const systemPrompt = `You are a race data extraction AI for ZenX Ultra, a trail running intelligence platform.
+      // ── System prompt — mode-aware ──────────────────────────────────────────
+      const systemPrompt = mode === "checkpoints"
+        ? `You are a JSON extraction API. Output ONLY a raw JSON array. No text before, no text after, no markdown fences, no explanation. Start your response with [ and end with ].
 
-Extract race information from any input (website text, PDF content, images, JSON, or free text) and return ONLY a valid JSON object matching the ZenX schema exactly. No preamble, no markdown, no explanation — pure JSON only.
+Extract checkpoint data from the cut-off table image.
 
-ZenX Schema:
-{
-  "raceEvent": {
-    "id": "slug_id (lowercase, underscores, e.g. vmm)",
-    "nameShort": "Short name e.g. VMM",
-    "nameLong": "Full name",
-    "regionId": "one of: tay_bac | bac_trung_bo | dong_bac | tay_nguyen | duyen_hai | other",
-    "location": "City, Province",
-    "organizer": "Organizer name",
-    "orgCode": "slug",
-    "website": "URL or null",
-    "typicalMonth": number or null,
-    "difficultyTier": "B | A | S | SS",
-    "tags": ["array", "of", "strings"],
-    "characterNotes": "Brief character description"
-  },
-  "edition": {
-    "editionId": "raceid_year e.g. vmm_2026",
-    "displayName": "VMM 2026",
-    "announcedDate": "YYYY-MM-DD or null",
-    "currentRaceDate": "YYYY-MM-DD or null",
-    "status": "announced | active | completed | cancelled",
-    "postponedFrom": "YYYY-MM-DD or null",
-    "notes": "string or null",
-    "raceBookVersion": "v1"
-  },
-  "distances": [
-    {
-      "key": "distance key e.g. 42k | 100m | 250k",
-      "distanceKm": number,
-      "elevationGain": number,
-      "totalCutoffHrs": number,
-      "terrainType": "technical | moderate | runnable",
-      "isMultiDay": boolean,
-      "mandatoryGear": [
-        { "itemId": "from known list", "penaltyType": "dsq | time" }
-      ],
-      "recommendedGear": ["itemId1", "itemId2"]
-    }
-  ],
-  "confidence": {
-    "overall": 0-100,
-    "notes": "What was uncertain or assumed"
-  }
-}
-
-Known gear itemIds (ONLY use these):
-${knownItemIds || "headlamp, backup_headlamp, emergency_blanket, whistle, first_aid_kit, emergency_medicine, phone, gps_watch, power_bank, backup_battery, jacket, thermal_layer, thermal_pants, gaiter, cap, gloves, hydration_vest, soft_flask, water_1l, water_1_5l, water_2l, electrolyte, nutrition, trekking_pole, race_vest, cup, sunscreen, anti_chafe, blister_kit, spare_laces"}
+Each object: { "id": "cp_000", "code": "START", "name": null, "order": 0, "distanceFromStartKm": 0, "segmentDistanceKm": 0, "segmentElevGain": null, "segmentElevLoss": null, "cutoffArrivalDatetime": null, "cutoffDepartureDatetime": null, "hasDroppingBag": false, "hasServices": false, "assistanceAllowed": true, "lat": null, "lon": null, "elevationM": null, "dataSource": "ai_parsed" }
 
 Rules:
-- If a field cannot be determined, use null (not empty string)
-- difficultyTier: B=beginner/easy, A=intermediate/hard, S=very hard/elite, SS=extreme
-- Distance keys: 42km→"42k", 100miles→"100m", 250km→"250k"
-- mandatoryGear: only items explicitly required (DSQ or time penalty)
-- recommendedGear: items strongly suggested but not penalized
-- Map gear to closest known itemId only. If no match, omit.
-- confidence.overall: 0-100
-- confidence.notes: fields guessed or uncertain`;
+- id: cp_ + 3-digit index (cp_000, cp_001...)
+- code: from table (CP1, A1, W4, START, FINISH...)
+- order: 0=START, ascending, last=FINISH
+- distanceFromStartKm: cumulative km from start
+- segmentDistanceKm: this CP minus previous
+- cutoffArrivalDatetime: "HH:MM" or full ISO, else null
+- CRITICAL: output ONLY the JSON array, nothing else`
 
-      // Build message content — text + images
-      const userContent = [];
+        : `You are a race data extraction AI for ZenX Ultra.
 
-      // Add images first (better context for Claude)
-      for (const img of images) {
-        if (!img.base64 || !img.mediaType) continue;
-        userContent.push({
-          type: "image",
-          source: { type: "base64", media_type: img.mediaType, data: img.base64 },
-        });
+Extract race information and return ONLY valid JSON matching this schema. No preamble, no markdown, no explanation.
+
+Schema: { "raceEvent": { "id": "slug", "nameShort": "VMM", "nameLong": "Full name", "regionId": "tay_bac|bac_trung_bo|dong_bac|tay_nguyen|duyen_hai|other", "location": "City, Province", "organizer": "Name", "orgCode": "slug", "website": null, "typicalMonth": null, "difficultyTier": "B|A|S|SS", "tags": [], "characterNotes": "description" }, "edition": { "editionId": "vmm_2026", "displayName": "VMM 2026", "announcedDate": null, "currentRaceDate": "YYYY-MM-DD", "status": "announced", "postponedFrom": null, "notes": null, "raceBookVersion": "v1" }, "distances": [{ "key": "100k", "distanceKm": 100, "elevationGain": 5000, "totalCutoffHrs": 28, "terrainType": "technical|moderate|runnable", "isMultiDay": false, "mandatoryGear": [{"itemId": "headlamp", "penaltyType": "dsq"}], "recommendedGear": ["gps_watch"] }], "confidence": { "overall": 75, "notes": "what was uncertain" } }
+
+Known gear itemIds: ${knownItemIds || "headlamp, backup_headlamp, emergency_blanket, whistle, first_aid_kit, emergency_medicine, phone, gps_watch, power_bank, backup_battery, jacket, thermal_layer, thermal_pants, gaiter, cap, gloves, hydration_vest, soft_flask, water_1l, water_1_5l, water_2l, electrolyte, nutrition, trekking_pole, race_vest, cup, sunscreen, anti_chafe, blister_kit, spare_laces"}`;
+
+      // ── Detect media type from base64 magic bytes ───────────────────────────
+      function detectMediaType(b64) {
+        if (!b64) return "image/jpeg";
+        const h = b64.substring(0, 12);
+        if (h.startsWith("iVBORw"))  return "image/png";
+        if (h.startsWith("/9j/"))    return "image/jpeg";
+        if (h.startsWith("R0lGOD")) return "image/gif";
+        if (h.startsWith("UklGR"))  return "image/webp";
+        return "image/jpeg";
       }
 
-      // Add text
+      // ── Build message content ───────────────────────────────────────────────
+      const userContent = [];
+      for (const img of images) {
+        if (typeof img === "string" && img.length > 0) {
+          userContent.push({ type: "image", source: { type: "base64", media_type: detectMediaType(img), data: img } });
+        } else if (img?.base64) {
+          userContent.push({ type: "image", source: { type: "base64", media_type: img.mediaType || detectMediaType(img.base64), data: img.base64 } });
+        }
+      }
       const textContent = text?.trim()
-        ? `Extract race data from the following:\n\n${text}`
-        : "Extract all race data visible in the image(s) above.";
+        ? (mode === "checkpoints" ? `Context: ${text}` : `Extract race data from:\n\n${text}`)
+        : (mode === "checkpoints" ? "Extract all checkpoint data from the image(s)." : "Extract all race data from the image(s).");
       userContent.push({ type: "text", text: textContent });
 
+      // ── Call Anthropic ──────────────────────────────────────────────────────
       const response = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
-        headers: {
-          "Content-Type":      "application/json",
-          "x-api-key":         anthropicKey.value(),
-          "anthropic-version": "2023-06-01",
-        },
+        headers: { "Content-Type": "application/json", "x-api-key": anthropicKey.value(), "anthropic-version": "2023-06-01" },
         body: JSON.stringify({
-          model:      "claude-sonnet-4-5",
-          max_tokens: 2000,
-          system:     systemPrompt,
+          model: "claude-sonnet-4-5",
+          max_tokens: mode === "checkpoints" ? 4000 : 2000,
+          system: systemPrompt,
           messages: [{ role: "user", content: userContent }],
         }),
       });
@@ -400,16 +368,32 @@ Rules:
 
       const data = await response.json();
       const rawText = data.content?.[0]?.text ?? "";
-      const clean = rawText.replace(/```json|```/g, "").trim();
+      logger.info("extractRaceData", { mode, chars: rawText.length, first100: rawText.slice(0, 100) });
 
-      try {
-        JSON.parse(clean);
-      } catch {
-        logger.error("extractRaceData: model returned non-JSON", { rawText: rawText.slice(0, 200) });
-        return res.status(502).json({ error: "Model returned non-JSON response", raw: rawText.slice(0, 300) });
+      // ── Extract JSON from response (handles fences, preamble, anything) ─────
+      const firstArr = rawText.indexOf("[");
+      const firstObj = rawText.indexOf("{");
+      let clean;
+      if (firstArr !== -1 && (firstObj === -1 || firstArr < firstObj)) {
+        const last = rawText.lastIndexOf("]");
+        clean = last > firstArr ? rawText.slice(firstArr, last + 1) : rawText;
+      } else if (firstObj !== -1) {
+        const last = rawText.lastIndexOf("}");
+        clean = last > firstObj ? rawText.slice(firstObj, last + 1) : rawText;
+      } else {
+        clean = rawText.trim();
       }
 
-      res.json({ result: clean });
+      let parsed;
+      try {
+        parsed = JSON.parse(clean);
+      } catch {
+        logger.error("extractRaceData non-JSON", { mode, raw: rawText.slice(0, 300) });
+        return res.status(502).json({ error: "Model returned non-JSON response", raw: rawText.slice(0, 500) });
+      }
+
+      const finalClean = JSON.stringify(parsed);
+      res.json({ result: finalClean, text: finalClean });
 
     } catch (err) {
       logger.error("extractRaceData error", err);

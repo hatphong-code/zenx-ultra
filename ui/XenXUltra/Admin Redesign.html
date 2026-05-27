@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ZenX Admin — Redesign</title>
+
+<!-- Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Archivo+Black&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+  * { box-sizing: border-box; }
+  html, body, #root {
+    height: 100%; margin: 0; padding: 0;
+  }
+  body {
+    background: #0A0E12;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overscroll-behavior: none;
+  }
+
+  /* Custom scrollbars */
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(120,130,140,0.18);
+    border-radius: 8px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(120,130,140,0.35);
+    background-clip: padding-box;
+    border: 2px solid transparent;
+  }
+  ::-webkit-scrollbar-track { background: transparent; }
+
+  /* Animations */
+  @keyframes zenx-pulse {
+    0%   { transform: scale(1);   opacity: 0.7; }
+    70%  { transform: scale(2);   opacity: 0;   }
+    100% { transform: scale(2.2); opacity: 0;   }
+  }
+  @keyframes zenx-fade-in {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+  @keyframes zenx-slide-in {
+    from { transform: translateX(40px); opacity: 0; }
+    to   { transform: translateX(0); opacity: 1; }
+  }
+
+  /* Form element niceties */
+  input[type="date"]::-webkit-calendar-picker-indicator,
+  input[type="time"]::-webkit-calendar-picker-indicator {
+    filter: invert(0.6) opacity(0.6);
+    cursor: pointer;
+  }
+  input:focus { outline: none; }
+  input[type="checkbox"] {
+    accent-color: #E27D60;
+  }
+</style>
+
+<!-- Bundler thumbnail (required by super_inline_html) -->
+<template id="__bundler_thumbnail">
+  <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+    <rect width="100" height="100" fill="#0A0E12"/>
+    <g fill="none" stroke="#F4B860" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M15 75 L35 45 L48 60 L60 35 L75 50 L90 20" opacity="0.9"/>
+      <path d="M15 65 L33 38 L46 53 L60 27 L75 42 L90 12" opacity="0.4"/>
+    </g>
+    <circle cx="35" cy="45" r="3" fill="#F4B860"/>
+    <circle cx="60" cy="35" r="3" fill="#4FB3A9"/>
+    <text x="50" y="92" fill="#EAEFE9" font-family="sans-serif" font-size="9" font-weight="700" text-anchor="middle" letter-spacing="2">ZENX</text>
+  </svg>
+</template>
+</head>
+<body>
+<div id="root"></div>
+
+<!-- React + Babel -->
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+<!-- Data + theme -->
+<script src="data.js"></script>
+<script type="text/babel" src="theme.jsx"></script>
+
+<!-- Tweaks panel -->
+<script type="text/babel" src="tweaks-panel.jsx"></script>
+
+<!-- Atoms + tabs -->
+<script type="text/babel" src="atoms.jsx"></script>
+<script type="text/babel" src="races-tab.jsx"></script>
+<script type="text/babel" src="other-tabs.jsx"></script>
+<script type="text/babel" src="app.jsx"></script>
+
+<script type="text/babel">
+  // Mount once everything has finished compiling.
+  setTimeout(() => {
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<window.App />);
+  }, 80);
+</script>
+</body>
+</html>

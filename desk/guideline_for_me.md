@@ -17,8 +17,8 @@ Last updated: 2026-05-27
 ### Sơ đồ tổng quát
 
 ```
-[Nhà] ──push──▶ [GitHub remote] ──pull──▶ [Công ty]
-[Công ty] ──push──▶ [GitHub remote] ──pull──▶ [Nhà]
+[Nhà]       ──push──▶ [GitHub remote] ──pull──▶ [Công ty]
+[Công ty]   ──push──▶ [GitHub remote] ──pull──▶ [Nhà]
 ```
 
 ---
@@ -63,11 +63,11 @@ git status
 ```
 
 #### Cách nhớ nhanh: "Ai deploy cuối cùng thì người đó đúng"
-| Tình huống | Làm gì |
-|-----------|--------|
-| Nhà deploy xong, sang công ty | `git pull origin main` (bình thường) |
+| Tình huống                            | Làm gì |
+|-----------                            |--------|
+| Nhà deploy xong, sang công ty         | `git pull origin main` (bình thường) |
 | Công ty có sửa chưa push, nhà đã push | Công ty: `git reset --hard origin/main` (bỏ local, lấy remote) |
-| Local đã deploy OK, remote cũ hơn | `git push origin main --force` |
+| Local đã deploy OK, remote cũ hơn     | `git push origin main --force` |
 
 ---
 
@@ -144,12 +144,12 @@ firebase deploy
 
 ### Khi nào deploy gì?
 
-| Thay đổi | Deploy |
-|----------|--------|
-| UI, pages, engines, components | `--only hosting` |
-| functions/index.js (AI Coach, getWeather...) | `--only functions` |
-| firestore.rules hoặc storage.rules | `firebase deploy --only firestore:rules` |
-| Secrets (API keys) | `firebase functions:secrets:set KEY_NAME` → sau đó `--only functions` |
+| Thay đổi                                      | Deploy |
+|----------                                     |--------|
+| UI, pages, engines, components                | `--only hosting` |
+| functions/index.js (AI Coach, getWeather...)  | `--only functions` |
+| firestore.rules hoặc storage.rules            | `firebase deploy --only firestore:rules` |
+| Secrets (API keys)                            | `firebase functions:secrets:set KEY_NAME` → sau đó `--only functions` |
 
 ### Xem logs Cloud Functions (khi AI Coach lỗi)
 ```powershell
@@ -181,14 +181,14 @@ npm run dev            # Kiểm tra local chạy OK
 
 ## V. CÁC LỖI HAY GẶP & CÁCH XỬ LÝ
 
-| Lỗi | Nguyên nhân | Fix |
-|-----|-------------|-----|
-| `diverged, 1 and 1 different commits` | 2 máy commit riêng | Chọn source of truth, force push hoặc reset |
-| `Module not found` | node_modules thiếu | `npm install` |
-| `Build failed` | Lỗi code | Đọc error, fix code trước khi deploy |
-| `invalid x-api-key` | Firebase secret sai/cũ | `firebase functions:secrets:set KEY` → redeploy functions |
-| `CORS error` | Cloud Function chưa có CORS header | Kiểm tra `functions/index.js` |
-| `ReferenceError: X is not defined` | Import thiếu hoặc export chưa có | Kiểm tra file đang import X |
+| Lỗi                                   | Nguyên nhân               | Fix |
+|-----                                  |-------------              |-----|
+| `diverged, 1 and 1 different commits` | 2 máy commit riêng        | Chọn source of truth, force push hoặc reset |
+| `Module not found`                    | node_modules thiếu        | `npm install` |
+| `Build failed`                        | Lỗi code                  | Đọc error, fix code trước khi deploy |
+| `invalid x-api-key`                   | Firebase secret sai/cũ    | `firebase functions:secrets:set KEY` → redeploy functions |
+| `CORS error`                          | Cloud Function chưa có CORS header | Kiểm tra `functions/index.js` |
+| `ReferenceError: X is not defined`    | Import thiếu hoặc export chưa có | Kiểm tra file đang import X |
 
 ---
 

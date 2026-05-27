@@ -1,5 +1,39 @@
+
 # ZENX ULTRA — PROGRESS LOG
-## Maintained by Claude | Updated: 2026-05-26
+## Maintained by Claude | Updated: 2026-05-27
+ 
+---
+ 
+## [Phase D2 — P1 · AI Coach API Key Fix] — DONE 2026-05-18
+- Firebase secret duplicate issue (PowerShell pipe), key v6 active
+- Model name fix: `claude-sonnet-4-20250514` → `claude-sonnet-4-5`
+- Files: `functions/index.js`
+---
+ 
+## [Phase D2 — P2 · Environment Engine] — DONE 2026-05-19
+- Files: `environmentEngine.js`, `environmentDb.js`, `functions/index.js`
+- `envFeatures` wire vào `computePrediction()` qua param thứ 4
+- Firestore: `users/{uid}/environmentSnapshots/{raceId}`
+---
+ 
+## [Phase D2 — P5 · i18n Complete] — DONE 2026-05-20
+## [Polish — Dashboard/Training/Race/Gear/Coach] — DONE 2026-05-22/23
+## [Phase D2 — CoachPage v2] — DONE 2026-05-23
+## [Phase D2 — Landing Page zenx.asia] — DONE 2026-05-23
+## [D2 - Training Architecture Fix v2.1] — DONE 2026-05-24
+## [D2 - Race Fueling Intelligence] — DONE 2026-05-24
+## [D2 - Race Intelligence Sprint] — DONE 2026-05-24
+## [D2 - RSI CALC Tab Polish] — DONE 2026-05-25
+## [D2 - Post-Race Status Logic B1/B2/B3] — DONE 2026-05-25
+## [D2 - RaceForm UX Reorder] — DONE 2026-05-25
+## [D2 - Weather Intelligence Fix] — DONE 2026-05-25
+## [UI Polish — Full Review — 5 components] — DONE 2026-05-25
+ 
+---
+ 
+## [D3 - F1b · Race Template System] — DONE 2026-05-25 ⚠ SUPERSEDED
+## [D3 - F2 · ChecklistPage UI v2.0] — DONE 2026-05-25
+## [D3 - F0a · Race Database Schema + Seed Data] — DONE 2026-05-25
 
 ---
 
@@ -529,3 +563,136 @@ Upload file này vào PROGRESS_CLAUDE.md khi mở chat D3-S2 để không phải
 - weatherCity: dùng event.location (city) thay vì race.startLocation (venue)
 - Registry races: override từ _snapshot.location khi load saved race
 - Result: CCC fetch weather tại Chamonix đúng, VHU fetch tại Lam Dong Province đúng
+
+## [D3 - Admin UI] — DONE 2026-05-26
+- Files: `useAdminGuard.js`, `adminDb.js`, `AdminPage.jsx`, `AdminRacesTab.jsx` v2, `AdminGearTab.jsx`, `AdminUsersTab.jsx`, `AdminImportTab.jsx`, `AdminSeedTab.jsx`
+- `functions/index.js` v2.5: `extractRaceData` Cloud Function (Claude vision)
+- Bootstrap: Firebase Console → users/{uid} → role: "admin"
+---
+ 
+## [D3-S1 · Schema Foundation v3.0] — DONE 2026-05-26
+- Files: `gearItemRegistry.js` v2, `seedRaces.js` v3, `gpxParser.js` v1
+- Files: `adminDb.js` v2, `raceRegistryDb.js` v2, `migrateRaceSchema.js`
+- Files: `AdminRacesTab.jsx` v4, `AdminImportTab.jsx` v2, `AdminSeedTab.jsx` v2
+- Seed: 6 events, 6 editions, 20 races
+- Breaking change: `distances{}` map → `races` sub-collection
+- Migration: `distanceKey` → `eventId/editionId/raceId` (dual-support)
+---
+ 
+## [D3-S2 · Qualifications + Data Cleanup] — DONE 2026-05-27
+ 
+### Implementation Notes
+- **`qualificationBodies.js`** — master registry 5 bodies: UTMB, ITRA, VTS, URS, AIM
+  - Extendable: thêm body mới = thêm 1 entry, không cần schema change
+  - Helpers: `getQualificationBody()`, `getAllQualificationBodies()`, `formatQualificationLabel()`
+- **`qualificationSystems.js`** v1.1 — bridge layer cho display + aggregation
+  - Exports: `getQualBadges()`, `aggregateAthleteQuals()`, `QUAL_SYSTEMS`, `UTMB_CAT_COLOR`
+  - `aggregateAthleteQuals()`: aggregate từ completed races → utmb stones total, itra max, atm/tor/wtm
+  - Dashboard import: `aggregateAthleteQuals`, `QUAL_SYSTEMS`, `getQualBadges`, `UTMB_CAT_COLOR`
+- **`seedRaces.js`** v3 — 7 events, 32 races, qualifications[], VHU added
+  - eventId: `vhu` (giữ theo D3-S1 Firestore)
+  - `getSeedSummary()` cho AdminSeedTab stats display
+  - `runSeedV3(db, logCallback)` — callback style cho AdminSeedTab
+  - Data fixed: VMM/VTM/VJM/DUT/BYS/PTS cự ly đúng; PTS dùng GPX actuals
+- **`QualificationEditor.jsx`** — Admin UI add/remove qualifications per race (light theme)
+- **`QualificationBadges.jsx`** — reusable badge component sm/md
+- **`adminDb.qualifications.js`** — `updateRaceQualifications()` + `syncRunningStones()`
+- **`AdminRacesTab.jsx`** — QualificationEditor integrated, RaceFormInline updated
+- **`adminTokens.js`** — light design system (ADMIN_S, ADMIN_COLORS, helper functions)
+- **`AdminPage.jsx`** v4 — light topbar, full-height layout cho races tab
+
+### Bugs fixed trong sprint
+- `raceEngine.js` bị overwrite bởi seedRaces.js → restored
+- `qualificationSystems.js` thiếu exports (`aggregateAthleteQuals`, `QUAL_SYSTEMS`, `UTMB_CAT_COLOR`)
+- `AdminRacesTab` thiếu import `adminTokens` → `ADMIN_S is not defined`
+- Duplicate `Badge` function declaration
+- `STATUS_COLORS` bị xóa cùng old S block
+- `seedRaces.js` signature mismatch với AdminSeedTab (callback vs options)
+
+### Lưu ý cho D3-Admin Redesign (PR 1+)
+- `adminTokens.js` hiện tại (light theme) sẽ bị REPLACE bởi `adminTokens_topo.js` (dark trail)
+- `AdminPage.jsx`, `AdminRacesTab.jsx` sẽ được rebuild theo Topo Atlas design system
+- Firestore CRUD logic giữ nguyên — chỉ thay presentation layer
+- `QualificationEditor.jsx` cần update sang dark trail theme sau PR 1
+---
+ 
+## [RacePage Weather City Fix] — DONE 2026-05-26
+- `weatherCity`: dùng `event.location` (city) thay vì `race.startLocation` (venue)
+- VHU fetch weather tại Lam Dong Province đúng; UTMB/CCC tại Chamonix đúng
+
+---
+
+## [D3-Admin-PR1 · Token Swap] — DONE 2026-05-27
+### Implementation Notes
+- Files: adminTokens.js (replaced with adminTokens_topo.js), AdminApp.jsx (topbar styles)
+- adminTokens.js: full Topo Atlas dark palette — same export shape, drop-in replacement
+- AdminApp.jsx: S.root/topBar/logo/adminBadge/tabs/buttons → dark trail aesthetic
+- Logic unchanged — CRUD, routing, guard, tab switching all preserved
+- Font: IBM Plex Sans (body) + Space Grotesk (display/logo) + JetBrains Mono (labels/mono)
+- index.html: cần thêm Google Fonts <link> (3 families)
+### Lưu ý cho PR 2
+- PR 2 rebuild AdminRacesTab — import adminTokens mới, check tất cả ADMIN_S refs
+- QualificationEditor.jsx cũng cần update sang dark theme trong PR 2+
+
+---
+
+## [D3-Admin-PR2 · Topbar + Sidebar] — DONE 2026-05-27
+### Implementation Notes
+- Files: AdminApp.jsx (rebuild), AdminRacesTab.jsx (sidebar + race cards rebuild)
+- AdminApp: ZenXLogo SVG (peak motif + topo contours), TopoPattern bg, TabButton với SVG icons
+- AdminApp: avatar gradient (summit→trail), fullscreen layout flex column
+- AdminRacesTab: BrowseRail — ATLAS header, continent grid 2-col, country pills, search, event list
+- AdminRacesTab: Race cards — diff stripe, stats grid, elevation sparkline (race.profile)
+- AdminRacesTab: Forms dark theme — input focus glow, diff button group, data phase card-selector
+- CRUD: toàn bộ handlers + useEffects từ v4 giữ nguyên (handleSaveEvent/Edition/Race, handleDeleteRace)
+- Note: race.profile field cần có trong Firestore data để sparkline hiển thị
+### Lưu ý cho PR 3
+- PR 3 scope: Race cards + ElevationProfile — có thể đã đủ từ PR 2
+- Kiểm tra sau khi deploy, nếu đủ thì PR 3 focus vào edge cases + polish
+- QualificationEditor.jsx cần update dark theme (hiện vẫn light)
+
+---
+
+## [D3-Admin-PR3 · Race Cards + ElevationProfile] — DONE 2026-05-27
+### Implementation Notes
+- Files: AdminRacesTab.jsx (RaceCard + ElevSparkline update only)
+- ElevSparkline: synthetic profile generator từ distanceKm + elevationGain
+- Synthetic: dashed line + "est." label; Real GPX profile: solid line
+- Diff badge: guard against null difficultyTier
+- Delete button: ghost icon-only, hover red
+- Footer: CP count + gear items + GPX info consolidated vào 1 dòng
+### Lưu ý cho PR 4
+- PR 4: Race Drawer (inline form → slide-in panel)
+- QualificationEditor vẫn light theme — update trong PR 4
+
+---
+
+## [D3-Admin-PR4 · Race Drawer] — DONE 2026-05-27
+### Implementation Notes
+- Files: AdminRacesTab.jsx — RaceDrawer component added
+- Drawer: position fixed, slide-in từ phải, width min(600px,65vw), backdrop blur
+- Animation: zenx-slide-in 0.25s + zenx-fade-in backdrop
+- Race cards: luôn visible, edit/add mở drawer thay vì inline form
+- Delete trong drawer: trigger handleDeleteRace + close
+- QualificationEditor/GearTab/UsersTab/ImportTab/SeedTab: tất cả đã dark theme, deploy as-is
+### Lưu ý cho PR 5
+- PR 5: Gear/Users/Import/Seed tabs visual language (update sang Topo Atlas)
+- Các tabs này đã có dark tokens — PR 5 là layout + visual polish
+
+---
+
+## D3-S2 Migration Map (reference cho D3-S3+)
+ 
+### user race doc D2 → D3 schema
+- `name` → `_snapshot.name`
+- `raceOrg` → `eventId`
+- `structure.distanceKm` → `_snapshot.distanceKm`
+- `structure.verticalGainM` → `_snapshot.elevationGain`
+- `structure.checkpointCount` → deprecated (D3 dùng checkpoints sub-collection)
+- `distanceKey` → `raceId` (migration script đã handle)
+### D3-S3 scope (next after Admin Redesign)
+- `userRaceDb.js` v2 + engine input migration
+- `RacePage.jsx` — UI race picker 3-step (event → edition → race)
+- `raceEngine.js` v3: input từ race doc + checkpoints[]
+- `predictionEngine.js` v3: per-CP trajectory
+- `checklistEngine.js` v3: input từ race doc mới

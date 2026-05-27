@@ -1,72 +1,95 @@
 // src/pages/admin/adminTokens.js
-// ZenX Admin — Light Design System
-// v1.0 — D3-S2 UI
+// ZenX Admin — TOPO ATLAS theme
+// Drop-in replacement: same export shape as the original light tokens.
+// Only the values change — every component that imports ADMIN_S / ADMIN_COLORS
+// keeps working. Difficulty/phase/qual helpers preserve their signatures.
 //
-// Philosophy: Clean tool UI — Notion/Linear inspired.
-// High information density, sharp typography, minimal chrome.
-// Completely separate from app dark theme.
+// To activate:
+//   1) Replace src/pages/admin/adminTokens.js with this file.
+//   2) Add the Google Fonts <link> from the bottom of this comment to index.html.
+//   3) (Optional) Tweak the topbar in AdminApp.jsx — see "AdminApp tweaks" below.
+//
+// Fonts to add to index.html <head>:
+//   <link rel="preconnect" href="https://fonts.googleapis.com">
+//   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+//   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+//
+// AdminApp tweaks (optional, in AdminApp.jsx):
+//   - S.root.background          → "#0A0E12"
+//   - S.root.color               → "#EAEFE9"
+//   - S.root.fontFamily          → "'IBM Plex Sans', system-ui, sans-serif"
+//   - S.topBar.background        → "#0C1116"
+//   - S.topBar.borderBottom      → "1px solid #1E2731"
+//   - S.logo color               → "#F4B860"
+//   - S.adminBadge bg/border/clr → trail palette (E27D60)
+//   These keep your existing topbar layout but adopt the dark trail aesthetic.
 
 // ─── COLOR PALETTE ────────────────────────────────────────────────────────────
 
 export const ADMIN_COLORS = {
-  // Backgrounds
-  pageBg:       "#F4F5F7",   // page / root bg — cool off-white
-  surfaceBase:  "#FFFFFF",   // panels, cards
-  surfaceRaised:"#FFFFFF",   // modals, dropdowns (shadow-elevated)
-  surfaceSunken:"#F0F2F5",   // input bg, code bg, nested sections
-  surfaceBorder:"#E3E6EA",   // inner borders (light)
-  borderStrong: "#CDD1D8",   // stronger borders
+  // Backgrounds — dark midnight, panel surfaces lifted slightly
+  pageBg:        "#0A0E12",
+  surfaceBase:   "#11171E",
+  surfaceRaised: "#1A222D",
+  surfaceSunken: "#0D1217",
+  surfaceBorder: "#1E2731",
+  borderStrong:  "#2A3540",
 
-  // Text
-  textPrimary:  "#111827",   // headings, primary content
-  textSecondary:"#374151",   // body, labels
-  textMuted:    "#6B7280",   // secondary labels, hints
-  textSubtle:   "#9CA3AF",   // placeholders, very muted
-  textDisabled: "#D1D5DB",
+  // Text — cream summit
+  textPrimary:   "#EAEFE9",
+  textSecondary: "#C9D4D2",
+  textMuted:     "#9FAEA7",
+  textSubtle:    "#5C6E73",
+  textDisabled:  "#3C4853",
 
-  // Accent — keep ZenX green but more saturated on light bg
-  accentGreen:  "#059669",   // primary action, success
-  accentGreenBg:"#ECFDF5",   // green tinted bg
-  accentGreenBorder: "#6EE7B7",
+  // Primary accent — alpenglow gold (was green)
+  accentGreen:        "#F4B860",
+  accentGreenBg:      "rgba(244,184,96,0.10)",
+  accentGreenBorder:  "rgba(244,184,96,0.30)",
 
-  accentBlue:   "#2563EB",   // links, info
-  accentBlueBg: "#EFF6FF",
-  accentBlueBorder: "#BFDBFE",
+  // Info — glacier teal (was blue)
+  accentBlue:         "#4FB3A9",
+  accentBlueBg:       "rgba(79,179,169,0.10)",
+  accentBlueBorder:   "rgba(79,179,169,0.30)",
 
-  accentAmber:  "#D97706",   // warning
-  accentAmberBg:"#FFFBEB",
-  accentAmberBorder: "#FDE68A",
+  // Warning — trail sunset (was amber)
+  accentAmber:        "#E27D60",
+  accentAmberBg:      "rgba(226,125,96,0.10)",
+  accentAmberBorder:  "rgba(226,125,96,0.30)",
 
-  accentRed:    "#DC2626",   // danger, error
-  accentRedBg:  "#FEF2F2",
-  accentRedBorder: "#FECACA",
+  // Danger — blood red
+  accentRed:          "#C25450",
+  accentRedBg:        "rgba(194,84,80,0.12)",
+  accentRedBorder:    "rgba(194,84,80,0.30)",
 
-  accentPurple: "#7C3AED",   // coach / AI
-  accentPurpleBg: "#F5F3FF",
+  // Coach / AI — purple
+  accentPurple:       "#A78BC9",
+  accentPurpleBg:     "rgba(167,139,201,0.10)",
 
-  // Qualification body colors (on light bg — darker versions)
-  utmbColor:    "#1D4ED8",   // UTMB — deeper blue
-  itraColor:    "#065F46",   // ITRA — deep green
-  vtsColor:     "#B91C1C",   // VTS — deep red
-  ursColor:     "#6D28D9",   // URS — deep purple
-  aimColor:     "#92400E",   // AIM — deep amber
+  // Qualification body colors (on dark bg)
+  utmbColor: "#7FA2C8",   // soft sky for UTMB
+  itraColor: "#4FB3A9",   // glacier teal
+  vtsColor:  "#C25450",   // blood red
+  ursColor:  "#A78BC9",   // purple
+  aimColor:  "#F4B860",   // alpenglow
 
-  // Sidebar
-  sidebarBg:    "#1A1F2E",   // dark sidebar — contrast against light main
-  sidebarText:  "#9CA3B8",
-  sidebarTextActive: "#FFFFFF",
-  sidebarActive:"#252D3F",
-  sidebarBorder:"#252D3F",
-  sidebarAccent:"#10B981",   // green accent on dark bg
+  // Sidebar — slightly darker than page
+  sidebarBg:         "#0C1116",
+  sidebarText:       "#C9D4D2",
+  sidebarTextActive: "#EAEFE9",
+  sidebarActive:     "rgba(244,184,96,0.12)",
+  sidebarBorder:     "#1A2128",
+  sidebarAccent:     "#F4B860",
 };
 
 // ─── TYPOGRAPHY ───────────────────────────────────────────────────────────────
 
 export const ADMIN_TYPE = {
-  fontFamily:   "'Inter', 'SF Pro Text', -apple-system, BlinkMacSystemFont, sans-serif",
-  fontMono:     "'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace",
+  fontFamily: "'IBM Plex Sans', system-ui, sans-serif",
+  fontMono:   "'JetBrains Mono', ui-monospace, monospace",
+  // Display family — use for big numbers, headlines:
+  fontDisplay: "'Space Grotesk', 'IBM Plex Sans', sans-serif",
 
-  // Scale
   xs:   { fontSize: 10, lineHeight: "14px" },
   sm:   { fontSize: 11, lineHeight: "16px" },
   base: { fontSize: 12, lineHeight: "18px" },
@@ -75,10 +98,9 @@ export const ADMIN_TYPE = {
   xl:   { fontSize: 16, lineHeight: "24px" },
   "2xl":{ fontSize: 18, lineHeight: "28px" },
 
-  // Semantic
-  label:   { fontSize: 11, fontWeight: 500, letterSpacing: "0.04em", color: ADMIN_COLORS.textMuted },
-  caption: { fontSize: 10, fontWeight: 500, letterSpacing: "0.08em", textTransform: "uppercase", color: ADMIN_COLORS.textSubtle },
-  heading: { fontSize: 13, fontWeight: 600, color: ADMIN_COLORS.textPrimary },
+  label:   { fontSize: 10, fontWeight: 600, letterSpacing: "0.14em", textTransform: "uppercase", color: ADMIN_COLORS.textSubtle, fontFamily: "'JetBrains Mono', monospace" },
+  caption: { fontSize: 10, fontWeight: 600, letterSpacing: "0.16em", textTransform: "uppercase", color: ADMIN_COLORS.textSubtle, fontFamily: "'JetBrains Mono', monospace" },
+  heading: { fontSize: 15, fontWeight: 700, color: ADMIN_COLORS.textPrimary, fontFamily: "'Space Grotesk', sans-serif", letterSpacing: "-0.005em" },
   code:    { fontFamily: "'JetBrains Mono', monospace", fontSize: 11 },
 };
 
@@ -91,29 +113,23 @@ export const ADMIN_SPACE = {
 // ─── RADIUS ───────────────────────────────────────────────────────────────────
 
 export const ADMIN_RADIUS = {
-  sm:  4,
-  md:  6,
-  lg:  8,
-  xl:  10,
-  pill: 999,
+  sm: 4, md: 6, lg: 8, xl: 10, pill: 999,
 };
 
 // ─── SHADOWS ──────────────────────────────────────────────────────────────────
 
 export const ADMIN_SHADOW = {
-  sm:  "0 1px 2px rgba(0,0,0,0.06), 0 1px 3px rgba(0,0,0,0.04)",
-  md:  "0 2px 6px rgba(0,0,0,0.07), 0 1px 3px rgba(0,0,0,0.05)",
-  lg:  "0 4px 16px rgba(0,0,0,0.10), 0 2px 6px rgba(0,0,0,0.06)",
-  xl:  "0 8px 32px rgba(0,0,0,0.12), 0 4px 12px rgba(0,0,0,0.08)",
-  modal: "0 20px 60px rgba(0,0,0,0.18), 0 8px 24px rgba(0,0,0,0.10)",
+  sm:    "0 1px 2px rgba(0,0,0,0.40), 0 1px 3px rgba(0,0,0,0.20)",
+  md:    "0 2px 6px rgba(0,0,0,0.45), 0 1px 3px rgba(0,0,0,0.25)",
+  lg:    "0 4px 16px rgba(0,0,0,0.50), 0 2px 6px rgba(0,0,0,0.30)",
+  xl:    "0 8px 32px rgba(0,0,0,0.55), 0 4px 12px rgba(0,0,0,0.35)",
+  modal: "0 20px 60px rgba(0,0,0,0.70), 0 8px 24px rgba(0,0,0,0.45)",
 };
 
 // ─── COMPONENT STYLES ─────────────────────────────────────────────────────────
-// Pre-built style objects — import and spread into component styles
 
 export const ADMIN_S = {
 
-  // Layout
   root: {
     display: "flex",
     height: "100%",
@@ -131,19 +147,12 @@ export const ADMIN_S = {
     overflow: "hidden",
   },
 
-  panelHeader: {
-    padding: "12px 14px 10px",
-    borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
-    flexShrink: 0,
-  },
-
   panelBody: {
     flex: 1,
     overflow: "auto",
     padding: "6px 0",
   },
 
-  // Sidebar (left panel — stays dark)
   sidebarPanel: {
     background: ADMIN_COLORS.sidebarBg,
     borderRight: `1px solid ${ADMIN_COLORS.sidebarBorder}`,
@@ -158,13 +167,11 @@ export const ADMIN_S = {
     flexShrink: 0,
   },
 
-  // Section labels (in panels)
   sectionDivider: {
     padding: "10px 14px 4px",
     ...ADMIN_TYPE.caption,
   },
 
-  // List items
   listItem: {
     padding: "7px 14px",
     cursor: "pointer",
@@ -186,7 +193,6 @@ export const ADMIN_S = {
     paddingLeft: 12,
   },
 
-  // Sidebar list items (dark)
   sidebarItem: {
     padding: "7px 14px",
     cursor: "pointer",
@@ -195,20 +201,20 @@ export const ADMIN_S = {
     justifyContent: "space-between",
     gap: 8,
     fontSize: 13,
+    fontWeight: 500,
     color: ADMIN_COLORS.sidebarText,
     transition: "background 0.1s",
     userSelect: "none",
   },
 
   sidebarItemActive: {
-    background: "rgba(16,185,129,0.12)",
-    color: "#FFFFFF",
-    fontWeight: 600,
-    borderLeft: "3px solid #10B981",
+    background: ADMIN_COLORS.sidebarActive,
+    color: ADMIN_COLORS.sidebarTextActive,
+    fontWeight: 700,
+    borderLeft: `3px solid ${ADMIN_COLORS.sidebarAccent}`,
     paddingLeft: 11,
   },
 
-  // Cards / content blocks
   card: {
     background: ADMIN_COLORS.surfaceBase,
     border: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
@@ -226,7 +232,6 @@ export const ADMIN_S = {
     marginBottom: 8,
   },
 
-  // Form elements
   formGroup: {
     display: "flex",
     flexDirection: "column",
@@ -235,12 +240,14 @@ export const ADMIN_S = {
   },
 
   label: {
-    fontSize: 11,
-    fontWeight: 500,
-    color: ADMIN_COLORS.textMuted,
-    letterSpacing: "0.04em",
+    fontSize: 10,
+    fontWeight: 600,
+    color: ADMIN_COLORS.textSubtle,
+    letterSpacing: "0.14em",
+    textTransform: "uppercase",
+    fontFamily: ADMIN_TYPE.fontMono,
     display: "block",
-    marginBottom: 3,
+    marginBottom: 4,
   },
 
   input: {
@@ -249,11 +256,12 @@ export const ADMIN_S = {
     borderRadius: ADMIN_RADIUS.md,
     color: ADMIN_COLORS.textPrimary,
     fontSize: 13,
-    padding: "6px 10px",
+    padding: "8px 10px",
     width: "100%",
     outline: "none",
     transition: "border-color 0.15s",
     boxSizing: "border-box",
+    fontFamily: ADMIN_TYPE.fontFamily,
   },
 
   select: {
@@ -262,27 +270,28 @@ export const ADMIN_S = {
     borderRadius: ADMIN_RADIUS.md,
     color: ADMIN_COLORS.textPrimary,
     fontSize: 13,
-    padding: "6px 10px",
+    padding: "8px 10px",
     width: "100%",
     outline: "none",
   },
 
-  // Buttons
   btn: {
-    padding: "6px 14px",
+    padding: "7px 14px",
     borderRadius: ADMIN_RADIUS.md,
     border: "none",
     cursor: "pointer",
     fontSize: 12,
     fontWeight: 600,
     letterSpacing: "0.02em",
-    transition: "opacity 0.1s, background 0.1s",
+    transition: "filter 0.15s, background 0.15s",
     whiteSpace: "nowrap",
+    fontFamily: ADMIN_TYPE.fontFamily,
   },
 
+  // Primary = trail orange (the bold "save / commit" CTA in the trail palette)
   btnPrimary: {
-    background: ADMIN_COLORS.accentGreen,
-    color: "#FFFFFF",
+    background: ADMIN_COLORS.accentAmber,
+    color: "#0A0E12",
   },
 
   btnSecondary: {
@@ -303,50 +312,49 @@ export const ADMIN_S = {
     border: "none",
   },
 
-  // Badges / pills
   badge: {
     display: "inline-flex",
     alignItems: "center",
     gap: 3,
-    padding: "2px 7px",
+    padding: "2px 8px",
     borderRadius: ADMIN_RADIUS.sm,
     fontSize: 10,
     fontWeight: 600,
-    letterSpacing: "0.06em",
+    letterSpacing: "0.08em",
+    textTransform: "uppercase",
     whiteSpace: "nowrap",
+    fontFamily: ADMIN_TYPE.fontMono,
   },
 
   // Status badges
-  badgeAnnounced: { background: ADMIN_COLORS.accentBlueBg,  color: ADMIN_COLORS.accentBlue,  border: `1px solid ${ADMIN_COLORS.accentBlueBorder}` },
+  badgeAnnounced: { background: "rgba(127,162,200,0.10)", color: "#7FA2C8", border: "1px solid rgba(127,162,200,0.30)" },
   badgeActive:    { background: ADMIN_COLORS.accentGreenBg, color: ADMIN_COLORS.accentGreen, border: `1px solid ${ADMIN_COLORS.accentGreenBorder}` },
   badgeCompleted: { background: ADMIN_COLORS.surfaceSunken, color: ADMIN_COLORS.textMuted,   border: `1px solid ${ADMIN_COLORS.surfaceBorder}` },
   badgeCancelled: { background: ADMIN_COLORS.accentRedBg,   color: ADMIN_COLORS.accentRed,   border: `1px solid ${ADMIN_COLORS.accentRedBorder}` },
 
-  // Difficulty badges
-  badgeDiffB:  { background: "#F0FDF4", color: "#15803D", border: "1px solid #BBF7D0" },
-  badgeDiffA:  { background: ADMIN_COLORS.accentBlueBg,  color: ADMIN_COLORS.accentBlue,  border: `1px solid ${ADMIN_COLORS.accentBlueBorder}` },
-  badgeDiffS:  { background: ADMIN_COLORS.accentAmberBg, color: ADMIN_COLORS.accentAmber, border: `1px solid ${ADMIN_COLORS.accentAmberBorder}` },
-  badgeDiffSS: { background: ADMIN_COLORS.accentRedBg,   color: ADMIN_COLORS.accentRed,   border: `1px solid ${ADMIN_COLORS.accentRedBorder}` },
+  // Difficulty — gradient from glacier (B) → trail (SS)
+  badgeDiffB:  { background: ADMIN_COLORS.accentBlueBg,  color: ADMIN_COLORS.accentBlue,  border: `1px solid ${ADMIN_COLORS.accentBlueBorder}` },
+  badgeDiffA:  { background: "rgba(127,162,200,0.10)",   color: "#7FA2C8",                border: "1px solid rgba(127,162,200,0.30)" },
+  badgeDiffS:  { background: ADMIN_COLORS.accentGreenBg, color: ADMIN_COLORS.accentGreen, border: `1px solid ${ADMIN_COLORS.accentGreenBorder}` },
+  badgeDiffSS: { background: ADMIN_COLORS.accentAmberBg, color: ADMIN_COLORS.accentAmber, border: `1px solid ${ADMIN_COLORS.accentAmberBorder}` },
 
-  // Data phase badges
-  badgePhaseAnnounced:   { background: ADMIN_COLORS.accentBlueBg,   color: ADMIN_COLORS.accentBlue,   border: `1px solid ${ADMIN_COLORS.accentBlueBorder}` },
-  badgePhaseRaceBook:    { background: ADMIN_COLORS.accentAmberBg,  color: ADMIN_COLORS.accentAmber,  border: `1px solid ${ADMIN_COLORS.accentAmberBorder}` },
-  badgePhaseGpxTrack:    { background: ADMIN_COLORS.accentGreenBg,  color: ADMIN_COLORS.accentGreen,  border: `1px solid ${ADMIN_COLORS.accentGreenBorder}` },
-  badgePhaseGpxComplete: { background: "#F0FDF4", color: "#15803D", border: "1px solid #86EFAC" },
+  // Data phase
+  badgePhaseAnnounced:   { background: "rgba(127,162,200,0.10)", color: "#7FA2C8",                border: "1px solid rgba(127,162,200,0.30)" },
+  badgePhaseRaceBook:    { background: ADMIN_COLORS.accentGreenBg, color: ADMIN_COLORS.accentGreen, border: `1px solid ${ADMIN_COLORS.accentGreenBorder}` },
+  badgePhaseGpxTrack:    { background: ADMIN_COLORS.accentBlueBg,  color: ADMIN_COLORS.accentBlue,  border: `1px solid ${ADMIN_COLORS.accentBlueBorder}` },
+  badgePhaseGpxComplete: { background: "rgba(79,179,169,0.16)",    color: "#79CFC4",                border: "1px solid rgba(79,179,169,0.45)" },
 
-  // Race card — main content card in right panel
   raceCard: {
-    background: "#FFFFFF",
-    border: "1px solid #E8EAED",
-    borderRadius: 8,
-    padding: "12px 14px",
-    marginBottom: 1,
-    boxShadow: "0 1px 2px rgba(0,0,0,0.04), 0 1px 4px rgba(0,0,0,0.02)",
-    transition: "box-shadow 0.15s, border-color 0.15s",
+    background: ADMIN_COLORS.surfaceBase,
+    border: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
+    borderRadius: 10,
+    padding: "14px 16px",
+    marginBottom: 8,
+    boxShadow: ADMIN_SHADOW.sm,
+    transition: "border-color 0.15s, box-shadow 0.15s",
     cursor: "default",
   },
 
-  // Panel header — stronger visual presence
   panelHeader: {
     padding: "0 16px",
     borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
@@ -354,30 +362,30 @@ export const ADMIN_S = {
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: 700,
-    letterSpacing: "0.04em",
+    letterSpacing: "0.14em",
     color: ADMIN_COLORS.textPrimary,
-    background: "#FAFBFC",
+    background: ADMIN_COLORS.surfaceBase,
     minHeight: 44,
     textTransform: "uppercase",
+    fontFamily: ADMIN_TYPE.fontMono,
   },
 
-  // Tags (event tags, inline pills)
   tag: {
     display: "inline-flex",
     alignItems: "center",
     padding: "2px 8px",
-    borderRadius: 4,
+    borderRadius: 3,
     fontSize: 10,
     fontWeight: 500,
     letterSpacing: "0.04em",
     background: ADMIN_COLORS.surfaceSunken,
     color: ADMIN_COLORS.textMuted,
     border: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
+    fontFamily: ADMIN_TYPE.fontMono,
   },
 
-  // Count pill (e.g. "7" in sidebar)
   countPill: {
     background: ADMIN_COLORS.surfaceSunken,
     color: ADMIN_COLORS.textMuted,
@@ -387,20 +395,21 @@ export const ADMIN_S = {
     padding: "1px 6px",
     minWidth: 18,
     textAlign: "center",
+    fontFamily: ADMIN_TYPE.fontMono,
   },
 
   countPillDark: {
-    background: "rgba(255,255,255,0.08)",
-    color: "rgba(255,255,255,0.4)",
+    background: "rgba(255,255,255,0.06)",
+    color: "rgba(255,255,255,0.5)",
     borderRadius: ADMIN_RADIUS.pill,
     fontSize: 10,
     fontWeight: 600,
     padding: "1px 6px",
     minWidth: 18,
     textAlign: "center",
+    fontFamily: ADMIN_TYPE.fontMono,
   },
 
-  // Divider
   divider: {
     height: 1,
     background: ADMIN_COLORS.surfaceBorder,
@@ -408,11 +417,9 @@ export const ADMIN_S = {
     border: "none",
   },
 
-  // Row / flex helpers
   row: { display: "flex", alignItems: "center", gap: 8 },
   rowBetween: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 },
 
-  // Empty state
   emptyState: {
     padding: "32px 20px",
     textAlign: "center",
@@ -420,11 +427,11 @@ export const ADMIN_S = {
     fontSize: 13,
   },
 
-  // Toast / notification
   toast: {
     position: "fixed", bottom: 24, right: 24,
-    background: ADMIN_COLORS.textPrimary,
-    color: "#FFFFFF",
+    background: ADMIN_COLORS.surfaceRaised,
+    color: ADMIN_COLORS.textPrimary,
+    border: `1px solid ${ADMIN_COLORS.borderStrong}`,
     borderRadius: ADMIN_RADIUS.lg,
     padding: "10px 16px",
     fontSize: 13,
@@ -433,10 +440,9 @@ export const ADMIN_S = {
     zIndex: 9999,
   },
 
-  // Modal overlay
   overlay: {
     position: "fixed", inset: 0,
-    background: "rgba(17,24,39,0.45)",
+    background: "rgba(7,10,13,0.65)",
     backdropFilter: "blur(2px)",
     zIndex: 2000,
     display: "flex",
@@ -446,20 +452,17 @@ export const ADMIN_S = {
 
   modal: {
     background: ADMIN_COLORS.surfaceBase,
+    border: `1px solid ${ADMIN_COLORS.borderStrong}`,
     borderRadius: ADMIN_RADIUS.xl,
     padding: 24,
     width: 400,
     maxWidth: "90vw",
     boxShadow: ADMIN_SHADOW.modal,
-    border: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
   },
 };
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
 
-/**
- * getDiffBadgeStyle — difficulty tier → badge style
- */
 export function getDiffBadgeStyle(tier) {
   return {
     B:  ADMIN_S.badgeDiffB,
@@ -469,9 +472,6 @@ export function getDiffBadgeStyle(tier) {
   }[tier] ?? ADMIN_S.badgeDiffA;
 }
 
-/**
- * getPhaseBadgeStyle — dataPhase → badge style
- */
 export function getPhaseBadgeStyle(phase) {
   return {
     announced:    ADMIN_S.badgePhaseAnnounced,
@@ -481,9 +481,6 @@ export function getPhaseBadgeStyle(phase) {
   }[phase] ?? ADMIN_S.badgePhaseAnnounced;
 }
 
-/**
- * getStatusBadgeStyle — edition status → badge style
- */
 export function getStatusBadgeStyle(status) {
   return {
     announced: ADMIN_S.badgeAnnounced,
@@ -493,16 +490,13 @@ export function getStatusBadgeStyle(status) {
   }[status] ?? ADMIN_S.badgeAnnounced;
 }
 
-/**
- * getQualBadgeStyle — qualification body → badge style (light theme)
- */
 export function getQualBadgeStyle(bodyId) {
   const map = {
-    utmb: { background: "#EFF6FF", color: ADMIN_COLORS.utmbColor, border: "1px solid #BFDBFE" },
-    itra: { background: "#ECFDF5", color: ADMIN_COLORS.itraColor, border: "1px solid #6EE7B7" },
-    vts:  { background: "#FEF2F2", color: ADMIN_COLORS.vtsColor,  border: "1px solid #FECACA" },
-    urs:  { background: "#F5F3FF", color: ADMIN_COLORS.ursColor,  border: "1px solid #DDD6FE" },
-    aim:  { background: "#FFFBEB", color: ADMIN_COLORS.aimColor,  border: "1px solid #FDE68A" },
+    utmb: { background: "rgba(127,162,200,0.10)", color: ADMIN_COLORS.utmbColor, border: "1px solid rgba(127,162,200,0.30)" },
+    itra: { background: ADMIN_COLORS.accentBlueBg, color: ADMIN_COLORS.itraColor, border: `1px solid ${ADMIN_COLORS.accentBlueBorder}` },
+    vts:  { background: ADMIN_COLORS.accentRedBg,  color: ADMIN_COLORS.vtsColor,  border: `1px solid ${ADMIN_COLORS.accentRedBorder}` },
+    urs:  { background: ADMIN_COLORS.accentPurpleBg, color: ADMIN_COLORS.ursColor, border: "1px solid rgba(167,139,201,0.30)" },
+    aim:  { background: ADMIN_COLORS.accentGreenBg, color: ADMIN_COLORS.aimColor, border: `1px solid ${ADMIN_COLORS.accentGreenBorder}` },
   };
   return map[bodyId] ?? { background: ADMIN_COLORS.surfaceSunken, color: ADMIN_COLORS.textMuted, border: `1px solid ${ADMIN_COLORS.surfaceBorder}` };
 }

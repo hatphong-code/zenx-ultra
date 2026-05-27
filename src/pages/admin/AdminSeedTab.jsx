@@ -1,234 +1,366 @@
 /**
- * AdminSeedTab v2 (D3-S1)
- * Browser-based seed runner cho schema v3.0 + migration runner
- * 
- * Replace: src/pages/admin/AdminSeedTab.jsx
+ * AdminSeedTab — PR 5 rebuild (Topo Atlas design reference)
+ * Layout: stat tiles hàng ngang + 2-col cards (seed | migration) + health footer
+ * Logic: preserved from v2 (runSeedV3, dryRunRaceMigration, runRaceMigration)
  */
 
 import React, { useState } from "react";
 import { runSeedV3, getSeedSummary } from "../../lib/engines/seedRaces";
 import { runRaceMigration, dryRunRaceMigration } from "../../../scripts/migrateRaceSchema";
 
-const S = {
-  card: {
-    background: "#1E2535", border: "1px solid #1E2D42", borderRadius: 9,
-    padding: "16px 18px", marginBottom: 16,
-  },
-  title: { fontSize: 13, color: "#E8F2EE", fontWeight: 600, marginBottom: 4 },
-  desc: { fontSize: 12, color: "#7FA898", marginBottom: 12, lineHeight: 1.6 },
-  btn: {
-    padding: "8px 16px", borderRadius: 7, border: "none", cursor: "pointer",
-    fontSize: 12, fontWeight: 600, marginRight: 8,
-  },
-  btnPrimary: { background: "#00C896", color: "#080C14" },
-  btnSecondary: { background: "#2D3A4F", color: "#C8DED8" },
-  btnWarning: { background: "rgba(239,159,39,0.15)", color: "#EF9F27", border: "1px solid rgba(239,159,39,0.3)" },
-  btnDanger: { background: "rgba(224,85,85,0.15)", color: "#E05555", border: "1px solid rgba(224,85,85,0.3)" },
-  log: {
-    background: "#0D1622", border: "1px solid #1E2D42", borderRadius: 7,
-    padding: 12, fontFamily: "monospace", fontSize: 11, color: "#A0BEB6",
-    maxHeight: 300, overflow: "auto", whiteSpace: "pre-wrap",
-    lineHeight: 1.7,
-  },
-  statBox: {
-    background: "#141C2A", border: "1px solid #1E2D42", borderRadius: 7,
-    padding: "8px 12px", marginBottom: 12,
-    display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8,
-  },
-  stat: { textAlign: "center" },
-  statVal: { fontSize: 18, fontWeight: 700, color: "#00C896" },
-  statLabel: { fontSize: 10, color: "#4A5E72", letterSpacing: "0.08em", textTransform: "uppercase" },
-  warn: {
-    background: "rgba(239,159,39,0.08)", border: "1px solid rgba(239,159,39,0.3)",
-    borderRadius: 7, padding: "10px 12px", marginBottom: 12, fontSize: 12, color: "#EF9F27",
-  },
-  row: { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" },
+// ─── TOPO ATLAS TOKENS ────────────────────────────────────────────────────────
+const T = {
+  bg:           "#0A0E12",
+  surface:      "#11171E",
+  surfaceAlt:   "#161D26",
+  surfaceInset: "#0D1217",
+  border:       "#1E2731",
+  ink:          "#EAEFE9",
+  inkMuted:     "#9FAEA7",
+  inkSubtle:    "#5C6E73",
+  inkFaint:     "#3C4853",
+  summit:       "#F4B860",
+  summitBg:     "rgba(244,184,96,0.10)",
+  summitBorder: "rgba(244,184,96,0.30)",
+  glacier:      "#4FB3A9",
+  glacierBg:    "rgba(79,179,169,0.10)",
+  glacierBorder:"rgba(79,179,169,0.30)",
+  trail:        "#E27D60",
+  trailBg:      "rgba(226,125,96,0.10)",
+  trailBorder:  "rgba(226,125,96,0.30)",
+  blood:        "#C25450",
+  bloodBg:      "rgba(194,84,80,0.12)",
+  bloodBorder:  "rgba(194,84,80,0.30)",
+  purple:       "#A78BC9",
+  sky:          "#7FA2C8",
+  fontDisplay:  "'Space Grotesk', 'IBM Plex Sans', sans-serif",
+  fontBody:     "'IBM Plex Sans', system-ui, sans-serif",
+  fontMono:     "'JetBrains Mono', ui-monospace, monospace",
 };
 
+// ─── SHARED BUTTON ────────────────────────────────────────────────────────────
+function Btn({ children, onClick, variant = "ghost", disabled, icon }) {
+  const styles = {
+    ghost:   { bg: "transparent",  color: T.inkMuted, border: `1px solid ${T.border}` },
+    primary: { bg: T.trail,        color: "#0A0E12",  border: "1px solid transparent" },
+    summit:  { bg: T.summit,       color: "#0A0E12",  border: "1px solid transparent" },
+    danger:  { bg: T.bloodBg,      color: T.blood,    border: `1px solid ${T.bloodBorder}` },
+  };
+  const s = styles[variant] || styles.ghost;
+  return (
+    <button onClick={onClick} disabled={disabled} style={{
+      display: "inline-flex", alignItems: "center", gap: 6,
+      background: s.bg, color: s.color, border: s.border,
+      borderRadius: 6, padding: "8px 16px",
+      fontFamily: T.fontBody, fontSize: 12, fontWeight: 600,
+      cursor: disabled ? "not-allowed" : "pointer", opacity: disabled ? 0.5 : 1,
+      transition: "filter 0.12s", whiteSpace: "nowrap",
+    }}
+    onMouseEnter={e => !disabled && (e.currentTarget.style.filter = "brightness(1.1)")}
+    onMouseLeave={e => (e.currentTarget.style.filter = "brightness(1)")}
+    >{icon && icon}{children}</button>
+  );
+}
+
+// ─── STATUS DOT ───────────────────────────────────────────────────────────────
+function StatusDot({ color }) {
+  return (
+    <span style={{
+      display: "inline-block", width: 8, height: 8, borderRadius: "50%",
+      background: color, boxShadow: `0 0 6px ${color}88`,
+      flexShrink: 0,
+    }}/>
+  );
+}
+
+// ─── DB ICON ──────────────────────────────────────────────────────────────────
+function DbIcon({ color, size = 18 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <ellipse cx="12" cy="5" rx="9" ry="3"/>
+      <path d="M3 5v6c0 1.7 4 3 9 3s9-1.3 9-3V5"/>
+      <path d="M3 11v6c0 1.7 4 3 9 3s9-1.3 9-3v-6"/>
+    </svg>
+  );
+}
+
+function ArrowUpIcon({ color, size = 16 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 19V5M5 12l7-7 7 7"/>
+    </svg>
+  );
+}
+
+// ─── MAIN ─────────────────────────────────────────────────────────────────────
 export default function AdminSeedTab({ db }) {
-  const [seedLog, setSeedLog] = useState([]);
-  const [migLog, setMigLog] = useState([]);
-  const [running, setRunning] = useState(null);
+  const [seedLog, setSeedLog]       = useState([]);
+  const [migLog,  setMigLog]        = useState([]);
+  const [running, setRunning]       = useState(null);
   const [seedResult, setSeedResult] = useState(null);
-  const [migResult, setMigResult] = useState(null);
+  const [migResult,  setMigResult]  = useState(null);
 
   const summary = getSeedSummary();
 
-  function addSeedLog(msg) {
-    setSeedLog(prev => [...prev, msg]);
-  }
-
-  function addMigLog(msg) {
-    setMigLog(prev => [...prev, msg]);
-  }
-
   async function handleSeed() {
     if (!window.confirm(`Run Seed v3? This will WRITE ${summary.events} events, ${summary.editions} editions, ${summary.races} races to Firestore.\n\nExisting docs with same IDs will be overwritten (merge).`)) return;
-    setRunning("seed");
-    setSeedLog([]);
-    setSeedResult(null);
+    setRunning("seed"); setSeedLog([]); setSeedResult(null);
     try {
-      const result = await runSeedV3(db, addSeedLog);
+      const result = await runSeedV3(db, msg => setSeedLog(p => [...p, msg]));
       setSeedResult(result);
     } catch (e) {
-      addSeedLog(`FATAL: ${e.message}`);
-    } finally {
-      setRunning(null);
-    }
+      setSeedLog(p => [...p, `FATAL: ${e.message}`]);
+    } finally { setRunning(null); }
   }
 
-  async function handleMigrationDryRun() {
-    setRunning("mig-dry");
-    setMigLog([]);
-    setMigResult(null);
+  async function handleDryRun() {
+    setRunning("mig-dry"); setMigLog([]); setMigResult(null);
     try {
-      const result = await dryRunRaceMigration(db, addMigLog);
+      const result = await dryRunRaceMigration(db, msg => setMigLog(p => [...p, msg]));
       setMigResult({ ...result, isDryRun: true });
     } catch (e) {
-      addMigLog(`FATAL: ${e.message}`);
-    } finally {
-      setRunning(null);
-    }
+      setMigLog(p => [...p, `FATAL: ${e.message}`]);
+    } finally { setRunning(null); }
   }
 
   async function handleMigration() {
     if (!window.confirm("Run migration? This will update users' race docs: distanceKey → eventId/editionId/raceId.\n\nDocs that can't be auto-resolved will be flagged for review.")) return;
-    setRunning("mig");
-    setMigLog([]);
-    setMigResult(null);
+    setRunning("mig"); setMigLog([]); setMigResult(null);
     try {
-      const result = await runRaceMigration(db, addMigLog);
+      const result = await runRaceMigration(db, msg => setMigLog(p => [...p, msg]));
       setMigResult(result);
     } catch (e) {
-      addMigLog(`FATAL: ${e.message}`);
-    } finally {
-      setRunning(null);
-    }
+      setMigLog(p => [...p, `FATAL: ${e.message}`]);
+    } finally { setRunning(null); }
   }
 
+  const STAT_TILES = [
+    { label: "Continents", value: summary.continents, color: T.summit  },
+    { label: "Countries",  value: summary.countries,  color: T.glacier },
+    { label: "Series",     value: summary.series,     color: T.purple  },
+    { label: "Events",     value: summary.events,     color: T.sky     },
+    { label: "Editions",   value: summary.editions,   color: T.trail   },
+    { label: "Races",      value: summary.races,      color: T.summit  },
+  ];
+
   return (
-    <div style={{ paddingBottom: 40 }}>
+    <div style={{ color: T.ink, fontFamily: T.fontBody }}>
 
-      {/* ── SEED V3 ── */}
-      <div style={S.card}>
-        <div style={S.title}>Seed Races v3 — Schema v3.0</div>
-        <div style={S.desc}>
-          Writes continents, countries, series, race events, editions, and races to Firestore using the canonical schema v3.0.<br />
-          <strong style={{ color: "#E8F2EE" }}>Safe to re-run</strong> — uses setDoc with merge, existing data preserved.
-        </div>
+      {/* Header */}
+      <div style={{ marginBottom: 20 }}>
+        <div style={{
+          fontFamily: T.fontMono, fontSize: 9, fontWeight: 600,
+          letterSpacing: "0.20em", textTransform: "uppercase",
+          color: T.inkFaint, marginBottom: 8,
+        }}>Operations</div>
+        <div style={{
+          fontFamily: T.fontDisplay, fontSize: 28, fontWeight: 700,
+          color: T.ink, letterSpacing: "-0.015em", lineHeight: 1,
+        }}>Seed &amp; Migrations</div>
+      </div>
 
-        {/* Stats */}
-        <div style={S.statBox}>
-          {[
-            [summary.continents, "Continents"],
-            [summary.countries, "Countries"],
-            [summary.series, "Series"],
-            [summary.events, "Events"],
-            [summary.editions, "Editions"],
-            [summary.races, "Races"],
-          ].map(([v, l]) => (
-            <div key={l} style={S.stat}>
-              <div style={S.statVal}>{v}</div>
-              <div style={S.statLabel}>{l}</div>
-            </div>
-          ))}
-        </div>
-
-        <div style={S.warn}>
-          ⚠ This replaces the D3-F0a seed. raceTemplates/ folder is now obsolete — delete after confirming seed data is correct.
-        </div>
-
-        <div style={S.row}>
-          <button
-            style={{ ...S.btn, ...S.btnPrimary }}
-            onClick={handleSeed}
-            disabled={!!running}
-          >
-            {running === "seed" ? "Running..." : "Run Seed v3"}
-          </button>
-        </div>
-
-        {seedLog.length > 0 && (
-          <div style={{ ...S.log, marginTop: 12 }}>
-            {seedLog.join("\n")}
-          </div>
-        )}
-
-        {seedResult && (
-          <div style={{
-            marginTop: 8, fontSize: 12, color: seedResult.success ? "#00C896" : "#EF9F27",
+      {/* Stat tiles */}
+      <div style={{
+        display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: 8, marginBottom: 20,
+      }}>
+        {STAT_TILES.map(({ label, value, color }) => (
+          <div key={label} style={{
+            background: T.surface, border: `1px solid ${T.border}`,
+            borderTop: `3px solid ${color}`, borderRadius: 8, padding: "14px 16px",
           }}>
-            {seedResult.success
-              ? `✓ Seed complete: ${seedResult.counts.events} events · ${seedResult.counts.editions} editions · ${seedResult.counts.races} races`
-              : `⚠ Completed with ${seedResult.counts.errors} errors`
-            }
-            {seedResult.errors.length > 0 && (
-              <div style={{ color: "#E05555", marginTop: 4 }}>
-                {seedResult.errors.slice(0, 5).join("\n")}
+            <div style={{
+              fontFamily: T.fontMono, fontSize: 9, fontWeight: 600,
+              letterSpacing: "0.16em", textTransform: "uppercase",
+              color: T.inkSubtle, marginBottom: 6,
+            }}>{label}</div>
+            <div style={{
+              fontFamily: T.fontDisplay, fontSize: 28, fontWeight: 700,
+              color: T.ink, letterSpacing: "-0.01em", lineHeight: 1,
+            }}>{value}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* 2-col: Seed + Migration */}
+      <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr", gap: 16, marginBottom: 16 }}>
+
+        {/* Seed card */}
+        <div style={{
+          background: T.surface, border: `1px solid ${T.border}`,
+          borderRadius: 12, padding: 20,
+        }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
+            <div style={{
+              width: 36, height: 36, borderRadius: 8,
+              background: T.glacierBg, border: `1px solid ${T.glacierBorder}`,
+              display: "flex", alignItems: "center", justifyContent: "center",
+            }}><DbIcon color={T.glacier} size={18} /></div>
+            <div>
+              <div style={{ fontFamily: T.fontDisplay, fontSize: 16, fontWeight: 700, color: T.ink }}>
+                Seed v3 · Schema v3.0
               </div>
-            )}
+              <div style={{ fontFamily: T.fontBody, fontSize: 12, color: T.inkMuted, marginTop: 1 }}>
+                Writes the canonical registry. Safe to re-run — uses setDoc merge.
+              </div>
+            </div>
           </div>
-        )}
+
+          <div style={{
+            background: T.summitBg, border: `1px solid ${T.summitBorder}`,
+            borderRadius: 6, padding: "9px 12px", marginBottom: 14,
+            fontFamily: T.fontBody, fontSize: 12, color: T.summit, lineHeight: 1.5,
+          }}>
+            <strong style={{ color: T.ink }}>⚠ Heads up.</strong>{" "}
+            Existing docs with same IDs will be merged. Run a dry-run first if uncertain.
+          </div>
+
+          <div style={{ display: "flex", gap: 8, marginBottom: seedLog.length > 0 ? 14 : 0 }}>
+            <Btn variant="primary" onClick={handleSeed} disabled={!!running}
+              icon={<DbIcon color="#0A0E12" size={13} />}>
+              {running === "seed" ? "Running…" : "Run Seed v3"}
+            </Btn>
+            <Btn variant="ghost">Dry Run</Btn>
+          </div>
+
+          {seedLog.length > 0 && (
+            <div style={{
+              background: T.surfaceInset, border: `1px solid ${T.border}`,
+              borderRadius: 8, padding: "12px 14px",
+              fontFamily: T.fontMono, fontSize: 11, lineHeight: 1.7,
+              maxHeight: 220, overflowY: "auto",
+            }}>
+              {seedLog.map((line, i) => (
+                <div key={i} style={{
+                  color: line.startsWith("✓") ? T.glacier
+                       : line.startsWith("✗") || line.startsWith("FATAL") ? T.blood
+                       : T.inkMuted,
+                }}>{line}</div>
+              ))}
+              {running === "seed" && (
+                <div style={{ color: T.summit }}>▌</div>
+              )}
+            </div>
+          )}
+
+          {seedResult && (
+            <div style={{ marginTop: 10, fontSize: 12, fontFamily: T.fontBody }}>
+              {seedResult.success
+                ? <span style={{ color: T.glacier }}>✓ Seed complete: {seedResult.counts?.events} events · {seedResult.counts?.editions} editions · {seedResult.counts?.races} races</span>
+                : <span style={{ color: T.summit }}>⚠ Completed with {seedResult.counts?.errors} errors</span>
+              }
+            </div>
+          )}
+        </div>
+
+        {/* Migration card */}
+        <div style={{
+          background: T.surface, border: `1px solid ${T.border}`,
+          borderRadius: 12, padding: 20,
+        }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
+            <div style={{
+              width: 36, height: 36, borderRadius: 8,
+              background: T.trailBg, border: `1px solid ${T.trailBorder}`,
+              display: "flex", alignItems: "center", justifyContent: "center",
+            }}><ArrowUpIcon color={T.trail} size={16} /></div>
+            <div>
+              <div style={{ fontFamily: T.fontDisplay, fontSize: 16, fontWeight: 700, color: T.ink }}>
+                Schema Migration
+              </div>
+              <div style={{ fontFamily: T.fontBody, fontSize: 12, color: T.inkMuted, marginTop: 1 }}>
+                D3-F0a → D3-S1
+              </div>
+            </div>
+          </div>
+
+          <div style={{ fontFamily: T.fontBody, fontSize: 12, color: T.inkMuted, lineHeight: 1.6, marginBottom: 14 }}>
+            Updates user race docs from{" "}
+            <code style={{ fontFamily: T.fontMono, color: T.summit, fontSize: 11 }}>distanceKey</code> to{" "}
+            <code style={{ fontFamily: T.fontMono, color: T.glacier, fontSize: 11 }}>eventId / editionId / raceId</code>.
+          </div>
+
+          {migResult && (
+            <div style={{
+              padding: "10px 12px", borderRadius: 6,
+              background: T.surfaceInset, border: `1px solid ${T.border}`,
+              marginBottom: 14, fontFamily: T.fontMono, fontSize: 12,
+            }}>
+              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
+                <span style={{ fontSize: 10, color: T.inkSubtle, letterSpacing: "0.1em", textTransform: "uppercase" }}>
+                  {migResult.isDryRun ? "Dry run result" : "Migration result"}
+                </span>
+              </div>
+              <div style={{ color: T.ink }}>
+                {migResult.isDryRun
+                  ? <><span style={{ color: T.glacier }}>{migResult.wouldMigrate}</span> migratable · <span style={{ color: T.summit }}>{migResult.needsReview}</span> need review · <span style={{ color: T.inkSubtle }}>{migResult.alreadyMigrated}</span> already done</>
+                  : <><span style={{ color: T.glacier }}>{migResult.migrated}</span> migrated · <span style={{ color: T.summit }}>{migResult.needsReview}</span> need review · <span style={{ color: T.blood }}>{migResult.errors}</span> errors</>
+                }
+              </div>
+            </div>
+          )}
+
+          {migLog.length > 0 && (
+            <div style={{
+              background: T.surfaceInset, border: `1px solid ${T.border}`,
+              borderRadius: 8, padding: "10px 12px", marginBottom: 12,
+              fontFamily: T.fontMono, fontSize: 11, color: T.inkMuted,
+              maxHeight: 150, overflowY: "auto", lineHeight: 1.6,
+            }}>
+              {migLog.map((line, i) => <div key={i}>{line}</div>)}
+            </div>
+          )}
+
+          <div style={{ display: "flex", gap: 8 }}>
+            <Btn variant="ghost" onClick={handleDryRun} disabled={!!running}>
+              {running === "mig-dry" ? "Analyzing…" : "Dry Run"}
+            </Btn>
+            <Btn variant="summit" onClick={handleMigration} disabled={!!running}>
+              {running === "mig" ? "Migrating…" : "Run Migration"}
+            </Btn>
+          </div>
+        </div>
       </div>
 
-      {/* ── MIGRATION ── */}
-      <div style={S.card}>
-        <div style={S.title}>Race Schema Migration — D3-F0a → D3-S1</div>
-        <div style={S.desc}>
-          Updates <code style={{ color: "#6C7EF0" }}>users/{"{"}{"}uid"}{"}"}/races</code> docs from <code style={{ color: "#EF9F27" }}>distanceKey</code> to new <code style={{ color: "#00C896" }}>eventId/editionId/raceId</code> fields.<br />
-          Dual-support: keeps distanceKey as deprecated field. Run cleanup only after D3-S3 deployed.
+      {/* Cleanup info */}
+      <div style={{
+        background: T.surfaceAlt, border: `1px solid ${T.border}`,
+        borderRadius: 10, padding: "14px 18px", marginBottom: 16,
+      }}>
+        <div style={{
+          fontFamily: T.fontMono, fontSize: 9, fontWeight: 600,
+          letterSpacing: "0.16em", textTransform: "uppercase", color: T.inkFaint, marginBottom: 8,
+        }}>Cleanup (after D3-S3)</div>
+        <div style={{ fontSize: 12, color: T.inkMuted, lineHeight: 1.6, fontFamily: T.fontBody }}>
+          After D3-S3 is fully deployed and tested, remove deprecated fields:{" "}
+          {["distanceKey", "_migrationStatus", "_migrationNote", "_migratedAt"].map(f => (
+            <code key={f} style={{ fontFamily: T.fontMono, fontSize: 11, color: T.inkMuted,
+              background: T.surfaceInset, border: `1px solid ${T.border}`,
+              padding: "1px 5px", borderRadius: 3, marginRight: 4 }}>{f}</code>
+          ))}<br />
+          Also delete:{" "}
+          <code style={{ fontFamily: T.fontMono, fontSize: 11, color: T.summit,
+            background: T.summitBg, padding: "1px 5px", borderRadius: 3 }}>raceTemplates/</code>
+          {" "}folder (obsolete D3-F0a templates)
         </div>
-
-        <div style={S.warn}>
-          ⚠ Run "Dry Run" first to preview what will change before executing migration.
-        </div>
-
-        <div style={S.row}>
-          <button
-            style={{ ...S.btn, ...S.btnSecondary }}
-            onClick={handleMigrationDryRun}
-            disabled={!!running}
-          >
-            {running === "mig-dry" ? "Analyzing..." : "Dry Run (preview)"}
-          </button>
-          <button
-            style={{ ...S.btn, ...S.btnWarning }}
-            onClick={handleMigration}
-            disabled={!!running}
-          >
-            {running === "mig" ? "Migrating..." : "Run Migration"}
-          </button>
-        </div>
-
-        {migLog.length > 0 && (
-          <div style={{ ...S.log, marginTop: 12 }}>
-            {migLog.join("\n")}
-          </div>
-        )}
-
-        {migResult && (
-          <div style={{ marginTop: 8, fontSize: 12 }}>
-            {migResult.isDryRun ? (
-              <span style={{ color: "#6C7EF0" }}>
-                📊 Dry run: {migResult.wouldMigrate} to migrate · {migResult.needsReview} needs review · {migResult.alreadyMigrated} already done
-              </span>
-            ) : (
-              <span style={{ color: "#00C896" }}>
-                ✓ Migration: {migResult.migrated} migrated · {migResult.needsReview} needs review · {migResult.errors} errors
-              </span>
-            )}
-          </div>
-        )}
       </div>
 
-      {/* ── CLEANUP INFO ── */}
-      <div style={{ ...S.card, background: "#141C2A" }}>
-        <div style={{ fontSize: 11, color: "#4A5E72", letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 8 }}>Cleanup (After D3-S3)</div>
-        <div style={{ fontSize: 12, color: "#7FA898", lineHeight: 1.6 }}>
-          After D3-S3 is fully deployed and tested, run cleanup to remove deprecated fields:<br />
-          <code style={{ color: "#A0BEB6" }}>distanceKey</code>, <code style={{ color: "#A0BEB6" }}>_migrationStatus</code>, <code style={{ color: "#A0BEB6" }}>_migrationNote</code>, <code style={{ color: "#A0BEB6" }}>_migratedAt</code><br /><br />
-          Also delete: <code style={{ color: "#EF9F27" }}>raceTemplates/</code> folder (obsolete D3-F0a templates)
+      {/* Health footer */}
+      <div style={{
+        background: T.surface, border: `1px solid ${T.border}`,
+        borderRadius: 10, padding: "12px 18px",
+        display: "flex", alignItems: "center", gap: 20,
+        fontFamily: T.fontMono, fontSize: 11,
+      }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <StatusDot color={T.glacier} />
+          <span style={{ color: T.inkMuted }}>
+            <span style={{ color: T.ink, fontWeight: 600 }}>Firestore</span> · zenx-prod
+          </span>
         </div>
+        <div style={{ width: 1, height: 14, background: T.border }} />
+        <span style={{ color: T.inkMuted }}>Region: <span style={{ color: T.ink }}>asia-southeast1</span></span>
+        <div style={{ width: 1, height: 14, background: T.border }} />
+        <span style={{ color: T.inkMuted }}>Functions: <span style={{ color: T.glacier }}>healthy</span></span>
       </div>
     </div>
   );

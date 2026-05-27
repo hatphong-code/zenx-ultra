@@ -4,7 +4,7 @@
 
 import { useState, useEffect } from "react";
 import { doc, getDoc } from "firebase/firestore";
-import { db } from "../lib/firebase"; // adjust path if needed
+import { db } from "../firebase";
 
 export function useAdminGuard(user) {
   const [isAdmin, setIsAdmin] = useState(false);

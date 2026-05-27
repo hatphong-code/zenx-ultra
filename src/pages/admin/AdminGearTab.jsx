@@ -3,9 +3,9 @@
 // Affiliate layer activation: set affiliateUrl + partnerId per product.
 
 import { useState, useEffect } from "react";
-import { GEAR_ITEM_REGISTRY } from "../../lib/engines/gearItemRegistry";
+import * as gearItemRegistryModule from "../../lib/engines/gearItemRegistry";
 
-const CATEGORIES = ["mandatory_safety", "navigation", "nutrition", "clothing", "recovery", "optional"];
+const CATEGORIES = ["safety", "navigation", "clothing", "hydration", "nutrition", "gear", "medical", "accessory"];
 
 const S = {
   root: { padding: "0 0 40px" },
@@ -65,7 +65,11 @@ export default function AdminGearTab() {
   const [items, setItems]   = useState([]);
 
   useEffect(() => {
-    const arr = Object.values(GEAR_ITEM_REGISTRY || {});
+    const registry =
+      gearItemRegistryModule?.GEAR_ITEMS ??
+      gearItemRegistryModule?.default ??
+      {};
+    const arr = Object.values(registry);
     setItems(arr);
   }, []);
 

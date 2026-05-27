@@ -5,9 +5,13 @@ import { auth } from "../firebase";
 import { useLang } from "../lib/i18n";
 import { getAthleteProfile, saveAthleteProfile } from "../lib/db/profileDb";
 import { ensureUserDoc } from "../lib/db/userDb";
+import { getRaces } from "../lib/db/userRaceDb";
 import { getRecentWeeklySignals } from "../lib/db/trainingDb";
 import { computeAthleteFeatures } from "../lib/engines/athleteEngine";
+import { aggregateAthleteQuals, QUAL_SYSTEMS, getQualBadges, UTMB_CAT_COLOR } from "../lib/engines/qualificationSystems.js";
 import { toNum } from "../lib/utils";
+import { doc, getDoc } from "firebase/firestore";
+import { db } from "../firebase";
 import LangToggle    from "../components/ui/LangToggle";
 import SectionLabel  from "../components/ui/SectionLabel";
 import TrainingPage  from "./TrainingPage";
@@ -50,6 +54,7 @@ export default function Dashboard({ user, onSignOut }) {
   const [profile,      setProfile]      = useState(null);
   const [ready,        setReady]        = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [userRole,     setUserRole]     = useState(null);
   const menuRef = useRef(null);
 
   useEffect(() => {
@@ -59,6 +64,9 @@ export default function Dashboard({ user, onSignOut }) {
         await ensureUserDoc(user.uid, user.email, user.displayName, user.photoURL);
         const p = await getAthleteProfile(user.uid);
         setProfile(p);
+        // Fetch role — only used to show/hide Admin link
+        const snap = await getDoc(doc(db, "users", user.uid));
+        if (snap.exists()) setUserRole(snap.data().role ?? null);
       } catch (e) {
         console.error("Dashboard init error:", e);
       } finally {
@@ -145,6 +153,11 @@ export default function Dashboard({ user, onSignOut }) {
                   <button style={S.menuItem} onClick={() => { setShowUserMenu(false); setTab("profile"); }}>
                     <Ic.User /><span>{t.userMenu.profile}</span>
                   </button>
+                  {userRole === "admin" && (
+                    <button style={{ ...S.menuItem, color:"#8B6FD4" }} onClick={() => { window.location.href = "/admin"; }}>
+                      <Ic.Shield /><span>Admin</span>
+                    </button>
+                  )}
                   <button style={S.menuItem} onClick={handleSwitchAccount}>
                     <Ic.Switch /><span>{t.userMenu.switchAccount}</span>
                   </button>
@@ -451,8 +464,239 @@ const gateBtn = {
   width:"100%", maxWidth:280,
 };
 
+// ── Race Qualifications Panel ─────────────────────────────────────────────────
+/**
+ * Athlete's qualification overview across all completed races.
+ * Shows: UTMB Running Stones total, ITRA max points, WTM finishes, TOR points, ATM points.
+ * Analogous to the UTMB "My Achievements" page — runner sees journey + vision.
+ *
+ * Part C of D3-S2 scope.
+ */
+function RaceQualificationsPanel({ uid, t }) {
+  const [quals,   setQuals]   = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!uid) return;
+    getRaces(uid)
+      .then(races => {
+        const agg = aggregateAthleteQuals(races);
+        setQuals(agg);
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [uid]);
+
+  if (loading) return (
+    <div style={{ textAlign:"center", padding:"16px 0",
+      fontSize:11, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.1em" }}>
+      ...
+    </div>
+  );
+
+  if (!quals || quals.completedRaceCount === 0) return (
+    <div style={{ background:"rgba(0,0,0,0.15)", border:"1px dashed #2D3A4F",
+      borderRadius:8, padding:"14px", marginBottom:16, textAlign:"center" }}>
+      <div style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace",
+        letterSpacing:"0.07em", marginBottom:4 }}>
+        {t.profile.noQuals ?? "No qualification data yet"}
+      </div>
+      <div style={{ fontSize:10, color:"#3A5A52", fontFamily:"monospace", letterSpacing:"0.05em" }}>
+        {t.profile.qualsHint ?? "Complete races linked to registry to track qualifications"}
+      </div>
+    </div>
+  );
+
+  // Build display cards for systems with data
+  const cards = [];
+
+  if (quals.utmb.stonesTotal > 0) {
+    cards.push({
+      system: "UTMB",
+      icon:   "◈",
+      color:  "#00AEEF",
+      main:   quals.utmb.stonesTotal,
+      unit:   "Running Stones",
+      sub:    `${quals.utmb.races.length} race${quals.utmb.races.length > 1 ? "s" : ""}`,
+      races:  quals.utmb.races.map(r => ({
+        label: r.name,
+        detail: `${r.category ?? ""} ◈${r.stones}`,
+        year:  r.year,
+        color: UTMB_CAT_COLOR[r.category] ?? "#00AEEF",
+      })),
+    });
+  }
+
+  if (quals.itra.pointsMax > 0) {
+    cards.push({
+      system: "ITRA",
+      icon:   "★",
+      color:  "#E94B35",
+      main:   quals.itra.pointsMax,
+      unit:   "ITRA Points (best)",
+      sub:    `${quals.itra.races.length} qualified race${quals.itra.races.length > 1 ? "s" : ""}`,
+      races:  quals.itra.races.map(r => ({
+        label:  r.name,
+        detail: `${r.points}pts ${r.rating ? `★${r.rating}` : ""}`,
+        year:   r.year,
+        color:  "#E94B35",
+      })),
+    });
+  }
+
+  if (quals.atm.pointsTotal > 0) {
+    cards.push({
+      system: "ATM",
+      icon:   "▲",
+      color:  "#EF9F27",
+      main:   quals.atm.pointsTotal,
+      unit:   "Asia Trail Master pts",
+      sub:    `${quals.atm.races.length} race${quals.atm.races.length > 1 ? "s" : ""}`,
+      races:  quals.atm.races.map(r => ({
+        label:  r.name,
+        detail: `${r.points}pts${r.tier ? ` · ${r.tier}` : ""}`,
+        year:   r.year,
+        color:  "#EF9F27",
+      })),
+    });
+  }
+
+  if (quals.tor.pointsTotal > 0) {
+    cards.push({
+      system: "TOR",
+      icon:   "◉",
+      color:  "#8B6FD4",
+      main:   quals.tor.pointsTotal,
+      unit:   "Tor des Géants pts",
+      sub:    `${quals.tor.races.length} qualifier${quals.tor.races.length > 1 ? "s" : ""}`,
+      races:  quals.tor.races.map(r => ({
+        label:  r.name,
+        detail: `${r.series ?? "TOR"} · ${r.points}pts`,
+        year:   r.year,
+        color:  "#8B6FD4",
+      })),
+    });
+  }
+
+  if (quals.wtm.count > 0) {
+    cards.push({
+      system: "WTM",
+      icon:   "⛰",
+      color:  "#1DB954",
+      main:   quals.wtm.count,
+      unit:   "World Trail Major finish",
+      sub:    quals.wtm.races.map(r => r.name).join(", "),
+      races:  quals.wtm.races.map(r => ({
+        label:  r.name,
+        detail: "World Trail Major",
+        year:   r.year,
+        color:  "#1DB954",
+      })),
+    });
+  }
+
+  if (!cards.length) return null;
+
+  return (
+    <div style={{ marginBottom:20 }}>
+      <p style={SUM.sectionLabel}>{t.profile.qualifications ?? "RACE QUALIFICATIONS"}</p>
+
+      {cards.map(card => (
+        <QualCard key={card.system} card={card}/>
+      ))}
+
+      <div style={{ fontSize:10, color:"#3A5A52", fontFamily:"monospace",
+        letterSpacing:"0.05em", textAlign:"center", marginTop:6 }}>
+        {t.profile.qualsFooter ?? `${quals.completedRaceCount} completed race${quals.completedRaceCount > 1 ? "s" : ""} tracked`}
+      </div>
+    </div>
+  );
+}
+
+function QualCard({ card }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <motion.div
+      style={{ background:"#1E2535", border:`1px solid ${card.color}25`,
+        borderRadius:8, padding:"12px 14px", marginBottom:8,
+        cursor: card.races.length > 0 ? "pointer" : "default" }}
+      onClick={() => card.races.length > 0 && setExpanded(p => !p)}
+      whileTap={{ scale: 0.99 }}
+    >
+      <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+        {/* Icon */}
+        <div style={{ width:36, height:36, borderRadius:8, flexShrink:0,
+          background:`${card.color}15`, border:`1px solid ${card.color}30`,
+          display:"flex", alignItems:"center", justifyContent:"center",
+          fontSize:18, color:card.color }}>
+          {card.icon}
+        </div>
+        {/* Main value */}
+        <div style={{ flex:1, minWidth:0 }}>
+          <div style={{ display:"flex", alignItems:"baseline", gap:5 }}>
+            <span style={{ fontSize:24, fontFamily:"'DM Serif Display',serif",
+              color:card.color, lineHeight:1 }}>
+              {card.main}
+            </span>
+            <span style={{ fontSize:10, color:`${card.color}99`, fontFamily:"monospace",
+              letterSpacing:"0.06em" }}>
+              {card.unit}
+            </span>
+          </div>
+          <div style={{ fontSize:10, color:"#4A5E72", fontFamily:"monospace",
+            letterSpacing:"0.05em", marginTop:1 }}>
+            {card.sub}
+          </div>
+        </div>
+        {/* System label */}
+        <div style={{ fontSize:11, color:card.color, fontFamily:"monospace",
+          letterSpacing:"0.12em", fontWeight:700, flexShrink:0 }}>
+          {card.system}
+          {card.races.length > 0 && (
+            <span style={{ fontSize:9, color:"#4A5E72", marginLeft:4 }}>
+              {expanded ? "▲" : "▼"}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Race breakdown */}
+      <AnimatePresence>
+        {expanded && (
+          <motion.div initial={{ opacity:0, height:0 }} animate={{ opacity:1, height:"auto" }}
+            exit={{ opacity:0, height:0 }} style={{ overflow:"hidden" }}>
+            <div style={{ borderTop:`1px solid ${card.color}20`, marginTop:10, paddingTop:8 }}>
+              {card.races.map((r, i) => (
+                <div key={i} style={{ display:"flex", justifyContent:"space-between",
+                  alignItems:"center", padding:"4px 0",
+                  borderBottom: i < card.races.length-1 ? "1px solid #1E2D3A" : "none" }}>
+                  <div>
+                    <span style={{ fontSize:11, color:"#C8DED8", fontFamily:"monospace" }}>
+                      {r.label}
+                    </span>
+                    {r.year && (
+                      <span style={{ fontSize:10, color:"#4A5E72", fontFamily:"monospace",
+                        marginLeft:6 }}>
+                        {r.year}
+                      </span>
+                    )}
+                  </div>
+                  <span style={{ fontSize:11, color:r.color, fontFamily:"monospace",
+                    letterSpacing:"0.06em", fontWeight:600 }}>
+                    {r.detail}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
+  );
+}
+
 // ── Profile Summary (read mode) ───────────────────────────────────────────────
-function ProfileSummary({ profile: p, onEdit, t }) {
+function ProfileSummary({ profile: p, uid, onEdit, t }) {
   const rows = [
     { section: t.profile.physiology, items: [
       { label: t.profile.height,  val: `${p.physiology?.height} cm` },
@@ -505,7 +749,7 @@ function ProfileSummary({ profile: p, onEdit, t }) {
       ))}
 
       {p._features && (
-        <div style={{ marginTop:8, marginBottom:24 }}>
+        <div style={{ marginTop:8, marginBottom:16 }}>
           <p style={SUM.sectionLabel}>{t.profile.engineScores}</p>
           <div style={SUM.grid}>
             <div style={SUM.cell}>
@@ -529,6 +773,9 @@ function ProfileSummary({ profile: p, onEdit, t }) {
           </div>
         </div>
       )}
+
+      {/* Race Qualifications Overview — Part C D3-S2 */}
+      <RaceQualificationsPanel uid={uid} t={t}/>
     </div>
   );
 }
@@ -574,6 +821,7 @@ function ProfilePage({ uid, existing, onSaved }) {
     return (
       <ProfileSummary
         profile={existing}
+        uid={uid}
         onEdit={() => { setStep(0); setEditMode(true); }}
         t={t}
       />

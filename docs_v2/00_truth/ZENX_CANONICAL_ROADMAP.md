@@ -1,13 +1,13 @@
-# ZENX — CANONICAL ROADMAP v0.5
-## Last updated: 2026-05-25
+# ZENX — CANONICAL ROADMAP v0.6
+## Last updated: 2026-05-26
 ### Status: Active Execution
 
 ---
 artifact: ZENX_CANONICAL_ROADMAP
-version: v0.5
+version: v0.6
 status: canonical
 phase: D3
-last_updated: 2026-05-25
+last_updated: 2026-05-26
 
 ---
 
@@ -42,10 +42,11 @@ AI Coach Engine
 Feedback Engine
 Scoring Engine
 Fueling Engine              ← ZenX Ultra specific
-Race Intelligence Engine    ← ZenX Ultra specific v2.0
+Race Intelligence Engine    ← ZenX Ultra specific — migrate v3.0 (D3-S2)
 Post-Race Engine            ← ZenX Ultra specific ✅ D2 complete
-Race Database Engine        ← ZenX Ultra specific ✅ D3-F0 (architecture finalized)
-Checklist Engine            ← ZenX Ultra specific ✅ D3-F1 (rewrite pending F0 deploy)
+Race Database Engine        ← ZenX Ultra specific ⚠ Schema v3.0 pending D3-S1
+Checklist Engine            ← ZenX Ultra specific ⚠ Migrate D3-S2
+GPX Parser Engine           ← ZenX Ultra specific 🔲 D3-S1
 Gear Item Registry          ← ZenX Ultra + future partner/affiliate layer
 ```
 
@@ -57,98 +58,211 @@ Gear Item Registry          ← ZenX Ultra + future partner/affiliate layer
 - Deterministic engines → AI explains, engines decide
 - Explainable AI: reasoning + confidence + uncertainty
 - Human-centered: AI augments, không thay thế
-- **Race data as platform asset** — curated registry, không phải manual input
+- **Race data as global platform asset** — curated registry, không phải manual input
+- **GPX as source of truth** — nominal fields cho display, GPX computed cho intelligence
 - **Gear data as product catalog** — registry-first, affiliate layer added when partner ready
-- **Edition = instance thực tế** — race name không đổi dù bị dời, edition tracks actual date
-- **Prediction immutability** — stale flags thay vì silent re-compute khi user thay đổi cự ly
+- **Edition = yearly instance** — race name không đổi dù bị dời, edition tracks actual dates
+- **Race = individual distance within edition** — not edition itself
+- **Prediction immutability** — stale flags thay vì silent re-compute
+- **Race data lifecycle** — announced → race_book → gpx_track → gpx_complete
 
 ---
 
-# 4. RACE DATABASE ARCHITECTURE (D3-F0 — finalized)
+# 4. RACE DATABASE ARCHITECTURE v3.0 (D3-S1 — implement next)
 
-## Firestore schema
+## 4.1 Firestore Schema
 
 ```
-regions/{regionId}
+continents/{continentId}
   name, nameEn, order
+  → "asia", "europe", "africa", "north_america", "south_america", "oceania"
 
-raceEvents/{raceId}
-  nameLong, nameShort, regionId, location
-  organizer, orgCode, website
-  typicalMonth, difficultyTier, tags
-  terrainDescription, characterNotes
+countries/{countryCode}              ← ISO 3166-1 alpha-2
+  name, nameEn
+  continentId
+  → "VN", "TH", "MY", "ID", "JP", "HK", "CN", "OM"...
 
-raceEvents/{raceId}/editions/{editionId}
-  editionId:        "vmm_2025"        ← year của edition gốc, KHÔNG đổi dù bị dời
-  displayName:      "VMM 2025"
-  announcedDate:    "2025-09-18"      ← ngày BTC announce ban đầu
-  currentRaceDate:  "2026-03-15"      ← ngày race thực tế, update khi dời
-  status:           "active"          ← announced | active | cancelled | completed
-  postponedFrom:    "2025-09-18"      ← null nếu không bị dời
-  notes:            "Dời do thời tiết"
-  distances: {
-    "50k": {
-      distanceKm:      51.2           ← actual route, có thể khác baseline
-      elevationGain:   3150
-      totalCutoffHrs:  15.5
-      mandatoryGear: [
-        { itemId: "headlamp", penaltyType: "dsq" },
-        { itemId: "jacket",   penaltyType: "dsq" },
-      ]
-      recommendedGear: ["pole","gaiter"]
-      raceBookVersion: "v3"
-      raceBookUpdatedAt: timestamp
-    }
-  }
+series/{seriesId}
+  name                               ← "Vietnam Trail Series"
+  organizer                          ← "Topas Travel"
+  website
+  logoUrl (nullable)
+  description
+  tags                               ← ["utmb_qualifier","international"]
+
+raceEvents/{eventId}                 ← IMMUTABLE BRAND IDENTITY
+  nameShort                          ← "VMM"
+  nameLong                           ← "Vietnam Mountain Marathon"
+  countryCode                        ← "VN"
+  location                           ← "Sa Pa, Lào Cai"
+  seriesId (nullable)                ← "vts"
+  characterNotes                     ← permanent race DNA description
+  tags                               ← ["mountain","technical","utmb_index"]
+
+raceEvents/{eventId}/
+  editions/{editionId}               ← YEARLY INSTANCE
+    displayName                      ← "VMM 2026"
+    eventStartDate                   ← first day of event window
+    eventEndDate                     ← last day (multi-day events)
+    organizer                        ← mutable per year
+    website                          ← per-year landing page
+    status                           ← announced|active|completed|cancelled
+    postponedFrom (nullable)         ← original date if postponed
+    notes (nullable)
+
+  editions/{editionId}/
+    races/{raceId}                   ← INDIVIDUAL RACE / DISTANCE
+      name                           ← "Chiang Dao 160", "VMM 70K", "Elephant 100"
+      distanceKm                     ← nominal (BTC published)
+      elevationGain                  ← nominal
+      totalCutoffHrs
+      startDate                      ← "YYYY-MM-DD"
+      startTime                      ← "HH:MM" (24h)
+      startLocation (nullable)       ← "Wat Tham Chiang Dao"
+      finishLocation (nullable)      ← "Chiang Mai PAO Park"
+      terrainType                    ← technical|moderate|runnable
+      isMultiDay
+      difficultyTier                 ← B|A|S|SS (per race, not per event)
+      raceCategory                   ← "5K"|"10K"|"20K"|"50K"|"100K"|"100M"|"200K+"
+      runningStones (nullable)       ← UTMB running stones
+      finalsAccess (nullable)        ← "utmb_top10"|null
+      mandatoryGear[]                ← [{itemId, penaltyType, notes}]
+      recommendedGear[]              ← [itemId]
+      specialRules[]                 ← ["no_plastic_bottle","passport_required","cup_required"]
+      raceBookVersion                ← "v1"
+      raceBookUpdatedAt
+      dataPhase                      ← "announced"|"race_book"|"gpx_track"|"gpx_complete"
+
+      // GPX computed — populated by gpxParser.js
+      gpxTrackUrl (nullable)         ← Firebase Storage: "gpx/{eventId}/{editionId}/{raceId}/track.gpx"
+      gpxStationsUrl (nullable)      ← Firebase Storage: ".../stations.gpx"
+      gpxDistanceKm (nullable)       ← computed cumulative from trackpoints
+      gpxElevationGain (nullable)    ← cumulative D+ (NOT max-min)
+      gpxElevationLoss (nullable)    ← cumulative D-
+      gpxMinElevation (nullable)
+      gpxMaxElevation (nullable)
+      gpxStartLat, gpxStartLon (nullable)
+      gpxFinishLat, gpxFinishLon (nullable)
+      gpxTrackpointCount (nullable)
+      gpxProcessedAt (nullable)
+
+    races/{raceId}/
+      checkpoints/{cpId}             ← sub-collection (not embedded array)
+        code                         ← "CP101", "A1", "W4", "START", "FINISH"
+        name (nullable)              ← "Khiri Kiang Dao Garden Home"
+        order                        ← integer, for sorting
+        distanceFromStartKm          ← cumulative distance
+        segmentDistanceKm            ← distance from previous CP
+        segmentElevGain              ← D+ for this segment
+        segmentElevLoss              ← D- for this segment
+        cutoffArrivalDatetime (nullable)   ← ISO: "2026-03-07T06:00:00"
+        cutoffDepartureDatetime (nullable) ← ISO: "2026-03-07T07:00:00"
+        hasDroppingBag               ← boolean
+        hasServices                  ← boolean
+        assistanceAllowed            ← boolean
+        // GPS — enriched from GPX stations or track
+        lat (nullable)
+        lon (nullable)
+        elevationM (nullable)
+        gpxWaypointIndex (nullable)
+        // UTMB specific
+        runningStones (nullable)
+        // Metadata
+        dataSource                   ← "manual"|"ai_parsed"|"gpx_stations"
 ```
 
-## Gear Item Registry
+## 4.2 User Race Link — Updated
+
+```
+users/{uid}/races/{docId}
+  // Link to registry
+  eventId                      ← FK raceEvents/{eventId}
+  editionId                    ← FK editions/{editionId}
+  raceId                       ← FK races/{raceId}  ← v3.0 (replaces distanceKey)
+  
+  // Snapshot at time of registration (immutable)
+  _snapshot: {
+    name, distanceKm, elevationGain
+    totalCutoffHrs, startDate, startTime
+    raceCategory, terrainType
+  }
+  
+  // User state
+  status                       ← target|registered|cancelled
+  cancelReason (nullable)
+  
+  // Stale flags (when race data changes)
+  _staleFlags: {
+    rsi: boolean
+    prediction: boolean
+    fueling: boolean
+  }
+  
+  // Existing fields — unchanged
+  environment, raceOutcome, etc.
+```
+
+## 4.3 Gear Item Registry
 
 ```
 src/lib/engines/gearItemRegistry.js   ← JS file, không phải Firestore
-  ~28 items: identity + checklist logic + products[]
-  products[]: brand, model, priceVnd, specs, affiliateUrl (null), partnerId (null)
-  Partner layer activated khi có deal — không cần code change
+  GEAR_ITEMS: { [id]: GearItem }
+  GearItem: {
+    id, name, nameVi
+    category                   ← safety|navigation|clothing|hydration|nutrition|gear|medical|accessory
+    defaultPenalty             ← "dsq"|"time"|null
+    checklistPriority          ← critical|high|normal
+    weightG (nullable)
+    isConsumable
+    products[]                 ← [{brand, model, priceVnd, specs, affiliateUrl, partnerId}]
+  }
 ```
 
-## Resolve flow (checklistEngine)
+## 4.4 Race Data Lifecycle
 
 ```
-Edition.distances[distanceKey].mandatoryGear[]
-  → lookup itemId trong gearItemRegistry
-  → merge engine-generated items (isMultiDay, terrainType, env)
-  → return structured checklist
-  (không còn template files per race)
+Phase 1 — announced
+  BTC công bố: tên race, ngày, cự ly nominal, D+ nominal
+  dataPhase = "announced"
+  Admin action: create raceEvent + edition + races (basic fields)
+
+Phase 2 — race_book
+  BTC publish: cut-off time table, CP list, segment stats
+  dataPhase = "race_book"
+  Admin action: AI Import Mode 2 — upload cut-off table image
+    → Claude vision extract checkpoints[]
+    → Preview → confirm → write
+
+Phase 3 — gpx_track
+  BTC release: track GPX file (trackpoints only)
+  dataPhase = "gpx_track"
+  Admin action: AI Import Mode 3 — upload .gpx track file
+    → gpxParser compute: distance, D+, D-, elevation range, start/finish coords
+    → Store to Firebase Storage
+    → Enrich race doc with gpx* fields
+    → Match CPs by distanceFromStartKm → enrich with lat/lon/elevationM
+
+Phase 4 — gpx_complete
+  BTC release: stations GPX (waypoints = CPs with coordinates)
+  dataPhase = "gpx_complete"
+  Admin action: upload .gpx stations file
+    → Extract waypoints: code, name, lat, lon, elevation
+    → Match to existing checkpoints by code/name
+    → Overwrite lat/lon/elevationM (more accurate)
+    → dataSource = "gpx_stations"
 ```
 
-## Distance change flow (user đổi cự ly)
+## 4.5 Admin Layer
 
 ```
-User edit distanceKey (VD: 100k → 100m)
-  → save _previousDistance + changedAt
-  → set _staleFlags: { rsi, prediction, fueling } = true
-  → show warning banner
-  → user trigger re-compute manually
-  → new snapshots created, stale flags cleared
-  → AI Coach notified (context changed)
+Tầng 1 (D3-S1):  Seed script v3 + Admin UI full CRUD
+Tầng 2 (D3-S1):  AI Import — Mode 1 (race), Mode 2 (checkpoints), Mode 3 (GPX)
+Tầng 3 (D5+):    AI Admin Agent — crawl race websites, propose data, human review → publish
 ```
 
 ---
 
-# 5. ADMIN LAYER ROADMAP
-
-```
-Tầng 1 (hiện tại):   seed script       → developer chạy tay
-Tầng 2 (D4):         Admin UI          → ZenX team cập nhật race book / edition
-Tầang 3 (D5+):       AI Admin agent    → crawl/parse race book PDF
-                                        → propose data changes
-                                        → human review → publish
-                                        → raceBookVersion tăng tự động
-```
-
----
-
-# 6. EXECUTION LOG
+# 5. EXECUTION LOG
 
 ## Phase D0 — Architecture Baseline ✅ COMPLETE
 
@@ -164,15 +278,15 @@ Tầang 3 (D5+):       AI Admin agent    → crawl/parse race book PDF
 
 | Engine | Status | Version |
 |--------|--------|---------|
-| Athlete Profile Engine | ✅ | v1.1 (+ gutProfile) |
+| Athlete Profile Engine | ✅ | v1.1 |
 | Training Signal Engine | ✅ | v2.0 |
-| Race Model Engine (RSI) | ✅ | v2.0 |
-| Prediction Engine | ✅ | v2.0 |
+| Race Model Engine (RSI) | ✅ | v2.0 — migrate v3.0 in D3-S2 |
+| Prediction Engine | ✅ | v2.0 — migrate v3.0 in D3-S2 |
 | Gear Engine | ✅ | v1.1 |
 | Scoring Engine | ✅ | v1.0 |
 | AI Coach Engine | ✅ | v1.0 |
 | Environment Engine | ✅ | v1.1 |
-| Fueling Engine | ✅ | v1.1 |
+| Fueling Engine | ✅ | v1.1 — migrate v2.0 in D3-S2 |
 
 ---
 
@@ -180,58 +294,87 @@ Tầang 3 (D5+):       AI Admin agent    → crawl/parse race book PDF
 
 | Module | Status | Date | Notes |
 |--------|--------|------|-------|
-| AI Coach API Key Fix | ✅ Done | 05-18 | Key v6 active |
-| Environment Engine | ✅ Done | 05-19 | Weather → RSI + Prediction |
-| i18n Complete | ✅ Done | 05-20 | Full VI/EN coverage |
-| Dashboard Polish | ✅ Done | 05-22 | |
-| All Pages Polish | ✅ Done | 05-23 | |
-| CoachPage v2 | ✅ Done | 05-23 | CHAT/PLAN/HISTORY |
-| Landing Page zenx.asia | ✅ Done | 05-23 | Live |
-| Training Architecture v2.1 | ✅ Done | 05-24 | Road/Trail/Treadmill |
-| Race Fueling Intelligence | ✅ Done | 05-24 | Deployed |
-| Race Intelligence v2 | ✅ Done | 05-24 | Deployed |
-| RSI CALC Tab Polish | ✅ Done | 05-25 | Read-only env snapshot |
-| Post-Race Intelligence B1 | ✅ Done | 05-25 | Cancel/DNF/DNS + date-based |
-| Post-Race Intelligence B2 | ✅ Done | 05-25 | raceOutcomes schema |
-| Post-Race Intelligence B3 | ✅ Done | 05-25 | AI Coach re-plan · Deployed |
-| UI Polish — Full Review | ✅ Done | 05-25 | 5 components updated |
-| Weather Intelligence Fix | ✅ Done | 05-25 | CORS + forecast min/max |
-| RaceForm UX Reorder | ✅ Done | 05-25 | Field order + Multi-Day auto |
-| Behavior Engine (P3) | 🔲 Blocked | — | Cần 3-4 tuần data schema v2 |
-| Season Engine (P4) | 🔲 Pending | — | Cần 2+ races registered |
+| AI Coach API Key Fix | ✅ | 05-18 | Key v6 active |
+| Environment Engine | ✅ | 05-19 | Weather → RSI + Prediction |
+| i18n Complete | ✅ | 05-20 | Full VI/EN |
+| Dashboard + All Pages Polish | ✅ | 05-22/23 | |
+| CoachPage v2 | ✅ | 05-23 | CHAT/PLAN/HISTORY |
+| Landing Page zenx.asia | ✅ | 05-23 | Live |
+| Training Architecture v2.1 | ✅ | 05-24 | Road/Trail/Treadmill |
+| Race Fueling Intelligence | ✅ | 05-24 | |
+| Race Intelligence v2 | ✅ | 05-24 | raceEngine v2 + predictionEngine v2 |
+| Post-Race Intelligence B1/B2/B3 | ✅ | 05-25 | Cancel/DNF/DNS + AI re-plan |
+| UI Polish Full Review | ✅ | 05-25 | 5 components |
+| Weather Intelligence Fix | ✅ | 05-25 | CORS + forecast min/max |
 
 ---
 
 ## Phase D3 — Pre-Race Intelligence 🔄 ACTIVE
 
+### D3 Completed
+
 | Module | Status | Date | Notes |
 |--------|--------|------|-------|
-| D3-F1: Checklist Engine v1.0 | ✅ Done | 05-25 | Pure engine, no GPX needed |
-| D3-F1b: Race Template System | ⚠ Superseded | 05-25 | Replaced by data-driven architecture |
-| D3-F2: ChecklistPage UI v1 | ✅ Done | 05-25 | BTC/ZenX badge, priority filter |
-| **D3-F0a: Race DB Schema + Seed** | 🔄 Active | — | Architecture finalized, implement |
-| **D3-F0b: RaceForm Integration** | 🔲 Next | — | Prerequisites: F0a |
-| **D3-F0c: ChecklistEngine Rewrite** | 🔲 Next | — | Data-driven, bỏ template files |
-| D3-F3: GPX Parser + Race Plan | 🔒 Locked | — | GPX từ BTC 2-4 tuần trước race |
-| D3-F4: PDF Export | 🔲 Planned | — | Prerequisites: F0c + F2 |
+| D3-F0a: Race DB Schema v1 | ✅ | 05-25 | ⚠ Superseded by v3.0 schema |
+| D3-F1: Checklist Engine v1.0 | ✅ | 05-25 | ⚠ Migrate in D3-S2 |
+| D3-F1b: Race Template System | ⚠ Superseded | 05-25 | Delete in D3-S1 |
+| D3-F2: ChecklistPage UI | ✅ | 05-25 | ⚠ Update in D3-S3 |
+| D3-Admin UI | ✅ | 05-26 | Full CRUD + AI Import + Seed UI |
 
-### D3-F0a scope (current sprint)
-- `gearItemRegistry.js` — ~28 items, products[], affiliate-ready
-- `seedRaces.js` — rewrite: editions collection, mandatoryGear as object[]
-- `racesDb.js` — getEditions(), getActiveEdition(), getEditionWithGear()
-- Xóa `raceTemplates/` folder (vmm.js, prenn.js, bys.js, generic.js, index.js, templateSchema.js)
+### D3 Active — Sprint Plan
 
-### D3-F0b scope (next)
-- RaceForm: region → race → edition → distance picker
-- `distanceKey` field trong race doc
-- `buildRaceFormPrefill()` wire vào form state
-- `_staleFlags` schema trong race doc (prep for distance change flow)
+| Sprint | Module | Status | Prerequisites |
+|--------|--------|--------|---------------|
+| **D3-S1** | Schema Foundation v3.0 | 🔄 NEXT | — |
+| D3-S2 | Engine Migration | 🔲 | D3-S1 |
+| D3-S3 | User UI Migration | 🔲 | D3-S2 |
+| D3-S4 | GPX Features + PDF Export | 🔲 | D3-S3 |
 
-### D3-F0c scope (after F0b)
-- Rewrite `checklistEngine.js` v3.0
-- Input: editionDoc.distances[key] + gearItemRegistry + athlete + env
-- Remove: all orgCode → template imports
-- Update: ChecklistPage.jsx data shape
+### D3-S1 Scope — Schema Foundation (NEXT SPRINT)
+
+**Data Layer:**
+- `seedRaces.js` v3 — schema v3.0, data đúng, include SE Asia races
+- `adminDb.js` v2 — continent/country/series/race/checkpoint CRUD
+- `raceRegistryDb.js` v2 — getRaces(), getCheckpoints(), getRacesByCountry()...
+- `gpxParser.js` — parse track file (compute stats) + stations file (extract waypoints)
+- Firebase Storage rules cho GPX files
+- Migration script: existing editions.distances{} → races sub-collection
+
+**Admin UI:**
+- AdminRacesTab v4 — continent/country/series layer, races sub-collection editor
+- AdminImportTab v2:
+  - Mode 1: Full race import (update existing)
+  - Mode 2: Checkpoint import từ cut-off table image
+  - Mode 3: GPX import (track + stations)
+- GPX upload UI: drag-drop, parse progress, computed stats display
+
+**Breaking changes to handle:**
+- users/{uid}/races: `distanceKey` → `raceId` (migration script)
+- checklistEngine input: `edition.distances[key]` → `raceDoc`
+- raceEngine/predictionEngine input: same
+- raceTemplates/ folder: DELETE
+
+### D3-S2 Scope — Engine Migration
+
+- `raceEngine.js` v3 — RSI từ race doc + per-CP analysis với checkpoints[]
+- `predictionEngine.js` v3 — per-CP cutoff safety với checkpoint cutoffDatetime
+- `checklistEngine.js` v3 — input từ race doc mandatory/recommendedGear
+- `fuelingEngine.js` v2 — per-CP fueling strategy
+- `userRaceDb.js` v2 — link eventId/editionId/raceId
+
+### D3-S3 Scope — User UI Migration
+
+- RacePage: 3-step race picker (event → edition → race)
+- `_staleFlags` warning banner + manual re-compute trigger
+- ChecklistPage: data từ race doc v3
+- RSI/Prediction: per-CP display với cutoff timeline
+
+### D3-S4 Scope — GPX Features + PDF Export
+
+- GPX elevation profile chart (trong race detail)
+- CP timeline visualization
+- D3-F3: Race Plan với GPX data (pacing strategy per segment)
+- D3-F4: PDF Export (checklist + race plan)
 
 ---
 
@@ -239,14 +382,13 @@ Tầang 3 (D5+):       AI Admin agent    → crawl/parse race book PDF
 
 | Module | Status | Notes |
 |--------|--------|-------|
-| Admin UI — Race Database | 🔲 Planned | Edit editions, mandatory gear, race book version |
-| Prediction Engine v3.0 | 🔲 Planned | ML-based |
-| AI Coach v2.0 | 🔲 Planned | Multi-turn, race week mode |
-| ML Pipeline Foundation | 🔲 Planned | Feature store |
-| Garmin / Strava Integration | 🔲 Planned | Auto-import sessions |
-| Behavior Engine | 🔲 Planned | Unblocked khi đủ data |
-| Season Engine | 🔲 Planned | Unblocked khi 2+ races |
-| Distance Change Flow | 🔲 Planned | _staleFlags + warning banner + re-compute trigger |
+| Prediction Engine v4.0 | 🔲 | ML-based, train trên user outcomes |
+| AI Coach v2.0 | 🔲 | Multi-turn, race week mode |
+| ML Pipeline Foundation | 🔲 | Feature store |
+| Garmin / Strava Integration | 🔲 | Auto-import sessions |
+| Behavior Engine | 🔲 | Unblocked khi đủ data |
+| Season Engine | 🔲 | Unblocked khi 2+ races |
+| Admin UI — Race Book version management | 🔲 | Bump version, changelog |
 
 ---
 
@@ -254,15 +396,16 @@ Tầang 3 (D5+):       AI Admin agent    → crawl/parse race book PDF
 
 | Module | Status |
 |--------|--------|
-| Gear Partner / Affiliate Program | 🔲 Future | affiliateUrl + partnerId activate |
-| AI Admin Agent | 🔲 Future | Parse race book PDF → propose → review → publish |
-| ZenX Trade Alpha | 🔲 Future |
-| ZenX Core Shared Packages | 🔲 Future |
-| Monorepo Migration | 🔲 Future |
+| Gear Partner / Affiliate Program | 🔲 | affiliateUrl + partnerId activate |
+| AI Admin Agent | 🔲 | Crawl race sites → propose → review → publish |
+| ZenX Trade Alpha | 🔲 | |
+| ZenX Core Shared Packages | 🔲 | |
+| Monorepo Migration | 🔲 | |
+| Multi-language UI (EN-first) | 🔲 | Global expansion |
 
 ---
 
-# 7. NON-NEGOTIABLE RULES
+# 6. NON-NEGOTIABLE RULES
 
 1. Never build feature-first
 2. Never duplicate intelligence systems
@@ -274,14 +417,17 @@ Tầang 3 (D5+):       AI Admin agent    → crawl/parse race book PDF
 8. Firestore ops never in engines — engines là pure functions
 9. API keys never in client code — luôn qua Cloud Function
 10. Every prediction is a snapshot — immutable, traceable
-11. **Race data is platform asset** — curated registry grows over time
-12. **Gear registry is vocabulary** — JS file, stable definitions, không thay đổi theo giải
-13. **Edition = actual instance** — race name không đổi dù bị dời
-14. **No silent re-compute** — stale flags + user-triggered khi data thay đổi lớn
+11. **Race data is global platform asset** — curated registry, grows over time
+12. **GPX is source of truth** — nominal for display, GPX computed for intelligence
+13. **Gear registry is vocabulary** — JS file, stable definitions
+14. **Edition = yearly instance** — race name không đổi dù bị dời
+15. **Race = individual distance** — not edition, has its own start time / checkpoints
+16. **No silent re-compute** — stale flags + user-triggered
+17. **Schema changes are breaking** — migrate fully, no dual schemas in production
 
 ---
 
-# 8. FINAL STRATEGIC DEFINITION
+# 7. FINAL STRATEGIC DEFINITION
 
 ```
 ZenX is an intelligence ecosystem

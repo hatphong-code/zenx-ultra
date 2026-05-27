@@ -3,11 +3,13 @@ import { onAuthStateChanged, signOut } from "firebase/auth";
 import { auth } from "./firebase";
 import Login     from "./components/Login";
 import Dashboard from "./pages/Dashboard";
-import ChecklistPage from "./pages/ChecklistPage";
+import AdminApp  from "./pages/admin/AdminApp";
 import { LangProvider } from "./lib/i18n/index.jsx";
 
+const IS_ADMIN_ROUTE = window.location.pathname.startsWith("/admin");
+
 export default function App() {
-  const [user,    setUser]    = useState(undefined); // undefined = loading
+  const [user,    setUser]    = useState(undefined);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -25,13 +27,21 @@ export default function App() {
 
   if (loading) return <Splash />;
 
-  // Pass uid into LangProvider so it can sync preference to/from Firestore
   const uid = user?.uid ?? null;
 
   if (!user) {
     return (
       <LangProvider uid={null}>
         <Login setUser={setUser} />
+      </LangProvider>
+    );
+  }
+
+  // Admin route — render AdminApp outside Dashboard container
+  if (IS_ADMIN_ROUTE) {
+    return (
+      <LangProvider uid={uid}>
+        <AdminApp user={user} onSignOut={handleSignOut} />
       </LangProvider>
     );
   }

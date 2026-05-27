@@ -1,0 +1,41 @@
+import { motion } from "framer-motion";
+
+function toTitleCase(str) {
+  return str
+    .toLowerCase()
+    .split(" ")
+    .map(word => word.length > 0 ? word.charAt(0).toUpperCase() + word.slice(1) : word)
+    .join(" ");
+}
+
+export default function ScoreBar({ label, value = 0, color = "#00C896", hint, invert = false }) {
+  // invert: bar fills from right (lower = better), used for risk/wear scores
+  const displayValue = invert ? Math.max(1, 100 - value) : Math.max(1, value);
+
+  return (
+    <div style={{ marginBottom: 12 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
+        <div>
+          <span style={S.lbl}>{toTitleCase(label)}</span>
+          {hint && <span style={S.hint}>{hint}</span>}
+        </div>
+        <span style={{ ...S.lbl, color: "#D4E8E2", fontWeight: 600, marginLeft: 8, flexShrink: 0 }}>{value}</span>
+      </div>
+      <div style={S.track}>
+        <motion.div
+          style={{ ...S.fill, background: color }}
+          initial={{ width: 0 }}
+          animate={{ width: `${displayValue}%` }}
+          transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+        />
+      </div>
+    </div>
+  );
+}
+
+const S = {
+  lbl:   { fontSize: 12, color: "#A0BEB6", fontFamily: "monospace", letterSpacing: "0.08em", display: "block", lineHeight: 1.3 },
+  hint:  { fontSize: 10, color: "#4A5E72", fontFamily: "monospace", letterSpacing: "0.04em", display: "block", marginTop: 1, lineHeight: 1.3 },
+  track: { height: 4, background: "#2D3A4F", borderRadius: 2, overflow: "hidden" },
+  fill:  { height: "100%", borderRadius: 2 },
+};

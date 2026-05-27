@@ -49,12 +49,18 @@
 | Module | Status | Notes |
 |--------|--------|-------|
 | D3-F0a: Race DB Schema + Seed     | ✅ DONE 2026-05-25 | Architecture finalized |
-| D3 - Admin UI                     | 🔄 Next            | Sprint mới             |
-| D3-F0b: RaceForm Integration      | 🔲 Pending         | Prerequisites: Admin UI & F0a ✅|
+| D3-Admin UI                       | ✅ DONE 05-26 |
+| D3-S1: Schema Foundation v3.0     | ✅ DONE 05-26 |         |
+| D3-F0b: RaceForm Integration      | ✅ DONE 05-26 | Prerequisites: Admin UI & F0a ✅|
+| Qualifications Schema + Seed      | 🔲 NEXT | seedRaces.js + Admin editor + badges data |
+| D3-F0b: Edit RaceForm Integration | 🔲 PLANNED    |
 | D3-F1: Nutrition Checklist Engine | ✅ DONE  2026-05-25 | (v1.0 + v1.1 Race Template System - không cần GPX)
 | D3-F2: Pre-Race Checklist Page UI | ✅ DONE  2026-05-25 | Prerequisites: F1 |
+| RacePage Weather City Fix         | ✅ | 05-26 | event.location > startLocation for weather API |
 | D3-F3: GPX Parser + Race Plan     | 🔒 LOCKED | GPX từ BTC 2-4 tuần trước race |
 | D3-F4: PDF Export                 | 🔲 PLANNED | Prerequisites: F2 |
+
+
 
 
 

@@ -1,392 +1,1243 @@
-/**
- * seedRaces.js — ZenX Ultra Race Database Seed
- * Run: node seedRaces.js
- * Requires: GOOGLE_APPLICATION_CREDENTIALS env var pointing to serviceAccountKey.json
- *
- * Populates:
- *   regions/{id}
- *   raceEvents/{id}
- *   raceEvents/{id}/editions/{editionId}
- *
- * Rules:
- *   - Uses set({ merge: true }) — idempotent, safe to re-run
- *   - editionId = "{raceId}_{announcedYear}" — never changes even if race is postponed
- *   - currentRaceDate is the field that updates when race is postponed
- *   - distances{} lives inside edition doc (not sub-collection) — atomic read
- *   - mandatoryGear: [{ itemId, penaltyType }] — itemIds must exist in gearItemRegistry
- */
+// src/lib/engines/seedRaces.js
+// v3.0 — D3-S2: fixed race data, added VHT (Vietnam Highlands Trail by UTMB),
+//               added qualifications[], corrected distances for all events
+// Run via AdminSeedTab or: node --env-file=.env scripts/runSeed.js
 
-import { initializeApp, cert } from "firebase-admin/app";
-import { getFirestore, Timestamp } from "firebase-admin/firestore";
+import { getFirestore, doc, setDoc, collection, writeBatch, serverTimestamp } from "firebase/firestore";
 
-initializeApp({ credential: cert(process.env.GOOGLE_APPLICATION_CREDENTIALS) });
-const db = getFirestore();
+// ─── HELPERS ────────────────────────────────────────────────────────────────
 
-async function upsert(ref, data) {
-  await ref.set(data, { merge: true });
-  console.log(`  ✓ ${ref.path}`);
+function ts(dateStr) {
+  // Returns a JS Date for Firestore Timestamp fields
+  return new Date(dateStr);
 }
 
-function now() { return Timestamp.now(); }
+// ─── CONTINENTS ─────────────────────────────────────────────────────────────
 
-// ── REGIONS ───────────────────────────────────────────────────────────────────
-
-const REGIONS = [
-  { id: "tay_bac",      name: "Tây Bắc",       nameEn: "Northwest",         order: 1 },
-  { id: "bac_trung_bo", name: "Bắc Trung Bộ",  nameEn: "North-Central",     order: 2 },
-  { id: "dong_bac",     name: "Đông Bắc",       nameEn: "Northeast",         order: 3 },
-  { id: "tay_nguyen",   name: "Tây Nguyên",     nameEn: "Central Highlands", order: 4 },
-  { id: "duyen_hai",    name: "Duyên Hải",      nameEn: "Coastal",           order: 5 },
+export const SEED_CONTINENTS = [
+  { id: "asia",    name: "Châu Á",   nameEn: "Asia",    order: 1 },
+  { id: "europe",  name: "Châu Âu",  nameEn: "Europe",  order: 2 },
+  { id: "oceania", name: "Châu Đại Dương", nameEn: "Oceania", order: 3 },
+  { id: "africa",  name: "Châu Phi", nameEn: "Africa",  order: 4 },
+  { id: "americas",name: "Châu Mỹ", nameEn: "Americas", order: 5 },
 ];
 
-// ── RACE EVENTS ───────────────────────────────────────────────────────────────
+// ─── COUNTRIES ───────────────────────────────────────────────────────────────
 
-const RACE_EVENTS = [
+export const SEED_COUNTRIES = [
+  { code: "VN", name: "Việt Nam",    nameEn: "Vietnam",   continentId: "asia" },
+  { code: "TH", name: "Thái Lan",   nameEn: "Thailand",  continentId: "asia" },
+  { code: "HK", name: "Hồng Kông",  nameEn: "Hong Kong", continentId: "asia" },
+  { code: "MY", name: "Malaysia",   nameEn: "Malaysia",  continentId: "asia" },
+  { code: "FR", name: "Pháp",       nameEn: "France",    continentId: "europe" },
+  { code: "OM", name: "Oman",       nameEn: "Oman",      continentId: "asia" },
+];
+
+// ─── SERIES ──────────────────────────────────────────────────────────────────
+
+export const SEED_SERIES = [
   {
-    id: "vmm",
-    nameLong: "Vietnam Mountain Marathon",   nameShort: "VMM",
-    regionId: "tay_bac",                     location: "Sa Pa, Lào Cai",
-    organizer: "Topas Travel / Vietnam Trail Series",
-    orgCode: "vmm",
-    website: "https://vietnamtrailseries.com/mountain-marathon/",
-    typicalMonth: 9,   difficultyTier: "S",
-    terrainDescription: "Núi cao, kỹ thuật cao, ruộng bậc thang, rừng nguyên sinh",
-    characterNotes: "Benchmark ultra trail VN. Weather risk cao. Nhiều climb >1000m vertical. Cut-off chặt.",
-    tags: ["technical","mountain","sapa","topas","vts"],
+    id: "utmb_world_series",
+    name: "UTMB World Series",
+    organizer: "UTMB Group",
+    website: "https://utmb.world",
+    description: "Global trail running circuit culminating at UTMB Mont-Blanc",
   },
   {
-    id: "vtm",
-    nameLong: "Vietnam Trail Marathon",      nameShort: "VTM",
-    regionId: "tay_bac",                     location: "Mộc Châu, Sơn La",
-    organizer: "Topas Travel",               orgCode: "vtm",
-    website: "https://vietnamtrailseries.com/trail-marathon/",
-    typicalMonth: 1,   difficultyTier: "B",
-    terrainDescription: "Đồi chè, orchard, rolling hills, ít kỹ thuật",
-    characterNotes: "Phù hợp build base ultra đầu tiên. Scenic mùa hoa mận. Runnable ratio cao.",
-    tags: ["beginner_friendly","rolling","moc_chau","topas","vts"],
-  },
-  {
-    id: "vjm",
-    nameLong: "Vietnam Jungle Marathon",     nameShort: "VJM",
-    regionId: "bac_trung_bo",                location: "Pù Luông, Thanh Hóa",
-    organizer: "Topas Travel",               orgCode: "vjm",
-    website: "https://vietnamtrailseries.com/jungle-marathon/",
-    typicalMonth: 10,  difficultyTier: "A",
-    terrainDescription: "Jungle humidity nặng, mud season, technical downhill, village trail",
-    characterNotes: "Ẩm và hao chân hơn nhiều người nghĩ. Technical downhill nhiều.",
-    tags: ["jungle","humidity","mud","pu_luong","topas","vts"],
-  },
-  {
-    id: "dut",
-    nameLong: "Dalat Ultra Trail",           nameShort: "DUT",
-    regionId: "tay_nguyen",                  location: "Đà Lạt, Lâm Đồng",
-    organizer: "Vietnam MTB Series",         orgCode: "dut",
-    website: "https://vietnammtbseries.com/series/dalat-ultra-trail",
-    typicalMonth: 3,   difficultyTier: "A",
-    terrainDescription: "Thông, highland, fast runnable, Langbiang climb nặng",
-    characterNotes: "Community lớn nhất miền Nam. Runnable ratio cao. Lạnh về đêm.",
-    tags: ["dalat","highland","pine_forest","runnable","mtb_series","community"],
-  },
-  {
-    id: "bidoup",
-    nameLong: "Bidoup Nui Ba Trail",         nameShort: "Bidoup",
-    regionId: "tay_nguyen",                  location: "Lâm Đồng",
-    organizer: "Nexus Sport Events",         orgCode: "bidoup",
+    id: "vts",
+    name: "Vietnam Trail Series",
+    organizer: "VTS Organization",
     website: null,
-    typicalMonth: 11,  difficultyTier: "A",
-    terrainDescription: "Rừng nguyên sinh, wet/slippery, technical forest trail",
-    characterNotes: "Underrated technical race. Biodiversity mạnh.",
-    tags: ["bidoup","rainforest","technical","biodiversity","lam_dong"],
+    description: "Vietnam's leading trail running series",
   },
   {
-    id: "hgdm",
-    nameLong: "Ha Giang Discovery Marathon", nameShort: "HGDM",
-    regionId: "dong_bac",                    location: "Hà Giang",
-    organizer: "Unique Adventure",           orgCode: "hgdm",
+    id: "urs",
+    name: "Ultra Running Series",
+    organizer: "URS Vietnam",
     website: null,
-    typicalMonth: 4,   difficultyTier: "A",
-    terrainDescription: "Karst mountain, rocky plateau, elevation density cực cao",
-    characterNotes: "Địa hình karst đặc trưng. Cực scenic nhưng cực challenging.",
-    tags: ["ha_giang","karst","rocky","northeast","unique_adventure"],
-  },
-  {
-    id: "ntct",
-    nameLong: "Nha Trang City Trail",        nameShort: "NTCT",
-    regionId: "duyen_hai",                   location: "Nha Trang, Khánh Hòa",
-    organizer: "Vietnam MTB Series",         orgCode: "ntct",
-    website: null,
-    typicalMonth: 7,   difficultyTier: "B",
-    terrainDescription: "Coastal trail + hill, mixed road + trail, nóng humid",
-    characterNotes: "Entry/intermediate race. Nóng humid. Coastal view đẹp.",
-    tags: ["nha_trang","coastal","hot","beginner_friendly","mtb_series"],
-  },
-  {
-    id: "pts",
-    nameLong: "Prenn Trail Summit",          nameShort: "PTS",
-    regionId: "tay_nguyen",                  location: "Đà Lạt, Lâm Đồng",
-    organizer: "Unique Events & Media",      orgCode: "prenn",
-    website: "https://enjoysport.vn/event/prenn-trail-summit",
-    typicalMonth: 12,  difficultyTier: "S",
-    terrainDescription: "Expedition ultra, pine forest, jungle, cao nguyên, remote sections, night heavy",
-    characterNotes: "Race dài nhất VN (250km). Mandatory list nghiêm nhất VN. Qualifying cho Tor des Géants.",
-    tags: ["prenn","dalat","expedition","ultra","unique","urs","multi_day","tor_des_geants"],
-  },
-  {
-    id: "bys",
-    nameLong: "Brăh Yàng Trail Summit",      nameShort: "BYS",
-    regionId: "tay_nguyen",                  location: "Di Linh, Lâm Đồng",
-    organizer: "Unique Events & Media",      orgCode: "bys",
-    website: "https://brahyangtrailsummit.vn/",
-    typicalMonth: 3,   difficultyTier: "A",
-    terrainDescription: "Mountain forest, extreme climb density, technical downhill",
-    characterNotes: "Climb density cực cao. 70K EG 5493m+. Prestige đang tăng rất nhanh.",
-    tags: ["bys","di_linh","lam_dong","mountain","forest","unique","urs","climb_density"],
+    description: "Ultra Running Series Vietnam",
   },
 ];
 
-// ── EDITIONS ──────────────────────────────────────────────────────────────────
-// Mandatory gear shorthand helpers
-const DSQ = (itemId) => ({ itemId, penaltyType: "dsq" });
+// ─── QUALIFICATION BODIES (denormalized for seed — source of truth in qualificationBodies.js) ──
 
-const EDITIONS = [
+// qualification entry shape:
+// { body: "utmb" | "itra" | "vts" | "urs" | "aim", value: number | null, notes: string | null }
 
-  // VMM 2026
-  { raceId: "vmm", editionId: "vmm_2026", doc: {
-    displayName: "VMM 2026",
-    announcedDate: "2026-01-15", currentRaceDate: "2026-09-17",
-    status: "announced", postponedFrom: null, notes: null,
-    raceBookVersion: "v1", raceBookUpdatedAt: now(),
-    distances: {
-      "10k":  { distanceKm: 10,  elevationGain: 600,  totalCutoffHrs: 4,    terrainType: "technical", isMultiDay: false,
-        mandatoryGear: [DSQ("phone"), DSQ("water_1l")],
-        recommendedGear: ["cap","electrolyte"] },
-      "21k":  { distanceKm: 21,  elevationGain: 1500, totalCutoffHrs: 8,    terrainType: "technical", isMultiDay: false,
-        mandatoryGear: [DSQ("phone"), DSQ("water_1l"), DSQ("jacket")],
-        recommendedGear: ["cap","electrolyte","anti_chafe"] },
-      "50k":  { distanceKm: 50,  elevationGain: 3000, totalCutoffHrs: 15.5, terrainType: "technical", isMultiDay: false,
-        mandatoryGear: [DSQ("phone"),DSQ("headlamp"),DSQ("jacket"),DSQ("emergency_blanket"),DSQ("water_1_5l"),DSQ("whistle"),DSQ("nutrition")],
-        recommendedGear: ["gaiter","trekking_pole","electrolyte","anti_chafe","blister_kit"] },
-      "70k":  { distanceKm: 70,  elevationGain: 4000, totalCutoffHrs: 19,   terrainType: "technical", isMultiDay: false,
-        mandatoryGear: [DSQ("phone"),DSQ("headlamp"),DSQ("jacket"),DSQ("emergency_blanket"),DSQ("water_1_5l"),DSQ("whistle"),DSQ("nutrition"),DSQ("gps_watch")],
-        recommendedGear: ["gaiter","trekking_pole","electrolyte","anti_chafe","blister_kit","thermal_layer"] },
-      "100k": { distanceKm: 100, elevationGain: 5750, totalCutoffHrs: 29,   terrainType: "technical", isMultiDay: false,
-        mandatoryGear: [DSQ("phone"),DSQ("headlamp"),DSQ("jacket"),DSQ("emergency_blanket"),DSQ("water_1_5l"),DSQ("whistle"),DSQ("nutrition"),DSQ("gps_watch"),DSQ("power_bank")],
-        recommendedGear: ["gaiter","trekking_pole","thermal_layer","gloves","blister_kit","anti_chafe"] },
-      "100m": { distanceKm: 161, elevationGain: 8000, totalCutoffHrs: 41,   terrainType: "technical", isMultiDay: true,
-        mandatoryGear: [DSQ("phone"),DSQ("headlamp"),DSQ("backup_headlamp"),DSQ("jacket"),DSQ("emergency_blanket"),DSQ("water_1_5l"),DSQ("whistle"),DSQ("nutrition"),DSQ("gps_watch"),DSQ("power_bank")],
-        recommendedGear: ["gaiter","trekking_pole","thermal_layer","thermal_pants","gloves","blister_kit"] },
+// ─── RACE EVENTS + EDITIONS + RACES ──────────────────────────────────────────
+
+export const SEED_RACE_EVENTS = [
+
+  // ══════════════════════════════════════════════════════
+  // VIETNAM MOUNTAIN MARATHON (VMM)
+  // ══════════════════════════════════════════════════════
+  {
+    eventId: "vmm",
+    event: {
+      nameShort: "VMM",
+      nameLong: "Vietnam Mountain Marathon",
+      countryCode: "VN",
+      location: "Sapa, Lào Cai",
+      seriesId: "vts",
+      characterNotes: "Iconic annual race through Sapa rice terraces and mountain villages",
+      tags: ["mountain", "cultural", "rice-terraces", "flagship"],
     },
-  }},
+    editions: [
+      {
+        editionId: "vmm_2026",
+        edition: {
+          displayName: "VMM 2026",
+          eventStartDate: "2026-09-19",
+          eventEndDate: "2026-09-21",
+          organizer: "Topas Adventure Vietnam",
+          website: "https://vietnammountainmarathon.com",
+          status: "announced",
+          postponedFrom: null,
+          notes: null,
+        },
+        races: [
+          {
+            raceId: "vmm_2026_10k",
+            name: "VMM 10K",
+            distanceKm: 10,
+            elevationGain: 350,
+            totalCutoffHrs: 3,
+            startDate: "2026-09-21",
+            startTime: "07:00",
+            startLocation: "Sapa Town",
+            finishLocation: "Sapa Town",
+            terrainType: "moderate",
+            isMultiDay: false,
+            difficultyTier: 1,
+            raceCategory: "10K",
+            runningStones: null,
+            qualifications: [],
+            mandatoryGear: [
+              { itemId: "water_bottle", penaltyType: "dsq" },
+            ],
+            recommendedGear: [],
+            specialRules: [],
+            dataPhase: "announced",
+          },
+          {
+            raceId: "vmm_2026_21k",
+            name: "VMM 21K",
+            distanceKm: 21,
+            elevationGain: 850,
+            totalCutoffHrs: 5,
+            startDate: "2026-09-20",
+            startTime: "06:30",
+            startLocation: "Sapa Town",
+            finishLocation: "Sapa Town",
+            terrainType: "moderate",
+            isMultiDay: false,
+            difficultyTier: 2,
+            raceCategory: "20K",
+            runningStones: null,
+            qualifications: [],
+            mandatoryGear: [
+              { itemId: "water_bottle", penaltyType: "dsq" },
+              { itemId: "headlamp", penaltyType: "time_penalty" },
+            ],
+            recommendedGear: ["poles"],
+            specialRules: [],
+            dataPhase: "announced",
+          },
+          {
+            raceId: "vmm_2026_50k",
+            name: "VMM 50K",
+            distanceKm: 50,
+            elevationGain: 2800,
+            totalCutoffHrs: 14,
+            startDate: "2026-09-19",
+            startTime: "05:00",
+            startLocation: "Sapa Town",
+            finishLocation: "Sapa Town",
+            terrainType: "technical",
+            isMultiDay: false,
+            difficultyTier: 3,
+            raceCategory: "50K",
+            runningStones: null,
+            qualifications: [
+              { body: "vts", value: null, notes: null },
+            ],
+            mandatoryGear: [
+              { itemId: "headlamp", penaltyType: "dsq" },
+              { itemId: "water_bottle", penaltyType: "dsq" },
+              { itemId: "emergency_blanket", penaltyType: "dsq" },
+              { itemId: "whistle", penaltyType: "dsq" },
+              { itemId: "first_aid_kit", penaltyType: "dsq" },
+            ],
+            recommendedGear: ["poles", "gaiters"],
+            specialRules: [],
+            dataPhase: "announced",
+          },
+          {
+            raceId: "vmm_2026_100k",
+            name: "VMM 100K",
+            distanceKm: 100,
+            elevationGain: 5500,
+            totalCutoffHrs: 26,
+            startDate: "2026-09-19",
+            startTime: "04:00",
+            startLocation: "Sapa Town",
+            finishLocation: "Sapa Town",
+            terrainType: "technical",
+            isMultiDay: false,
+            difficultyTier: 4,
+            raceCategory: "100K",
+            runningStones: null,
+            qualifications: [
+              { body: "vts", value: null, notes: null },
+            ],
+            mandatoryGear: [
+              { itemId: "headlamp", penaltyType: "dsq" },
+              { itemId: "water_bottle", penaltyType: "dsq" },
+              { itemId: "emergency_blanket", penaltyType: "dsq" },
+              { itemId: "whistle", penaltyType: "dsq" },
+              { itemId: "first_aid_kit", penaltyType: "dsq" },
+              { itemId: "rain_jacket", penaltyType: "dsq" },
+            ],
+            recommendedGear: ["poles", "gaiters", "spare_battery"],
+            specialRules: [],
+            dataPhase: "announced",
+          },
+          {
+            raceId: "vmm_2026_100m",
+            name: "VMM 100M",
+            distanceKm: 168,
+            elevationGain: 9500,
+            totalCutoffHrs: 54,
+            startDate: "2026-09-19",
+            startTime: "04:00",
+            startLocation: "Sapa Town",
+            finishLocation: "Sapa Town",
+            terrainType: "technical",
+            isMultiDay: true,
+            difficultyTier: 5,
+            raceCategory: "100M",
+            runningStones: null,
+            qualifications: [
+              { body: "vts", value: null, notes: null },
+            ],
+            mandatoryGear: [
+              { itemId: "headlamp", penaltyType: "dsq" },
+              { itemId: "water_bottle", penaltyType: "dsq" },
+              { itemId: "emergency_blanket", penaltyType: "dsq" },
+              { itemId: "whistle", penaltyType: "dsq" },
+              { itemId: "first_aid_kit", penaltyType: "dsq" },
+              { itemId: "rain_jacket", penaltyType: "dsq" },
+              { itemId: "poles", penaltyType: "recommended" },
+            ],
+            recommendedGear: ["poles", "gaiters", "spare_battery", "drop_bag"],
+            specialRules: ["drop_bag_allowed"],
+            dataPhase: "announced",
+          },
+        ],
+      },
+    ],
+  },
 
-  // VTM 2026
-  { raceId: "vtm", editionId: "vtm_2026", doc: {
-    displayName: "VTM 2026",
-    announcedDate: "2025-11-01", currentRaceDate: "2026-01-25",
-    status: "completed", postponedFrom: null, notes: null,
-    raceBookVersion: "v2", raceBookUpdatedAt: now(),
-    distances: {
-      "10k": { distanceKm: 10, elevationGain: 320,  totalCutoffHrs: 6,    terrainType: "moderate", isMultiDay: false,
-        mandatoryGear: [DSQ("phone")],
-        recommendedGear: ["cap","electrolyte"] },
-      "21k": { distanceKm: 21, elevationGain: 1200, totalCutoffHrs: 10,   terrainType: "moderate", isMultiDay: false,
-        mandatoryGear: [DSQ("phone"),DSQ("hydration_vest"),DSQ("water_1l")],
-        recommendedGear: ["electrolyte","anti_chafe"] },
-      "42k": { distanceKm: 42, elevationGain: 2150, totalCutoffHrs: 14,   terrainType: "moderate", isMultiDay: false,
-        mandatoryGear: [DSQ("phone"),DSQ("headlamp"),DSQ("jacket"),DSQ("emergency_blanket"),DSQ("nutrition"),DSQ("water_1_5l")],
-        recommendedGear: ["electrolyte","anti_chafe","blister_kit","trekking_pole"] },
-      "70k": { distanceKm: 70, elevationGain: 2950, totalCutoffHrs: 18.5, terrainType: "moderate", isMultiDay: false,
-        mandatoryGear: [DSQ("phone"),DSQ("headlamp"),DSQ("jacket"),DSQ("emergency_blanket"),DSQ("nutrition"),DSQ("water_1_5l"),DSQ("thermal_layer")],
-        recommendedGear: ["electrolyte","anti_chafe","blister_kit","trekking_pole","gloves"] },
+  // ══════════════════════════════════════════════════════
+  // VIETNAM TRAIL MARATHON (VTM) — Da Lat
+  // ══════════════════════════════════════════════════════
+  {
+    eventId: "vtm",
+    event: {
+      nameShort: "VTM",
+      nameLong: "Vietnam Trail Marathon",
+      countryCode: "VN",
+      location: "Đà Lạt, Lâm Đồng",
+      seriesId: null,
+      characterNotes: "Da Lat highlands trail race through pine forests and lakes",
+      tags: ["mountain", "dalat", "pine-forest"],
     },
-  }},
+    editions: [
+      {
+        editionId: "vtm_2026",
+        edition: {
+          displayName: "VTM 2026",
+          eventStartDate: "2026-04-25",
+          eventEndDate: "2026-04-27",
+          organizer: "Vietnam Trail Marathon",
+          website: null,
+          status: "completed",
+          postponedFrom: null,
+          notes: null,
+        },
+        races: [
+          {
+            raceId: "vtm_2026_5k",
+            name: "VTM 5K",
+            distanceKm: 5,
+            elevationGain: 150,
+            totalCutoffHrs: 2,
+            startDate: "2026-04-27",
+            startTime: "07:00",
+            startLocation: "Đà Lạt",
+            finishLocation: "Đà Lạt",
+            terrainType: "runnable",
+            isMultiDay: false,
+            difficultyTier: 1,
+            raceCategory: "5K",
+            runningStones: null,
+            qualifications: [],
+            mandatoryGear: [],
+            recommendedGear: [],
+            specialRules: [],
+            dataPhase: "announced",
+          },
+          {
+            raceId: "vtm_2026_10k",
+            name: "VTM 10K",
+            distanceKm: 10,
+            elevationGain: 350,
+            totalCutoffHrs: 3,
+            startDate: "2026-04-27",
+            startTime: "07:00",
+            startLocation: "Đà Lạt",
+            finishLocation: "Đà Lạt",
+            terrainType: "runnable",
+            isMultiDay: false,
+            difficultyTier: 1,
+            raceCategory: "10K",
+            runningStones: null,
+            qualifications: [],
+            mandatoryGear: [],
+            recommendedGear: [],
+            specialRules: [],
+            dataPhase: "announced",
+          },
+          {
+            raceId: "vtm_2026_21k",
+            name: "VTM 21K",
+            distanceKm: 21,
+            elevationGain: 900,
+            totalCutoffHrs: 5,
+            startDate: "2026-04-26",
+            startTime: "06:30",
+            startLocation: "Đà Lạt",
+            finishLocation: "Đà Lạt",
+            terrainType: "moderate",
+            isMultiDay: false,
+            difficultyTier: 2,
+            raceCategory: "20K",
+            runningStones: null,
+            qualifications: [],
+            mandatoryGear: [
+              { itemId: "water_bottle", penaltyType: "dsq" },
+            ],
+            recommendedGear: [],
+            specialRules: [],
+            dataPhase: "announced",
+          },
+          {
+            raceId: "vtm_2026_42k",
+            name: "VTM 42K",
+            distanceKm: 42,
+            elevationGain: 2000,
+            totalCutoffHrs: 10,
+            startDate: "2026-04-26",
+            startTime: "05:30",
+            startLocation: "Đà Lạt",
+            finishLocation: "Đà Lạt",
+            terrainType: "moderate",
+            isMultiDay: false,
+            difficultyTier: 3,
+            raceCategory: "50K",
+            runningStones: null,
+            qualifications: [],
+            mandatoryGear: [
+              { itemId: "headlamp", penaltyType: "dsq" },
+              { itemId: "water_bottle", penaltyType: "dsq" },
+            ],
+            recommendedGear: ["poles"],
+            specialRules: [],
+            dataPhase: "announced",
+          },
+          {
+            raceId: "vtm_2026_70k",
+            name: "VTM 70K",
+            distanceKm: 70,
+            elevationGain: 3500,
+            totalCutoffHrs: 18,
+            startDate: "2026-04-25",
+            startTime: "05:00",
+            startLocation: "Đà Lạt",
+            finishLocation: "Đà Lạt",
+            terrainType: "technical",
+            isMultiDay: false,
+            difficultyTier: 4,
+            raceCategory: "100K",
+            runningStones: null,
+            qualifications: [],
+            mandatoryGear: [
+              { itemId: "headlamp", penaltyType: "dsq" },
+              { itemId: "water_bottle", penaltyType: "dsq" },
+              { itemId: "emergency_blanket", penaltyType: "dsq" },
+              { itemId: "whistle", penaltyType: "dsq" },
+              { itemId: "first_aid_kit", penaltyType: "dsq" },
+            ],
+            recommendedGear: ["poles", "gaiters"],
+            specialRules: [],
+            dataPhase: "announced",
+          },
+        ],
+      },
+    ],
+  },
 
-  // VJM 2026
-  { raceId: "vjm", editionId: "vjm_2026", doc: {
-    displayName: "VJM 2026",
-    announcedDate: "2026-07-01", currentRaceDate: "2026-10-15",
-    status: "announced", postponedFrom: null, notes: null,
-    raceBookVersion: "v1", raceBookUpdatedAt: now(),
-    distances: {
-      "10k": { distanceKm: 10, elevationGain: 400,  totalCutoffHrs: 4.5, terrainType: "technical", isMultiDay: false,
-        mandatoryGear: [DSQ("phone"),DSQ("water_1l")],
-        recommendedGear: ["gaiter","electrolyte"] },
-      "25k": { distanceKm: 25, elevationGain: 1200, totalCutoffHrs: 8.5, terrainType: "technical", isMultiDay: false,
-        mandatoryGear: [DSQ("phone"),DSQ("water_1l"),DSQ("jacket")],
-        recommendedGear: ["gaiter","electrolyte","anti_chafe"] },
-      "50k": { distanceKm: 50, elevationGain: 2500, totalCutoffHrs: 14.5,terrainType: "technical", isMultiDay: false,
-        mandatoryGear: [DSQ("phone"),DSQ("headlamp"),DSQ("jacket"),DSQ("emergency_blanket"),DSQ("water_1_5l"),DSQ("nutrition")],
-        recommendedGear: ["gaiter","electrolyte","anti_chafe","blister_kit"] },
-      "70k": { distanceKm: 70, elevationGain: 3500, totalCutoffHrs: 19,  terrainType: "technical", isMultiDay: false,
-        mandatoryGear: [DSQ("phone"),DSQ("headlamp"),DSQ("jacket"),DSQ("emergency_blanket"),DSQ("water_1_5l"),DSQ("nutrition"),DSQ("power_bank")],
-        recommendedGear: ["gaiter","electrolyte","anti_chafe","blister_kit","trekking_pole"] },
+  // ══════════════════════════════════════════════════════
+  // VIETNAM JUNGLE MARATHON (VJM)
+  // ══════════════════════════════════════════════════════
+  {
+    eventId: "vjm",
+    event: {
+      nameShort: "VJM",
+      nameLong: "Vietnam Jungle Marathon",
+      countryCode: "VN",
+      location: "Pù Luông, Thanh Hóa",
+      seriesId: null,
+      characterNotes: "Remote jungle race through Pu Luong Nature Reserve, river crossings",
+      tags: ["jungle", "remote", "river-crossing", "nature-reserve"],
     },
-  }},
+    editions: [
+      {
+        editionId: "vjm_2026",
+        edition: {
+          displayName: "VJM 2026",
+          eventStartDate: "2026-11-14",
+          eventEndDate: "2026-11-16",
+          organizer: "Topas Adventure Vietnam",
+          website: "https://vietnamjunglemarathon.com",
+          status: "announced",
+          postponedFrom: null,
+          notes: null,
+        },
+        races: [
+          {
+            raceId: "vjm_2026_10k",
+            name: "VJM 10K",
+            distanceKm: 10,
+            elevationGain: 300,
+            totalCutoffHrs: 3,
+            startDate: "2026-11-16",
+            startTime: "07:00",
+            startLocation: "Pù Luông",
+            finishLocation: "Pù Luông",
+            terrainType: "moderate",
+            isMultiDay: false,
+            difficultyTier: 1,
+            raceCategory: "10K",
+            runningStones: null,
+            qualifications: [],
+            mandatoryGear: [],
+            recommendedGear: [],
+            specialRules: [],
+            dataPhase: "announced",
+          },
+          {
+            raceId: "vjm_2026_21k",
+            name: "VJM 21K",
+            distanceKm: 21,
+            elevationGain: 800,
+            totalCutoffHrs: 5,
+            startDate: "2026-11-15",
+            startTime: "06:30",
+            startLocation: "Pù Luông",
+            finishLocation: "Pù Luông",
+            terrainType: "technical",
+            isMultiDay: false,
+            difficultyTier: 2,
+            raceCategory: "20K",
+            runningStones: null,
+            qualifications: [],
+            mandatoryGear: [
+              { itemId: "water_bottle", penaltyType: "dsq" },
+            ],
+            recommendedGear: [],
+            specialRules: [],
+            dataPhase: "announced",
+          },
+          {
+            raceId: "vjm_2026_50k",
+            name: "VJM 50K",
+            distanceKm: 50,
+            elevationGain: 2600,
+            totalCutoffHrs: 16,
+            startDate: "2026-11-14",
+            startTime: "05:00",
+            startLocation: "Pù Luông",
+            finishLocation: "Pù Luông",
+            terrainType: "technical",
+            isMultiDay: false,
+            difficultyTier: 3,
+            raceCategory: "50K",
+            runningStones: null,
+            qualifications: [],
+            mandatoryGear: [
+              { itemId: "headlamp", penaltyType: "dsq" },
+              { itemId: "water_bottle", penaltyType: "dsq" },
+              { itemId: "emergency_blanket", penaltyType: "dsq" },
+              { itemId: "whistle", penaltyType: "dsq" },
+              { itemId: "first_aid_kit", penaltyType: "dsq" },
+            ],
+            recommendedGear: ["poles", "gaiters"],
+            specialRules: [],
+            dataPhase: "announced",
+          },
+        ],
+      },
+    ],
+  },
 
-  // DUT 2026
-  { raceId: "dut", editionId: "dut_2026", doc: {
-    displayName: "DUT 2026",
-    announcedDate: "2025-12-01", currentRaceDate: "2026-03-27",
-    status: "completed", postponedFrom: null, notes: null,
-    raceBookVersion: "v3", raceBookUpdatedAt: now(),
-    distances: {
-      "5k":   { distanceKm: 5,   elevationGain: 150,  totalCutoffHrs: 2,    terrainType: "moderate",  isMultiDay: false,
-        mandatoryGear: [DSQ("phone")], recommendedGear: ["cap","sunscreen"] },
-      "15k":  { distanceKm: 15,  elevationGain: 700,  totalCutoffHrs: 5,    terrainType: "moderate",  isMultiDay: false,
-        mandatoryGear: [DSQ("phone"),DSQ("water_1l")], recommendedGear: ["cap","sunscreen","electrolyte"] },
-      "21k":  { distanceKm: 21,  elevationGain: 1200, totalCutoffHrs: 7,    terrainType: "moderate",  isMultiDay: false,
-        mandatoryGear: [DSQ("phone"),DSQ("water_1l")], recommendedGear: ["cap","electrolyte","anti_chafe"] },
-      "50k":  { distanceKm: 50,  elevationGain: 2800, totalCutoffHrs: 14.5, terrainType: "moderate",  isMultiDay: false,
-        mandatoryGear: [DSQ("phone"),DSQ("headlamp"),DSQ("jacket"),DSQ("emergency_blanket"),DSQ("water_1_5l"),DSQ("nutrition"),DSQ("backup_battery"),DSQ("cup")],
-        recommendedGear: ["gaiter","trekking_pole","electrolyte","anti_chafe"] },
-      "75k":  { distanceKm: 75,  elevationGain: 4000, totalCutoffHrs: 19,   terrainType: "moderate",  isMultiDay: false,
-        mandatoryGear: [DSQ("phone"),DSQ("headlamp"),DSQ("jacket"),DSQ("emergency_blanket"),DSQ("water_1_5l"),DSQ("nutrition"),DSQ("backup_battery"),DSQ("cup"),DSQ("power_bank")],
-        recommendedGear: ["gaiter","trekking_pole","electrolyte","anti_chafe","thermal_layer"] },
-      "100k": { distanceKm: 100, elevationGain: 5156, totalCutoffHrs: 26,   terrainType: "technical", isMultiDay: false,
-        mandatoryGear: [DSQ("phone"),DSQ("headlamp"),DSQ("jacket"),DSQ("emergency_blanket"),DSQ("water_1_5l"),DSQ("nutrition"),DSQ("backup_battery"),DSQ("cup"),DSQ("power_bank")],
-        recommendedGear: ["gaiter","trekking_pole","thermal_layer","blister_kit","anti_chafe","gloves"] },
+  // ══════════════════════════════════════════════════════
+  // DA UT TREK (DUT) — Quang Nam
+  // ══════════════════════════════════════════════════════
+  {
+    eventId: "dut",
+    event: {
+      nameShort: "DUT",
+      nameLong: "Da Ut Trek",
+      countryCode: "VN",
+      location: "Nam Trà My, Quảng Nam",
+      seriesId: "urs",
+      characterNotes: "Remote high-altitude race in the southern Annamite mountains",
+      tags: ["remote", "high-altitude", "southern-highland"],
     },
-  }},
+    editions: [
+      {
+        editionId: "dut_2026",
+        edition: {
+          displayName: "DUT 2026",
+          eventStartDate: "2026-03-21",
+          eventEndDate: "2026-03-23",
+          organizer: "DUT Organization",
+          website: null,
+          status: "completed",
+          postponedFrom: null,
+          notes: null,
+        },
+        races: [
+          {
+            raceId: "dut_2026_5k",
+            name: "DUT 5K",
+            distanceKm: 5,
+            elevationGain: 200,
+            totalCutoffHrs: 2,
+            startDate: "2026-03-23",
+            startTime: "07:00",
+            startLocation: "Nam Trà My",
+            finishLocation: "Nam Trà My",
+            terrainType: "runnable",
+            isMultiDay: false,
+            difficultyTier: 1,
+            raceCategory: "5K",
+            runningStones: null,
+            qualifications: [],
+            mandatoryGear: [],
+            recommendedGear: [],
+            specialRules: [],
+            dataPhase: "announced",
+          },
+          {
+            raceId: "dut_2026_15k",
+            name: "DUT 15K",
+            distanceKm: 15,
+            elevationGain: 700,
+            totalCutoffHrs: 4,
+            startDate: "2026-03-23",
+            startTime: "06:30",
+            startLocation: "Nam Trà My",
+            finishLocation: "Nam Trà My",
+            terrainType: "moderate",
+            isMultiDay: false,
+            difficultyTier: 2,
+            raceCategory: "10K",
+            runningStones: null,
+            qualifications: [],
+            mandatoryGear: [
+              { itemId: "water_bottle", penaltyType: "dsq" },
+            ],
+            recommendedGear: [],
+            specialRules: [],
+            dataPhase: "announced",
+          },
+          {
+            raceId: "dut_2026_50k",
+            name: "DUT 50K",
+            distanceKm: 50,
+            elevationGain: 3200,
+            totalCutoffHrs: 14,
+            startDate: "2026-03-22",
+            startTime: "05:00",
+            startLocation: "Nam Trà My",
+            finishLocation: "Nam Trà My",
+            terrainType: "technical",
+            isMultiDay: false,
+            difficultyTier: 3,
+            raceCategory: "50K",
+            runningStones: null,
+            qualifications: [
+              { body: "urs", value: null, notes: null },
+            ],
+            mandatoryGear: [
+              { itemId: "headlamp", penaltyType: "dsq" },
+              { itemId: "water_bottle", penaltyType: "dsq" },
+              { itemId: "emergency_blanket", penaltyType: "dsq" },
+              { itemId: "whistle", penaltyType: "dsq" },
+              { itemId: "first_aid_kit", penaltyType: "dsq" },
+            ],
+            recommendedGear: ["poles", "gaiters"],
+            specialRules: [],
+            dataPhase: "announced",
+          },
+          {
+            raceId: "dut_2026_75k",
+            name: "DUT 75K",
+            distanceKm: 75,
+            elevationGain: 4800,
+            totalCutoffHrs: 22,
+            startDate: "2026-03-21",
+            startTime: "04:30",
+            startLocation: "Nam Trà My",
+            finishLocation: "Nam Trà My",
+            terrainType: "technical",
+            isMultiDay: false,
+            difficultyTier: 4,
+            raceCategory: "100K",
+            runningStones: null,
+            qualifications: [
+              { body: "urs", value: null, notes: null },
+            ],
+            mandatoryGear: [
+              { itemId: "headlamp", penaltyType: "dsq" },
+              { itemId: "water_bottle", penaltyType: "dsq" },
+              { itemId: "emergency_blanket", penaltyType: "dsq" },
+              { itemId: "whistle", penaltyType: "dsq" },
+              { itemId: "first_aid_kit", penaltyType: "dsq" },
+              { itemId: "rain_jacket", penaltyType: "dsq" },
+            ],
+            recommendedGear: ["poles", "gaiters"],
+            specialRules: [],
+            dataPhase: "announced",
+          },
+          {
+            raceId: "dut_2026_100k",
+            name: "DUT 100K",
+            distanceKm: 100,
+            elevationGain: 6500,
+            totalCutoffHrs: 30,
+            startDate: "2026-03-21",
+            startTime: "04:00",
+            startLocation: "Nam Trà My",
+            finishLocation: "Nam Trà My",
+            terrainType: "technical",
+            isMultiDay: false,
+            difficultyTier: 5,
+            raceCategory: "100K",
+            runningStones: null,
+            qualifications: [
+              { body: "urs", value: null, notes: null },
+            ],
+            mandatoryGear: [
+              { itemId: "headlamp", penaltyType: "dsq" },
+              { itemId: "water_bottle", penaltyType: "dsq" },
+              { itemId: "emergency_blanket", penaltyType: "dsq" },
+              { itemId: "whistle", penaltyType: "dsq" },
+              { itemId: "first_aid_kit", penaltyType: "dsq" },
+              { itemId: "rain_jacket", penaltyType: "dsq" },
+            ],
+            recommendedGear: ["poles", "gaiters", "spare_battery"],
+            specialRules: [],
+            dataPhase: "announced",
+          },
+        ],
+      },
+    ],
+  },
 
-  // BIDOUP 2026
-  { raceId: "bidoup", editionId: "bidoup_2026", doc: {
-    displayName: "Bidoup 2026",
-    announcedDate: "2026-08-01", currentRaceDate: "2026-11-20",
-    status: "announced", postponedFrom: null, notes: null,
-    raceBookVersion: "v1", raceBookUpdatedAt: now(),
-    distances: {
-      "10k": { distanceKm: 10, elevationGain: 500,  totalCutoffHrs: 4,  terrainType: "technical", isMultiDay: false,
-        mandatoryGear: [DSQ("phone"),DSQ("water_1l")], recommendedGear: ["gaiter"] },
-      "25k": { distanceKm: 25, elevationGain: 1300, totalCutoffHrs: 8,  terrainType: "technical", isMultiDay: false,
-        mandatoryGear: [DSQ("phone"),DSQ("water_1l"),DSQ("jacket")], recommendedGear: ["gaiter","electrolyte"] },
-      "42k": { distanceKm: 42, elevationGain: 2400, totalCutoffHrs: 13, terrainType: "technical", isMultiDay: false,
-        mandatoryGear: [DSQ("phone"),DSQ("headlamp"),DSQ("jacket"),DSQ("water_1_5l")],
-        recommendedGear: ["gaiter","trekking_pole","electrolyte","anti_chafe"] },
-      "70k": { distanceKm: 70, elevationGain: 3800, totalCutoffHrs: 18, terrainType: "technical", isMultiDay: false,
-        mandatoryGear: [DSQ("phone"),DSQ("headlamp"),DSQ("jacket"),DSQ("emergency_blanket"),DSQ("water_1_5l"),DSQ("nutrition")],
-        recommendedGear: ["gaiter","trekking_pole","electrolyte","anti_chafe","blister_kit"] },
+  // ══════════════════════════════════════════════════════
+  // BACH YEN SERIES (BYS) — Bach Ma National Park
+  // ══════════════════════════════════════════════════════
+  {
+    eventId: "bys",
+    event: {
+      nameShort: "BYS",
+      nameLong: "Bach Yen Series",
+      countryCode: "VN",
+      location: "Bạch Mã, Thừa Thiên Huế",
+      seriesId: null,
+      characterNotes: "Bach Ma National Park — cloud forest, high humidity, technical descents",
+      tags: ["cloud-forest", "humid", "technical", "national-park"],
     },
-  }},
+    editions: [
+      {
+        editionId: "bys_2026",
+        edition: {
+          displayName: "BYS 2026",
+          eventStartDate: "2026-07-11",
+          eventEndDate: "2026-07-13",
+          organizer: "BYS Organization",
+          website: null,
+          status: "announced",
+          postponedFrom: null,
+          notes: null,
+        },
+        races: [
+          {
+            raceId: "bys_2026_21k",
+            name: "BYS 21K",
+            distanceKm: 21,
+            elevationGain: 1200,
+            totalCutoffHrs: 6,
+            startDate: "2026-07-13",
+            startTime: "06:00",
+            startLocation: "Bạch Mã",
+            finishLocation: "Bạch Mã",
+            terrainType: "technical",
+            isMultiDay: false,
+            difficultyTier: 2,
+            raceCategory: "20K",
+            runningStones: null,
+            qualifications: [],
+            mandatoryGear: [
+              { itemId: "water_bottle", penaltyType: "dsq" },
+            ],
+            recommendedGear: ["poles"],
+            specialRules: [],
+            dataPhase: "announced",
+          },
+          {
+            raceId: "bys_2026_50k",
+            name: "BYS 50K",
+            distanceKm: 50,
+            elevationGain: 3500,
+            totalCutoffHrs: 15,
+            startDate: "2026-07-12",
+            startTime: "05:00",
+            startLocation: "Bạch Mã",
+            finishLocation: "Bạch Mã",
+            terrainType: "technical",
+            isMultiDay: false,
+            difficultyTier: 3,
+            raceCategory: "50K",
+            runningStones: null,
+            qualifications: [],
+            mandatoryGear: [
+              { itemId: "headlamp", penaltyType: "dsq" },
+              { itemId: "water_bottle", penaltyType: "dsq" },
+              { itemId: "emergency_blanket", penaltyType: "dsq" },
+              { itemId: "whistle", penaltyType: "dsq" },
+              { itemId: "first_aid_kit", penaltyType: "dsq" },
+            ],
+            recommendedGear: ["poles", "gaiters"],
+            specialRules: [],
+            dataPhase: "announced",
+          },
+          {
+            raceId: "bys_2026_100k",
+            name: "BYS 100K",
+            distanceKm: 100,
+            elevationGain: 7000,
+            totalCutoffHrs: 32,
+            startDate: "2026-07-11",
+            startTime: "04:00",
+            startLocation: "Bạch Mã",
+            finishLocation: "Bạch Mã",
+            terrainType: "technical",
+            isMultiDay: false,
+            difficultyTier: 5,
+            raceCategory: "100K",
+            runningStones: null,
+            qualifications: [],
+            mandatoryGear: [
+              { itemId: "headlamp", penaltyType: "dsq" },
+              { itemId: "water_bottle", penaltyType: "dsq" },
+              { itemId: "emergency_blanket", penaltyType: "dsq" },
+              { itemId: "whistle", penaltyType: "dsq" },
+              { itemId: "first_aid_kit", penaltyType: "dsq" },
+              { itemId: "rain_jacket", penaltyType: "dsq" },
+            ],
+            recommendedGear: ["poles", "gaiters", "spare_battery"],
+            specialRules: [],
+            dataPhase: "announced",
+          },
+          {
+            raceId: "bys_2026_100m",
+            name: "BYS 100M",
+            distanceKm: 168,
+            elevationGain: 11000,
+            totalCutoffHrs: 56,
+            startDate: "2026-07-11",
+            startTime: "04:00",
+            startLocation: "Bạch Mã",
+            finishLocation: "Bạch Mã",
+            terrainType: "technical",
+            isMultiDay: true,
+            difficultyTier: 5,
+            raceCategory: "100M",
+            runningStones: null,
+            qualifications: [],
+            mandatoryGear: [
+              { itemId: "headlamp", penaltyType: "dsq" },
+              { itemId: "water_bottle", penaltyType: "dsq" },
+              { itemId: "emergency_blanket", penaltyType: "dsq" },
+              { itemId: "whistle", penaltyType: "dsq" },
+              { itemId: "first_aid_kit", penaltyType: "dsq" },
+              { itemId: "rain_jacket", penaltyType: "dsq" },
+            ],
+            recommendedGear: ["poles", "gaiters", "spare_battery", "drop_bag"],
+            specialRules: ["drop_bag_allowed"],
+            dataPhase: "announced",
+          },
+        ],
+      },
+    ],
+  },
 
-  // HGDM 2026
-  { raceId: "hgdm", editionId: "hgdm_2026", doc: {
-    displayName: "HGDM 2026",
-    announcedDate: "2026-01-01", currentRaceDate: "2026-04-10",
-    status: "completed", postponedFrom: null, notes: null,
-    raceBookVersion: "v2", raceBookUpdatedAt: now(),
-    distances: {
-      "10k": { distanceKm: 10, elevationGain: 500,  totalCutoffHrs: 4,  terrainType: "technical", isMultiDay: false,
-        mandatoryGear: [DSQ("phone"),DSQ("water_1l")], recommendedGear: ["cap"] },
-      "25k": { distanceKm: 25, elevationGain: 1400, totalCutoffHrs: 8,  terrainType: "technical", isMultiDay: false,
-        mandatoryGear: [DSQ("phone"),DSQ("water_1l"),DSQ("jacket")], recommendedGear: ["electrolyte","anti_chafe"] },
-      "42k": { distanceKm: 42, elevationGain: 2500, totalCutoffHrs: 13, terrainType: "technical", isMultiDay: false,
-        mandatoryGear: [DSQ("phone"),DSQ("headlamp"),DSQ("jacket"),DSQ("water_1_5l"),DSQ("emergency_blanket")],
-        recommendedGear: ["gaiter","electrolyte","anti_chafe","blister_kit"] },
+  // ══════════════════════════════════════════════════════
+  // PINHATT TRAIL SERIES (PTS) — Da Lat
+  // ══════════════════════════════════════════════════════
+  {
+    eventId: "pts",
+    event: {
+      nameShort: "PTS",
+      nameLong: "Pinhatt Trail Series",
+      countryCode: "VN",
+      location: "Đà Lạt, Lâm Đồng",
+      seriesId: null,
+      characterNotes: "Multi-distance Da Lat race known for challenging 182K flagship",
+      tags: ["dalat", "multi-distance", "highlands", "pine-forest"],
     },
-  }},
+    editions: [
+      {
+        editionId: "pts_2025",
+        edition: {
+          displayName: "PTS 2025",
+          eventStartDate: "2025-12-06",
+          eventEndDate: "2025-12-08",
+          organizer: "Pinhatt Trail Series",
+          website: null,
+          status: "completed",
+          postponedFrom: null,
+          notes: null,
+        },
+        races: [
+          {
+            raceId: "pts_2025_3k",
+            name: "PTS 3K",
+            distanceKm: 3,
+            elevationGain: 80,
+            totalCutoffHrs: 1.5,
+            startDate: "2025-12-08",
+            startTime: "07:30",
+            startLocation: "Đà Lạt",
+            finishLocation: "Đà Lạt",
+            terrainType: "runnable",
+            isMultiDay: false,
+            difficultyTier: 1,
+            raceCategory: "5K",
+            runningStones: null,
+            qualifications: [],
+            mandatoryGear: [],
+            recommendedGear: [],
+            specialRules: [],
+            dataPhase: "announced",
+          },
+          {
+            raceId: "pts_2025_15k",
+            name: "PTS 15K",
+            distanceKm: 15,
+            elevationGain: 600,
+            totalCutoffHrs: 4,
+            startDate: "2025-12-08",
+            startTime: "06:30",
+            startLocation: "Đà Lạt",
+            finishLocation: "Đà Lạt",
+            terrainType: "moderate",
+            isMultiDay: false,
+            difficultyTier: 2,
+            raceCategory: "10K",
+            runningStones: null,
+            qualifications: [],
+            mandatoryGear: [
+              { itemId: "water_bottle", penaltyType: "dsq" },
+            ],
+            recommendedGear: [],
+            specialRules: [],
+            dataPhase: "announced",
+          },
+          {
+            raceId: "pts_2025_55k",
+            name: "PTS 55K",
+            distanceKm: 51.2, // GPX actual: 51.2km (nominal: 55km)
+            elevationGain: 2245, // GPX actual: 2245m cumulative (nominal: 3500m)
+            totalCutoffHrs: 15,
+            startDate: "2025-12-07",
+            startTime: "05:30",
+            startLocation: "Đà Lạt",
+            finishLocation: "Đà Lạt",
+            terrainType: "technical",
+            isMultiDay: false,
+            difficultyTier: 3,
+            raceCategory: "50K",
+            runningStones: null,
+            qualifications: [],
+            mandatoryGear: [
+              { itemId: "headlamp", penaltyType: "dsq" },
+              { itemId: "water_bottle", penaltyType: "dsq" },
+              { itemId: "emergency_blanket", penaltyType: "dsq" },
+              { itemId: "whistle", penaltyType: "dsq" },
+              { itemId: "first_aid_kit", penaltyType: "dsq" },
+            ],
+            recommendedGear: ["poles", "gaiters"],
+            specialRules: [],
+            dataPhase: "gpx_complete", // GPX verified
+            gpxDistanceKm: 51.2,
+            gpxElevationGain: 2245,
+          },
+          {
+            raceId: "pts_2025_100k",
+            name: "PTS 100K",
+            distanceKm: 102.6, // GPX actual
+            elevationGain: 4204, // GPX actual cumulative
+            totalCutoffHrs: 26,
+            startDate: "2025-12-06",
+            startTime: "05:00",
+            startLocation: "Đà Lạt",
+            finishLocation: "Đà Lạt",
+            terrainType: "technical",
+            isMultiDay: false,
+            difficultyTier: 4,
+            raceCategory: "100K",
+            runningStones: null,
+            qualifications: [],
+            mandatoryGear: [
+              { itemId: "headlamp", penaltyType: "dsq" },
+              { itemId: "water_bottle", penaltyType: "dsq" },
+              { itemId: "emergency_blanket", penaltyType: "dsq" },
+              { itemId: "whistle", penaltyType: "dsq" },
+              { itemId: "first_aid_kit", penaltyType: "dsq" },
+              { itemId: "rain_jacket", penaltyType: "dsq" },
+            ],
+            recommendedGear: ["poles", "gaiters", "spare_battery"],
+            specialRules: [],
+            dataPhase: "gpx_complete",
+            gpxDistanceKm: 102.6,
+            gpxElevationGain: 4204,
+          },
+          {
+            raceId: "pts_2025_182k",
+            name: "PTS 182K",
+            distanceKm: 186.8, // GPX actual
+            elevationGain: 7302, // GPX actual cumulative
+            totalCutoffHrs: 56,
+            startDate: "2025-12-06",
+            startTime: "04:00",
+            startLocation: "Đà Lạt",
+            finishLocation: "Đà Lạt",
+            terrainType: "technical",
+            isMultiDay: true,
+            difficultyTier: 5,
+            raceCategory: "100M",
+            runningStones: null,
+            qualifications: [],
+            mandatoryGear: [
+              { itemId: "headlamp", penaltyType: "dsq" },
+              { itemId: "water_bottle", penaltyType: "dsq" },
+              { itemId: "emergency_blanket", penaltyType: "dsq" },
+              { itemId: "whistle", penaltyType: "dsq" },
+              { itemId: "first_aid_kit", penaltyType: "dsq" },
+              { itemId: "rain_jacket", penaltyType: "dsq" },
+            ],
+            recommendedGear: ["poles", "gaiters", "spare_battery", "drop_bag"],
+            specialRules: ["drop_bag_allowed"],
+            dataPhase: "gpx_complete",
+            gpxDistanceKm: 186.8,
+            gpxElevationGain: 7302,
+          },
+        ],
+      },
+    ],
+  },
 
-  // NTCT 2026
-  { raceId: "ntct", editionId: "ntct_2026", doc: {
-    displayName: "NTCT 2026",
-    announcedDate: "2026-05-01", currentRaceDate: "2026-07-12",
-    status: "announced", postponedFrom: null, notes: null,
-    raceBookVersion: "v1", raceBookUpdatedAt: now(),
-    distances: {
-      "5k":  { distanceKm: 5,  elevationGain: 80,   totalCutoffHrs: 2,  terrainType: "runnable", isMultiDay: false,
-        mandatoryGear: [DSQ("phone")], recommendedGear: ["cap","sunscreen"] },
-      "15k": { distanceKm: 15, elevationGain: 600,  totalCutoffHrs: 5,  terrainType: "moderate", isMultiDay: false,
-        mandatoryGear: [DSQ("phone"),DSQ("water_1l")], recommendedGear: ["cap","sunscreen","electrolyte"] },
-      "25k": { distanceKm: 25, elevationGain: 1200, totalCutoffHrs: 8,  terrainType: "moderate", isMultiDay: false,
-        mandatoryGear: [DSQ("phone"),DSQ("water_1l")], recommendedGear: ["cap","sunscreen","electrolyte","anti_chafe"] },
-      "42k": { distanceKm: 42, elevationGain: 2200, totalCutoffHrs: 12, terrainType: "moderate", isMultiDay: false,
-        mandatoryGear: [DSQ("phone"),DSQ("headlamp"),DSQ("water_1_5l")],
-        recommendedGear: ["cap","sunscreen","electrolyte","anti_chafe","blister_kit"] },
+  // ══════════════════════════════════════════════════════
+  // VIETNAM HIGHLANDS TRAIL BY UTMB (VHT) ← NEW D3-S2
+  // ══════════════════════════════════════════════════════
+  {
+    eventId: "vhu",
+    event: {
+      nameShort: "VHU",
+      nameLong: "Vietnam Highlands Trail by UTMB",
+      countryCode: "VN",
+      location: "Đà Lạt, Lâm Đồng",
+      seriesId: "utmb_world_series",
+      characterNotes: "Dalat highlands across 4 sacred peaks: Bidoup, Langbiang, Elephant Mountain, Pinhatt. First UTMB World Series race in Vietnam.",
+      tags: ["utmb", "dalat", "highlands", "4-peaks", "flagship", "world-series"],
     },
-  }},
+    editions: [
+      {
+        editionId: "vhu_2027",
+        edition: {
+          displayName: "VHU 2027",
+          eventStartDate: "2027-01-09",
+          eventEndDate: "2027-01-10",
+          organizer: "Vietnam Highlands Trail / UTMB Group",
+          website: "https://vietnamhighlandstrail.com",
+          status: "announced",
+          postponedFrom: null,
+          notes: "First edition — officially part of UTMB World Series as of May 2026",
+        },
+        races: [
+          {
+            raceId: "vhu_2027_5k",
+            name: "5K Xuanhuong",
+            distanceKm: 5,
+            elevationGain: 120,
+            totalCutoffHrs: 2,
+            startDate: "2027-01-10",
+            startTime: "07:00",
+            startLocation: "Đà Lạt",
+            finishLocation: "Đà Lạt",
+            terrainType: "runnable",
+            isMultiDay: false,
+            difficultyTier: 1,
+            raceCategory: "5K",
+            runningStones: null,
+            qualifications: [], // 5K không có Running Stones
+            mandatoryGear: [],
+            recommendedGear: [],
+            specialRules: [],
+            dataPhase: "announced",
+          },
+          {
+            raceId: "vhu_2027_10k",
+            name: "10K Tuyenlam",
+            distanceKm: 11.3,
+            elevationGain: 350,
+            totalCutoffHrs: 3,
+            startDate: "2027-01-09",
+            startTime: "07:00",
+            startLocation: "Đà Lạt",
+            finishLocation: "Đà Lạt",
+            terrainType: "runnable",
+            isMultiDay: false,
+            difficultyTier: 1,
+            raceCategory: "10K",
+            runningStones: null,
+            qualifications: [], // 10K không có Running Stones
+            mandatoryGear: [],
+            recommendedGear: [],
+            specialRules: [],
+            dataPhase: "announced",
+          },
+          {
+            raceId: "vhu_2027_20k",
+            name: "20K Pinhatt",
+            distanceKm: 24.1,
+            elevationGain: 1200,
+            totalCutoffHrs: 5,
+            startDate: "2027-01-09",
+            startTime: "07:00",
+            startLocation: "Đà Lạt",
+            finishLocation: "Đà Lạt",
+            terrainType: "moderate",
+            isMultiDay: false,
+            difficultyTier: 2,
+            raceCategory: "20K",
+            runningStones: 1,
+            qualifications: [
+              { body: "utmb", value: 1, notes: "1 Running Stone — UTMB World Series qualifier" },
+            ],
+            mandatoryGear: [
+              { itemId: "water_bottle", penaltyType: "dsq" },
+              { itemId: "headlamp", penaltyType: "dsq" },
+            ],
+            recommendedGear: [],
+            specialRules: [],
+            dataPhase: "announced",
+          },
+          {
+            raceId: "vhu_2027_50k",
+            name: "50K Elephant",
+            distanceKm: 56.4,
+            elevationGain: 2800,
+            totalCutoffHrs: 13,
+            startDate: "2027-01-09",
+            startTime: "06:00",
+            startLocation: "Đà Lạt",
+            finishLocation: "Đà Lạt",
+            terrainType: "technical",
+            isMultiDay: false,
+            difficultyTier: 3,
+            raceCategory: "50K",
+            runningStones: 2,
+            qualifications: [
+              { body: "utmb", value: 2, notes: "2 Running Stones — UTMB World Series qualifier" },
+            ],
+            mandatoryGear: [
+              { itemId: "headlamp", penaltyType: "dsq" },
+              { itemId: "water_bottle", penaltyType: "dsq" },
+              { itemId: "emergency_blanket", penaltyType: "dsq" },
+              { itemId: "whistle", penaltyType: "dsq" },
+              { itemId: "first_aid_kit", penaltyType: "dsq" },
+            ],
+            recommendedGear: ["poles", "gaiters"],
+            specialRules: [],
+            dataPhase: "announced",
+          },
+          {
+            raceId: "vhu_2027_100k",
+            name: "100K Langbiang",
+            distanceKm: 104.2,
+            elevationGain: 5500,
+            totalCutoffHrs: 28,
+            startDate: "2027-01-09",
+            startTime: "05:00",
+            startLocation: "Đà Lạt",
+            finishLocation: "Đà Lạt",
+            terrainType: "technical",
+            isMultiDay: false,
+            difficultyTier: 4,
+            raceCategory: "100K",
+            runningStones: 3,
+            qualifications: [
+              { body: "utmb", value: 3, notes: "3 Running Stones — UTMB World Series qualifier" },
+            ],
+            mandatoryGear: [
+              { itemId: "headlamp", penaltyType: "dsq" },
+              { itemId: "water_bottle", penaltyType: "dsq" },
+              { itemId: "emergency_blanket", penaltyType: "dsq" },
+              { itemId: "whistle", penaltyType: "dsq" },
+              { itemId: "first_aid_kit", penaltyType: "dsq" },
+              { itemId: "rain_jacket", penaltyType: "dsq" },
+            ],
+            recommendedGear: ["poles", "gaiters", "spare_battery"],
+            specialRules: [],
+            dataPhase: "announced",
+          },
+        ],
+      },
+    ],
+  },
 
-  // PTS 2026
-  { raceId: "pts", editionId: "pts_2026", doc: {
-    displayName: "PTS 2026",
-    announcedDate: "2026-09-01", currentRaceDate: "2026-12-05",
-    status: "announced", postponedFrom: null,
-    notes: "PTS 2025 edition was postponed to Jan 2026 due to weather.",
-    raceBookVersion: "v1", raceBookUpdatedAt: now(),
-    distances: {
-      "10k":  { distanceKm: 10,  elevationGain: 650,  totalCutoffHrs: 4.5, terrainType: "technical", isMultiDay: false,
-        mandatoryGear: [DSQ("phone"),DSQ("water_1l")], recommendedGear: ["gaiter"] },
-      "25k":  { distanceKm: 25,  elevationGain: 1500, totalCutoffHrs: 8.5, terrainType: "technical", isMultiDay: false,
-        mandatoryGear: [DSQ("phone"),DSQ("water_1_5l"),DSQ("jacket"),DSQ("headlamp")],
-        recommendedGear: ["gaiter","electrolyte"] },
-      "55k":  { distanceKm: 55,  elevationGain: 3500, totalCutoffHrs: 17,  terrainType: "technical", isMultiDay: false,
-        mandatoryGear: [DSQ("phone"),DSQ("headlamp"),DSQ("jacket"),DSQ("emergency_blanket"),DSQ("water_1_5l"),DSQ("whistle"),DSQ("nutrition"),DSQ("gps_watch")],
-        recommendedGear: ["gaiter","trekking_pole","electrolyte","anti_chafe","blister_kit"] },
-      "75k":  { distanceKm: 75,  elevationGain: 4500, totalCutoffHrs: 22,  terrainType: "technical", isMultiDay: false,
-        mandatoryGear: [DSQ("phone"),DSQ("headlamp"),DSQ("backup_headlamp"),DSQ("jacket"),DSQ("emergency_blanket"),DSQ("water_1_5l"),DSQ("whistle"),DSQ("nutrition"),DSQ("gps_watch"),DSQ("power_bank")],
-        recommendedGear: ["gaiter","trekking_pole","thermal_layer","blister_kit","anti_chafe"] },
-      "103k": { distanceKm: 103, elevationGain: 6000, totalCutoffHrs: 30,  terrainType: "technical", isMultiDay: false,
-        mandatoryGear: [DSQ("phone"),DSQ("headlamp"),DSQ("backup_headlamp"),DSQ("jacket"),DSQ("emergency_blanket"),DSQ("water_1_5l"),DSQ("whistle"),DSQ("nutrition"),DSQ("gps_watch"),DSQ("power_bank"),DSQ("backup_battery"),DSQ("emergency_medicine")],
-        recommendedGear: ["gaiter","trekking_pole","thermal_layer","gloves","blister_kit","anti_chafe"] },
-      "100m": { distanceKm: 187, elevationGain: 10000,totalCutoffHrs: 60,  terrainType: "technical", isMultiDay: true,
-        mandatoryGear: [DSQ("phone"),DSQ("headlamp"),DSQ("backup_headlamp"),DSQ("jacket"),DSQ("emergency_blanket"),DSQ("water_1_5l"),DSQ("whistle"),DSQ("nutrition"),DSQ("gps_watch"),DSQ("power_bank"),DSQ("backup_battery"),DSQ("emergency_medicine"),DSQ("thermal_pants")],
-        recommendedGear: ["gaiter","trekking_pole","thermal_layer","gloves","blister_kit","spare_laces"] },
-      "250k": { distanceKm: 250, elevationGain: 16000,totalCutoffHrs: 90,  terrainType: "technical", isMultiDay: true,
-        mandatoryGear: [DSQ("phone"),DSQ("headlamp"),DSQ("backup_headlamp"),DSQ("jacket"),DSQ("emergency_blanket"),DSQ("water_2l"),DSQ("whistle"),DSQ("nutrition"),DSQ("gps_watch"),DSQ("power_bank"),DSQ("backup_battery"),DSQ("emergency_medicine"),DSQ("thermal_pants"),DSQ("first_aid_kit")],
-        recommendedGear: ["gaiter","trekking_pole","thermal_layer","gloves","blister_kit","spare_laces","anti_chafe"] },
-    },
-  }},
-
-  // BYS 2026
-  { raceId: "bys", editionId: "bys_2026", doc: {
-    displayName: "BYS 2026",
-    announcedDate: "2025-12-01", currentRaceDate: "2026-03-05",
-    status: "completed", postponedFrom: null, notes: null,
-    raceBookVersion: "v2", raceBookUpdatedAt: now(),
-    distances: {
-      "10k":  { distanceKm: 10,  elevationGain: 700,  totalCutoffHrs: 4,  terrainType: "technical", isMultiDay: false,
-        mandatoryGear: [DSQ("phone"),DSQ("water_1l")], recommendedGear: ["gaiter"] },
-      "30k":  { distanceKm: 30,  elevationGain: 2200, totalCutoffHrs: 10, terrainType: "technical", isMultiDay: false,
-        mandatoryGear: [DSQ("phone"),DSQ("headlamp"),DSQ("jacket"),DSQ("water_1_5l")],
-        recommendedGear: ["gaiter","trekking_pole","electrolyte"] },
-      "50k":  { distanceKm: 50,  elevationGain: 3500, totalCutoffHrs: 14.5,terrainType: "technical", isMultiDay: false,
-        mandatoryGear: [DSQ("phone"),DSQ("headlamp"),DSQ("jacket"),DSQ("emergency_blanket"),DSQ("water_1_5l"),DSQ("nutrition"),DSQ("gps_watch"),DSQ("backup_battery")],
-        recommendedGear: ["gaiter","trekking_pole","electrolyte","anti_chafe","blister_kit"] },
-      "70k":  { distanceKm: 70,  elevationGain: 5493, totalCutoffHrs: 20, terrainType: "technical", isMultiDay: false,
-        mandatoryGear: [DSQ("phone"),DSQ("headlamp"),DSQ("jacket"),DSQ("emergency_blanket"),DSQ("water_1_5l"),DSQ("nutrition"),DSQ("gps_watch"),DSQ("backup_battery"),DSQ("power_bank")],
-        recommendedGear: ["gaiter","trekking_pole","electrolyte","anti_chafe","blister_kit","thermal_layer"] },
-      "100k": { distanceKm: 100, elevationGain: 8750, totalCutoffHrs: 34, terrainType: "technical", isMultiDay: false,
-        mandatoryGear: [DSQ("phone"),DSQ("headlamp"),DSQ("backup_headlamp"),DSQ("jacket"),DSQ("emergency_blanket"),DSQ("water_1_5l"),DSQ("nutrition"),DSQ("gps_watch"),DSQ("backup_battery"),DSQ("power_bank"),DSQ("emergency_medicine")],
-        recommendedGear: ["gaiter","trekking_pole","thermal_layer","gloves","blister_kit","anti_chafe","spare_laces"] },
-    },
-  }},
 ];
 
-// ── SEED ──────────────────────────────────────────────────────────────────────
+// ─── SEED FUNCTION ────────────────────────────────────────────────────────────
 
-async function seed() {
-  console.log("🌱 Seeding regions...");
-  for (const { id, ...data } of REGIONS) {
-    await upsert(db.doc(`regions/${id}`), data);
+export async function runSeedV3(db, logCallback, options = {}) {
+  // Support both call styles:
+  //   runSeedV3(db, callback)        ← AdminSeedTab style
+  //   runSeedV3(db, { dryRun })      ← script style
+  let log, dryRun, verbose;
+  if (typeof logCallback === "function") {
+    log     = logCallback;
+    dryRun  = options.dryRun  ?? false;
+    verbose = true;
+  } else {
+    const opts = logCallback ?? {};
+    dryRun  = opts.dryRun  ?? false;
+    verbose = opts.verbose ?? true;
+    log     = verbose ? (msg) => console.log(msg) : () => {};
   }
 
-  console.log("\n🌱 Seeding race events...");
-  for (const { id, ...data } of RACE_EVENTS) {
-    await upsert(db.doc(`raceEvents/${id}`), data);
-  }
+  const results = { success: false, counts: { continents:0, countries:0, series:0, events:0, editions:0, races:0, errors:0 }, errors: [] };
 
-  console.log("\n🌱 Seeding editions...");
-  for (const { raceId, editionId, doc: editionData } of EDITIONS) {
-    await upsert(db.doc(`raceEvents/${raceId}/editions/${editionId}`), editionData);
-  }
+  try {
+    // 1. Continents
+    for (const c of SEED_CONTINENTS) {
+      if (!dryRun) await setDoc(doc(db, "continents", c.id), { ...c, updatedAt: serverTimestamp() });
+      results.counts.continents++;
+      log(`✓ continent: ${c.nameEn}`);
+    }
 
-  const totalDistances = EDITIONS.reduce((sum, e) => sum + Object.keys(e.doc.distances).length, 0);
-  console.log(`\n✅ Seed complete.`);
-  console.log(`   ${REGIONS.length} regions`);
-  console.log(`   ${RACE_EVENTS.length} race events`);
-  console.log(`   ${EDITIONS.length} editions`);
-  console.log(`   ${totalDistances} distance configs`);
-  process.exit(0);
+    // 2. Countries
+    for (const c of SEED_COUNTRIES) {
+      if (!dryRun) await setDoc(doc(db, "countries", c.code), { ...c, updatedAt: serverTimestamp() });
+      results.counts.countries++;
+      log(`✓ country: ${c.nameEn}`);
+    }
+
+    // 3. Series
+    for (const s of SEED_SERIES) {
+      if (!dryRun) await setDoc(doc(db, "series", s.id), { ...s, updatedAt: serverTimestamp() });
+      results.counts.series++;
+      log(`✓ series: ${s.name}`);
+    }
+
+    // 4. Events + Editions + Races
+    for (const { eventId, event, editions } of SEED_RACE_EVENTS) {
+      if (!dryRun) {
+        await setDoc(doc(db, "raceEvents", eventId), {
+          ...event,
+          updatedAt: serverTimestamp(),
+          createdAt: serverTimestamp(),
+        });
+      }
+      results.counts.events++;
+      log(`✓ event: ${eventId} — ${event.nameLong}`);
+
+      for (const { editionId, edition, races } of editions) {
+        if (!dryRun) {
+          await setDoc(doc(db, "raceEvents", eventId, "editions", editionId), {
+            ...edition,
+            updatedAt: serverTimestamp(),
+            createdAt: serverTimestamp(),
+          });
+        }
+        results.counts.editions++;
+        log(`  ✓ edition: ${editionId}`);
+
+        for (const race of races) {
+          const { raceId, ...raceData } = race;
+          if (!dryRun) {
+            await setDoc(
+              doc(db, "raceEvents", eventId, "editions", editionId, "races", raceId),
+              {
+                ...raceData,
+                updatedAt: serverTimestamp(),
+                createdAt: serverTimestamp(),
+              }
+            );
+          }
+          results.counts.races++;
+          const qualStr = raceData.qualifications?.length
+            ? ` [${raceData.qualifications.map(q => q.body).join(", ")}]`
+            : "";
+          log(`    ✓ race: ${raceId} — ${raceData.name}${qualStr}`);
+        }
+      }
+    }
+
+    log(`\n✅ Seed v3 complete:`);
+    log(`   ${results.counts.continents} continents, ${results.counts.countries} countries, ${results.counts.series} series`);
+    log(`   ${results.counts.events} events, ${results.counts.editions} editions, ${results.counts.races} races`);
+    results.success = true;
+    return results;
+
+  } catch (err) {
+    console.error("Seed error:", err);
+    results.errors.push(err.message);
+    results.counts.errors = results.errors.length;
+    return results;
+  }
 }
 
-seed().catch((err) => {
-  console.error("❌ Seed failed:", err);
-  process.exit(1);
-});
+// ─── getSeedSummary — stats for AdminSeedTab display ─────────────────────────
+
+export function getSeedSummary() {
+  let editions = 0, races = 0;
+  for (const { editions: eds } of SEED_RACE_EVENTS) {
+    editions += eds.length;
+    for (const { races: rs } of eds) races += rs.length;
+  }
+  return {
+    continents: SEED_CONTINENTS.length,
+    countries:  SEED_COUNTRIES.length,
+    series:     SEED_SERIES.length,
+    events:     SEED_RACE_EVENTS.length,
+    editions,
+    races,
+  };
+}

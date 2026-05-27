@@ -32,22 +32,24 @@ const S = {
     cursor: "pointer", transition: "opacity 0.15s",
   }),
   loading: { fontSize: 12, color: "#7FA898", padding: "24px 0" },
+  error: { fontSize: 12, color: "#E05555", padding: "24px 0" },
 };
 
-export default function AdminUsersTab() {
-  const [users, setUsers]   = useState([]);
+export default function AdminUsersTab({ db }) {
+  const [users, setUsers]     = useState([]);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving]   = useState(null); // uid being saved
+  const [error, setError]     = useState(null);
+  const [saving, setSaving]   = useState(null);
 
   useEffect(() => {
-    load();
-  }, []);
+    if (db) load();
+  }, [db]);
 
   async function load() {
     setLoading(true);
+    setError(null);
     try {
-      const list = await getUsers();
-      // Sort: admins first, then by email
+      const list = await getUsers(db);
       list.sort((a, b) => {
         if (a.role === "admin" && b.role !== "admin") return -1;
         if (b.role === "admin" && a.role !== "admin") return 1;
@@ -56,6 +58,7 @@ export default function AdminUsersTab() {
       setUsers(list);
     } catch (e) {
       console.error(e);
+      setError(e.message);
     } finally {
       setLoading(false);
     }
@@ -65,7 +68,7 @@ export default function AdminUsersTab() {
     const newRole = user.role === "admin" ? "user" : "admin";
     setSaving(user.id);
     try {
-      await setUserRole(user.id, newRole);
+      await setUserRole(db, user.id, newRole);
       setUsers(prev => prev.map(u => u.id === user.id ? { ...u, role: newRole } : u));
     } catch (e) {
       console.error(e);
@@ -75,6 +78,7 @@ export default function AdminUsersTab() {
   }
 
   if (loading) return <div style={S.loading}>Loading users…</div>;
+  if (error)   return <div style={S.error}>⚠ {error}</div>;
 
   return (
     <div style={S.root}>
@@ -107,9 +111,7 @@ export default function AdminUsersTab() {
                   disabled={saving === u.id}
                   onClick={() => toggleRole(u)}
                 >
-                  {saving === u.id
-                    ? "…"
-                    : u.role === "admin" ? "Remove Admin" : "Make Admin"}
+                  {saving === u.id ? "…" : u.role === "admin" ? "Remove Admin" : "Make Admin"}
                 </button>
               </td>
             </tr>

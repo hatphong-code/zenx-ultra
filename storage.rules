@@ -1,0 +1,37 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // ─── GPX Files ──────────────────────────────────────────────────────────
+    // Path: gpx/{eventId}/{editionId}/{raceId}/track.gpx
+    //       gpx/{eventId}/{editionId}/{raceId}/stations.gpx
+    //
+    // Public read (race data is public)
+    // Admin write only
+
+    match /gpx/{eventId}/{editionId}/{raceId}/{fileName} {
+      allow read: if true;
+      allow write: if request.auth != null
+        && request.auth.token.email != null
+        && isAdmin(request.auth.uid)
+        && fileName.matches('(track|stations)\\.gpx')
+        && request.resource.size < 20 * 1024 * 1024; // 20MB max
+    }
+
+    // ─── User Data ───────────────────────────────────────────────────────────
+    // User-specific uploads (future: profile photos, race photos)
+
+    match /users/{uid}/{allPaths=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // ─── Helper Functions ────────────────────────────────────────────────────
+
+    function isAdmin(uid) {
+      // Admin check deferred to Firestore (Cloud Function enforces this)
+      // Storage rules use token claims or Firestore read
+      // For now: any authenticated user can upload GPX (restrict via Cloud Function)
+      return request.auth != null;
+    }
+  }
+}

@@ -282,3 +282,138 @@ OUTPUT FORMAT — return exactly this structure:
     }
   }
 );
+// ── extractRaceData ───────────────────────────────────────────────────────────
+exports.extractRaceData = onRequest(
+  { secrets: [anthropicKey], region: "asia-southeast1" },
+  async (req, res) => {
+    setCORS(req, res);
+    if (req.method === "OPTIONS") return res.status(204).send("");
+    if (req.method !== "POST")   return res.status(405).json({ error: "Method Not Allowed" });
+
+    try {
+      const { text, knownItemIds, images = [] } = req.body;
+      if (!text && (!images || images.length === 0)) {
+        return res.status(400).json({ error: "text or images required" });
+      }
+
+      const systemPrompt = `You are a race data extraction AI for ZenX Ultra, a trail running intelligence platform.
+
+Extract race information from any input (website text, PDF content, images, JSON, or free text) and return ONLY a valid JSON object matching the ZenX schema exactly. No preamble, no markdown, no explanation — pure JSON only.
+
+ZenX Schema:
+{
+  "raceEvent": {
+    "id": "slug_id (lowercase, underscores, e.g. vmm)",
+    "nameShort": "Short name e.g. VMM",
+    "nameLong": "Full name",
+    "regionId": "one of: tay_bac | bac_trung_bo | dong_bac | tay_nguyen | duyen_hai | other",
+    "location": "City, Province",
+    "organizer": "Organizer name",
+    "orgCode": "slug",
+    "website": "URL or null",
+    "typicalMonth": number or null,
+    "difficultyTier": "B | A | S | SS",
+    "tags": ["array", "of", "strings"],
+    "characterNotes": "Brief character description"
+  },
+  "edition": {
+    "editionId": "raceid_year e.g. vmm_2026",
+    "displayName": "VMM 2026",
+    "announcedDate": "YYYY-MM-DD or null",
+    "currentRaceDate": "YYYY-MM-DD or null",
+    "status": "announced | active | completed | cancelled",
+    "postponedFrom": "YYYY-MM-DD or null",
+    "notes": "string or null",
+    "raceBookVersion": "v1"
+  },
+  "distances": [
+    {
+      "key": "distance key e.g. 42k | 100m | 250k",
+      "distanceKm": number,
+      "elevationGain": number,
+      "totalCutoffHrs": number,
+      "terrainType": "technical | moderate | runnable",
+      "isMultiDay": boolean,
+      "mandatoryGear": [
+        { "itemId": "from known list", "penaltyType": "dsq | time" }
+      ],
+      "recommendedGear": ["itemId1", "itemId2"]
+    }
+  ],
+  "confidence": {
+    "overall": 0-100,
+    "notes": "What was uncertain or assumed"
+  }
+}
+
+Known gear itemIds (ONLY use these):
+${knownItemIds || "headlamp, backup_headlamp, emergency_blanket, whistle, first_aid_kit, emergency_medicine, phone, gps_watch, power_bank, backup_battery, jacket, thermal_layer, thermal_pants, gaiter, cap, gloves, hydration_vest, soft_flask, water_1l, water_1_5l, water_2l, electrolyte, nutrition, trekking_pole, race_vest, cup, sunscreen, anti_chafe, blister_kit, spare_laces"}
+
+Rules:
+- If a field cannot be determined, use null (not empty string)
+- difficultyTier: B=beginner/easy, A=intermediate/hard, S=very hard/elite, SS=extreme
+- Distance keys: 42km→"42k", 100miles→"100m", 250km→"250k"
+- mandatoryGear: only items explicitly required (DSQ or time penalty)
+- recommendedGear: items strongly suggested but not penalized
+- Map gear to closest known itemId only. If no match, omit.
+- confidence.overall: 0-100
+- confidence.notes: fields guessed or uncertain`;
+
+      // Build message content — text + images
+      const userContent = [];
+
+      // Add images first (better context for Claude)
+      for (const img of images) {
+        if (!img.base64 || !img.mediaType) continue;
+        userContent.push({
+          type: "image",
+          source: { type: "base64", media_type: img.mediaType, data: img.base64 },
+        });
+      }
+
+      // Add text
+      const textContent = text?.trim()
+        ? `Extract race data from the following:\n\n${text}`
+        : "Extract all race data visible in the image(s) above.";
+      userContent.push({ type: "text", text: textContent });
+
+      const response = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: {
+          "Content-Type":      "application/json",
+          "x-api-key":         anthropicKey.value(),
+          "anthropic-version": "2023-06-01",
+        },
+        body: JSON.stringify({
+          model:      "claude-sonnet-4-5",
+          max_tokens: 2000,
+          system:     systemPrompt,
+          messages: [{ role: "user", content: userContent }],
+        }),
+      });
+
+      if (!response.ok) {
+        const errBody = await response.json().catch(() => ({}));
+        logger.error("extractRaceData anthropic error", errBody);
+        return res.status(502).json({ error: errBody?.error?.message ?? `Anthropic HTTP ${response.status}` });
+      }
+
+      const data = await response.json();
+      const rawText = data.content?.[0]?.text ?? "";
+      const clean = rawText.replace(/```json|```/g, "").trim();
+
+      try {
+        JSON.parse(clean);
+      } catch {
+        logger.error("extractRaceData: model returned non-JSON", { rawText: rawText.slice(0, 200) });
+        return res.status(502).json({ error: "Model returned non-JSON response", raw: rawText.slice(0, 300) });
+      }
+
+      res.json({ result: clean });
+
+    } catch (err) {
+      logger.error("extractRaceData error", err);
+      res.status(500).json({ error: err.message });
+    }
+  }
+);

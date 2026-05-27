@@ -1,7 +1,7 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLang } from "../lib/i18n";
-import { addRace, getRaces, updateRace, deleteRace, saveRaceFuelingOutcome, getRaceHistory, updateRaceStatus, cancelRace, markRaceDNF, markRaceDNS } from "../lib/db/userRaceDb.js";
+import { addRace, getRaces, updateRace, deleteRace, saveRaceFuelingOutcome, getRaceHistory, updateRaceStatus, cancelRace, markRaceDNF, markRaceDNS, clearStaleFlags } from "../lib/db/userRaceDb.js";
 import { classifyCutoffStructure } from "../lib/engines/raceEngine";
 import { getAthleteProfile } from "../lib/db/profileDb";
 import { getRecentWeeklySignals } from "../lib/db/trainingDb";
@@ -11,13 +11,14 @@ import { computePrediction } from "../lib/engines/predictionEngine";
 import { computeEnvFeatures, parseOpenWeatherCurrent, parseOpenWeatherForecast } from "../lib/engines/environmentEngine";
 import { computeFuelingPlan, computeCarriedFoodList } from "../lib/engines/fuelingEngine";
 import { toNum } from "../lib/utils";
+import { getRaceEventsPublic as getRaceEvents, getRaceEditions, getEditionRaces } from "../lib/db/raceRegistryDb.js";
+import { getQualBadges } from "../lib/engines/qualificationSystems.js";
 import SectionLabel from "../components/ui/SectionLabel";
 import ScoreBar     from "../components/ui/ScoreBar";
 import ErrorBanner  from "../components/ui/ErrorBanner";
 import SaveButton   from "../components/ui/SaveButton";
 import RaceOutcomePanel from "../components/RaceOutcomePanel";
 import ChecklistPage    from "./ChecklistPage";
-import { AVAILABLE_ORGS } from "../lib/engines/raceTemplates/index.js";
 
 // Cloud Function URL — same region as askCoach
 const WEATHER_FN = "https://asia-southeast1-zenx-ultra.cloudfunctions.net/getWeather";
@@ -243,7 +244,215 @@ function WeatherPanel({ raceDate, onEnvFeatures, savedSnapshot }) {
   );
 }
 
-// ── Env Snapshot — Read Only (RSI CALC tab) ────────────────────────────────────
+// ── Weather Panel Auto (registry-linked races) ─────────────────────────────────
+/**
+ * Auto-fetches weather on mount using city from race registry.
+ * No city input — city comes from race.startLocation or event.location.
+ * User can refresh manually closer to race day.
+ *
+ * Props:
+ *   city        — location string from registry (startLocation or event.location)
+ *   raceDate    — for forecast vs current selection
+ *   onEnvFeatures — callback(ef, weatherData, cityName)
+ *   savedSnapshot — restore from Firestore if already fetched
+ */
+function WeatherPanelAuto({ city, raceDate, onEnvFeatures, savedSnapshot }) {
+  const { t } = useLang();
+  const [loading,   setLoading]   = useState(false);
+  const [error,     setError]     = useState(null);
+  const [weather,   setWeather]   = useState(null);
+  const [envFeat,   setEnvFeat]   = useState(null);
+  const [mode,      setMode]      = useState(null);
+  const [daysUntil, setDaysUntil] = useState(null);
+  const [fetchedAt, setFetchedAt] = useState(null);
+  const hasFetched = useRef(false);
+
+  // Restore from saved snapshot first
+  useEffect(() => {
+    if (savedSnapshot?.weatherData && !envFeat) {
+      const ef = savedSnapshot.envFeatures;
+      setEnvFeat(ef);
+      setWeather(savedSnapshot.weatherData);
+      setMode(savedSnapshot.weatherData._meta?.source ?? "saved");
+      setFetchedAt(savedSnapshot.fetchedAt ?? null);
+      onEnvFeatures?.(ef);
+      hasFetched.current = true;
+    }
+  }, [savedSnapshot]);
+
+  // Reset and re-fetch when city changes (user picked a different race)
+  // Skip if savedSnapshot already populated weather for this render cycle
+  useEffect(() => {
+    if (!city) return;
+    if (hasFetched.current) return;  // snapshot already restored — don't override
+    setEnvFeat(null);
+    setWeather(null);
+    setError(null);
+    fetchWeather();
+  }, [city]);
+
+  async function fetchWeather() {
+    if (!city?.trim()) return;
+    setLoading(true); setError(null);
+    try {
+      const params = new URLSearchParams({ city: city.trim() });
+      if (raceDate) params.append("raceDate", raceDate);
+
+      const res  = await fetch(`${WEATHER_FN}?${params}`);
+      const json = await res.json();
+
+      if (!res.ok) {
+        if (json.error === "city_not_found") throw new Error(t.race.cityNotFound);
+        throw new Error(json.error ?? t.race.weatherError);
+      }
+
+      const { mode: m, daysUntil: du, data, summary } = json;
+      setMode(m); setDaysUntil(du);
+
+      const weatherData = parseOpenWeatherForecast(data, raceDate);
+      if (summary) {
+        weatherData.tempMinCelsius = summary.minTemp;
+        weatherData.maxTempCelsius = summary.maxTemp;
+        weatherData.tempCelsius    = summary.avgTemp;
+      }
+      weatherData._meta = { ...weatherData._meta, source: m };
+
+      const raceCtx = { altitudeMaxM: 0, durationEstimateHours: 10 };
+      const ef = computeEnvFeatures(weatherData, raceCtx);
+
+      setWeather(weatherData);
+      setEnvFeat(ef);
+      setFetchedAt(new Date());
+      hasFetched.current = true;
+      onEnvFeatures?.(ef, weatherData, city.trim());
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const bandColor = { low:"#00C896", moderate:"#F7C940", high:"#EF9F27", extreme:"#E05555" };
+
+  // Format fetched time
+  let fetchedStr = "";
+  try {
+    if (fetchedAt) {
+      const d = fetchedAt?.toDate ? fetchedAt.toDate() : new Date(fetchedAt);
+      fetchedStr = d.toLocaleDateString(undefined, { day:"2-digit", month:"short" })
+        + " " + d.toLocaleTimeString(undefined, { hour:"2-digit", minute:"2-digit" });
+    }
+  } catch {}
+
+  return (
+    <div style={{ background:"#1A2030", border:"1px solid #2D3A4F", borderRadius:10, padding:"14px", marginBottom:14 }}>
+      {/* Header row */}
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:10 }}>
+        <div>
+          <SectionLabel style={{ marginBottom:0 }}>{t.race.envIntel}</SectionLabel>
+          {city && (
+            <div style={{ fontSize:10, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.06em", marginTop:2 }}>
+              📍 {city}
+            </div>
+          )}
+        </div>
+        <div style={{ display:"flex", gap:6, alignItems:"center" }}>
+          {envFeat && (
+            <span style={{ fontSize:11, color:bandColor[envFeat.thermalRiskBand],
+              border:`1px solid ${bandColor[envFeat.thermalRiskBand]}40`,
+              padding:"2px 7px", borderRadius:3, fontFamily:"monospace", letterSpacing:"0.1em" }}>
+              {envFeat.thermalRiskBand.toUpperCase()}
+            </span>
+          )}
+          <button onClick={fetchWeather} disabled={loading || !city} style={{
+            padding:"4px 10px", background:"rgba(0,200,150,0.06)",
+            border:"1px solid rgba(0,200,150,0.25)", borderRadius:5,
+            color: loading ? "#4A5E72" : "#00C896", fontSize:10,
+            fontFamily:"monospace", letterSpacing:"0.08em", cursor: loading ? "wait" : "pointer",
+          }}>
+            {loading ? "..." : "↻ REFRESH"}
+          </button>
+        </div>
+      </div>
+
+      {/* Error */}
+      {error && (
+        <div style={{ fontSize:11, color:"#E05555", fontFamily:"monospace", marginBottom:8,
+          padding:"6px 10px", background:"rgba(224,85,85,0.08)", borderRadius:5 }}>
+          ⚠ {error}
+        </div>
+      )}
+
+      {/* Loading skeleton */}
+      {loading && !envFeat && (
+        <div style={{ textAlign:"center", padding:"20px 0",
+          fontSize:11, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.08em" }}>
+          {t.race.fetching ?? "FETCHING..."}
+        </div>
+      )}
+
+      {/* Weather data */}
+      <AnimatePresence>
+        {envFeat && weather && (
+          <motion.div initial={{ opacity:0, y:4 }} animate={{ opacity:1, y:0 }} exit={{ opacity:0 }}>
+            {/* Mode + fetch time */}
+            <div style={{ fontSize:10, fontFamily:"monospace", letterSpacing:"0.07em", marginBottom:8,
+              color: mode === "forecast" ? "#00C896" : "#7FA898" }}>
+              {mode === "forecast"
+                ? `↑ FORECAST${daysUntil != null ? ` · ${daysUntil} ${t.race.daysUntil ?? "days away"}` : ""}`
+                : `↑ CURRENT WEATHER`}
+              {fetchedStr && (
+                <span style={{ color:"#4A5E72", marginLeft:8 }}>· {fetchedStr}</span>
+              )}
+            </div>
+
+            {/* Temp tiles */}
+            <div style={{ display:"flex", gap:6, marginBottom:10 }}>
+              {[
+                [t.race.temp,      `${weather.tempCelsius}°C`,           "#E8F2EE"],
+                [t.race.feelsLike, `${envFeat.apparentTempCelsius}°C`,   weather.tempCelsius > 28 ? "#EF9F27" : "#7FA898"],
+                ["HUMIDITY",       `${weather.humidityPercent}%`,         weather.humidityPercent > 75 ? "#EF9F27" : "#7FA898"],
+                ["WIND",           `${weather.windSpeedKph}kph`,          "#7FA898"],
+              ].map(([lbl, val, col]) => (
+                <div key={lbl} style={{ flex:1, background:"rgba(0,0,0,0.2)", borderRadius:6, padding:"8px 6px", textAlign:"center" }}>
+                  <div style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.08em", marginBottom:3 }}>{lbl}</div>
+                  <div style={{ fontSize:16, color:col, fontFamily:"'DM Serif Display',serif" }}>{val}</div>
+                </div>
+              ))}
+            </div>
+
+            <ScoreBar label={t.race.heatStressLoad} value={envFeat.heatStressLoad}  color="#EF9F27"/>
+            <ScoreBar label={t.race.humidityLoad}   value={envFeat.humidityLoad}    color="#6C7EF0"/>
+            <div style={{ display:"flex", justifyContent:"space-between", marginBottom:4 }}>
+              <span style={{ fontSize:12, color:"#A0BEB6", fontFamily:"monospace", letterSpacing:"0.06em" }}>{t.race.hydrationDemand}</span>
+              <span style={{ fontSize:13, color:"#00C896", fontFamily:"monospace", fontWeight:600 }}>×{envFeat.hydrationDemandMultiplier}</span>
+            </div>
+            <div style={{ display:"flex", justifyContent:"space-between" }}>
+              <span style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.06em" }}>{t.race.dataConfidence}</span>
+              <span style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace" }}>{envFeat.environmentalConfidence}%</span>
+            </div>
+
+            {/* Refresh nudge — show if fetched > 7 days ago or not yet forecast-range */}
+            {mode !== "forecast" && daysUntil != null && daysUntil > 7 && (
+              <div style={{ marginTop:8, fontSize:10, color:"#EF9F27", fontFamily:"monospace",
+                letterSpacing:"0.06em", textAlign:"center" }}>
+                ⚠ {t.race.refreshNearRaceDay ?? "Refresh closer to race day for accurate forecast"}
+              </div>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* No city available */}
+      {!city && !loading && (
+        <p style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace", textAlign:"center",
+          margin:"4px 0 0", letterSpacing:"0.06em" }}>
+          {t.race.noLocationInRegistry ?? "No location data in registry — use manual form below"}
+        </p>
+      )}
+    </div>
+  );
+}
 /**
  * Shows saved env snapshot in RSI CALC tab.
  * No fetch capability — purely informational display.
@@ -1202,8 +1411,391 @@ const SL = ({ label, min, max, value, onChange, display }) => (
   </div>
 );
 
+// ── Qualification Badges ───────────────────────────────────────────────────────
+/**
+ * Compact inline badges showing race qualification standards.
+ * Used in: race card (MY RACES tab), race form meta row, RSI CALC race info card.
+ *
+ * @param {object} qualifications — from race._snapshot.qualifications or race.qualifications
+ * @param {string} [size] — "sm" | "md" (default "sm")
+ */
+function QualificationBadges({ qualifications, size = "sm" }) {
+  const badges = getQualBadges(qualifications);
+  if (!badges.length) return null;
+
+  const fs     = size === "md" ? 11 : 10;
+  const px     = size === "md" ? "6px 9px" : "2px 6px";
+  const gap    = size === "md" ? 5 : 4;
+
+  return (
+    <div style={{ display:"flex", gap, flexWrap:"wrap", marginTop: size === "md" ? 8 : 4 }}>
+      {badges.map(b => (
+        <div key={b.system} style={{
+          display:"flex", alignItems:"center", gap:3,
+          padding:px, borderRadius:4,
+          background:`${b.color}12`,
+          border:`1px solid ${b.color}35`,
+        }}>
+          <span style={{ fontSize: size === "md" ? 12 : 10, lineHeight:1 }}>{b.icon}</span>
+          <div style={{ display:"flex", flexDirection:"column", lineHeight:1.2 }}>
+            <span style={{ fontSize:fs, color:b.color, fontFamily:"monospace",
+              letterSpacing:"0.08em", fontWeight:700 }}>
+              {b.label}
+            </span>
+            {b.subLabel && (
+              <span style={{ fontSize: fs - 1, color:`${b.color}CC`, fontFamily:"monospace",
+                letterSpacing:"0.05em" }}>
+                {b.subLabel}
+              </span>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ── Stale Flags Banner ─────────────────────────────────────────────────────────
+/**
+ * Shown on race card when _staleFlags has any true flag.
+ * Race data in registry was updated after user saved → engines need recompute.
+ */
+function StaleFlagsBanner({ race, uid, onRecomputed }) {
+  const { t } = useLang();
+  const flags = race._staleFlags ?? {};
+  const stale = flags.rsi || flags.prediction || flags.fueling;
+  const [busy, setBusy] = useState(false);
+
+  if (!stale) return null;
+
+  const staleLabels = [
+    flags.rsi        && "RSI",
+    flags.prediction && "PREDICTION",
+    flags.fueling    && "FUELING",
+  ].filter(Boolean).join(" · ");
+
+  async function handleRecompute() {
+    setBusy(true);
+    try {
+      // Clear flags — actual recompute happens when user opens RSI/Prediction tab
+      await clearStaleFlags(uid, race.id);
+      onRecomputed?.();
+    } catch (e) { console.error(e); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <motion.div initial={{ opacity:0, height:0 }} animate={{ opacity:1, height:"auto" }}
+      style={{ background:"rgba(239,159,39,0.06)", border:"1px solid rgba(239,159,39,0.25)",
+        borderRadius:7, padding:"9px 12px", marginTop:8, marginBottom:4 }}>
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
+        <div>
+          <div style={{ fontSize:11, color:"#EF9F27", fontFamily:"monospace", letterSpacing:"0.08em", marginBottom:2 }}>
+            ⚠ {t.race.staleData ?? "RACE DATA UPDATED"}
+          </div>
+          <div style={{ fontSize:10, color:"#7FA898", fontFamily:"monospace", letterSpacing:"0.05em" }}>
+            {staleLabels} · {t.race.staleMayBeOutdated ?? "results may be outdated"}
+          </div>
+        </div>
+        <button onClick={handleRecompute} disabled={busy} style={{
+          padding:"5px 10px", background:"rgba(239,159,39,0.1)",
+          border:"1px solid rgba(239,159,39,0.35)", borderRadius:5,
+          color:"#EF9F27", fontSize:10, fontFamily:"monospace",
+          letterSpacing:"0.08em", cursor:busy?"wait":"pointer", whiteSpace:"nowrap",
+        }}>
+          {busy ? "..." : t.race.staleAck ?? "ACKNOWLEDGE"}
+        </button>
+      </div>
+    </motion.div>
+  );
+}
+
+// ── Race Picker (3-step: Event → Edition → Race) ───────────────────────────────
+/**
+ * Shown inside formMode="new" when user hasn't selected custom mode yet.
+ * Step 1: choose event from registry (search)
+ * Step 2: choose edition (year)
+ * Step 3: choose race (distance)
+ * → fills form with _snapshot + FK fields
+ * User can also tap "Custom race" to use free-form RaceForm instead.
+ */
+function RacePickerForm({ onPicked, onCustom, t, S }) {
+  const [step,      setStep]      = useState(1);   // 1 | 2 | 3
+  const [events,    setEvents]    = useState([]);
+  const [editions,  setEditions]  = useState([]);
+  const [races,     setRaces]     = useState([]);
+  const [selEvent,  setSelEvent]  = useState(null);
+  const [selEdition,setSelEdition]= useState(null);
+  const [loading,   setLoading]   = useState(false);
+  const [error,     setError]     = useState(null);
+  const [search,    setSearch]    = useState("");
+
+  // Load events on mount
+  useEffect(() => {
+    setLoading(true);
+    getRaceEvents()
+      .then(evts => { setEvents(evts); setLoading(false); })
+      .catch(e  => { setError(e.message); setLoading(false); });
+  }, []);
+
+  async function pickEvent(evt) {
+    setSelEvent(evt);
+    setStep(2);
+    setLoading(true);
+    try {
+      const eds = await getRaceEditions(evt.id);
+      // Filter: hide completed, cancelled, past editions — only show upcoming/active/announced
+      const HIDDEN_STATUSES = ["completed", "cancelled"];
+      const today = new Date().toISOString().split("T")[0]; // "YYYY-MM-DD"
+      const filtered = eds.filter(ed => {
+        if (HIDDEN_STATUSES.includes(ed.status)) return false;
+        // Also hide if eventEndDate is in the past
+        if (ed.eventEndDate && ed.eventEndDate < today) return false;
+        if (!ed.eventEndDate && ed.eventStartDate && ed.eventStartDate < today) return false;
+        return true;
+      });
+      // Sort newest first
+      const sorted = [...filtered].sort((a, b) => (b.eventStartDate ?? "").localeCompare(a.eventStartDate ?? ""));
+      setEditions(sorted);
+    } catch (e) { setError(e.message); }
+    finally { setLoading(false); }
+  }
+
+  async function pickEdition(ed) {
+    setSelEdition(ed);
+    setStep(3);
+    setLoading(true);
+    try {
+      const rs = await getEditionRaces(selEvent.id, ed.id);
+      // Sort by distanceKm ascending
+      const sorted = [...rs].sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0));
+      setRaces(sorted);
+    } catch (e) { setError(e.message); }
+    finally { setLoading(false); }
+  }
+
+  function pickRace(race) {
+    // Build _snapshot from registry race fields
+    const snapshot = {
+      name:          `${selEvent.nameShort ?? selEvent.nameLong} ${race.name ?? race.distanceKm+"K"}`,
+      distanceKm:    race.distanceKm    ?? null,
+      elevationGain: race.elevationGain ?? null,
+      totalCutoffHrs:race.totalCutoffHrs ?? null,
+      startDate:     race.startDate    ?? selEdition.eventStartDate ?? null,
+      startTime:     race.startTime    ?? "08:00",
+      raceCategory:  race.raceCategory ?? null,
+      terrainType:   race.terrainType  ?? null,
+      difficultyTier:race.difficultyTier ?? null,
+      runningStones: race.runningStones ?? null,
+      // Qualification standards
+      qualifications: race.qualifications ?? null,
+      // Location fields from registry
+      location:      selEvent.location  ?? null,
+      countryCode:   selEvent.countryCode ?? null,
+      startLocation: race.startLocation ?? null,
+      finishLocation:race.finishLocation ?? null,
+    };
+    // Organizer: edition.organizer > event.organizer (if any) > event.nameLong
+    const orgName = selEdition.organizer ?? selEvent.organizer ?? selEvent.nameLong ?? "";
+    // Weather city: event.location (city name) > race.startLocation (venue — not reliable for weather API)
+    const weatherCity = selEvent.location ?? race.startLocation ?? "";
+    onPicked({
+      // FK
+      eventId:   selEvent.id,
+      editionId: selEdition.id,
+      raceId:    race.id,
+      // Display
+      _snapshot: snapshot,
+      name:      snapshot.name,
+      // Pre-fill form fields
+      distanceKm:     String(race.distanceKm   ?? ""),
+      verticalGainM:  String(race.elevationGain ?? ""),
+      totalCutoffHrs: String(race.totalCutoffHrs ?? ""),
+      startTime:      race.startTime ?? "08:00",
+      raceDate:       race.startDate ?? "",
+      terrainType:    race.terrainType ?? "moderate",
+      checkpointCount:"5",
+      raceOrg:        orgName,
+      weatherCity,          // ← location for WeatherPanelAuto
+    });
+  }
+
+  const DIFF_COLOR = { B:"#00C896", A:"#F7C940", S:"#EF9F27", SS:"#E05555" };
+
+  const filteredEvents = events.filter(e => {
+    if (!search.trim()) return true;
+    const q = search.toLowerCase();
+    return (e.nameShort ?? "").toLowerCase().includes(q)
+        || (e.nameLong  ?? "").toLowerCase().includes(q)
+        || (e.location  ?? "").toLowerCase().includes(q);
+  });
+
+  return (
+    <div>
+      {/* Breadcrumb */}
+      <div style={{ display:"flex", gap:4, alignItems:"center", marginBottom:12,
+        fontSize:10, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.1em" }}>
+        <span style={{ color: step >= 1 ? "#00C896" : "#4A5E72", cursor: step > 1 ? "pointer" : "default" }}
+          onClick={() => { if (step > 1) { setStep(1); setSelEdition(null); } }}>
+          {t.race.pickEvent ?? "EVENT"}
+        </span>
+        <span>›</span>
+        <span style={{ color: step >= 2 ? (step === 2 ? "#00C896" : "#7FA898") : "#4A5E72",
+          cursor: step > 2 ? "pointer" : "default" }}
+          onClick={() => { if (step > 2) { setStep(2); } }}>
+          {step >= 2 && selEvent ? (selEvent.nameShort ?? selEvent.nameLong) : (t.race.pickEdition ?? "EDITION")}
+        </span>
+        <span>›</span>
+        <span style={{ color: step === 3 ? "#00C896" : "#4A5E72" }}>
+          {step === 3 && selEdition ? (selEdition.displayName ?? selEdition.id) : (t.race.pickDistance ?? "DISTANCE")}
+        </span>
+      </div>
+
+      {error && (
+        <div style={{ fontSize:11, color:"#E05555", fontFamily:"monospace", marginBottom:8,
+          padding:"6px 10px", background:"rgba(224,85,85,0.08)", borderRadius:5 }}>
+          ⚠ {error}
+        </div>
+      )}
+
+      {/* STEP 1 — Events */}
+      {step === 1 && (
+        <div>
+          <input
+            style={{ ...S.inp, marginBottom:10 }}
+            placeholder={t.race.searchRace ?? "Search race name or location..."}
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+          />
+          {loading && (
+            <div style={{ textAlign:"center", padding:"20px 0",
+              fontSize:11, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.1em" }}>
+              {t.race.loading ?? "LOADING..."}
+            </div>
+          )}
+          {!loading && filteredEvents.length === 0 && (
+            <div style={{ textAlign:"center", padding:"16px 0",
+              fontSize:11, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.1em" }}>
+              {search ? (t.race.noResults ?? "No races found.") : (t.race.noRacesInRegistry ?? "Registry empty.")}
+            </div>
+          )}
+          {!loading && filteredEvents.map(evt => (
+            <button key={evt.id} onClick={() => pickEvent(evt)} style={{
+              width:"100%", padding:"10px 12px", marginBottom:6, textAlign:"left",
+              background:"#1E2535", border:"1px solid #2D3A4F", borderRadius:8, cursor:"pointer",
+              display:"flex", justifyContent:"space-between", alignItems:"center",
+              transition:"border-color 0.15s",
+            }}>
+              <div>
+                <div style={{ fontSize:13, color:"#E8F2EE", fontFamily:"monospace", marginBottom:2 }}>
+                  {evt.nameLong ?? evt.nameShort}
+                </div>
+                <div style={{ fontSize:11, color:"#7FA898", fontFamily:"monospace" }}>
+                  {evt.location} {evt.countryCode ? `· ${evt.countryCode}` : ""}
+                </div>
+              </div>
+              <span style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace" }}>›</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* STEP 2 — Editions */}
+      {step === 2 && (
+        <div>
+          {loading && (
+            <div style={{ textAlign:"center", padding:"20px 0",
+              fontSize:11, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.1em" }}>
+              {t.race.loading ?? "LOADING..."}
+            </div>
+          )}
+          {!loading && editions.map(ed => {
+            const statusCol = { active:"#00C896", announced:"#6C7EF0", completed:"#4A5E72", cancelled:"#E05555" }[ed.status] ?? "#7FA898";
+            return (
+              <button key={ed.id} onClick={() => pickEdition(ed)} style={{
+                width:"100%", padding:"10px 12px", marginBottom:6, textAlign:"left",
+                background:"#1E2535", border:"1px solid #2D3A4F", borderRadius:8, cursor:"pointer",
+                display:"flex", justifyContent:"space-between", alignItems:"center",
+              }}>
+                <div>
+                  <div style={{ fontSize:13, color:"#E8F2EE", fontFamily:"monospace", marginBottom:2 }}>
+                    {ed.displayName ?? ed.id}
+                  </div>
+                  <div style={{ fontSize:11, color:"#7FA898", fontFamily:"monospace" }}>
+                    {ed.eventStartDate ?? ""} {ed.organizer ? `· ${ed.organizer}` : ""}
+                  </div>
+                </div>
+                <span style={{ fontSize:10, color:statusCol, fontFamily:"monospace",
+                  border:`1px solid ${statusCol}40`, padding:"2px 6px", borderRadius:3,
+                  letterSpacing:"0.08em" }}>
+                  {(ed.status ?? "").toUpperCase()}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* STEP 3 — Races / Distances */}
+      {step === 3 && (
+        <div>
+          {loading && (
+            <div style={{ textAlign:"center", padding:"20px 0",
+              fontSize:11, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.1em" }}>
+              {t.race.loading ?? "LOADING..."}
+            </div>
+          )}
+          {!loading && races.map(race => {
+            const diffCol = DIFF_COLOR[race.difficultyTier] ?? "#7FA898";
+            return (
+              <button key={race.id} onClick={() => pickRace(race)} style={{
+                width:"100%", padding:"10px 12px", marginBottom:6, textAlign:"left",
+                background:"#1E2535", border:"1px solid #2D3A4F", borderRadius:8, cursor:"pointer",
+                display:"flex", justifyContent:"space-between", alignItems:"center",
+              }}>
+                <div style={{ flex:1 }}>
+                  <div style={{ fontSize:13, color:"#E8F2EE", fontFamily:"monospace", marginBottom:2 }}>
+                    {race.name ?? `${race.distanceKm}K`}
+                  </div>
+                  <div style={{ fontSize:11, color:"#7FA898", fontFamily:"monospace" }}>
+                    {race.distanceKm}km · {race.elevationGain}m D+
+                    {race.totalCutoffHrs ? ` · ${race.totalCutoffHrs}h COT` : ""}
+                  </div>
+                </div>
+                <div style={{ display:"flex", gap:6, alignItems:"center", flexShrink:0, marginLeft:10 }}>
+                  {race.difficultyTier && (
+                    <span style={{ fontSize:10, color:diffCol, border:`1px solid ${diffCol}40`,
+                      padding:"2px 6px", borderRadius:3, fontFamily:"monospace", letterSpacing:"0.1em" }}>
+                      {race.difficultyTier}
+                    </span>
+                  )}
+                  {race.runningStones && (
+                    <span style={{ fontSize:10, color:"#4A5E72", fontFamily:"monospace" }}>
+                      ◈{race.runningStones}
+                    </span>
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Custom race fallback */}
+      <button onClick={onCustom} style={{
+        width:"100%", marginTop:10, padding:"8px 0", background:"transparent",
+        border:"1px dashed #2D3A4F", borderRadius:7,
+        color:"#4A5E72", fontSize:11, fontFamily:"monospace",
+        letterSpacing:"0.08em", cursor:"pointer",
+      }}>
+        + {t.race.customRace ?? "ENTER CUSTOM RACE"}
+      </button>
+    </div>
+  );
+}
+
 // ── RaceForm ───────────────────────────────────────────────────────────────────
-function RaceForm({ form, f, t, S, liveRSI, envFeatures, handleEnvFeatures, savedSnapshot }) {
+function RaceForm({ form, f, t, S, liveRSI, envFeatures, handleEnvFeatures, savedSnapshot, isRegistryRace, autoWeatherCity }) {
   return (
     <>
       {/* ── 1. Race Name ── */}
@@ -1211,14 +1803,35 @@ function RaceForm({ form, f, t, S, liveRSI, envFeatures, handleEnvFeatures, save
         <label style={S.lbl}>{t.race.raceName}</label>
         <input style={{ ...S.inp, marginTop:4 }} value={form.name} onChange={e=>f("name",e.target.value)} placeholder="Prenn Trail Summit 100KM"/>
       </div>
-      {/* ── 1b. Race Org (BTC) — right after name for template resolution ── */}
+      {/* ── 1b. Race Org — simple text for custom races ── */}
       <div style={{ marginBottom:10 }}>
-        <SI label={t.race.raceOrg ?? "RACE ORG (BTC)"} value={form.raceOrg ?? ""} onChange={v=>f("raceOrg",v)}
-          options={AVAILABLE_ORGS.map(o => [o.value, o.label])}/>
-        <div style={{ fontSize:10, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.06em", marginTop:-4 }}>
-          {t.race.raceOrgHint ?? "Chọn BTC để nhận mandatory gear list chính xác"}
+        <label style={S.lbl}>{t.race.raceOrg ?? "RACE ORG (BTC)"}</label>
+        <input style={{ ...S.inp, marginTop:4 }} value={form.raceOrg ?? ""} onChange={e=>f("raceOrg",e.target.value)} placeholder="e.g. Topas, VietTrail..."/>
+        <div style={{ fontSize:10, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.06em", marginTop:2 }}>
+          {t.race.raceOrgHint ?? "Optional — used to identify race organizer"}
         </div>
       </div>
+      {/* ── 1c. Location — read-only, from registry (shown only when linked) ── */}
+      {isRegistryRace && form._snapshot?.location && (
+        <div style={{ display:"flex", alignItems:"center", gap:6, marginBottom:10,
+          padding:"7px 10px", background:"rgba(0,0,0,0.15)",
+          border:"1px solid #2D3A4F", borderRadius:7 }}>
+          <span style={{ fontSize:13 }}>📍</span>
+          <div>
+            <div style={{ fontSize:12, color:"#C8DED8", fontFamily:"monospace" }}>
+              {form._snapshot.location}
+              {form._snapshot.countryCode && (
+                <span style={{ color:"#4A5E72", marginLeft:6 }}>· {form._snapshot.countryCode}</span>
+              )}
+            </div>
+            {form._snapshot.startLocation && form._snapshot.startLocation !== form._snapshot.location && (
+              <div style={{ fontSize:10, color:"#7FA898", fontFamily:"monospace", marginTop:1, letterSpacing:"0.04em" }}>
+                ↑ {t.race.startLocation ?? "Start"}: {form._snapshot.startLocation}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
       {/* ── 2. Race Date ── */}
       <div style={{ marginBottom:10 }}>
         <label style={S.lbl}>{t.race.raceDate}</label>
@@ -1337,7 +1950,18 @@ function RaceForm({ form, f, t, S, liveRSI, envFeatures, handleEnvFeatures, save
         options={[["sheltered","Sheltered"],["moderate","Moderate"],["exposed","Exposed"]]}/>
 
       <SectionLabel variant="group" style={{ marginTop:8 }}>{t.race.thermalEnv}</SectionLabel>
-      <WeatherPanel raceDate={form.raceDate} onEnvFeatures={handleEnvFeatures} savedSnapshot={savedSnapshot}/>
+      {isRegistryRace && autoWeatherCity ? (
+        /* Registry race: auto-fetch weather from race location */
+        <WeatherPanelAuto
+          city={autoWeatherCity}
+          raceDate={form.raceDate}
+          onEnvFeatures={handleEnvFeatures}
+          savedSnapshot={savedSnapshot}
+        />
+      ) : (
+        /* Custom race: manual city input */
+        <WeatherPanel raceDate={form.raceDate} onEnvFeatures={handleEnvFeatures} savedSnapshot={savedSnapshot}/>
+      )}
       {envFeatures && (
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:8 }}>
           <span style={{ fontSize:11, color:"#00C896", fontFamily:"monospace", letterSpacing:"0.06em" }}>
@@ -1379,9 +2003,10 @@ function RaceForm({ form, f, t, S, liveRSI, envFeatures, handleEnvFeatures, save
 // ── RacePage ───────────────────────────────────────────────────────────────────
 export default function RacePage({ uid }) {
   const { t, lang } = useLang();
-  const [mode,     setMode]     = useState("races");
-  const [formMode, setFormMode] = useState(null);
-  const [saving,   setSaving]   = useState(false);
+  const [mode,       setMode]       = useState("races");
+  const [formMode,   setFormMode]   = useState(null);
+  const [pickerMode, setPickerMode] = useState("picker"); // "picker" | "custom" (when formMode="new")
+  const [saving,     setSaving]     = useState(false);
   const [saved,    setSaved]    = useState(false);
   const [error,    setError]    = useState(null);
   const [races,    setRaces]    = useState([]);
@@ -1408,6 +2033,11 @@ export default function RacePage({ uid }) {
     humidityPercent:"65", windExposure:"moderate", status:"target",
     weatherCity:"",
     raceOrg: "",
+    // D3-S2: registry FK fields
+    eventId:   "",
+    editionId: "",
+    raceId:    "",
+    _snapshot: null,
     cpFoodAvailability:"full",
     hasDropBag: false,
     dropBags: [],
@@ -1428,11 +2058,13 @@ export default function RacePage({ uid }) {
       humidityPercent:"65", windExposure:"moderate", status:"target",
       weatherCity:"",
       raceOrg:"",
+      eventId:"", editionId:"", raceId:"", _snapshot:null,
       cpFoodAvailability:"full", hasDropBag:false, dropBags:[],
       totalCutoffHrs:"", startTime:"08:00", perCpCutoffs:[],
     });
     setEditingRaceId(null);
     setFormMode(null);
+    setPickerMode("picker");
   };
 
   function loadRaceToForm(race) {
@@ -1467,12 +2099,19 @@ export default function RacePage({ uid }) {
       maxTempCelsius:       String(e.maxTempCelsius ?? "30"),
       humidityPercent:      String(e.humidityPercent ?? "65"),
       windExposure:         e.windExposure ?? "moderate",
-      weatherCity:          e.weatherCity ?? race.environment?.weatherCity ?? "",
+      weatherCity: race.eventId
+        ? (race._snapshot?.location ?? race.environment?.weatherCity ?? "")
+        : (race.environment?.weatherCity ?? ""),
       raceOrg:              race.raceOrg ?? "",
       status:               race.status ?? "target",
       cpFoodAvailability:   s.cpFoodAvailability ?? "full",
       hasDropBag:           s.dropBags?.length > 0 || !!s.dropBagCpKm,
       dropBags,
+      // D3-S2: restore registry FK fields if present
+      eventId:   race.eventId   ?? "",
+      editionId: race.editionId ?? "",
+      raceId:    race.raceId    ?? "",
+      _snapshot: race._snapshot ?? null,
     });
     setEditingRaceId(race.id);
     setActiveRaceId(race.id);
@@ -1631,7 +2270,12 @@ export default function RacePage({ uid }) {
         raceDate: form.raceDate ? new Date(form.raceDate) : new Date(),
         status:   form.status,
         raceOrg:  form.raceOrg ?? "",
-        isCustom: true,
+        isCustom: !form.eventId,
+        // D3-S2: registry FK fields (only if present)
+        ...(form.eventId   ? { eventId:   form.eventId }   : {}),
+        ...(form.editionId ? { editionId: form.editionId } : {}),
+        ...(form.raceId    ? { raceId:    form.raceId }    : {}),
+        ...(form._snapshot ? { _snapshot: form._snapshot } : {}),
         structure: {
           distanceKm:           toNum(form.distanceKm),
           verticalGainM:        toNum(form.verticalGainM),
@@ -1956,15 +2600,94 @@ export default function RacePage({ uid }) {
             <motion.div initial={{ opacity:0, y:-8 }} animate={{ opacity:1, y:0 }}
               style={{ background:"#1A2030", border:"1px solid rgba(0,200,150,0.2)", borderRadius:10, padding:"16px", marginBottom:14 }}>
               <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:12 }}>
-                <SectionLabel style={{ marginBottom:0 }}>{t.race.newRace}</SectionLabel>
+                <SectionLabel style={{ marginBottom:0 }}>
+                  {pickerMode === "picker" ? (t.race.addRace ?? "ADD RACE") : t.race.newRace}
+                </SectionLabel>
                 <button onClick={resetForm} style={{ background:"none", border:"none", color:"#4A5E72", fontSize:18, cursor:"pointer" }}>✕</button>
               </div>
-              <RaceForm form={form} f={f} t={t} S={S} liveRSI={liveRSI} envFeatures={envFeatures}
-                handleEnvFeatures={handleEnvFeatures} savedSnapshot={savedSnapshot}/>
-              <SaveButton onClick={doSaveRace} disabled={!form.name||!form.distanceKm}
-                saving={saving} saved={saved}
-                label={t.race.saveAndRSI ?? "SAVE & VIEW RSI"}
-                savedLabel={t.race.saved ?? "SAVED ✓"}/>
+
+              {pickerMode === "picker" ? (
+                // 3-step registry picker
+                <RacePickerForm
+                  t={t} S={S}
+                  onPicked={(picked) => {
+                    // Merge picked registry fields into form
+                    setForm(prev => ({
+                      ...prev,
+                      name:           picked.name,
+                      distanceKm:     picked.distanceKm     ?? prev.distanceKm,
+                      verticalGainM:  picked.verticalGainM  ?? prev.verticalGainM,
+                      totalCutoffHrs: picked.totalCutoffHrs ?? prev.totalCutoffHrs,
+                      startTime:      picked.startTime      ?? prev.startTime,
+                      raceDate:       picked.raceDate        ?? prev.raceDate,
+                      raceOrg:        picked.raceOrg        ?? prev.raceOrg,
+                      weatherCity:    picked.weatherCity    ?? prev.weatherCity,
+                      eventId:        picked.eventId  ?? "",
+                      editionId:      picked.editionId ?? "",
+                      raceId:         picked.raceId    ?? "",
+                      _snapshot:      picked._snapshot ?? null,
+                    }));
+                    setPickerMode("custom");  // show full form after picking
+                  }}
+                  onCustom={() => setPickerMode("custom")}
+                />
+              ) : (
+                // Full form (registry-pre-filled or pure custom)
+                <>
+                  {/* Race meta row — category + difficulty + CHANGE button */}
+                  {form.eventId && (
+                    <div style={{ display:"flex", alignItems:"center", gap:6, marginBottom:10,
+                      padding:"6px 10px", background:"rgba(0,0,0,0.15)",
+                      border:"1px solid #2D3A4F", borderRadius:6 }}>
+                      <div style={{ display:"flex", gap:5, flex:1, flexWrap:"wrap" }}>
+                        {form._snapshot?.raceCategory && (
+                          <span style={{ fontSize:10, color:"#6C7EF0", fontFamily:"monospace",
+                            background:"rgba(108,126,240,0.08)", border:"1px solid rgba(108,126,240,0.25)",
+                            padding:"2px 7px", borderRadius:3, letterSpacing:"0.1em" }}>
+                            {form._snapshot.raceCategory}
+                          </span>
+                        )}
+                        {form._snapshot?.difficultyTier && (() => {
+                          const dc = { B:"#00C896", A:"#F7C940", S:"#EF9F27", SS:"#E05555" }[form._snapshot.difficultyTier] ?? "#7FA898";
+                          return (
+                            <span style={{ fontSize:10, color:dc, fontFamily:"monospace",
+                              background:`${dc}10`, border:`1px solid ${dc}40`,
+                              padding:"2px 7px", borderRadius:3, letterSpacing:"0.1em" }}>
+                              TIER {form._snapshot.difficultyTier}
+                            </span>
+                          );
+                        })()}
+                        {form._snapshot?.runningStones && (
+                          <span style={{ fontSize:10, color:"#4A5E72", fontFamily:"monospace",
+                            padding:"2px 7px", borderRadius:3, letterSpacing:"0.08em" }}>
+                            ◈ {form._snapshot.runningStones} pts
+                          </span>
+                        )}
+                      </div>
+                      {/* Qualification badges row */}
+                      {form._snapshot?.qualifications && (
+                        <QualificationBadges qualifications={form._snapshot.qualifications} size="md"/>
+                      )}
+                      <button onClick={() => {
+                        setForm(prev => ({ ...prev, eventId:"", editionId:"", raceId:"", _snapshot:null }));
+                        setPickerMode("picker");
+                      }} style={{ background:"none", border:"none",
+                        color:"#4A5E72", fontSize:10, fontFamily:"monospace",
+                        cursor:"pointer", letterSpacing:"0.07em", whiteSpace:"nowrap" }}>
+                        ↩ {t.race.changePick ?? "CHANGE"}
+                      </button>
+                    </div>
+                  )}
+                  <RaceForm form={form} f={f} t={t} S={S} liveRSI={liveRSI} envFeatures={envFeatures}
+                    handleEnvFeatures={handleEnvFeatures} savedSnapshot={savedSnapshot}
+                    isRegistryRace={!!form.eventId}
+                    autoWeatherCity={form.weatherCity || form._snapshot?.startLocation || ""}/>
+                  <SaveButton onClick={doSaveRace} disabled={!form.name||!form.distanceKm}
+                    saving={saving} saved={saved}
+                    label={t.race.saveAndRSI ?? "SAVE & VIEW RSI"}
+                    savedLabel={t.race.saved ?? "SAVED ✓"}/>
+                </>
+              )}
             </motion.div>
           )}
 
@@ -1976,7 +2699,9 @@ export default function RacePage({ uid }) {
                 <button onClick={resetForm} style={{ background:"none", border:"none", color:"#4A5E72", fontSize:18, cursor:"pointer" }}>✕</button>
               </div>
               <RaceForm form={form} f={f} t={t} S={S} liveRSI={liveRSI} envFeatures={envFeatures}
-                handleEnvFeatures={handleEnvFeatures} savedSnapshot={savedSnapshot}/>
+                handleEnvFeatures={handleEnvFeatures} savedSnapshot={savedSnapshot}
+                isRegistryRace={!!form.eventId}
+                autoWeatherCity={form.weatherCity || form._snapshot?.startLocation || ""}/>
               <SaveButton onClick={doSaveRace} disabled={!form.name||!form.distanceKm}
                 saving={saving} saved={saved}
                 label={t.race.updateRace ?? "UPDATE RACE"}
@@ -1985,7 +2710,7 @@ export default function RacePage({ uid }) {
           )}
 
           {!formMode && (
-            <button onClick={() => { resetForm(); setFormMode("new"); }} style={{
+            <button onClick={() => { resetForm(); setFormMode("new"); setPickerMode("picker"); }} style={{
               width:"100%", padding:"11px 0", marginBottom:14,
               background:"rgba(0,200,150,0.06)", border:"1px dashed rgba(0,200,150,0.3)",
               borderRadius:8, color:"#00C896", fontSize:12,
@@ -2064,6 +2789,12 @@ export default function RacePage({ uid }) {
                     }}>{race._rsi.cutoffStructureAuto.toUpperCase()}</span>
                   )}
                 </div>
+
+                {/* ── Stale data warning (D3-S2) ── */}
+                <StaleFlagsBanner race={race} uid={uid} onRecomputed={refreshRaces}/>
+
+                {/* ── Qualification badges ── */}
+                <QualificationBadges qualifications={race._snapshot?.qualifications ?? race.qualifications}/>
 
                 {/* ── Race action buttons ── */}
                 {!TERMINAL_STATUSES.includes(race.status) ? (

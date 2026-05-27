@@ -1,5 +1,5 @@
 # ZENX ULTRA — PROGRESS LOG
-## Maintained by Claude | Updated: 2026-05-25
+## Maintained by Claude | Updated: 2026-05-26
 
 ---
 
@@ -107,8 +107,6 @@
 ### Implementation Notes
 - Field order: 1-2-3-4-5-6-8-10-7-9-11-12
 - `deriveIsMultiDay(startTime, totalCutoffHrs)` — pure function
-  - startMinutes + cutoffHrs*60 → endMinutes → nights = floor/1440 → isMultiDay = nights >= 2
-  - Xóa toggle thủ công, hiển thị read-only badge "MULTI-NIGHT / SINGLE NIGHT"
 - Status dropdown: chỉ còn Target / Registered / Cancelled
 - NaN fix: `!isNaN(paceRequiredMinPerKm)` guard
 - **Files:** `RacePage.jsx` v3.2
@@ -118,11 +116,8 @@
 ## [D2 - Race Card UX Restructure] — DONE 2026-05-25
 
 ### Implementation Notes
-- 2 rows buttons cho non-terminal race:
-  - Row 1: RSI | → DỰ ĐOÁN
-  - Row 2: ✎ EDIT | 🗑 DELETE
-  - Row 3 (RaceActionPanel): CANCEL RACE / COMPLETED / DNF / DNS
-- RSI CALC tab: race list picker khi có nhiều races, "CHANGE RACE" link
+- 2 rows buttons cho non-terminal race
+- RSI CALC tab: race list picker khi có nhiều races
 - Prediction tab: auto-load từ activeRace khi liveRSI null
 - **Files:** `RacePage.jsx` v3.2
 
@@ -130,32 +125,8 @@
 
 ## [D2 - Weather Intelligence Fix] — DONE 2026-05-25
 
-### Vấn đề
-- `functions/index.js` hardcode `Access-Control-Allow-Origin: zenx-ultra.web.app` → CORS fail trên `zenx.asia`
-- `parseOpenWeatherCurrent` không có `tempMax`/`tempMin` → AVG = MAX = same value
-- `handleEnvFeatures` override `windExposure` từ OWM windSpeed → sai semantic (terrain vs weather)
-- `envFeatures` không được persist sau save race
-
-### Giải pháp
-
-**CORS:** Dynamic whitelist `[zenx-ultra.web.app, zenx.asia, localhost:5173, localhost:3000]`
-
-**Weather min/max:** `getWeather` Cloud Function luôn dùng `/forecast` endpoint:
-- Race ≤ 5 ngày → entries quanh race date → actual forecast
-- Race > 5 ngày → next 24h entries → real daily min/max từ data
-- Response thêm `summary: { minTemp, maxTemp, avgTemp }`
-- `weatherData.tempMinCelsius` = overnight low thực, `maxTempCelsius` = daytime high thực
-
-**envFeatures persistence:**
-- Lưu `envFeatures` + `weatherData` + `weatherCity` vào `race.environment` trong Firestore
-- `loadRaceToForm()` restore từ `race.environment.envFeatures` → `setSavedSnapshot()` ngay lập tức
-- useEffect `activeRaceId` fallback về `race.environment.envFeatures` nếu không có Firestore snapshot
-
-**Wind:** Bỏ override `windExposure` từ weather fetch — terrain exposure ≠ weather wind speed
-
-**weatherCity:** Lưu city name xuyên suốt form → Firestore → snapshot → restore → display badge
-
-**Files:** `functions/index.js` v2.3, `environmentEngine.js` v1.1, `RacePage.jsx` v3.2
+### Files
+- `functions/index.js` v2.3, `environmentEngine.js` v1.1, `RacePage.jsx` v3.2
 
 ---
 
@@ -168,154 +139,393 @@
 - **SaveButton.jsx:** motion.button, whileTap/whileHover, minHeight 48
 - **LifecycleRing.jsx:** dominantBaseline middle, % sublabel, track #1E2D42
 
-### Palette fixes
-- `#4ABFAB` → `#00C896` (RacePage CAT_COL liquid)
-- `#2A8A7E` → `#6C7EF0` (GearPage toeScore)
-
 ---
 
 ## [D2 - Post-Race Intelligence Sprint B2] — DONE 2026-05-25
-### Implementation Notes
-- Files mới: RaceOutcomePanel.jsx (src/components/)
-- raceDb.js: thêm saveRaceOutcome(), getRaceOutcome() + setDoc/getDoc imports
+- Files mới: RaceOutcomePanel.jsx
 - Firestore: users/{uid}/raceOutcomes/{raceId}
-- en.js/vi.js: thêm raceOutcome namespace (~30 keys mỗi file)
-- RacePage.jsx: RaceOutcomePanel render sau RaceActionPanel (line 2128), import đã có sẵn
-- COMPLETED: officialFinishTime + healthStatus chip + fuelingAssessment chip + injuryNotes + notes + star rating 1-5
-- DNF: dnfKm + dnfRootCause (8 options) + dnfNotes
-- DNS: dnsReason (4 options) + dnsNotes
-- RaceOutcomePanel self-contained: load on mount, read-only summary khi saved, edit toggle
-- Chỉ hiện cho status: completed / dnf / dns — không hiện cho cancelled
 
 ---
 
 ## [D2 - Post-Race Intelligence Sprint B3] — DONE 2026-05-25
-
-### Vấn đề gặp phải
-- `_features` không được persist vào Firestore khi save athlete profile → Cloud Function nhận N/A
-- `lang` không được truyền từ RacePage vào RaceOutcomePanel → VI users nhận EN plan
-
-### Giải pháp đã chọn
-- Compute `_features` on-the-fly trong `AiRePlanPanel` sau khi fetch raw profile từ Firestore
-- Document fix 2 dòng cần áp dụng thủ công trong RacePage.jsx
-
-### Implementation Notes
-- **Files mới/sửa:**
-  - `functions/index.js` v2.4 — thêm `generatePostRacePlan` export
-  - `RaceOutcomePanel.jsx` v1.1 — thêm `AiRePlanPanel` section (Sprint B3)
-  - `en.js` / `vi.js` — thêm ~50 keys vào `raceOutcome` namespace (chip aliases + B3 replan keys)
-- **Cloud Function:** `generatePostRacePlan` — region asia-southeast1, secret anthropicKey
-  - Input: `{ raceOutcome, athlete, weekly, lang }`
-  - System prompt: inject outcome (status-specific) + athlete engine features + weekly readiness
-  - Output: 5-section plan (Assessment → Health Flags → Recovery Timeline → Next Race → Coach Note)
-  - Auto-save plan vào `users/{uid}/coachPlans` với `type: "post_race_recovery"`
-- **Firestore path:** `users/{uid}/coachPlans` (same collection as generatePlan)
-- **AiRePlanPanel:** chỉ render sau khi outcome đã được save — không hiện trên empty state
-- **Bug fixed (test phase):**
-  - `computeAthleteFeatures` import thêm vào RaceOutcomePanel để compute `_features` on-the-fly
-  - `lang` propagation: `const { t, lang } = useLang()` + `t={{ ...t, lang }}` trong RacePage caller
-
-### Lưu ý cho D3
-- `generatePostRacePlan` viết response theo markdown headings — nếu D3 cần render structured plan, có thể parse `##` sections
-- `type: "post_race_recovery"` trong coachPlans cho phép CoachPage HISTORY tab filter by type sau này
+- `functions/index.js` v2.4 — thêm `generatePostRacePlan`
+- `RaceOutcomePanel.jsx` v1.1 — AiRePlanPanel section
 
 ---
 
-## Phase D3 — Pre-Race Intelligence (ACTIVE)
-
-**Next:** D3-F1 — `checklistEngine.js`
-Trigger: GPX available từ BTC (thường 2-4 tuần trước race) cho D3-F3+
-
-## [D3 - F1b · Race Template System] — DONE 2026-05-25
-### Implementation Notes
-- Files mới: raceTemplates/ (templateSchema.js, index.js, vmm.js, prenn.js, generic.js)
-- checklistEngine.js → v2.0: computeGearChecklist() nhận raceTemplate param
-- Merge logic: template items override engine items on same id
-- VMM: 14 mandatory (DSQ), 11 recommended — food 200kcal/hr rule
-- Prenn: 6 distance bands (250K/100M/103K/55K/25K/10K), penalty DSQ + time
-- Prenn vs VMM: GPS watch DSQ (Prenn), backup headlamp DSQ (VMM), thermal pants DSQ (Prenn)
-- AVAILABLE_ORGS exported từ index.js → dùng cho RacePage org selector
-- raceData cần thêm field raceOrg cho D3-F2
-### Lưu ý cho D3-F2
-- RacePage cần thêm raceOrg field vào RaceForm + raceDb schema
-- ChecklistPage nhận templateMeta từ computeChecklist() output để hiển thị badge BTC + notes
-- UI phân biệt source: race_org (badge BTC màu đỏ) vs engine (badge ZenX màu xanh)
-- Penalty badge: DSQ màu đỏ, +time màu cam
-
-## [D3 - F2 · ChecklistPage UI] — DONE 2026-05-25
-### Implementation Notes
-- Files mới: ChecklistPage.jsx (src/pages/)
-- Data fetch: ultraProfile + races/{id} + weeklySignals + environmentSnapshots + predictions (parallel)
-- computeChecklist() called client-side — no Firestore write in this sprint
-- BTC badge: _source === "template", ZenX badge: engine items
-- Check-off: local state only — persistence deferred to D3-F4 (PDF export sprint)
-- RaceForm cần thêm raceOrg field để template system hoạt động
-- Priority filter: all / critical / high
-- Category collapse với default open: mandatory, safety, gel, liquid
+## [D3 - F1b · Race Template System] — DONE 2026-05-25 ⚠ SUPERSEDED
+- Superseded bởi data-driven architecture (D3-S1)
+- Files: raceTemplates/ folder — SẼ BỊ XÓA trong D3-S1
 
 ---
 
-## [D3 - F2 · ChecklistPage UI] — DONE 2026-05-25
-### Vấn đề gặp phải
-- AVAILABLE_ORGS là array of {value,label} không phải object → Object.entries crash
-- isUpcoming() + sort không handle Firestore Timestamp → races không hiện
-- race.name vs race.raceName, distanceKm trong structure không phải root
-- engine không set _source → tất cả badge ZENX, không có BTC
-- ChecklistPage dùng custom C palette riêng → font/size/weight không sync với ZenX
-- Category header color flat #4A5E72 → không phân biệt critical/high/normal
-- fontWeight 600 trên monospace → bold glow artifact
-- Typography hierarchy ngược: item label (12px) > category header (10px)
-### Giải pháp
-- AVAILABLE_ORGS.map(o => [o.value, o.label]) thay Object.entries
-- isUpcoming dùng .toDate() cho Timestamp
-- Flatten race.structure vào raceData trước khi pass engine
-- resolveTemplate sau engine → tag _source + normalize _penalty
-- Rewrite v2.0 toàn bộ style system: monospace + DM Serif Display, tokens từ RacePage
-- headerColor: critical=#E05555, high=#EF9F27, normal=#7FA898
-- fontWeight 400/500 max, item label 11px, category header 11px 700
-### Files
-- ChecklistPage.jsx v2.0, RacePage.jsx v3.3
+## [D3 - F2 · ChecklistPage UI v2.0] — DONE 2026-05-25
+- ChecklistPage.jsx v2.0
+- BTC badge / ZenX badge, priority filter, category collapse
+- **Cần update lại trong D3-S3** khi engine migrate sang schema mới
 
 ---
+
 ## [D3 - F0a · Race Database Schema + Seed Data] — DONE 2026-05-25
-
-### Vấn đề gặp phải
-- Architecture ban đầu dùng file JS per race (vmm.js, prenn.js...) → không scalable
-- mandatoryGear là string[] → không mang được penalty rules
-- Không có model cho race bị dời ngày, thay đổi route, thay đổi cự ly
-
-### Giải pháp đã chọn
-- gearItemRegistry.js: JS vocabulary file duy nhất, affiliate-ready products[]
-- Edition model: editionId không đổi dù bị dời, currentRaceDate là field update
-- mandatoryGear: [{ itemId, penaltyType }] → lookup từ registry
-- distances{} nằm trong edition doc (atomic read, không sub-collection)
-- distanceKey trong race doc → link sang edition.distances[key]
-- _staleFlags: { rsi, prediction, fueling } → prep cho distance change flow
-
-### Implementation Notes
-- Files mới: gearItemRegistry.js, seedRaces.js (rewrite), racesDb.js (rewrite)
-- Files đổi tên: raceDb.js → userRaceDb.js, racesDb.js → raceRegistryDb.js
-- Files xóa: src/lib/raceTemplates/ (toàn bộ folder)
-- Seed: 5 regions, 9 events, 9 editions, 50 distance configs
-- getActiveEdition() → status in ["announced","active"], sort by currentRaceDate
-- buildRaceFormPrefill() → output gồm distanceKey + _staleFlags
-
-### Lưu ý cho D3 - Admin UI (sprint tiếp theo)
-- Bootstrap lần đầu: Firebase Console → users/{your_uid} → set role: "admin" thủ công
-- Sau đó Admin UI tự quản lý hoàn toàn
-- users/{uid} cần thêm field role: "user" | "admin"
-- Route /admin guard bằng role === "admin"
-- Scope: /admin/users, /admin/races, /admin/races/[id]/[editionId], /admin/gear
-- raceDb.js → đổi thành userRaceDb.js (done), import trong CoachPage.jsx đã fix
-- ChecklistPage.jsx: import từ racesDb → raceRegistryDb (làm trong F0b)
-
-### Lưu ý cho D3-F0b
-ChecklistPage.jsx      ← import từ racesDb → raceRegistryDb (sau F0b)
-Làm trong sprint F0b khi đụng vào RacePage — không cần sprint riêng, rename inline khi patch.
-Confirm thì note vào PROGRESS_CLAUDE.md để không quên khi mở chat F0b.
+- gearItemRegistry.js, seedRaces.js (rewrite), raceRegistryDb.js
+- Seed: 5 regions, 9 events, 9 editions, 43 distance configs
+- **⚠ SCHEMA NÀY SẼ BỊ REPLACE bởi D3-S1 schema v3.0**
 
 ---
-### D3-F1: checklistEngine.js — không cần GPX
-### D3-F2: ChecklistPage.jsx
-### D3-F3: GPX Parser + Race Plan Refinement — cần GPX
-### D3-F4: PDF Export
+
+## [D3 - Admin UI] — DONE 2026-05-26
+
+### Implementation Notes
+- **Files mới:**
+  - `src/hooks/useAdminGuard.js` — role check từ users/{uid}.role
+  - `src/lib/db/adminDb.js` — Firestore ops: regions, raceEvents, editions, users
+  - `src/pages/admin/AdminPage.jsx` — fixed fullscreen overlay (z-index 1000), 5 tabs
+  - `src/pages/admin/AdminRacesTab.jsx` v2 — full CRUD events/editions/distances/gear
+    - Collapsible distances sorted descending by km
+    - startDate + startTime per distance
+    - ⊕ Duplicate edition modal (clone sang năm mới)
+    - Distances inline dưới edition card (không bị push xuống dưới)
+  - `src/pages/admin/AdminGearTab.jsx` — read-only gearItemRegistry viewer
+  - `src/pages/admin/AdminUsersTab.jsx` — user list, role toggle
+  - `src/pages/admin/AdminImportTab.jsx` — AI-powered import (3 steps: Input → Review → Import)
+  - `src/pages/admin/AdminSeedTab.jsx` — browser-based seed runner
+- **Dashboard.jsx:** userRole fetch, admin tab render, admin menu item
+- **functions/index.js v2.5:** thêm `extractRaceData` Cloud Function
+  - System prompt inject ZenX schema + known gear itemIds
+  - Nhận images[] (base64) + text → Claude vision parse → ZenX JSON
+  - Validate JSON trước khi return
+- **Firestore rules:** raceEvents + regions public read, admin write
+- **Bootstrap:** Firebase Console → users/{uid} → set role: "admin" thủ công lần đầu
+
+### AI Import Pipeline
+- Input: paste text / drop image / paste image / upload file (JPG/PNG/WEBP, max 5)
+- Extract via `extractRaceData` Cloud Function → Claude Sonnet vision
+- Preview: confidence score, race event, edition, distances với gear tags
+- Diff check: NEW / UPDATE badge vs Firestore hiện tại
+- Import: write raceEvent + edition + distances atomically
+
+### Lưu ý cho D3-S1
+- AdminRacesTab cần update để support schema v3.0 (races sub-collection thay distances map)
+- AdminImportTab cần update để parse races + checkpoints
+- Thêm continent/country/series layer vào Admin UI
+
+---
+
+## [D3 - Schema Architecture Decision] — 2026-05-26
+
+### Vấn đề với schema hiện tại (D3-F0a)
+- `regions` chỉ cover Việt Nam → không scale global
+- `distances{}` embedded map → không support multi-race event (Chiang Mai = 10+ races)
+- `organizer`, `website`, `difficultyTier` ở raceEvent level → sai, phải mutable per edition/race
+- Không có `checkpoints` layer → raceEngine/predictionEngine chỉ dùng totalCutoffHrs
+- Không có `series` layer → không group được VTS, URS, UTMB
+- `distanceKey` quá simple → không capture race name riêng (Elephant 100, Chiang Dao 160)
+
+### Schema v3.0 — LOCKED (implement trong D3-S1)
+
+```
+continents/{continentId}
+  name, nameEn, order
+
+countries/{countryCode}              ← ISO 3166-1 alpha-2
+  name, nameEn, continentId
+
+series/{seriesId}
+  name, organizer, website, logoUrl, description, tags
+
+raceEvents/{eventId}                 ← IMMUTABLE BRAND
+  nameShort, nameLong
+  countryCode, location
+  seriesId (nullable)
+  characterNotes, tags
+
+raceEvents/{eventId}/editions/{editionId}
+  displayName
+  eventStartDate, eventEndDate       ← event window (có thể multi-day event)
+  organizer                          ← mutable per year
+  website                            ← landing page per year
+  status, postponedFrom, notes
+
+raceEvents/{eventId}/editions/{editionId}/races/{raceId}
+  name                               ← "Chiang Dao 160", "Elephant 100"
+  distanceKm                         ← nominal (từ BTC)
+  elevationGain                      ← nominal
+  totalCutoffHrs
+  startDate, startTime
+  startLocation, finishLocation
+  terrainType, isMultiDay
+  difficultyTier                     ← per race (không phải per event)
+  raceCategory                       ← "20K"|"50K"|"100K"|"100M"
+  runningStones (nullable)           ← UTMB points
+  finalsAccess (nullable)
+  mandatoryGear[]                    ← [{itemId, penaltyType, notes}]
+  recommendedGear[]
+  specialRules[]                     ← ["no_plastic_bottle","passport_required"]
+  raceBookVersion, raceBookUpdatedAt
+  dataPhase                          ← "announced"|"race_book"|"gpx_track"|"gpx_complete"
+
+  // GPX computed fields (populated khi có GPX)
+  gpxTrackUrl (nullable)             ← Firebase Storage path
+  gpxStationsUrl (nullable)
+  gpxDistanceKm (nullable)           ← computed từ trackpoints
+  gpxElevationGain (nullable)        ← cumulative D+, không phải max-min
+  gpxElevationLoss (nullable)
+  gpxMinElevation, gpxMaxElevation
+  gpxStartLat, gpxStartLon
+  gpxFinishLat, gpxFinishLon
+  gpxProcessedAt (nullable)
+
+raceEvents/{eventId}/editions/{editionId}/races/{raceId}/checkpoints/{cpId}
+  code                               ← "CP101", "A1", "W4"
+  name (nullable)                    ← "Khiri Kiang Dao Garden Home"
+  order                              ← sort order
+  distanceFromStartKm                ← cumulative
+  segmentDistanceKm                  ← từ prev CP
+  segmentElevGain, segmentElevLoss   ← per segment
+  cutoffArrivalDatetime (nullable)   ← ISO datetime
+  cutoffDepartureDatetime (nullable)
+  hasDroppingBag                     ← boolean
+  hasServices                        ← boolean
+  assistanceAllowed                  ← boolean
+  lat, lon (nullable)                ← từ GPX stations
+  elevationM (nullable)              ← từ GPX stations hoặc track
+  gpxWaypointIndex (nullable)
+  runningStones (nullable)           ← UTMB specific
+  dataSource                         ← "manual"|"ai_parsed"|"gpx_stations"
+```
+
+### User race link — update
+```
+users/{uid}/races/{docId}
+  eventId    ← FK raceEvents
+  editionId  ← FK editions
+  raceId     ← FK races  ← NEW (thay distanceKey)
+  _snapshot: { name, distanceKm, elevationGain, totalCutoffHrs, startDate, startTime }
+  // existing fields giữ nguyên
+  status, cancelReason, raceOutcome, _staleFlags
+```
+
+### GPX Data insights từ PTS 2024
+- 55km GPX: 51.2km actual, 2245m D+ cumulative (nominal: 55km, 3500m)
+- 100km GPX: 102.6km actual, 4204m D+ (nominal: 100km, ~8750m seed sai)
+- 182km GPX: 186.8km actual, 7302m D+ (nominal: 182km)
+- PTS GPX files: trackpoints only, NO waypoints → checkpoints phải nhập riêng
+- Chiang Dao 160 stations GPX: 18 waypoints đầy đủ (START, A1-A15, W4, FINISH)
+- GPX source of truth cho distance/elevation, nominal dùng để display
+
+### Race Data Lifecycle (4 phases)
+```
+Phase 1 — Announced: tên race, ngày, cự ly nominal, D+ nominal
+Phase 2 — Race Book: checkpoints, cutoff times, segment D+/D- (AI parse từ image)
+Phase 3 — GPX Track: computed distance/elevation, enrich CP với coordinates
+Phase 4 — GPX Complete: stations file → CP coordinates chính xác
+```
+
+---
+
+## Phase D3 — Sprint Plan (UPDATED 2026-05-26)
+
+### D3-S1 — Schema Foundation (NEXT SPRINT)
+**Breaking change — replace toàn bộ D3-F0a schema**
+
+Scope:
+- `src/lib/engines/seedRaces.js` v3 — schema mới, data đúng (VN + SE Asia + UTMB Asia)
+- `src/lib/db/adminDb.js` v2 — continent/country/series/race/checkpoint CRUD
+- `src/lib/db/raceRegistryDb.js` v2 — queries mới (getRaces, getCheckpoints...)
+- `src/lib/engines/gpxParser.js` — parse track file (stats) + stations file (waypoints)
+- Firebase Storage setup cho GPX files
+- Migration script: convert existing editions → new schema
+- Admin UI update: continent/country/series layer, races sub-collection editor
+- AI Import update: Mode 2 (checkpoint import từ image), Mode 3 (GPX import)
+
+### D3-S2 — Engine Migration (sau S1)
+- `raceEngine.js` v3 — input từ race doc, per-CP cutoff analysis với checkpoints[]
+- `predictionEngine.js` v3 — per-CP trajectory forecasting
+- `checklistEngine.js` v3 — input từ race doc thay vì distances map
+- `fuelingEngine.js` v2 — per-CP fueling strategy
+- `userRaceDb.js` — link sang race doc (eventId/editionId/raceId)
+
+### D3-S3 — User UI Migration (sau S2)
+- RacePage: chọn race (event → edition → race) thay vì distanceKey
+- ChecklistPage: data từ race doc mới
+- RSI/Prediction per-CP display
+
+### D3-S4 — GPX Features (sau S3)
+- GPX upload trong Admin race editor
+- Elevation profile chart
+- CP distance/elevation enrichment từ GPX
+- D3-F3: GPX Parser + Race Plan Refinement (full)
+- D3-F4: PDF Export
+
+---
+
+## Lưu ý quan trọng cho D3-S1
+
+1. **`distances{}` map → `races` sub-collection** là breaking change
+   - User races hiện có dùng `distanceKey` → cần migration hoặc dual-support
+   - Tất cả engines đang expect `edition.distances[key]` → phải update
+
+2. **Seed data cần fix** — cự ly sai trong D3-F0a:
+   - VMM: không có 42K, thêm 10K/50K/100K/100M
+   - VTM: thêm 5K/10K/70K
+   - VJM: không có 42K, thêm 10K/50K
+   - DUT: không có 42K, thêm 5K/15K/50K/75K/100K
+   - BYS: thêm 100M
+   - PTS: thêm 3K
+
+3. **Races cần thêm:**
+   - VUM (Vietnam Ultra Marathon) — Mai Châu, Topas/VTS
+   - MĐLT (Ma Da Legacy Trail) — Vietnam MTB Series
+   - CCCT (Cu Chi City Trail) — Vietnam MTB Series
+   - TNTC (Tà Năng Trail Challenge) — Unique/URS
+   - CPJP (Cuc Phuong Jungle Paths) — Race Jungle
+   - UTMB Asia series: Chiang Mai, Malaysia, Trans Lantau, Oman...
+
+4. **GPX nominal vs computed:**
+   - Giữ cả 2 sets: `distanceKm` (nominal) + `gpxDistanceKm` (computed)
+   - Display nominal, compute với GPX numbers
+   - D+ cumulative (tổng tích lũy) ≠ max elevation - min elevation
+
+5. **`checkpoints` là sub-collection** (không phải embedded array)
+   - Chiang Dao 160: 18 CPs → sub-collection hợp lý hơn
+   - AI parse từ cut-off table image → Mode 2 của AdminImportTab
+   - GPX stations file → enrich lat/lon/elevation
+
+
+## [D3-S1 · Schema Foundation v3.0] — DONE 2026-05-26
+### Implementation Notes
+- Files: gearItemRegistry.js v2, seedRaces.js v3, gpxParser.js v1
+- Files: adminDb.js v2, raceRegistryDb.js v2, migrateRaceSchema.js
+- Files: AdminRacesTab.jsx v4, AdminImportTab.jsx v2, AdminSeedTab.jsx v2
+- Files: AdminPage.jsx (db prop fix), AdminUsersTab.jsx (db prop fix)
+- Files: firestore.rules (allow list for admin), storage.rules
+- Seed: 6 events, 6 editions, 20 races — tested ✅
+- Races tab: navigation + CRUD tested ✅
+- Users tab: list + role toggle tested ✅
+- Breaking change: distances{} map → races sub-collection
+- Migration: distanceKey → eventId/editionId/raceId (dual-support)
+- GPX parser: haversine cumulative distance, MIN_ELEV_GAIN_THRESHOLD=5m
+- Admin Import: Mode 2 (checkpoint from image), Mode 3 (GPX track + stations)
+- Bug fix post-deploy: AdminPage missing db prop → all tabs broken
+- Bug fix post-deploy: AdminUsersTab không nhận db prop
+- Bug fix post-deploy: firestore.rules allow read → allow get + allow list
+### Lưu ý cho D3-S2
+- D3-S2 engines cần input từ loadFullRaceDoc() thay vì edition.distances[key]
+- raceEngine v3: input là race doc + checkpoints[]
+- distanceKey còn trong Firestore cho đến khi D3-S3 deploy
+
+Cảm ơn — để tôi đọc RacePage.jsx và map đầy đủ gap.Đủ data rồi. Để tôi compile migration map đầy đủ:Đủ rồi. Đây là **D3-S2 Migration Map** đầy đủ:
+
+---
+
+## D3-S2 Migration Map — D2 → D3 Schema
+
+### Firestore: `users/{uid}/races/{docId}`
+
+**D2 schema hiện tại:**
+```
+name                          ← tự nhập
+raceDate                      ← Timestamp
+status
+raceOrg                       ← "vmm" | "pts" | ""
+isCustom: true
+totalCutoffHrs
+startTime
+structure: {
+  distanceKm
+  verticalGainM               ← D3 = elevationGain
+  technicalityIndex           ← D3 = terrainType (1-10 → technical/moderate/runnable)
+  nightExposurePercent
+  altitudeMaxM
+  altitudeStartM
+  isMultiDay
+  checkpointCount             ← D3 = checkpoints sub-collection
+  cpFoodAvailability
+  hasDropBag
+  dropBags[]
+  perCpCutoffs[]
+}
+environment: {
+  avgTempCelsius
+  maxTempCelsius
+  humidityPercent
+  windExposure
+  weatherCity
+  envFeatures (object)
+  weatherData (object)
+}
+_rsi: { ...rsi, rsiVersion, computedAt }
+cancelledReason / dnfReason / dnsReason
+fuelingOutcome
+```
+
+**D3 schema target:**
+```
+eventId                       ← NEW FK
+editionId                     ← NEW FK
+raceId                        ← NEW FK (thay distanceKey + raceOrg)
+_snapshot: { name, distanceKm, elevationGain, ... }
+status
+_staleFlags: { rsi, prediction, fueling }
+// Giữ nguyên:
+totalCutoffHrs, startTime
+environment (unchanged)
+_rsi (unchanged)
+cancelledReason, dnfReason, dnsReason
+fuelingOutcome
+// Deprecated (dual-support):
+name, raceOrg, isCustom, structure{}
+```
+
+---
+
+### Fields cần xử lý trong D3-S2
+
+| D2 Field | D3 Action | Notes |
+|----------|-----------|-------|
+| `name` | → `_snapshot.name` | Giữ nguyên để display |
+| `raceOrg` | → `eventId` | Map "vmm"→"vmm", "pts"→"pts" |
+| `structure.distanceKm` | → `_snapshot.distanceKm` | |
+| `structure.verticalGainM` | → `_snapshot.elevationGain` | Rename |
+| `structure.technicalityIndex` | → giữ trong structure | D3 engines dùng `terrainType` từ registry, nhưng giữ lại cho backward compat |
+| `structure.checkpointCount` | → deprecated | D3 dùng checkpoints sub-collection |
+| `structure.cpFoodAvailability` | → giữ | Engine vẫn cần |
+| `structure.dropBags[]` | → giữ | User-specific, không phải registry |
+| `raceDate` | → giữ | User-specific |
+| `isCustom: true` | → xóa sau D3-S3 | |
+| `distanceKey` (nếu có) | → `raceId` | Migration script đã handle |
+
+### RacePage D3-S2 — UI thay đổi lớn nhất
+
+**Form hiện tại:** User tự nhập `name`, `raceOrg`, `distanceKm`, `verticalGainM`...
+
+**Form D3-S2:** 3-step picker
+```
+Step 1: Chọn Event (search/browse từ registry)
+Step 2: Chọn Edition (year)
+Step 3: Chọn Race (distance)
+→ Auto-fill từ _snapshot, user chỉ nhập raceDate + status
+```
+
+**Fields user vẫn nhập thủ công (không có trong registry):**
+- `raceDate` — ngày user thi đấu cụ thể
+- `status` — target/registered/cancelled
+- `structure.technicalityIndex` — có thể bỏ (registry có terrainType)
+- `structure.nightExposurePercent` — giữ (user-specific estimate)
+- `structure.altitudeMaxM / altitudeStartM` — giữ (registry chưa có)
+- `structure.cpFoodAvailability` — có thể lấy từ checkpoints
+- `structure.dropBags[]` — user-specific
+- `environment` — từ weather fetch
+
+---
+
+**Kết luận cho D3-S2:** Scope khá lớn — cần split thành:
+- **D3-S2a:** `userRaceDb.js` v2 + engine input migration
+- **D3-S2b:** `RacePage.jsx` — UI race picker 3-step
+
+Upload file này vào PROGRESS_CLAUDE.md khi mở chat D3-S2 để không phải phân tích lại.
+
+## [RacePage Weather City Fix] — DONE 2026-05-26
+- weatherCity: dùng event.location (city) thay vì race.startLocation (venue)
+- Registry races: override từ _snapshot.location khi load saved race
+- Result: CCC fetch weather tại Chamonix đúng, VHU fetch tại Lam Dong Province đúng

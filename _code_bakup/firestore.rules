@@ -1,0 +1,110 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ─── Helper Functions ──────────────────────────────────────────────────
+
+    function isAuth() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuth() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "admin";
+    }
+
+    function isOwner(uid) {
+      return isAuth() && request.auth.uid == uid;
+    }
+
+    // ─── Public Read Collections ──────────────────────────────────────────
+    // Race registry is public read — anyone can browse races
+
+    match /continents/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /countries/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /series/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /raceEvents/{eventId} {
+      allow read: if true;
+      allow write: if isAdmin();
+
+      match /editions/{editionId} {
+        allow read: if true;
+        allow write: if isAdmin();
+
+        match /races/{raceId} {
+          allow read: if true;
+          allow write: if isAdmin();
+
+          match /checkpoints/{cpId} {
+            allow read: if true;
+            allow write: if isAdmin();
+          }
+        }
+      }
+    }
+
+    // ─── User Data ────────────────────────────────────────────────────────
+
+    match /users/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow write: if isOwner(uid) || isAdmin();
+
+      match /ultraProfile/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      match /trainingSessions/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      match /weeklySignals/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      match /races/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      match /predictions/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      match /shoes/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      match /poles/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      match /coachPlans/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      match /environmentSnapshots/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      match /raceOutcomes/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+    }
+
+    // ─── Deny All Others ──────────────────────────────────────────────────
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

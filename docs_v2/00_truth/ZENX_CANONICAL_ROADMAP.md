@@ -209,7 +209,13 @@ PR 5 — Other tabs:    Gear/Users/Import/Seed visual language
 | D3-Admin-PR3: Race Cards + ElevProfile | ✅ | 05-27 |
 | D3-Admin-PR4: Race Drawer         | ✅ | 05-27 |
 | D3-Admin-PR5: Other Tabs          | ✅ | 05-27 |
-| D3-S3: Engine Migration | | 🔄 NEXT | — | | After Admin Redesign |
+| D3-Admin-Fix1: Edit/Delete Event/Edition/Series | ✅ | 05-28 |
+| D3-Admin-Fix3: Import Mode 1 schema transform | ✅ | 05-28 |
+| D3-Admin-Fix3: Import Mode 2 deterministic parser | 🔄 | 05-28 — in progress |
+| D3-Admin-Fix3: Import Mode 2 UTMB service decoder | ✅ | 05-28 |
+| D3-Admin-Fix3: Import Mode 2 cutoff resolve | ✅ | 05-28 |
+| D3-Admin-Fix2: Gear Registry CRUD | 🔲 | Planned |
+| D3-S3: Engine Migration | 🔲 | After Admin Fixes |
 | D3-S4: User UI Migration (RacePage picker) | 🔲 | After S3 |
 | D3-F3: GPX Parser + Race Plan | 🔒 LOCKED | GPX từ BTC |
 | D3-F4: PDF Export | 🔲 | After F2 |

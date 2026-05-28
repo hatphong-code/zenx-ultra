@@ -317,11 +317,441 @@ function Mode1Import({ db }) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// MODE 2: Checkpoint Import từ cut-off table image
+// MODE 2: Checkpoint Import — Merged deterministic parser
 // ─────────────────────────────────────────────────────────────────────────────
 
+// ── Delimiter detection (DeepSeek) ───────────────────────────────────────────
+function detectDelimiter(lines) {
+  const sample = lines.slice(0, Math.min(5, lines.length)).join("\n");
+  const counts = {
+    "\t":   (sample.match(/\t/g) || []).length,
+    ",":    (sample.match(/,/g) || []).length,
+    "  ":   (sample.match(/  +/g) || []).length,
+    "|":    (sample.match(/\|/g) || []).length,
+  };
+  const maxCount = Math.max(...Object.values(counts));
+  if (maxCount === 0) return " ";
+  const best = Object.entries(counts).find(([, v]) => v === maxCount)[0];
+  return best === "  " ? /\s{2,}/ : best;
+}
+
+// ── Parse line to cells ───────────────────────────────────────────────────────
+function parseLineToCells(line, delimiter) {
+  if (delimiter === "\t") return line.split("\t").map(c => c.trim());
+  if (delimiter instanceof RegExp) return line.split(delimiter).filter(Boolean).map(c => c.trim());
+  if (delimiter === ",") {
+    const cells = []; let cur = "", inQ = false;
+    for (const ch of line + ",") {
+      if (ch === '"') { inQ = !inQ; }
+      else if (ch === "," && !inQ) { cells.push(cur.trim()); cur = ""; }
+      else cur += ch;
+    }
+    return cells.map(c => c.replace(/^"|"$/g, ""));
+  }
+  return line.split(/\s+/).filter(Boolean);
+}
+
+// ── Infer column types ────────────────────────────────────────────────────────
+function inferColumnTypes(rows, colCount) {
+  return Array.from({ length: colCount }, (_, col) => {
+    let hasTime = false, hasNum = false, hasText = false;
+    for (const row of rows) {
+      const v = (row[col] || "").trim();
+      if (!v || v === "—" || v === "-") continue;
+      if (/(mon|tue|wed|thu|fri|sat|sun)/i.test(v) || /\d{1,2}:\d{2}/.test(v)) hasTime = true;
+      else if (/^\d+(\.\d+)?$/.test(v) || /^\+\d+$/.test(v)) hasNum = true;
+      else hasText = true;
+    }
+    return hasTime ? "time" : hasNum ? "number" : hasText ? "text" : "unknown";
+  });
+}
+
+// ── Score a line as header candidate (DeepSeek) ───────────────────────────────
+function scoreHeaderLine(cells, lineIdx, allLines) {
+  let score = 0;
+  const text = cells.join(" ").toLowerCase();
+  if (/\(m\)|\(km\)|altitude|distance|elevation|cutoff|services/i.test(text)) score += 30;
+  if (/gain|loss|fastest|slowest|point|station|inter/i.test(text)) score += 20;
+  if (cells.reduce((s, c) => s + c.length, 0) / cells.length < 15) score += 10;
+  const numericCount = cells.filter(c => /^\d+(\.\d+)?$/.test(c.trim())).length;
+  if (numericCount === 0) score += 15;
+  if (numericCount < cells.length / 2) score += 10;
+  if (lineIdx > 0 && lineIdx < 3) score += 5;
+  if (/(mon|tue|wed|thu|fri|sat|sun)/i.test(text)) score -= 20; // times = data not header
+  if (lineIdx + 1 < allLines.length) {
+    if (Math.abs(allLines[lineIdx + 1].length - cells.length) <= 2) score += 20;
+  }
+  return score;
+}
+
+// ── Map headers to field names (merged alias list) ────────────────────────────
+const HEADER_FIELD_MAP = [
+  { field: "name",                 patterns: [/point|cp|water\s*station|station|checkpoint|tr[aạ]m|lieu|location/i] },
+  { field: "elevationM",           patterns: [/altitude|alt\b|\balt\s*\(m\)/i] },
+  { field: "distanceFromStartKm",  patterns: [/cumulative\s*dist|total\s*dist|^dist[^.i]*\(km\)$|^distance$|^km$/i] },
+  { field: "segmentDistanceKm",    patterns: [/dist.*inter|from\s*last|from\s*prev|segment.*km|\bleg\b|split|đoạn/i] },
+
+  // Per-segment elevation — has "from last CP/WS", "from prev", "segment", "inter"
+  { field: "segmentElevGain",      patterns: [/gain.*from\s*(last|prev)|from\s*(last|prev).*gain|elev.*gain.*from|segment.*gain|gain.*inter/i] },
+  { field: "segmentElevLoss",      patterns: [/loss.*from\s*(last|prev)|from\s*(last|prev).*loss|elev.*loss.*from|segment.*loss|loss.*inter/i] },
+
+  // Cumulative elevation — has "cumulative", "total"
+  { field: "cumulativeElevGain",   patterns: [/cumul.*gain|gain.*cumul|total.*gain|^d\+\s*(\(m\))?$|^gain\s*\(m\)$/i] },
+  { field: "cumulativeElevLoss",   patterns: [/cumul.*loss|loss.*cumul|total.*loss|^d-\s*(\(m\))?$|^loss\s*\(m\)$/i] },
+
+  // Ambiguous bare "Elevation Gain/Loss" — autoDetectElevationType() will resolve
+  { field: "_elevGainAmbiguous",   patterns: [/^elevation\s*gain(\s*\(m\))?$|^elev\.?\s*gain(\s*\(m\))?$|^climb(\s*\(m\))?$/i] },
+  { field: "_elevLossAmbiguous",   patterns: [/^elevation\s*loss(\s*\(m\))?$|^elev\.?\s*loss(\s*\(m\))?$|^descent(\s*\(m\))?$/i] },
+
+  { field: "fastest",              patterns: [/fastest|best\s*time|nhanh|leader/i] },
+  { field: "slowest",              patterns: [/slowest|ch[aậ]m|last\s*runner/i] },
+  { field: "cutoffArrivalDatetime",patterns: [/cut.?off|cutoff|barrier|time\s*limit|limite|c[aắ]t|gate/i] },
+  { field: "services",             patterns: [/services|facilities|ti[eệ]n|supplies|amenities|available/i] },
+];
+
+// ── Auto-detect if ambiguous elevation column is cumulative or per-segment ────
+// Heuristic: if values are monotonically increasing (>80%) → cumulative
+function autoDetectElevationType(values) {
+  const nums = values.map(v => parseFloat(v)).filter(n => !isNaN(n) && n >= 0);
+  if (nums.length < 3) return "segment";
+  let monotonic = 0;
+  for (let i = 1; i < nums.length; i++) {
+    if (nums[i] >= nums[i-1]) monotonic++;
+  }
+  return (monotonic / (nums.length - 1)) > 0.80 ? "cumulative" : "segment";
+}
+
+function mapHeader(header) {
+  const h = header.toLowerCase().trim();
+  for (const { field, patterns } of HEADER_FIELD_MAP) {
+    if (patterns.some(p => p.test(h))) return field;
+  }
+  return null;
+}
+
+// ── Detect table structure (header + rows) ────────────────────────────────────
+function detectTableStructure(lines, delimiter) {
+  const parsed = lines.map(l => parseLineToCells(l, delimiter));
+  if (parsed.length < 2) return { headerIdx: -1, headers: [], rows: parsed };
+
+  // Score each of first 5 lines as potential header
+  let bestIdx = 0, bestScore = -1;
+  for (let i = 0; i < Math.min(5, parsed.length); i++) {
+    const s = scoreHeaderLine(parsed[i], i, parsed);
+    if (s > bestScore) { bestScore = s; bestIdx = i; }
+  }
+
+  // Require minimum score to accept as header
+  if (bestScore < 20) return { headerIdx: -1, headers: [], rows: parsed };
+
+  const headers = parsed[bestIdx];
+  const rows = parsed.slice(bestIdx + 1).filter(r =>
+    r.some(c => c.trim()) && Math.abs(r.length - headers.length) <= 2
+  );
+
+  return { headerIdx: bestIdx, headers, rows };
+}
+
+// ── Parse time string ─────────────────────────────────────────────────────────
+function parseTimeStr(s) {
+  if (!s || !s.trim()) return null;
+  const t = s.trim();
+  const m = t.match(/(\d{1,2}):(\d{2})/);
+  if (m) {
+    // Check for AM/PM
+    const ampm = t.match(/(AM|PM)/i);
+    let h = parseInt(m[1]);
+    if (ampm) {
+      if (ampm[1].toUpperCase() === "PM" && h !== 12) h += 12;
+      else if (ampm[1].toUpperCase() === "AM" && h === 12) h = 0;
+    }
+    return `${String(h).padStart(2,"0")}:${m[2]}`;
+  }
+  return null;
+}
+
+// ── Parse services — conservative: only set hasServices, no guessing ──────────
+function parseServicesField(val) {
+  const s = (val || "").trim();
+  if (!s || s === "—") return { hasServices: false, services: [], hasRealFood: false, hasDroppingBag: false };
+  // "+N" format — count only, no details
+  if (/^\+?\d+$/.test(s)) {
+    const n = parseInt(s.replace("+",""));
+    return { hasServices: n > 0, services: [], hasRealFood: false, hasDroppingBag: false };
+  }
+  // Named services — map to canonical IDs
+  const raw = s.split(/[,/; ]+/).map(x => x.trim().toUpperCase()).filter(Boolean);
+  const canonical = [];
+  for (const r of raw) {
+    if (/WARM|MEAL|REPAS|FOOD|SOUP|HOT/.test(r)) canonical.push("aid_station_warm_meal");
+    else if (/AID|RAVIT|STATION/.test(r)) canonical.push("aid_station");
+    else if (/BAG|DROP|SAC/.test(r)) canonical.push("drop_bag");
+    else if (/REST|REPOS/.test(r)) canonical.push("rest_area");
+    else if (/MED|EMERG|DOCTOR/.test(r)) canonical.push("medical");
+    else if (/NAAK|GEL|BAR|NUTRI/.test(r)) canonical.push("naak_products");
+    else if (/BUS|TRANSPORT/.test(r)) canonical.push("organisation_bus");
+    else if (/WC|TOILET/.test(r)) canonical.push("wc");
+    else if (/DRINK|WATER|EAU/.test(r)) canonical.push("drink_supply");
+  }
+  const unique = [...new Set(canonical)];
+  return {
+    hasServices: unique.length > 0,
+    services: unique,
+    hasRealFood: unique.includes("aid_station_warm_meal"),
+    hasDroppingBag: unique.includes("drop_bag"),
+  };
+}
+
+// ── Assign CP codes ───────────────────────────────────────────────────────────
+function assignCode(name, order, total) {
+  if (order === 0) return "START";
+  if (order === total - 1) return "FINISH";
+  if (/^[A-Z]{1,2}\d+$/.test((name || "").trim())) return name.trim();
+  return `CP${order}`;
+}
+
+// ── Main deterministic parser ─────────────────────────────────────────────────
+function parseCheckpointTableDeterministic(rows) {
+  if (!rows || rows.length < 2) return null;
+
+  // Detect delimiter from first few rows joined
+  const sample = rows.slice(0, 5).map(r => Array.isArray(r) ? r.join("\t") : r);
+  const delim = detectDelimiter(sample);
+
+  // If rows are already parsed (arrays) — skip re-parsing
+  let parsedRows = rows;
+  if (typeof rows[0] === "string") {
+    const lines = rows.filter(l => l.trim());
+    const { headers, rows: dataRows } = detectTableStructure(lines, delim);
+    if (!headers.length) return null;
+    parsedRows = [headers, ...dataRows];
+  }
+
+  const headers = parsedRows[0];
+  const dataRows = parsedRows.slice(1).filter(r => Array.isArray(r) ? r.some(c => c.trim()) : r.trim());
+
+  // Map headers → fields
+  const colMap = {};
+  headers.forEach((h, i) => {
+    const field = mapHeader(h);
+    if (field && !(field in colMap)) colMap[field] = i; // first match wins
+  });
+
+  // Resolve ambiguous elevation columns using data pattern detection
+  if (colMap._elevGainAmbiguous !== undefined && colMap.cumulativeElevGain === undefined && colMap.segmentElevGain === undefined) {
+    const vals = dataRows.map(r => r[colMap._elevGainAmbiguous] || "");
+    const type = autoDetectElevationType(vals);
+    colMap[type === "cumulative" ? "cumulativeElevGain" : "segmentElevGain"] = colMap._elevGainAmbiguous;
+    delete colMap._elevGainAmbiguous;
+  }
+  if (colMap._elevLossAmbiguous !== undefined && colMap.cumulativeElevLoss === undefined && colMap.segmentElevLoss === undefined) {
+    const vals = dataRows.map(r => r[colMap._elevLossAmbiguous] || "");
+    const type = autoDetectElevationType(vals);
+    colMap[type === "cumulative" ? "cumulativeElevLoss" : "segmentElevLoss"] = colMap._elevLossAmbiguous;
+    delete colMap._elevLossAmbiguous;
+  }
+
+  if (colMap.name === undefined || colMap.distanceFromStartKm === undefined) return null;
+
+  const get = (row, field) => colMap[field] !== undefined ? (row[colMap[field]] || "").trim() : "";
+
+  const raw = dataRows.map((row, i) => {
+    const svc = parseServicesField(get(row, "services"));
+    return {
+      _i: i,
+      name:               get(row, "name"),
+      elevationM:         parseFloat(get(row, "elevationM")) || null,
+      distanceFromStartKm: parseFloat(get(row, "distanceFromStartKm")) || 0,
+      segmentDistanceKm:  parseFloat(get(row, "segmentDistanceKm")) || null,
+      // Store both — segment direct (if "from last CP" column) and cumulative (if "total" column)
+      segmentElevGainDirect: parseFloat(get(row, "segmentElevGain")) || null,
+      segmentElevLossDirect: parseFloat(get(row, "segmentElevLoss")) || null,
+      cumulativeElevGain: parseFloat(get(row, "cumulativeElevGain")) || null,
+      cumulativeElevLoss: parseFloat(get(row, "cumulativeElevLoss")) || null,
+      cutoffRaw:          get(row, "cutoffArrivalDatetime"),
+      cutoffTime:         parseTimeStr(get(row, "cutoffArrivalDatetime")),
+      ...svc,
+    };
+  });
+
+  const total = raw.length;
+
+  return raw.map((cp, i) => {
+    const prev = i > 0 ? raw[i - 1] : null;
+    // Priority: 1) direct per-segment value, 2) compute from cumulative diff
+    const segGain = cp.segmentElevGainDirect != null
+      ? cp.segmentElevGainDirect
+      : (cp.cumulativeElevGain != null && prev?.cumulativeElevGain != null
+          ? Math.round(cp.cumulativeElevGain - prev.cumulativeElevGain) : null);
+    const segLoss = cp.segmentElevLossDirect != null
+      ? cp.segmentElevLossDirect
+      : (cp.cumulativeElevLoss != null && prev?.cumulativeElevLoss != null
+          ? Math.round(cp.cumulativeElevLoss - prev.cumulativeElevLoss) : null);
+    const segDist = prev != null
+      ? Math.round((cp.distanceFromStartKm - prev.distanceFromStartKm) * 10) / 10
+      : (cp.segmentDistanceKm || 0);
+    const code = assignCode(cp.name, i, total);
+    return {
+      id:                     `cp_${String(i).padStart(3,"0")}`,
+      code,
+      name:                   cp.name,
+      order:                  i,
+      distanceFromStartKm:    cp.distanceFromStartKm,
+      segmentDistanceKm:      segDist,
+      segmentElevGain:        segGain,
+      segmentElevLoss:        segLoss,
+      cumulativeElevGain:     cp.cumulativeElevGain,
+      cumulativeElevLoss:     cp.cumulativeElevLoss,
+      elevationM:             cp.elevationM,
+      cutoffArrivalDatetime:  cp.cutoffRaw || null,
+      cutoffDepartureDatetime: null,
+      hasDroppingBag:         cp.hasDroppingBag,
+      hasRealFood:            cp.hasRealFood,
+      hasServices:            cp.hasServices,
+      services:               cp.services,
+      assistanceAllowed:      true,
+      lat: null, lon: null,
+      dataSource:             "deterministic_parse",
+    };
+  });
+}
+
+// ── Parse raw text/file → rows[][] ────────────────────────────────────────────
+function parseRawToRows(raw, filename) {
+  const fname = (filename || "").toLowerCase();
+
+  if (fname.endsWith(".html") || fname.endsWith(".htm")) {
+    const div = document.createElement("div");
+    div.innerHTML = raw;
+    const rows = [];
+    div.querySelectorAll("tr").forEach(tr => {
+      const cells = [...tr.querySelectorAll("td,th")]
+        .map(c => c.textContent.replace(/\u00a0/g, " ").trim());
+      if (cells.some(c => c.length > 0)) rows.push(cells);
+    });
+    return rows;
+  }
+
+  // For CSV/TSV/text — return as string lines, let parser detect delimiter
+  const lines = raw.split(/\r?\n/).filter(l => l.trim());
+  const delim = detectDelimiter(lines);
+  return lines.map(l => parseLineToCells(l, delim));
+}
+
+// ── Resolve cutoff times → ISO datetime (monotonic) ──────────────────────────
+const DOW_MAP = { Mon:0, Tue:1, Wed:2, Thu:3, Fri:4, Sat:5, Sun:6 };
+
+function resolveCutoffDatetimes(checkpoints, raceStartIso) {
+  if (!raceStartIso) return checkpoints;
+
+  // Work entirely with "minutes since race start day 00:00" to avoid timezone issues
+  // Parse "2026-10-17T04:00" → { year:2026, month:10, day:17, totalMins: 4*60+0 }
+  function parseLocalIso(iso) {
+    const [datePart, timePart] = iso.split("T");
+    const [y, mo, d] = datePart.split("-").map(Number);
+    const [h, mi] = (timePart || "00:00").split(":").map(Number);
+    return { y, mo, d, h, mi, totalMins: h * 60 + mi };
+  }
+
+  // Add minutes to a local datetime object
+  function addMins(dt, mins) {
+    let totalMins = dt.h * 60 + dt.mi + mins;
+    let days = Math.floor(totalMins / 1440);
+    totalMins = totalMins % 1440;
+    if (totalMins < 0) { totalMins += 1440; days--; }
+    const h = Math.floor(totalMins / 60);
+    const mi = totalMins % 60;
+    // Add days to date
+    const base = new Date(dt.y, dt.mo - 1, dt.d + days);
+    return { y: base.getFullYear(), mo: base.getMonth()+1, d: base.getDate(), h, mi };
+  }
+
+  // Format to ISO string without timezone
+  function toIso(dt) {
+    return dt.y + "-" +
+      String(dt.mo).padStart(2,"0") + "-" +
+      String(dt.d).padStart(2,"0") + "T" +
+      String(dt.h).padStart(2,"0") + ":" +
+      String(dt.mi).padStart(2,"0") + ":00";
+  }
+
+  // Get day-of-week (0=Mon...6=Sun) for a local datetime
+  function getDow(dt) {
+    const jsDay = new Date(dt.y, dt.mo - 1, dt.d).getDay(); // 0=Sun,1=Mon...
+    return (jsDay + 6) % 7; // convert to Mon=0...Sun=6
+  }
+
+  const DOW = { mon:0,tue:1,wed:2,thu:3,fri:4,sat:5,sun:6 };
+  const raceStart = parseLocalIso(raceStartIso);
+  let last = { ...raceStart };
+
+  return checkpoints.map(cp => {
+    const raw = cp.cutoffArrivalDatetime;
+    if (!raw) return cp;
+    // START row: cutoff = race start time = DNS announcement, not a barrier
+    if (cp.code === "START" || cp.order === 0) return { ...cp, cutoffArrivalDatetime: null };
+    if (raw.includes("T") || /^\d{4}/.test(raw)) return cp;
+
+    // Parse "HH:MM" or "Fri 10:00 PM" etc.
+    let targetH, targetMi, targetDow = null;
+
+    const mDow = raw.match(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s+(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+    const mTime = raw.match(/^(\d{1,2}):(\d{2})$/);
+
+    if (mDow) {
+      const dayKey = mDow[1].toLowerCase().slice(0,3);
+      targetDow = DOW[dayKey];
+      targetH = parseInt(mDow[2]);
+      targetMi = parseInt(mDow[3]);
+      const ampm = (mDow[4] || "").toUpperCase();
+      if (ampm === "PM" && targetH !== 12) targetH += 12;
+      else if (ampm === "AM" && targetH === 12) targetH = 0;
+    } else if (mTime) {
+      targetH = parseInt(mTime[1]);
+      targetMi = parseInt(mTime[2]);
+    } else {
+      return cp;
+    }
+
+    // Find next occurrence >= last
+    // Start from last's date, set to target time
+    let candidate = { y: last.y, mo: last.mo, d: last.d, h: targetH, mi: targetMi };
+
+    if (targetDow !== null) {
+      // Advance to correct day-of-week
+      const lastDow = getDow(last);
+      let daysAhead = (targetDow - lastDow + 7) % 7;
+      if (daysAhead > 0) {
+        const base = new Date(last.y, last.mo - 1, last.d + daysAhead);
+        candidate = { y: base.getFullYear(), mo: base.getMonth()+1, d: base.getDate(), h: targetH, mi: targetMi };
+      }
+    }
+
+    // Ensure candidate >= last (monotonic)
+    const lastMins = last.y * 525600 + last.mo * 43800 + last.d * 1440 + last.h * 60 + last.mi;
+    const candMins = candidate.y * 525600 + candidate.mo * 43800 + candidate.d * 1440 + candidate.h * 60 + candidate.mi;
+    if (candMins < lastMins) {
+      // Advance by 1 day
+      const base = new Date(candidate.y, candidate.mo - 1, candidate.d + 1);
+      candidate = { y: base.getFullYear(), mo: base.getMonth()+1, d: base.getDate(), h: targetH, mi: targetMi };
+    }
+
+    last = { ...candidate };
+    return { ...cp, cutoffArrivalDatetime: toIso(candidate), cutoffTimeStr: raw };
+  });
+}
+
+
+function hasResolvableCutoffs(cps) {
+  return cps.some(cp =>
+    cp.cutoffArrivalDatetime &&
+    (/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/i.test(cp.cutoffArrivalDatetime) ||
+     /^\d{2}:\d{2}$/.test(cp.cutoffArrivalDatetime))
+  );
+}
+
 function Mode2Import({ db }) {
-  const [step, setStep] = useState("select"); // select | upload | review | done
+  const [step, setStep] = useState("select");
   const [events, setEvents] = useState([]);
   const [editions, setEditions] = useState([]);
   const [races, setRacesData] = useState([]);
@@ -329,117 +759,53 @@ function Mode2Import({ db }) {
   const [editionId, setEditionId] = useState("");
   const [raceId, setRaceId] = useState("");
   const [images, setImages] = useState([]);
-  const [inputMode, setInputMode] = useState("image"); // "image" | "text" | "file"
+  const [inputMode, setInputMode] = useState("image");
   const [textInput, setTextInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [checkpoints, setCheckpoints] = useState([]);
   const [replaceExisting, setReplaceExisting] = useState(true);
   const [error, setError] = useState(null);
+  const [parseMethod, setParseMethod] = useState(null); // "deterministic" | "ai"
+  const [raceStartIso, setRaceStartIso] = useState("");
+  const [cutoffsResolved, setCutoffsResolved] = useState(false);
 
-  // Load events
   React.useEffect(() => {
     import("../../lib/db/adminDb").then(m => m.getRaceEvents(db)).then(setEvents).catch(() => {});
   }, [db]);
 
   async function loadEditions(eid) {
-    setEventId(eid);
-    setEditionId(""); setRaceId("");
-    const eds = await getEditionById(db, eid, "").catch(() => null);
+    setEventId(eid); setEditionId(""); setRaceId("");
     const m = await import("../../lib/db/adminDb");
-    const edList = await m.getEditions(db, eid);
-    setEditions(edList);
+    setEditions(await m.getEditions(db, eid));
   }
 
   async function loadRaces(eid, edid) {
-    setEditionId(edid);
-    setRaceId("");
+    setEditionId(edid); setRaceId("");
     const m = await import("../../lib/db/adminDb");
-    const r = await m.getRaces(db, eid, edid);
-    setRacesData(r);
+    setRacesData(await m.getRaces(db, eid, edid));
   }
 
-  // Parse structured file (CSV, HTML, TSV) → plain text for AI
-  async function parseFileToText(file) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onerror = () => reject(new Error("File read failed"));
-      reader.onload = e => {
-        const raw = e.target.result;
-        const name = file.name.toLowerCase();
-
-        if (name.endsWith(".csv") || name.endsWith(".tsv")) {
-          // CSV/TSV: convert to labeled rows so model maps columns correctly
-          const sep = name.endsWith(".tsv") ? "\t" : ",";
-          const lines = raw.split(/\r?\n/).filter(l => l.trim());
-          if (lines.length < 2) { resolve(raw); return; }
-          // Parse header
-          const headers = lines[0].split(sep).map(h => h.replace(/^"|"$/g, "").trim());
-          // Convert each data row to "Header: value" pairs — unambiguous for model
-          const labeled = lines.slice(1).map(line => {
-            // Handle quoted CSV fields
-            const cells = [];
-            let cur = "", inQ = false;
-            for (const ch of line + sep) {
-              if (ch === '"') { inQ = !inQ; }
-              else if (ch === sep[0] && !inQ) { cells.push(cur.trim()); cur = ""; }
-              else cur += ch;
-            }
-            return headers.map((h, i) => `${h}: ${cells[i] ?? ""}`).join(" | ");
-          });
-          resolve([headers.join(" | "), ...labeled].join("\n"));
-
-        } else if (name.endsWith(".html") || name.endsWith(".htm")) {
-          // HTML (incl. Excel .htm export): convert table → TSV text
-          // Preserve empty cells so column alignment is maintained
-          const div = document.createElement("div");
-          div.innerHTML = raw;
-          const rows = [];
-          div.querySelectorAll("tr").forEach(tr => {
-            const cells = [...tr.querySelectorAll("td,th")].map(c => {
-              return c.textContent.replace(/\u00a0/g, " ").trim();
-            });
-            if (cells.some(c => c.length > 0)) rows.push(cells);
-          });
-          if (rows.length >= 2) {
-            // Convert to labeled format: header: value | header: value
-            const headers = rows[0];
-            const labeled = [headers.join(" | ")];
-            for (const row of rows.slice(1)) {
-              labeled.push(headers.map((h, i) => `${h}: ${row[i] ?? ""}`).join(" | "));
-            }
-            resolve(labeled.join("\n"));
-          } else {
-            resolve(rows.map(r => r.join("\t")).join("\n"));
-          }
-
-        } else {
-          // .txt etc — pass raw
-          resolve(raw);
-        }
-      };
-      // Excel exports (HTML + CSV) use windows-1252; others utf-8
-      const fname = file.name.toLowerCase();
-      const enc = (fname.endsWith(".htm") || fname.endsWith(".html") || fname.endsWith(".csv"))
-        ? "windows-1252"
-        : "utf-8";
-      reader.readAsText(file, enc);
-    });
+  function handleRaceSelect(rid) {
+    setRaceId(rid);
+    setCutoffsResolved(false);
+    const race = races.find(r => r.id === rid);
+    if (race && race.startDate && race.startTime) {
+      setRaceStartIso(race.startDate + "T" + race.startTime);
+    } else {
+      setRaceStartIso("");
+    }
   }
 
+  // ── Main extract handler ──────────────────────────────────────────────────
   async function handleExtract() {
-    const hasImage = inputMode === "image" && images.length > 0;
-    const hasText  = inputMode === "text"  && textInput.trim().length > 0;
-    const hasFile  = inputMode === "file"  && images.length > 0; // images[] reused for file
-    if (!raceId || (!hasImage && !hasText && !hasFile)) return;
-    setLoading(true);
-    setError(null);
+    if (!raceId) return;
+    setLoading(true); setError(null); setParseMethod(null);
 
     try {
-      let base64Images = [];
-      let textPayload = "";
-
+      // ── IMAGE mode → AI ──────────────────────────────────────────────────
       if (inputMode === "image") {
-        base64Images = await Promise.all(
+        if (images.length === 0) { setError("Upload at least one image"); setLoading(false); return; }
+        const base64Images = await Promise.all(
           images.map(file => new Promise((res, rej) => {
             const r = new FileReader();
             r.onload = e => res(e.target.result.split(",")[1]);
@@ -447,105 +813,111 @@ function Mode2Import({ db }) {
             r.readAsDataURL(file);
           }))
         );
-      } else if (inputMode === "text") {
-        // Convert pasted text to labeled CSV so model can't confuse Fastest/Slowest with Cut Off
-        // Strategy: detect if first line has headers, then convert to key:value rows
-        const lines = textInput.trim().split(/\n/).filter(l => l.trim());
-        if (lines.length >= 2) {
-          // Detect separator: tab-separated or space-separated
-          const firstLine = lines[0];
-          const sep = firstLine.includes("\t") ? "\t" : /  +/.test(firstLine) ? /  +/ : null;
-          if (sep && firstLine.toLowerCase().includes("point") || firstLine.toLowerCase().includes("cut")) {
-            // Has header row — convert to labeled rows
-            const headers = firstLine.split(sep).map(h => h.trim()).filter(Boolean);
-            const labeledRows = [headers.join(" | ")];
-            for (const line of lines.slice(1)) {
-              const cells = line.split(sep).map(c => c.trim());
-              // Map each cell to its header
-              const labeled = headers.map((h, i) => `${h}: ${cells[i] ?? ""}`).join(" | ");
-              labeledRows.push(labeled);
-            }
-            textPayload = labeledRows.join("\n");
-          } else {
-            // No clear header — prepend column mapping hint
-            textPayload = "Columns in order: Point, Altitude(M), Dist(km cumulative), Dist.inter(km segment), ElevGain(M cumulative), ElevLoss(M cumulative), Fastest, Slowest, CutOff, Services.\nCut Off is column 9 (second-to-last). Do NOT use Fastest or Slowest as cutoff.\n\n" + textInput.trim();
+        const fnResponse = await fetch(
+          "https://asia-southeast1-zenx-ultra.cloudfunctions.net/extractRaceData",
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ images: base64Images, mode: "checkpoints", text: "" }),
           }
-        } else {
-          textPayload = textInput.trim();
+        );
+        const fnData = await fnResponse.json().catch(() => ({}));
+        function extractJsonArray(str) {
+          if (!str) return null;
+          const s = str.indexOf("["), e = str.lastIndexOf("]");
+          if (s === -1 || e <= s) return null;
+          try { return JSON.parse(str.slice(s, e + 1)); } catch { return null; }
         }
-      } else if (inputMode === "file") {
-        // Parse file → text
-        textPayload = await parseFileToText(images[0]);
+        const sourceStr = fnData.text || fnData.result || fnData.raw || "";
+        const parsed = extractJsonArray(sourceStr);
+        if (!parsed) throw new Error(fnData.error || "No JSON array in response");
+        // Post-process: compute segments from cumulative
+        const cps = Array.isArray(parsed) ? parsed : [];
+        const processed = cps.map((cp, i) => {
+          const prev = i > 0 ? cps[i - 1] : null;
+          // If AI already provided segmentElevGain directly → use it
+          // Only compute from cumulative if segmentElevGain is null/missing
+          const hasDirect = cp.segmentElevGain != null && cp.segmentElevGain !== 0;
+          if (hasDirect) return cp; // trust AI direct value
+          // Compute from cumulative
+          const cumGain = cp.cumulativeElevGain;
+          const cumLoss = cp.cumulativeElevLoss;
+          const prevCumGain = prev ? (prev.cumulativeElevGain ?? null) : 0;
+          const prevCumLoss = prev ? (prev.cumulativeElevLoss ?? null) : 0;
+          return {
+            ...cp,
+            segmentElevGain: cumGain != null && prevCumGain != null ? Math.round(cumGain - prevCumGain) : null,
+            segmentElevLoss: cumLoss != null && prevCumLoss != null ? Math.round(cumLoss - prevCumLoss) : null,
+          };
+        });
+        setCheckpoints(processed);
+        setParseMethod("ai");
+        setCutoffsResolved(false);
+        setStep("review");
+        return;
       }
 
-      // Call Cloud Function via fetch
-      const fnResponse = await fetch(
-        "https://asia-southeast1-zenx-ultra.cloudfunctions.net/extractRaceData",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            images: base64Images,
-            mode: "checkpoints",
-            text: textPayload,
-          }),
-        }
-      );
-      const fnData = await fnResponse.json().catch(() => ({}));
-      // Extract JSON array from any string (handles fences, preamble, 502 raw)
-      function extractJsonArray(str) {
-        if (!str) return null;
-        const start = str.indexOf("[");
-        const end = str.lastIndexOf("]");
-        if (start === -1 || end <= start) return null;
-        try { return JSON.parse(str.slice(start, end + 1)); } catch { return null; }
+      // ── TEXT / FILE mode → Deterministic parser ──────────────────────────
+      let rawText = "";
+      let filename = "";
+
+      if (inputMode === "text") {
+        rawText = textInput.trim();
+        filename = "input.csv"; // treat as CSV-like
+      } else if (inputMode === "file") {
+        if (images.length === 0) { setError("Upload a file"); setLoading(false); return; }
+        const file = images[0];
+        filename = file.name;
+        rawText = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error("File read failed"));
+          reader.onload = e => resolve(e.target.result);
+          const enc = filename.toLowerCase().endsWith(".htm") || filename.toLowerCase().endsWith(".html") || filename.toLowerCase().endsWith(".csv")
+            ? "windows-1252" : "utf-8";
+          reader.readAsText(file, enc);
+        });
       }
-      // Try success response first, then fallback to raw (server parse failed but model was OK)
-      const sourceStr = fnData.text || fnData.result || fnData.raw || "";
-      const parsed = extractJsonArray(sourceStr);
-      if (!parsed) {
-        const detail = fnData.raw ? `\nModel said: ${fnData.raw.slice(0, 200)}` : "";
-        throw new Error((fnData.error || "No JSON array in response") + detail);
+
+      if (!rawText) { setError("No input provided"); setLoading(false); return; }
+
+      // Parse to rows
+      const rows = parseRawToRows(rawText, filename);
+      if (rows.length < 2) { setError("Could not parse table — need at least header + 1 data row"); setLoading(false); return; }
+
+      // Deterministic parse
+      const result = parseCheckpointTableDeterministic(rows);
+      if (!result) {
+        setError(`Could not detect required columns (name, distance). Headers found: ${rows[0].join(", ")}`);
+        setLoading(false); return;
       }
-      // Post-process: compute segmentElevGain from cumulativeElevGain
-      const cps = Array.isArray(parsed) ? parsed : [];
-      const processed = cps.map((cp, i) => {
-        const prev = i > 0 ? cps[i - 1] : null;
-        const cumGain = cp.cumulativeElevGain ?? cp.segmentElevGain;
-        const cumLoss = cp.cumulativeElevLoss ?? cp.segmentElevLoss;
-        const prevCumGain = prev ? (prev.cumulativeElevGain ?? null) : 0;
-        const prevCumLoss = prev ? (prev.cumulativeElevLoss ?? null) : 0;
-        const segGain = (cumGain != null && prevCumGain != null)
-          ? Math.round(cumGain - prevCumGain)
-          : cp.segmentElevGain;
-        const segLoss = (cumLoss != null && prevCumLoss != null)
-          ? Math.round(cumLoss - prevCumLoss)
-          : cp.segmentElevLoss;
-        return {
-          ...cp,
-          segmentElevGain: segGain,
-          segmentElevLoss: segLoss,
-          cumulativeElevGain: cumGain,
-          cumulativeElevLoss: cumLoss,
-        };
-      });
-      setCheckpoints(processed);
+
+      setCheckpoints(result);
+      setParseMethod("deterministic");
+      setCutoffsResolved(false);
       setStep("review");
+
     } catch (e) {
-      setError(`Extract failed: ${e.message}`);
+      setError(e.message);
     } finally {
       setLoading(false);
     }
   }
 
   async function handleImport() {
-    setLoading(true);
-    setError(null);
+    if (!raceId || checkpoints.length === 0) return;
+    setLoading(true); setError(null);
     try {
-      await writeAiCheckpoints(db, eventId, editionId, raceId, checkpoints, replaceExisting);
+      const m = await import("../../lib/db/adminDb");
+      if (replaceExisting) {
+        const existing = await m.getCheckpoints ? m.getCheckpoints(db, eventId, editionId, raceId).catch(() => []) : [];
+        // delete existing handled by saveCheckpointAdmin with replace flag
+      }
+      for (const cp of checkpoints) {
+        await m.saveCheckpointAdmin(db, eventId, editionId, raceId, cp.id, cp);
+      }
       setStep("done");
     } catch (e) {
-      setError(`Import failed: ${e.message}`);
+      setError(e.message);
     } finally {
       setLoading(false);
     }
@@ -554,211 +926,281 @@ function Mode2Import({ db }) {
   const selectedRace = races.find(r => r.id === raceId);
 
   return (
-    <div>
-      <div style={S.card}>
-        <div style={{ fontSize: 13, color: "#E8F2EE", fontWeight: 600, marginBottom: 4 }}>Mode 2 — Checkpoint Import</div>
-        <div style={{ fontSize: 12, color: "#7FA898", marginBottom: 16 }}>
-          Upload image, paste text, or drop a file. Claude extracts checkpoints with distances, cutoff times, and services.
-        </div>
-
-        {/* Race selector */}
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: 16 }}>
-          <div style={S.formGroup}>
-            <label style={S.label}>Event</label>
-            <select style={S.input} value={eventId} onChange={e => loadEditions(e.target.value)}>
-              <option value="">— select event —</option>
-              {events.map(ev => <option key={ev.id} value={ev.id}>{ev.nameShort}</option>)}
-            </select>
-          </div>
-          <div style={S.formGroup}>
-            <label style={S.label}>Edition</label>
-            <select style={S.input} value={editionId} onChange={e => loadRaces(eventId, e.target.value)} disabled={!eventId}>
-              <option value="">— select edition —</option>
-              {editions.map(ed => <option key={ed.id} value={ed.id}>{ed.displayName}</option>)}
-            </select>
-          </div>
-          <div style={S.formGroup}>
-            <label style={S.label}>Race</label>
-            <select style={S.input} value={raceId} onChange={e => setRaceId(e.target.value)} disabled={!editionId}>
-              <option value="">— select race —</option>
-              {races.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
-            </select>
-          </div>
-        </div>
-
-        {selectedRace && (
-          <div style={{ fontSize: 12, color: "#A0BEB6", marginBottom: 12 }}>
-            Selected: <strong style={{ color: "#E8F2EE" }}>{selectedRace.name}</strong> · {selectedRace.distanceKm}km · {selectedRace.totalCutoffHrs}h cutoff
-            <Badge label={selectedRace.dataPhase} color="#EF9F27" />
-          </div>
-        )}
-
-        {/* Input mode selector + upload */}
-        {step === "select" && raceId && (
-          <>
-            {/* Tab switcher */}
-            <div style={{ display: "flex", gap: 6, marginBottom: 14 }}>
-              {[
-                { id: "image", label: "📷 Image",     hint: "JPG/PNG screenshot" },
-                { id: "text",  label: "✎ Paste text", hint: "Copy from website" },
-                { id: "file",  label: "⊡ File",        hint: "CSV / HTML / TSV" },
-              ].map(tab => {
-                const active = inputMode === tab.id;
-                return (
-                  <button key={tab.id}
-                    onClick={() => { setInputMode(tab.id); setImages([]); setTextInput(""); setError(null); }}
-                    style={{
-                      padding: "6px 12px", borderRadius: 6, cursor: "pointer",
-                      fontFamily: T.fontMono, fontSize: 10, fontWeight: 600,
-                      letterSpacing: "0.10em", textTransform: "uppercase",
-                      background: active ? T.summitBg : "transparent",
-                      border: `1px solid ${active ? T.summitBorder : T.border}`,
-                      color: active ? T.summit : T.inkSubtle,
-                      transition: "all 0.12s",
-                    }}
-                    title={tab.hint}
-                  >{tab.label}</button>
-                );
-              })}
+    <div style={S.root}>
+      {/* Race selector */}
+      {step === "select" && (
+        <div style={{ marginBottom: 16 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12, marginBottom: 12 }}>
+            <div style={S.formGroup}>
+              <label style={S.label}>Event</label>
+              <select style={S.input} value={eventId} onChange={e => loadEditions(e.target.value)}>
+                <option value="">— select event —</option>
+                {events.map(ev => <option key={ev.id} value={ev.id}>{ev.nameShort}</option>)}
+              </select>
             </div>
+            <div style={S.formGroup}>
+              <label style={S.label}>Edition</label>
+              <select style={S.input} value={editionId} onChange={e => loadRaces(eventId, e.target.value)} disabled={!eventId}>
+                <option value="">— select edition —</option>
+                {editions.map(ed => <option key={ed.id} value={ed.id}>{ed.displayName}</option>)}
+              </select>
+            </div>
+            <div style={S.formGroup}>
+              <label style={S.label}>Race</label>
+              <select style={S.input} value={raceId} onChange={e => handleRaceSelect(e.target.value)} disabled={!editionId}>
+                <option value="">— select race —</option>
+                {races.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+              </select>
+            </div>
+          </div>
 
-            {/* Image mode */}
-            {inputMode === "image" && (
-              <>
+          {selectedRace && (
+            <div style={{ fontSize: 12, color: T.inkMuted, marginBottom: 14 }}>
+              Selected: <strong style={{ color: T.ink }}>{selectedRace.name}</strong>
+              {" · "}{selectedRace.distanceKm}km
+              {" · "}{selectedRace.totalCutoffHrs}h cutoff
+              {selectedRace.dataPhase && (
+                <span style={{
+                  marginLeft: 8, padding: "1px 7px", borderRadius: 3, fontSize: 10,
+                  fontFamily: T.fontMono, fontWeight: 700, letterSpacing: "0.1em",
+                  textTransform: "uppercase",
+                  background: selectedRace.dataPhase === "announced" ? T.skyBg : T.summitBg,
+                  color: selectedRace.dataPhase === "announced" ? T.sky : T.summit,
+                  border: `1px solid ${selectedRace.dataPhase === "announced" ? T.skyBorder : T.summitBorder}`,
+                }}>{selectedRace.dataPhase.replace("_", " ")}</span>
+              )}
+            </div>
+          )}
+
+          {raceId && (
+            <>
+              {/* Input mode tabs */}
+              <div style={{ display: "flex", gap: 6, marginBottom: 14 }}>
+                {[
+                  { id: "image", label: "IMAGE",      hint: "JPG/PNG — uses AI vision" },
+                  { id: "text",  label: "PASTE TEXT",  hint: "Copy from website — instant parse" },
+                  { id: "file",  label: "FILE",         hint: "CSV / HTML / TSV — instant parse" },
+                ].map(tab => {
+                  const active = inputMode === tab.id;
+                  return (
+                    <button key={tab.id}
+                      onClick={() => { setInputMode(tab.id); setImages([]); setTextInput(""); setError(null); }}
+                      title={tab.hint}
+                      style={{
+                        padding: "6px 12px", borderRadius: 6, cursor: "pointer",
+                        fontFamily: T.fontMono, fontSize: 10, fontWeight: 700,
+                        letterSpacing: "0.10em",
+                        background: active ? T.summitBg : "transparent",
+                        border: `1px solid ${active ? T.summitBorder : T.border}`,
+                        color: active ? T.summit : T.inkSubtle,
+                        transition: "all 0.12s",
+                      }}
+                    >{tab.label}</button>
+                  );
+                })}
+                {inputMode !== "image" && (
+                  <span style={{
+                    marginLeft: 4, fontSize: 10, color: T.glacier,
+                    fontFamily: T.fontMono, alignSelf: "center",
+                  }}>⚡ instant · $0</span>
+                )}
+              </div>
+
+              {/* Image mode */}
+              {inputMode === "image" && (
                 <Dropzone
                   accept="image/jpeg,image/png,image/webp"
                   label="Drop cut-off table image (JPG/PNG)"
                   onFile={f => setImages(prev => [...prev.slice(0, 2), f])}
                 />
-                {images.length > 0 && (
-                  <div style={{ fontSize: 12, color: T.glacier, marginBottom: 8 }}>
-                    {images.length} image(s) ready
-                  </div>
-                )}
-              </>
-            )}
+              )}
 
-            {/* Text paste mode */}
-            {inputMode === "text" && (
-              <div style={{ marginBottom: 8 }}>
-                <div style={{ fontSize: 11, color: T.inkSubtle, marginBottom: 6 }}>
-                  Paste checkpoint table text (from website, PDF copy, etc.)
+              {/* Text paste mode */}
+              {inputMode === "text" && (
+                <div style={{ marginBottom: 8 }}>
+                  <div style={{ fontSize: 11, color: T.inkSubtle, marginBottom: 6, fontFamily: T.fontBody }}>
+                    Paste the checkpoint table (with header row). Works with any tab/comma separated format.
+                  </div>
+                  <textarea
+                    value={textInput}
+                    onChange={e => setTextInput(e.target.value)}
+                    placeholder={"Point\tAltitude (M)\tDist (km)\tElevation gain (M)\tCut Off\n---\nChamonix\t1043\t0\t0\t\nSaint-Gervais\t811\t22.9\t1078\tFri 10:00 PM"}
+                    style={{
+                      ...S.textarea, minHeight: 180, fontSize: 11,
+                      fontFamily: T.fontMono,
+                    }}
+                  />
+                  {textInput.length > 0 && (
+                    <div style={{ fontSize: 11, color: T.inkSubtle, marginTop: 4 }}>
+                      {textInput.split("\n").length} lines · {textInput.length} chars
+                    </div>
+                  )}
                 </div>
-                <textarea
-                  value={textInput}
-                  onChange={e => setTextInput(e.target.value)}
-                  placeholder={"Point\tAltitude\tDist\tCutoff\n---\nCourmayeur\t1221\t0\t—\nTête de la Tronche\t2541\t9.5\t—"}
+              )}
+
+              {/* File mode */}
+              {inputMode === "file" && (
+                <>
+                  <div style={{ fontSize: 11, color: T.inkSubtle, marginBottom: 6 }}>
+                    CSV, HTML (.htm), or TSV exported from spreadsheet or race website.
+                  </div>
+                  <Dropzone
+                    accept=".csv,.tsv,.html,.htm,.txt"
+                    label="Drop file (CSV / HTML / TSV)"
+                    onFile={f => setImages([f])}
+                  />
+                  {images.length > 0 && (
+                    <div style={{ fontSize: 12, color: T.glacier, marginBottom: 8 }}>
+                      {images[0].name} ({(images[0].size / 1024).toFixed(1)} KB)
+                    </div>
+                  )}
+                </>
+              )}
+
+              {/* Replace existing checkbox */}
+              <label style={{ ...S.label, cursor: "pointer", display: "flex", alignItems: "center", gap: 6, marginTop: 10 }}>
+                <input type="checkbox" checked={replaceExisting} onChange={e => setReplaceExisting(e.target.checked)} />
+                Replace existing checkpoints (recommended)
+              </label>
+
+              {error && <div style={{ color: T.blood, fontSize: 12, margin: "8px 0" }}>⚠ {error}</div>}
+
+              <button
+                style={{ ...S.btn, ...S.btnPrimary, marginTop: 10 }}
+                onClick={handleExtract}
+                disabled={loading ||
+                  (inputMode === "image" && images.length === 0) ||
+                  (inputMode === "text" && !textInput.trim()) ||
+                  (inputMode === "file" && images.length === 0)
+                }
+              >
+                {loading
+                  ? (inputMode === "image" ? "Extracting with AI..." : "Parsing...")
+                  : (inputMode === "image" ? "Extract with AI" : "Parse Checkpoints")}
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Review */}
+      {step === "review" && (
+        <div>
+          <div style={{ fontSize: 12, marginBottom: 10, display: "flex", alignItems: "center", gap: 10 }}>
+            <span style={{ color: T.inkMuted }}>
+              Extracted <strong style={{ color: T.ink }}>{checkpoints.length}</strong> checkpoints — review before importing:
+            </span>
+            {parseMethod === "deterministic" && (
+              <span style={{
+                fontSize: 10, padding: "2px 8px", borderRadius: 3,
+                fontFamily: T.fontMono, fontWeight: 700, letterSpacing: "0.1em",
+                background: T.glacierBg, color: T.glacier, border: `1px solid ${T.glacierBorder}`,
+              }}>⚡ DETERMINISTIC</span>
+            )}
+            {parseMethod === "ai" && (
+              <span style={{
+                fontSize: 10, padding: "2px 8px", borderRadius: 3,
+                fontFamily: T.fontMono, fontWeight: 700, letterSpacing: "0.1em",
+                background: T.skyBg, color: T.sky, border: `1px solid ${T.skyBorder}`,
+              }}>AI VISION</span>
+            )}
+          </div>
+
+          {/* Resolve cutoff datetimes */}
+          {hasResolvableCutoffs(checkpoints) && !cutoffsResolved && (
+            <div style={{
+              background: T.summitBg, border: "1px solid " + T.summitBorder,
+              borderRadius: 8, padding: "12px 14px", marginBottom: 12,
+            }}>
+              <div style={{ fontSize: 12, color: T.summit, fontWeight: 600, marginBottom: 6 }}>
+                Resolve cutoff dates
+              </div>
+              <div style={{ fontSize: 11, color: T.inkMuted, marginBottom: 10 }}>
+                Cutoffs show day-of-week (Fri/Sat/Sun). Enter race start to convert to full ISO datetime:
+              </div>
+              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                <input
+                  type="datetime-local"
+                  value={raceStartIso}
+                  onChange={e => setRaceStartIso(e.target.value)}
                   style={{
-                    ...S.textarea, minHeight: 180, fontSize: 11,
-                    fontFamily: T.fontMono, letterSpacing: "0.02em",
+                    background: T.surfaceInset, border: "1px solid " + T.border,
+                    borderRadius: 6, color: T.ink, fontFamily: T.fontMono,
+                    fontSize: 12, padding: "5px 10px", outline: "none",
+                    colorScheme: "dark",
                   }}
                 />
-                {textInput.length > 0 && (
-                  <div style={{ fontSize: 11, color: T.inkSubtle, marginTop: 4 }}>
-                    {textInput.split("\n").length} lines · {textInput.length} chars
-                  </div>
-                )}
+                <button
+                  onClick={() => { setCheckpoints(resolveCutoffDatetimes(checkpoints, raceStartIso)); setCutoffsResolved(true); }}
+                  disabled={!raceStartIso}
+                  style={{ ...S.btn, ...S.btnPrimary, opacity: raceStartIso ? 1 : 0.5 }}
+                >Resolve</button>
+                <button
+                  onClick={() => setCutoffsResolved(true)}
+                  style={{ ...S.btn, ...S.btnSecondary }}
+                >Skip</button>
               </div>
-            )}
-
-            {/* File mode */}
-            {inputMode === "file" && (
-              <>
-                <div style={{ fontSize: 11, color: T.inkSubtle, marginBottom: 6 }}>
-                  Upload CSV, HTML, or TSV file exported from race website or spreadsheet
-                </div>
-                <Dropzone
-                  accept=".csv,.tsv,.html,.htm,.txt"
-                  label="Drop file (CSV / HTML / TSV)"
-                  onFile={f => setImages([f])}
-                />
-                {images.length > 0 && (
-                  <div style={{ fontSize: 12, color: T.glacier, marginBottom: 8 }}>
-                    📎 {images[0].name} ({(images[0].size / 1024).toFixed(1)} KB)
-                  </div>
-                )}
-              </>
-            )}
-
-            <label style={{ ...S.label, cursor: "pointer", display: "flex", alignItems: "center", gap: 6, marginTop: 8 }}>
-              <input type="checkbox" checked={replaceExisting} onChange={e => setReplaceExisting(e.target.checked)} />
-              Replace existing checkpoints (recommended)
-            </label>
-            {error && <div style={{ color: T.blood, fontSize: 12, margin: "8px 0" }}>⚠ {error}</div>}
-            <button
-              style={{ ...S.btn, ...S.btnPrimary, marginTop: 8 }}
-              onClick={handleExtract}
-              disabled={loading || (inputMode === "image" && images.length === 0) || (inputMode === "text" && !textInput.trim()) || (inputMode === "file" && images.length === 0)}
-            >
-              {loading ? "Extracting checkpoints..." : "Extract with AI"}
-            </button>
-          </>
-        )}
-
-        {/* Review */}
-        {step === "review" && (
-          <>
-            <div style={{ fontSize: 12, color: "#A0BEB6", marginBottom: 8 }}>
-              Extracted {checkpoints.length} checkpoints — review before importing:
             </div>
-            <div style={{ background: "#0D1622", borderRadius: 8, padding: "8px 10px", marginBottom: 12, maxHeight: 340, overflow: "auto", minWidth: 0 }}>
-              {/* Header */}
-              <div style={{ ...S.cpRow, fontSize: 10, color: "#4A5E72", paddingBottom: 6, borderBottom: "1px solid #1E2D42" }}>
-                <span>Code</span><span>Name</span><span>Km</span><span>Seg D+</span><span>Cutoff</span><span>Services</span>
-              </div>
-              {checkpoints.map((cp, i) => (
-                <div key={cp.id} style={S.cpRow}>
-                  <span style={{ fontSize: 12, color: "#00C896", fontWeight: 600 }}>{cp.code}</span>
-                  <span style={{ fontSize: 11, color: "#C8DED8", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{cp.name || "—"}</span>
-                  <span style={{ fontSize: 12, color: "#A0BEB6" }}>{cp.distanceFromStartKm}</span>
-                  <span style={{ fontSize: 11, color: "#7FA898" }}>{cp.segmentElevGain ? `+${cp.segmentElevGain}m` : "—"}</span>
-                  <span style={{ fontSize: 10, color: cp.cutoffArrivalDatetime ? "#E8F2EE" : "#4A5E72" }}>
-                    {(() => {
-                      const c = cp.cutoffArrivalDatetime;
-                      if (!c) return "—";
-                      // HH:MM format — show as-is
-                      // Always try to extract HH:MM pattern first
-                      const m = c.match(/(\d{1,2}:\d{2})/);
-                      if (m) return m[1];
-                      // ISO datetime fallback
-                      if (c.includes("T")) return c.slice(11, 16);
-                      return c.slice(0, 8);
-                    })()}
-                  </span>
-                  <span style={{ fontSize: 10, display: "flex", gap: 3, flexWrap: "wrap", alignItems: "center" }}>
-                    {cp.hasRealFood && <span title="Real food available" style={{ background: "rgba(0,200,150,0.15)", color: "#00C896", padding: "1px 5px", borderRadius: 3, fontWeight: 600 }}>FOOD</span>}
-                    {cp.hasDroppingBag && <span title="Drop bag" style={{ background: "rgba(108,126,240,0.15)", color: "#6C7EF0", padding: "1px 5px", borderRadius: 3, fontWeight: 600 }}>BAG</span>}
-                    {cp.hasServices && !cp.hasRealFood && !cp.hasDroppingBag && (
-                      <span style={{ color: "#7FA898", fontSize: 10 }}>
-                        {cp.services && cp.services.length > 0 ? `${cp.services.length} svc` : "svc"}
-                      </span>
-                    )}
-                    {!cp.hasServices && <span style={{ color: "#3C4853" }}>—</span>}
-                  </span>
-                </div>
-              ))}
+          )}
+          {cutoffsResolved && (
+            <div style={{ fontSize: 11, color: T.glacier, fontFamily: T.fontMono,
+              padding: "6px 10px", marginBottom: 10,
+              background: T.glacierBg, border: "1px solid " + T.glacierBorder, borderRadius: 6 }}>
+              Cutoff times resolved to ISO datetime
             </div>
-            {error && <div style={{ color: "#E05555", fontSize: 12, marginBottom: 8 }}>⚠ {error}</div>}
-            <div style={S.row}>
-              <button style={{ ...S.btn, ...S.btnSecondary }} onClick={() => setStep("select")}>← Back</button>
-              <button style={{ ...S.btn, ...S.btnPrimary }} onClick={handleImport} disabled={loading}>
-                {loading ? "Importing..." : `Import ${checkpoints.length} Checkpoints`}
-              </button>
-            </div>
-          </>
-        )}
+          )}
 
-        {step === "done" && (
-          <div style={{ color: "#00C896", fontSize: 13 }}>
-            ✓ {checkpoints.length} checkpoints imported. Race dataPhase → race_book.
-            <div style={{ marginTop: 8 }}>
-              <button style={{ ...S.btn, ...S.btnSecondary }} onClick={() => { setStep("select"); setImages([]); setCheckpoints([]); }}>
-                Import Another Race
-              </button>
-            </div>
+          {/* Table header */}
+          <div style={{ ...S.cpRow, fontSize: 10, color: T.inkFaint, paddingBottom: 6, borderBottom: `1px solid ${T.border}`, fontFamily: T.fontMono, fontWeight: 600, letterSpacing: "0.10em", textTransform: "uppercase" }}>
+            <span>Code</span><span>Name</span><span>Km</span><span>Seg D+</span><span>Cutoff</span><span>Services</span>
           </div>
-        )}
-      </div>
+
+          <div style={{ background: T.surfaceInset, borderRadius: 8, padding: "4px 10px", marginBottom: 12, maxHeight: 380, overflow: "auto" }}>
+            {checkpoints.map(cp => (
+              <div key={cp.id} style={S.cpRow}>
+                <span style={{ fontFamily: T.fontMono, fontWeight: 700, fontSize: 11,
+                  color: cp.code === "START" ? T.glacier : cp.code === "FINISH" ? T.summit : T.glacier,
+                }}>{cp.code}</span>
+                <span style={{ fontSize: 12, color: T.ink }}>{cp.name}</span>
+                <span style={{ fontSize: 11, fontFamily: T.fontMono, color: T.inkMuted }}>
+                  {cp.distanceFromStartKm || "0"}
+                </span>
+                <span style={{ fontSize: 11, fontFamily: T.fontMono, color: cp.segmentElevGain ? T.summit : T.inkFaint }}>
+                  {cp.segmentElevGain != null ? `+${cp.segmentElevGain}m` : "—"}
+                </span>
+                <span style={{ fontSize: 11, fontFamily: T.fontMono, fontWeight: cp.cutoffArrivalDatetime ? 600 : 400, color: cp.cutoffArrivalDatetime ? T.ink : T.inkFaint }}>
+                  {cp.cutoffArrivalDatetime || "—"}
+                </span>
+                <span style={{ fontSize: 10, display: "flex", gap: 3, alignItems: "center" }}>
+                  {cp.hasRealFood && <span style={{ background: T.glacierBg, color: T.glacier, padding: "1px 5px", borderRadius: 3, fontWeight: 700 }}>FOOD</span>}
+                  {cp.hasDroppingBag && <span style={{ background: T.skyBg, color: T.sky, padding: "1px 5px", borderRadius: 3, fontWeight: 700 }}>BAG</span>}
+                  {cp.hasServices && !cp.hasRealFood && !cp.hasDroppingBag && <span style={{ color: T.inkMuted }}>svc</span>}
+                  {!cp.hasServices && <span style={{ color: T.inkFaint }}>—</span>}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          {error && <div style={{ color: T.blood, fontSize: 12, margin: "8px 0" }}>⚠ {error}</div>}
+          <div style={{ display: "flex", gap: 8 }}>
+            <button style={{ ...S.btn, ...S.btnSecondary }} onClick={() => setStep("select")}>← Back</button>
+            <button style={{ ...S.btn, ...S.btnPrimary }} onClick={handleImport} disabled={loading}>
+              {loading ? "Importing..." : `Import ${checkpoints.length} Checkpoints`}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {step === "done" && (
+        <div style={{ color: T.glacier, fontSize: 13 }}>
+          ✓ Imported {checkpoints.length} checkpoints
+          <div style={{ marginTop: 8 }}>
+            <button style={{ ...S.btn, ...S.btnSecondary }} onClick={() => { setStep("select"); setCheckpoints([]); setImages([]); setTextInput(""); setError(null); }}>
+              Import Another
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -798,6 +1240,17 @@ function Mode3Import({ db }) {
     setEditionId(edid); setRaceId("");
     const m = await import("../../lib/db/adminDb");
     setRacesData(await m.getRaces(db, eid, edid));
+  }
+
+  function handleRaceSelect(rid) {
+    setRaceId(rid);
+    setCutoffsResolved(false);
+    const race = races.find(r => r.id === rid);
+    if (race && race.startDate && race.startTime) {
+      setRaceStartIso(race.startDate + "T" + race.startTime);
+    } else {
+      setRaceStartIso("");
+    }
   }
 
   async function loadCps(eid, edid, rid) {

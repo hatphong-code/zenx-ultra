@@ -7,6 +7,8 @@
 import React, { useState } from "react";
 import { runSeedV3, getSeedSummary } from "../../lib/engines/seedRaces";
 import { runRaceMigration, dryRunRaceMigration } from "../../../scripts/migrateRaceSchema";
+import { seedGearItemsAdmin } from "../../lib/db/adminDb";
+import * as gearItemRegistryModule from "../../lib/engines/gearItemRegistry";
 
 // ─── TOPO ATLAS TOKENS ────────────────────────────────────────────────────────
 const T = {
@@ -99,6 +101,8 @@ export default function AdminSeedTab({ db }) {
   const [running, setRunning]       = useState(null);
   const [seedResult, setSeedResult] = useState(null);
   const [migResult,  setMigResult]  = useState(null);
+  const [gearLog,  setGearLog]      = useState([]);
+  const [gearResult, setGearResult] = useState(null);
 
   const summary = getSeedSummary();
 
@@ -110,6 +114,26 @@ export default function AdminSeedTab({ db }) {
       setSeedResult(result);
     } catch (e) {
       setSeedLog(p => [...p, `FATAL: ${e.message}`]);
+    } finally { setRunning(null); }
+  }
+
+  async function handleSeedGear() {
+    const registry = gearItemRegistryModule?.GEAR_ITEMS ?? gearItemRegistryModule?.default ?? {};
+    const items = Object.values(registry);
+    if (items.length === 0) { alert("gearItemRegistry is empty — nothing to seed."); return; }
+    if (!window.confirm(`Seed ${items.length} gear items to Firestore?\n\nSafe to re-run — uses setDoc merge. Existing items with same ID will be merged.`)) return;
+    setRunning("gear"); setGearLog([]); setGearResult(null);
+    try {
+      setGearLog(["Starting gear seed…"]);
+      const results = await seedGearItemsAdmin(db, items);
+      const ok = results.filter(r => r.ok).length;
+      const fail = results.filter(r => !r.ok).length;
+      results.forEach(r => {
+        setGearLog(p => [...p, r.ok ? `✓ ${r.id}` : `✗ ${r.id}: ${r.error}`]);
+      });
+      setGearResult({ ok, fail, total: items.length });
+    } catch (e) {
+      setGearLog(p => [...p, `FATAL: ${e.message}`]);
     } finally { setRunning(null); }
   }
 
@@ -181,8 +205,8 @@ export default function AdminSeedTab({ db }) {
         ))}
       </div>
 
-      {/* 2-col: Seed + Migration */}
-      <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr", gap: 16, marginBottom: 16 }}>
+      {/* 3-col: Seed + Gear + Migration */}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 16, marginBottom: 16 }}>
 
         {/* Seed card */}
         <div style={{
@@ -247,6 +271,76 @@ export default function AdminSeedTab({ db }) {
               {seedResult.success
                 ? <span style={{ color: T.glacier }}>✓ Seed complete: {seedResult.counts?.events} events · {seedResult.counts?.editions} editions · {seedResult.counts?.races} races</span>
                 : <span style={{ color: T.summit }}>⚠ Completed with {seedResult.counts?.errors} errors</span>
+              }
+            </div>
+          )}
+        </div>
+
+        {/* Gear Registry Seed card */}
+        <div style={{
+          background: T.surface, border: `1px solid ${T.border}`,
+          borderRadius: 12, padding: 20,
+        }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
+            <div style={{
+              width: 36, height: 36, borderRadius: 8,
+              background: T.summitBg, border: `1px solid ${T.summitBorder}`,
+              display: "flex", alignItems: "center", justifyContent: "center",
+            }}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={T.summit} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="3"/>
+                <path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>
+              </svg>
+            </div>
+            <div>
+              <div style={{ fontFamily: T.fontDisplay, fontSize: 16, fontWeight: 700, color: T.ink }}>
+                Gear Registry
+              </div>
+              <div style={{ fontFamily: T.fontBody, fontSize: 12, color: T.inkMuted, marginTop: 1 }}>
+                Seed từ gearItemRegistry.js vào Firestore.
+              </div>
+            </div>
+          </div>
+
+          <div style={{
+            background: T.glacierBg, border: `1px solid ${T.glacierBorder}`,
+            borderRadius: 6, padding: "9px 12px", marginBottom: 14,
+            fontFamily: T.fontBody, fontSize: 12, color: T.glacier, lineHeight: 1.5,
+          }}>
+            Safe to re-run — <code style={{ fontFamily: T.fontMono, fontSize: 11 }}>setDoc merge</code>.
+            {" "}Không đụng race data.
+          </div>
+
+          <div style={{ display: "flex", gap: 8, marginBottom: gearLog.length > 0 ? 14 : 0 }}>
+            <Btn variant="summit" onClick={handleSeedGear} disabled={!!running}
+              icon={<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0A0E12" strokeWidth="2.5" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg>}>
+              {running === "gear" ? "Seeding…" : "Seed Gear Items"}
+            </Btn>
+          </div>
+
+          {gearLog.length > 0 && (
+            <div style={{
+              background: T.surfaceInset, border: `1px solid ${T.border}`,
+              borderRadius: 8, padding: "12px 14px",
+              fontFamily: T.fontMono, fontSize: 11, lineHeight: 1.7,
+              maxHeight: 200, overflowY: "auto",
+            }}>
+              {gearLog.map((line, i) => (
+                <div key={i} style={{
+                  color: line.startsWith("✓") ? T.glacier
+                       : line.startsWith("✗") || line.startsWith("FATAL") ? T.blood
+                       : T.inkMuted,
+                }}>{line}</div>
+              ))}
+              {running === "gear" && <div style={{ color: T.summit }}>▌</div>}
+            </div>
+          )}
+
+          {gearResult && (
+            <div style={{ marginTop: 10, fontSize: 12, fontFamily: T.fontBody }}>
+              {gearResult.fail === 0
+                ? <span style={{ color: T.glacier }}>✓ {gearResult.ok}/{gearResult.total} items seeded</span>
+                : <span style={{ color: T.summit }}>⚠ {gearResult.ok} ok · {gearResult.fail} failed</span>
               }
             </div>
           )}

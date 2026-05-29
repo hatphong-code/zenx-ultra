@@ -1318,6 +1318,7 @@ function Mode3Import({ db }) {
         finishLat: parseResult.finishLat,
         finishLon: parseResult.finishLon,
         trackpointCount: parseResult.trackpointCount,
+        elevationProfile: parseResult.elevationProfile || null,
         trackUrl: null, // TODO: upload to Firebase Storage
       });
       setStep("done");

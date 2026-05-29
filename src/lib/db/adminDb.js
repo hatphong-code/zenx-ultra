@@ -351,6 +351,7 @@ export async function updateRaceGpxData(db, eventId, editionId, raceId, gpxData)
       gpxFinishLon: gpxData.finishLon ?? null,
       gpxTrackpointCount: gpxData.trackpointCount ?? null,
       gpxProcessedAt: serverTimestamp(),
+      elevationProfile: gpxData.elevationProfile ?? null,
       dataPhase: gpxData.stationsUrl ? "gpx_complete" : "gpx_track",
       updatedAt: serverTimestamp(),
     }
@@ -556,6 +557,204 @@ export async function writeAiCheckpoints(db, eventId, editionId, raceId, checkpo
       dataPhase: "race_book",
       raceBookUpdatedAt: new Date().toISOString().slice(0, 10),
       updatedAt: serverTimestamp(),
+    }
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// GEAR ITEM REGISTRY
+// ─────────────────────────────────────────────────────────────────────────────
+// Collection: gearItems/{itemId}
+// Products stored as array field on the item doc (max ~10/item, fits well under 1MB)
+// Signature: (db, ...) — consistent with rest of adminDb
+
+/**
+ * List all gear items, sorted by category then nameEn.
+ * Optional category filter.
+ */
+export async function listGearItemsAdmin(db, category = null) {
+  // No orderBy — avoids composite index requirement.
+  // Sorting done client-side (collection is small, ~30 items).
+  let q;
+  if (category) {
+    q = query(collection(db, "gearItems"), where("category", "==", category));
+  } else {
+    q = collection(db, "gearItems");
+  }
+  const snap = await getDocs(q);
+  const items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  // Sort: category asc, then nameEn asc
+  return items.sort((a, b) => {
+    const catCmp = (a.category || "").localeCompare(b.category || "");
+    if (catCmp !== 0) return catCmp;
+    return (a.nameEn || "").localeCompare(b.nameEn || "");
+  });
+}
+
+/**
+ * Get single gear item by Firestore doc ID.
+ */
+export async function getGearItemAdmin(db, itemId) {
+  const snap = await getDoc(doc(db, "gearItems", itemId));
+  return snap.exists() ? { id: snap.id, ...snap.data() } : null;
+}
+
+/**
+ * Create a new gear item.
+ * Auto-generates Firestore ID (addDoc).
+ *
+ * @param {Firestore} db
+ * @param {object} data
+ *   Required: nameEn, category
+ *   Optional: nameVi, description, descriptionVi, weightG, isConsumable,
+ *             checklistPriority, usageContext[], products[]
+ * @returns {string} new doc ID
+ */
+export async function createGearItemAdmin(db, data) {
+  const ref = await addDoc(collection(db, "gearItems"), {
+    products: [],
+    usageContext: [],
+    isConsumable: false,
+    ...data,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  return ref.id;
+}
+
+/**
+ * Update gear item fields (partial merge).
+ * Does NOT touch products array — use product helpers below.
+ */
+export async function updateGearItemAdmin(db, itemId, data) {
+  await updateDoc(doc(db, "gearItems", itemId), {
+    ...data,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+/**
+ * Delete a gear item (and all its embedded products).
+ */
+export async function deleteGearItemAdmin(db, itemId) {
+  await deleteDoc(doc(db, "gearItems", itemId));
+}
+
+// ─── Product helpers (embedded array) ────────────────────────────────────────
+
+/**
+ * Add a product to a gear item's products[].
+ * @param {Firestore} db
+ * @param {string} itemId
+ * @param {object} product — { brand, model, priceVnd?, affiliateUrl?, partnerId?, notes? }
+ * @returns {string} generated product id
+ */
+export async function addGearProductAdmin(db, itemId, product) {
+  const item = await getGearItemAdmin(db, itemId);
+  if (!item) throw new Error(`Gear item ${itemId} not found`);
+  const products = item.products || [];
+  const newProduct = {
+    id: `p_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    brand: "",
+    model: "",
+    priceVnd: null,
+    affiliateUrl: null,
+    partnerId: null,
+    notes: "",
+    ...product,
+  };
+  await updateDoc(doc(db, "gearItems", itemId), {
+    products: [...products, newProduct],
+    updatedAt: serverTimestamp(),
+  });
+  return newProduct.id;
+}
+
+/**
+ * Update a single product within a gear item.
+ */
+export async function updateGearProductAdmin(db, itemId, productId, data) {
+  const item = await getGearItemAdmin(db, itemId);
+  if (!item) throw new Error(`Gear item ${itemId} not found`);
+  const products = (item.products || []).map(p =>
+    p.id === productId ? { ...p, ...data } : p
+  );
+  await updateDoc(doc(db, "gearItems", itemId), {
+    products,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+/**
+ * Delete a product from a gear item.
+ */
+export async function deleteGearProductAdmin(db, itemId, productId) {
+  const item = await getGearItemAdmin(db, itemId);
+  if (!item) throw new Error(`Gear item ${itemId} not found`);
+  const products = (item.products || []).filter(p => p.id !== productId);
+  await updateDoc(doc(db, "gearItems", itemId), {
+    products,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+/**
+ * Seed gear items from gearItemRegistry.js static data.
+ * Uses itemId as Firestore doc ID if present; otherwise auto-generates.
+ * Safe to re-run (merge: true).
+ *
+ * Usage in AdminSeedTab:
+ *   import { GEAR_ITEMS } from "../../lib/engines/gearItemRegistry";
+ *   await seedGearItemsAdmin(db, Object.values(GEAR_ITEMS));
+ *
+ * @param {Firestore} db
+ * @param {object[]} items — array from gearItemRegistry
+ * @returns {Array<{id, ok, error?}>} results
+ */
+export async function seedGearItemsAdmin(db, items) {
+  const results = [];
+  for (const item of items) {
+    const docId = item.itemId || item.id;
+    try {
+      if (docId) {
+        await setDoc(
+          doc(db, "gearItems", docId),
+          {
+            products: [],
+            usageContext: [],
+            isConsumable: false,
+            ...item,
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+        results.push({ id: docId, ok: true });
+      } else {
+        const id = await createGearItemAdmin(db, item);
+        results.push({ id, ok: true });
+      }
+    } catch (e) {
+      results.push({ id: docId || "?", ok: false, error: e.message });
+    }
+  }
+  return results;
+}
+// ─────────────────────────────────────────────────────────────────────────────
+// RACE GEAR LISTS
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Update mandatoryGear and recommendedGear arrays on a race doc.
+ * mandatoryGear: [{ itemId, penaltyType }]  — penaltyType: "disqualification"|"time_penalty"|"warning"
+ * recommendedGear: [itemId, ...]
+ */
+export async function updateRaceGear(db, eventId, editionId, raceId, mandatoryGear, recommendedGear) {
+  await updateDoc(
+    doc(db, "raceEvents", eventId, "editions", editionId, "races", raceId),
+    {
+      mandatoryGear:    mandatoryGear    ?? [],
+      recommendedGear:  recommendedGear  ?? [],
+      updatedAt:        serverTimestamp(),
     }
   );
 }

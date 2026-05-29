@@ -1,21 +1,20 @@
-
 # ZENX ULTRA — PROGRESS LOG
-## Maintained by Claude | Updated: 2026-05-28
- 
+## Maintained by Claude | Updated: 2026-05-29
+
 ---
- 
+
 ## [Phase D2 — P1 · AI Coach API Key Fix] — DONE 2026-05-18
 - Firebase secret duplicate issue (PowerShell pipe), key v6 active
 - Model name fix: `claude-sonnet-4-20250514` → `claude-sonnet-4-5`
 - Files: `functions/index.js`
 ---
- 
+
 ## [Phase D2 — P2 · Environment Engine] — DONE 2026-05-19
 - Files: `environmentEngine.js`, `environmentDb.js`, `functions/index.js`
 - `envFeatures` wire vào `computePrediction()` qua param thứ 4
 - Firestore: `users/{uid}/environmentSnapshots/{raceId}`
 ---
- 
+
 ## [Phase D2 — P5 · i18n Complete] — DONE 2026-05-20
 ## [Polish — Dashboard/Training/Race/Gear/Coach] — DONE 2026-05-22/23
 ## [Phase D2 — CoachPage v2] — DONE 2026-05-23
@@ -28,9 +27,9 @@
 ## [D2 - RaceForm UX Reorder] — DONE 2026-05-25
 ## [D2 - Weather Intelligence Fix] — DONE 2026-05-25
 ## [UI Polish — Full Review — 5 components] — DONE 2026-05-25
- 
+
 ---
- 
+
 ## [D2 - Post-Race Intelligence Sprint B2] — DONE 2026-05-25
 - Files mới: RaceOutcomePanel.jsx
 - Firestore: users/{uid}/raceOutcomes/{raceId}
@@ -108,6 +107,7 @@
   - `+4` → `[aid_station, naak, medical, wc, organisation_bus]`
   - `+5` → `[aid_station_warm_meal, naak, medical, rest_area, wc, organisation_bus]`
   - `+6` → `[...+5, drop_bag]`
+  - `+7` → `[...+6, drop_bag]`
   - Keywords: `utmb|ccc|occ|mcc|tds|ptl|sur`
 - **`resolveCutoffDatetimes()`**: pure integer arithmetic (no timezone issues)
   - Monotonic algorithm: `"10:00"` → `2026-10-17T10:00:00`
@@ -126,8 +126,55 @@
 
 ---
 
+## [D3-Admin Fixes · UI & UX Polish] — DONE 2026-05-29
+### Implementation Notes
+- Files: AdminRacesTab.jsx
+- Event/Edition ID locked khi edit (Firestore ID immutable)
+- Search filter thêm e.id
+- Sidebar: SHORT · Long Name display, truncate
+- Grid ratio: 260px 1fr 480px → 20% 38% 1fr, right panel minWidth:0
+- New Event button → header (ngang Race Registry)
+- Tags editor: paste support, normalizeTags() helper, comma/Enter/paste
+- Add Country modal: saveCountryAdmin, normalize id lowercase
+- Country code case-sensitive bug fix (load → lowercase)
+
+---
+
+## [D3-Admin Fixes · Mục 2 — Gear Registry CRUD] — DONE 2026-05-29
+### Vấn đề gặp phải
+- firestore.rules thiếu gearItems block — file local chưa bao giờ có block này
+- Nhiều lần deploy nhưng deploy nhầm file cũ không có gearItems
+### Giải pháp
+- Thêm gearItems block vào đúng file firestore.rules trong project
+- deploy --only firestore:rules
+### Implementation Notes
+- Files: AdminGearTab.jsx v3.0, adminDb.js (gear functions appended)
+- firestore.rules: thêm gearItems block (read: true, write: isAdmin())
+- AdminSeedTab.jsx: thêm Gear Registry card + handleSeedGear()
+- Seed 36 items từ gearItemRegistry.js vào Firestore ✅
+- CRUD hoạt động: create, edit, delete, add product ✅
+### Lưu ý kiến trúc
+- mandatoryGear[] và recommendedGear[] per race hiện chỉ set qua Import Mode 1 hoặc seedRaces.js
+- UI edit trực tiếp trong Race Drawer chưa có → Race Gear Editor (Mục 4, planned)
+- Gear Registry (gearItems collection) = vocabulary/catalog, tách biệt với race gear lists
+
+---
+
+## [D3-Admin-Fix4 · Race Gear Editor + GPX Inline Import] — DONE 2026-05-29
+### Implementation Notes
+- Files: AdminRacesTab.jsx, adminDb.js, gpxParser.js, AdminImportTab.jsx
+- GearEditor: mandatory/recommended tabs, search catalog, penalty selector
+- DrawerGpxImport: drop zone → parse → sparkline preview → Apply to Race
+- gpxParser: thêm sampleElevationProfile() + elevationProfile field vào parseTrackFile
+- adminDb: updateRaceGpxData thêm elevationProfile field
+- RaceCard: hiện real GPX elevation profile thay vì synthetic
+- RaceCard footer: "XM · YR gear", cutoff "46h 45m", CPs/gear cùng inkMuted
+- Cutoff input: dual h/m fields thay vì decimal
+
+---
+
 ## D3-S2 Migration Map (reference cho D3-S3+)
- 
+
 ### user race doc D2 → D3 schema
 - `name` → `_snapshot.name`
 - `raceOrg` → `eventId`

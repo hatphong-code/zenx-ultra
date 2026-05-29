@@ -102,6 +102,31 @@ function getElementText(parent, tagName) {
  * @property {number|null} finishLon
  * @property {number} processingTimeMs
  */
+// ─────────────────────────────────────────────────────────────────────────────
+// ELEVATION PROFILE SAMPLER
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Sample N evenly-spaced elevation values from a points array.
+ * Returns null if no elevation data available.
+ * 
+ * @param {Array<{lat, lon, ele}>} points
+ * @param {number} n - Number of sample points (default 60)
+ * @returns {number[]|null}
+ */
+function sampleElevationProfile(points, n = 60) {
+  // Filter to points with elevation
+  const withEle = points.filter(p => p.ele != null);
+  if (withEle.length < 2) return null;
+
+  const result = [];
+  for (let i = 0; i < n; i++) {
+    const idx = Math.round((i / (n - 1)) * (withEle.length - 1));
+    result.push(Math.round(withEle[idx].ele));
+  }
+  return result;
+}
+
 export function parseTrackFile(gpxString) {
   const startTime = Date.now();
 
@@ -187,6 +212,7 @@ export function parseTrackFile(gpxString) {
       startLon: points[0].lon,
       finishLat: points[points.length - 1].lat,
       finishLon: points[points.length - 1].lon,
+      elevationProfile: sampleElevationProfile(points, 60),
       processingTimeMs: Date.now() - startTime,
     };
 

@@ -8,7 +8,7 @@
  * Replace: src/pages/admin/AdminRacesTab.jsx
  */
 
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {
   getRaceEvents,
   getEditions,
@@ -19,6 +19,7 @@ import {
   saveRaceEventAdmin,
   saveEditionAdmin,
   saveRaceAdmin,
+  saveCountryAdmin,
   deleteRaceAdmin,
   deleteEditionAdmin,
   deleteRaceEventAdmin,
@@ -26,6 +27,9 @@ import {
   getRaceEventsByCountry,
   saveSeriesAdmin,
   deleteSeriesAdmin,
+  listGearItemsAdmin,
+  updateRaceGear,
+  updateRaceGpxData,
 } from "../../lib/db/adminDb";
 import { getCheckpoints } from "../../lib/db/raceRegistryDb";
 import QualificationEditor from "./QualificationEditor";
@@ -33,6 +37,11 @@ import {
   ADMIN_COLORS, getDiffBadgeStyle, getPhaseBadgeStyle,
   getStatusBadgeStyle, getQualBadgeStyle,
 } from "./adminTokens";
+import {
+  parseTrackFile,
+  detectGpxType,
+  readFileAsText,
+} from "../../lib/engines/gpxParser";
 
 // ─── TOPO ATLAS TOKENS (local) ────────────────────────────────────────────────
 const T = {
@@ -499,6 +508,7 @@ function BrowseRail({
     if (search) {
       const s = search.toLowerCase();
       evs = evs.filter(e =>
+        (e.id || "").toLowerCase().includes(s) ||
         (e.nameShort || "").toLowerCase().includes(s) ||
         (e.nameLong || "").toLowerCase().includes(s) ||
         (e.location || "").toLowerCase().includes(s)
@@ -509,7 +519,7 @@ function BrowseRail({
 
   return (
     <div style={{
-      width: 260, flexShrink: 0,
+      width: "100%", flexShrink: 0,
       background: T.sidebarBg,
       borderRight: `1px solid ${T.borderStrong}`,
       display: "flex", flexDirection: "column", overflow: "hidden",
@@ -519,12 +529,29 @@ function BrowseRail({
       <div style={{ position: "relative", display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
 
         {/* Header */}
-        <div style={{ padding: "14px 16px 10px", borderBottom: `1px solid ${T.borderAlt}` }}>
-          <Kicker color="rgba(244,184,96,0.6)">Atlas</Kicker>
-          <div style={{
-            fontFamily: T.fontDisplay, fontSize: 18, fontWeight: 700,
-            color: T.ink, marginTop: 2, letterSpacing: "-0.01em",
-          }}>Race Registry</div>
+        <div style={{ padding: "14px 16px 10px", borderBottom: `1px solid ${T.borderAlt}`, display: "flex", alignItems: "flex-end", justifyContent: "space-between" }}>
+          <div>
+            <Kicker color="rgba(244,184,96,0.6)">Atlas</Kicker>
+            <div style={{
+              fontFamily: T.fontDisplay, fontSize: 18, fontWeight: 700,
+              color: T.ink, marginTop: 2, letterSpacing: "-0.01em",
+            }}>Race Registry</div>
+          </div>
+          <button
+            onClick={() => {
+              setSelectedEvent(null);
+              setEditingEvent(true);
+              setEventForm({ id:"", nameShort:"", nameLong:"", countryCode:"", location:"", seriesId:null, characterNotes:"", tags:[] });
+            }}
+            style={{
+              background: T.trailBg, border: `1px solid ${T.trailBorder}`,
+              borderRadius: 6, padding: "5px 10px",
+              color: T.trail, fontFamily: T.fontMono, fontSize: 10,
+              letterSpacing: "0.1em", textTransform: "uppercase",
+              cursor: "pointer", whiteSpace: "nowrap",
+              display: "flex", alignItems: "center", gap: 5,
+            }}
+          >+ New Event</button>
         </div>
 
         {/* Continent grid */}
@@ -657,8 +684,15 @@ function BrowseRail({
                   <div style={{
                     fontFamily: T.fontDisplay, fontSize: 13, fontWeight: 700,
                     color: active ? T.summit : T.ink, letterSpacing: "0.02em",
+                    whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
                   }}>
                     {e.nameShort}
+                    {e.nameLong && (
+                      <span style={{
+                        fontWeight: 400, color: active ? T.summit : T.inkMuted,
+                        marginLeft: 5, fontSize: 12,
+                      }}>· {e.nameLong}</span>
+                    )}
                     {e.isFlagship && <span style={{ marginLeft: 6, color: T.summit, fontSize: 10 }}>★</span>}
                   </div>
                   <div style={{
@@ -669,27 +703,6 @@ function BrowseRail({
               </button>
             );
           })}
-
-          {/* New Event button */}
-          <button
-            onClick={() => {
-              setSelectedEvent(null);
-              setEditingEvent(true);
-              setEventForm({ id:"", nameShort:"", nameLong:"", countryCode:"", location:"", seriesId:null, characterNotes:"", tags:[] });
-            }}
-            style={{
-              width: "100%", marginTop: 10,
-              background: "transparent",
-              border: `1px dashed ${T.borderStrong}`,
-              borderRadius: 6, padding: "10px",
-              color: "#7A8B8E", fontFamily: T.fontMono, fontSize: 10,
-              letterSpacing: "0.12em", textTransform: "uppercase",
-              cursor: "pointer",
-              display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
-            }}
-          >
-            + New Event
-          </button>
         </div>
       </div>
     </div>
@@ -718,11 +731,14 @@ export default function AdminRacesTab({ db }) {
   // ── Edit state
   const [editingEvent,       setEditingEvent]   = useState(false);
   const [editingEdition,     setEditingEdition] = useState(false);
+  const [isNewEdition,       setIsNewEdition]   = useState(false);
   const [addingRace,         setAddingRace]     = useState(false);
   const [editingRace,        setEditingRace]    = useState(null);
   const [duplicatingEdition, setDuplicatingEdition] = useState(null);
   const [editingSeries,      setEditingSeries]      = useState(false);
   const [seriesForm,         setSeriesForm]         = useState({});
+  const [editingCountry,     setEditingCountry]     = useState(false);
+  const [countryForm,        setCountryForm]        = useState({});
 
   const [eventForm,   setEventForm]   = useState({});
   const [editionForm, setEditionForm] = useState({});
@@ -781,6 +797,16 @@ export default function AdminRacesTab({ db }) {
 
   function flash(m) { setMsg(m); setTimeout(() => setMsg(null), 3000); }
 
+  function normalizeTags(tags) {
+    if (!tags) return [];
+    if (typeof tags === "string") return tags.split(",").map(t => t.trim()).filter(Boolean);
+    if (Array.isArray(tags)) {
+      // flatten any elements that are comma-separated strings
+      return tags.flatMap(t => typeof t === "string" ? t.split(",").map(x => x.trim()).filter(Boolean) : []);
+    }
+    return [];
+  }
+
   // ── CRUD handlers (unchanged from v4)
   async function handleSaveEvent() {
     setSaving(true);
@@ -803,6 +829,7 @@ export default function AdminRacesTab({ db }) {
       setEditions(updated);
       setSelectedEdition({ ...editionForm });
       setEditingEdition(false);
+      setIsNewEdition(false);
       flash("✓ Edition saved");
     } catch (e) { flash(`⚠ ${e.message}`); }
     finally { setSaving(false); }
@@ -873,6 +900,20 @@ export default function AdminRacesTab({ db }) {
     } catch (e) { flash(`⚠ ${e.message}`); }
   }
 
+  async function handleSaveCountry() {
+    if (!countryForm.id || !countryForm.nameEn) { flash("⚠ Country code and name required"); return; }
+    setSaving(true);
+    try {
+      await saveCountryAdmin(db, countryForm.id.toLowerCase(), countryForm);
+      const updated = await getCountries(db);
+      setCountries(updated);
+      setEditingCountry(false);
+      setCountryForm({});
+      flash("✓ Country saved");
+    } catch (e) { flash(`⚠ ${e.message}`); }
+    finally { setSaving(false); }
+  }
+
   async function handleDeleteRace(race) {
     if (!window.confirm(`Delete race "${race.name}"? This also deletes all checkpoints.`)) return;
     try {
@@ -886,7 +927,7 @@ export default function AdminRacesTab({ db }) {
   return (
     <div style={{
       display: "grid",
-      gridTemplateColumns: "260px 1fr 480px",
+      gridTemplateColumns: "20% 38% 1fr",
       height: "100%",
       minHeight: 0,
       position: "relative",
@@ -927,7 +968,12 @@ export default function AdminRacesTab({ db }) {
           {selectedEvent && !editingEvent && (
             <div style={{ display: "flex", gap: 6 }}>
               <Btn variant="ghost" size="sm"
-                onClick={() => { setEditingEvent(true); setEventForm({ ...selectedEvent }); }}>
+                onClick={() => {
+                  const ev = { ...selectedEvent };
+                  if (typeof ev.tags === "string") ev.tags = ev.tags.split(",").map(t => t.trim()).filter(Boolean);
+                  ev.tags = normalizeTags(ev.tags);
+                  setEditingEvent(true); setEventForm(ev);
+                }}>
                 Edit
               </Btn>
               <button
@@ -958,13 +1004,38 @@ export default function AdminRacesTab({ db }) {
           {/* Event form (new/edit) */}
           {editingEvent && (
             <div style={{ padding: "16px 20px" }}>
-              <Kicker>Event</Kicker>
+              <Kicker>{selectedEvent ? "Edit Event" : "New Event"}</Kicker>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 10 }}>
-                <FormInput label="Event ID *"  value={eventForm.id}          onChange={v => setEventForm(f => ({ ...f, id: v }))}          placeholder="vmm" />
+                {selectedEvent ? (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                    <label style={{
+                      fontSize: 10, fontWeight: 600, letterSpacing: "0.14em",
+                      textTransform: "uppercase", color: T.inkSubtle, fontFamily: T.fontMono,
+                    }}>Event ID <span style={{ color: T.inkFaint, fontWeight: 400, textTransform: "none", letterSpacing: 0 }}>(locked)</span></label>
+                    <div style={{
+                      background: T.surfaceInset, border: `1px solid ${T.border}`,
+                      borderRadius: 6, color: T.inkSubtle, fontFamily: T.fontMono,
+                      fontSize: 13, padding: "8px 10px", opacity: 0.7, userSelect: "all",
+                    }}>{eventForm.id}</div>
+                  </div>
+                ) : (
+                  <FormInput label="Event ID *" value={eventForm.id} onChange={v => setEventForm(f => ({ ...f, id: v }))} placeholder="vmm" />
+                )}
                 <FormInput label="Short Name *" value={eventForm.nameShort}   onChange={v => setEventForm(f => ({ ...f, nameShort: v }))}    placeholder="VMM" />
                 <FormInput label="Full Name"   value={eventForm.nameLong}    onChange={v => setEventForm(f => ({ ...f, nameLong: v }))}     placeholder="Vietnam Mountain Marathon" />
-                <FormSelect label="Country"    value={eventForm.countryCode} onChange={v => setEventForm(f => ({ ...f, countryCode: v }))}
-                  options={countries.map(c => ({ value: c.id, label: `${c.nameEn} (${c.id})` }))} />
+                <div>
+                  <FormSelect label="Country" value={eventForm.countryCode} onChange={v => setEventForm(f => ({ ...f, countryCode: v }))}
+                    options={countries.map(c => ({ value: c.id, label: `${c.flag || ""} ${c.nameEn} (${c.id})`.trim() }))} />
+                  <button
+                    type="button"
+                    onClick={() => { setEditingCountry(true); setCountryForm({ id: "", nameEn: "", flag: "", continentId: "" }); }}
+                    style={{
+                      marginTop: 4, background: "transparent", border: "none",
+                      color: T.glacier, fontFamily: T.fontMono, fontSize: 10,
+                      cursor: "pointer", padding: "2px 0", letterSpacing: "0.08em",
+                    }}
+                  >+ Add country</button>
+                </div>
                 <FormInput label="Location"    value={eventForm.location}    onChange={v => setEventForm(f => ({ ...f, location: v }))}     placeholder="Sa Pa, Lào Cai" />
                 <div>
                   <FormSelect label="Series (optional)" value={eventForm.seriesId || ""}
@@ -984,6 +1055,67 @@ export default function AdminRacesTab({ db }) {
               <div style={{ marginTop: 10 }}>
                 <FormInput label="Character Notes" value={eventForm.characterNotes}
                   onChange={v => setEventForm(f => ({ ...f, characterNotes: v }))} />
+              </div>
+              {/* Tags editor */}
+              <div style={{ marginTop: 10 }}>
+                <label style={{
+                  fontSize: 10, fontWeight: 600, letterSpacing: "0.14em",
+                  textTransform: "uppercase", color: T.inkSubtle, fontFamily: T.fontMono,
+                  display: "block", marginBottom: 6,
+                }}>Tags</label>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 6 }}>
+                  {(eventForm.tags || []).map((tag, i) => (
+                    <span key={i} style={{
+                      display: "inline-flex", alignItems: "center", gap: 5,
+                      padding: "3px 8px", borderRadius: 4,
+                      background: T.surfaceInset, border: `1px solid ${T.border}`,
+                      fontFamily: T.fontMono, fontSize: 11, color: T.inkMuted,
+                    }}>
+                      {tag}
+                      <button onClick={() => setEventForm(f => ({ ...f, tags: f.tags.filter((_, j) => j !== i) }))}
+                        style={{ background: "none", border: "none", color: T.inkFaint, cursor: "pointer", padding: 0, fontSize: 12, lineHeight: 1 }}
+                        onMouseEnter={e => e.currentTarget.style.color = T.blood}
+                        onMouseLeave={e => e.currentTarget.style.color = T.inkFaint}
+                      >×</button>
+                    </span>
+                  ))}
+                </div>
+                <div style={{ display: "flex", gap: 6 }}>
+                  <input
+                    placeholder="add tag…"
+                    onKeyDown={e => {
+                      if (e.key === "Enter" || e.key === ",") {
+                        e.preventDefault();
+                        const val = e.target.value.replace(/,/g, "").trim().toLowerCase().replace(/\s+/g, "-");
+                        if (val && !(eventForm.tags || []).includes(val)) {
+                          setEventForm(f => ({ ...f, tags: [...(f.tags || []), val] }));
+                        }
+                        e.target.value = "";
+                      }
+                    }}
+                    onPaste={e => {
+                      e.preventDefault();
+                      const pasted = e.clipboardData.getData("text");
+                      const newTags = pasted.split(",").map(t => t.trim().toLowerCase().replace(/\s+/g, "-")).filter(Boolean);
+                      if (newTags.length) {
+                        setEventForm(f => {
+                          const existing = f.tags || [];
+                          const merged = [...existing, ...newTags.filter(t => !existing.includes(t))];
+                          return { ...f, tags: merged };
+                        });
+                        e.target.value = "";
+                      }
+                    }}
+                    style={{
+                      flex: 1, background: T.surfaceInset, border: `1px solid ${T.border}`,
+                      borderRadius: 6, color: T.ink, fontFamily: T.fontMono,
+                      fontSize: 12, padding: "7px 10px", outline: "none",
+                    }}
+                    onFocus={e => e.target.style.borderColor = T.summitBorder}
+                    onBlur={e => e.target.style.borderColor = T.border}
+                  />
+                  <span style={{ fontSize: 10, color: T.inkFaint, fontFamily: T.fontMono, alignSelf: "center" }}>Enter, , hoặc paste</span>
+                </div>
               </div>
               <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 14 }}>
                 <Btn variant="ghost" onClick={() => setEditingEvent(false)}>Cancel</Btn>
@@ -1020,7 +1152,7 @@ export default function AdminRacesTab({ db }) {
                 }}>{selectedEvent.characterNotes}</div>
               )}
               <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
-                {(selectedEvent.tags || []).map(tag => (
+                {normalizeTags(selectedEvent.tags).map(tag => (
                   <span key={tag} style={{
                     fontFamily: T.fontMono, fontSize: 10, color: T.inkMuted,
                     background: T.surfaceInset, border: `1px solid ${T.border}`,
@@ -1043,6 +1175,7 @@ export default function AdminRacesTab({ db }) {
                 <Btn variant="ghost" size="sm"
                   onClick={() => {
                     setEditingEdition(true);
+                    setIsNewEdition(true);
                     setEditionForm({
                       id: `${selectedEvent.id}_${new Date().getFullYear()}`,
                       displayName: `${selectedEvent.nameShort} ${new Date().getFullYear()}`,
@@ -1058,7 +1191,21 @@ export default function AdminRacesTab({ db }) {
               {editingEdition && (
                 <div style={{ padding: "10px 16px", background: T.surfaceInset, margin: "0 12px 10px", borderRadius: 8, border: `1px solid ${T.border}` }}>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 10 }}>
-                    <FormInput label="Edition ID *"   value={editionForm.id}             onChange={v => setEditionForm(f => ({ ...f, id: v }))}             placeholder="vmm_2026" />
+                    {isNewEdition ? (
+                      <FormInput label="Edition ID *" value={editionForm.id} onChange={v => setEditionForm(f => ({ ...f, id: v }))} placeholder="vmm_2026" />
+                    ) : (
+                      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                        <label style={{
+                          fontSize: 10, fontWeight: 600, letterSpacing: "0.14em",
+                          textTransform: "uppercase", color: T.inkSubtle, fontFamily: T.fontMono,
+                        }}>Edition ID <span style={{ color: T.inkFaint, fontWeight: 400, textTransform: "none", letterSpacing: 0 }}>(locked)</span></label>
+                        <div style={{
+                          background: T.surfaceInset, border: `1px solid ${T.border}`,
+                          borderRadius: 6, color: T.inkSubtle, fontFamily: T.fontMono,
+                          fontSize: 13, padding: "8px 10px", opacity: 0.7, userSelect: "all",
+                        }}>{editionForm.id}</div>
+                      </div>
+                    )}
                     <FormInput label="Display Name"   value={editionForm.displayName}    onChange={v => setEditionForm(f => ({ ...f, displayName: v }))} />
                     <FormInput label="Start Date"     type="date" value={editionForm.eventStartDate} onChange={v => setEditionForm(f => ({ ...f, eventStartDate: v }))} />
                     <FormInput label="End Date"       type="date" value={editionForm.eventEndDate}   onChange={v => setEditionForm(f => ({ ...f, eventEndDate: v }))} />
@@ -1068,7 +1215,7 @@ export default function AdminRacesTab({ db }) {
                       options={["announced","active","completed","cancelled"].map(v => ({ value: v, label: v }))} />
                   </div>
                   <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-                    <Btn variant="ghost"   onClick={() => setEditingEdition(false)}>Cancel</Btn>
+                    <Btn variant="ghost" onClick={() => { setEditingEdition(false); setIsNewEdition(false); }}>Cancel</Btn>
                     <Btn variant="primary" onClick={handleSaveEdition} disabled={saving}>{saving ? "Saving…" : "Save"}</Btn>
                   </div>
                 </div>
@@ -1121,6 +1268,7 @@ export default function AdminRacesTab({ db }) {
                             onClick={e => {
                               e.stopPropagation();
                               setEditingEdition(true);
+                              setIsNewEdition(false);
                               setEditionForm({ ...ed });
                             }}
                           >✎ Edit</button>
@@ -1160,7 +1308,7 @@ export default function AdminRacesTab({ db }) {
       {/* ── RIGHT: RACES ── */}
       <div style={{
         background: T.bg, display: "flex", flexDirection: "column",
-        overflow: "hidden",
+        overflow: "hidden", minWidth: 0,
       }}>
         {/* Panel header */}
         <div style={{
@@ -1184,7 +1332,7 @@ export default function AdminRacesTab({ db }) {
           )}
         </div>
 
-        <div style={{ flex: 1, overflowY: "auto", padding: "12px" }}>
+        <div style={{ flex: 1, overflowY: "auto", overflowX: "hidden", padding: "12px", minWidth: 0 }}>
           {!selectedEdition && (
             <div style={{ padding: "24px 8px", color: T.inkSubtle, fontSize: 13 }}>
               Select an edition
@@ -1214,6 +1362,9 @@ export default function AdminRacesTab({ db }) {
           onClose={() => { setAddingRace(false); setEditingRace(null); }}
           onDelete={editingRace ? () => { handleDeleteRace(editingRace); setEditingRace(null); } : undefined}
           saving={saving}
+          db={db}
+          eventId={selectedEvent?.id}
+          editionId={selectedEdition?.id}
         />
       )}
 
@@ -1301,6 +1452,69 @@ export default function AdminRacesTab({ db }) {
         </>
       )}
 
+      {/* Country Modal */}
+      {editingCountry && (
+        <>
+          <div onClick={() => { setEditingCountry(false); setCountryForm({}); }} style={{
+            position: "fixed", inset: 0, background: "rgba(7,10,13,0.65)",
+            backdropFilter: "blur(2px)", zIndex: 50,
+          }}/>
+          <div style={{
+            position: "fixed", top: "50%", left: "50%",
+            transform: "translate(-50%, -50%)",
+            background: T.surface, border: `1px solid ${T.borderStrong}`,
+            borderRadius: 12, padding: 24, width: 400,
+            boxShadow: "0 20px 60px rgba(0,0,0,0.60)",
+            zIndex: 60,
+          }}>
+            <div style={{ fontFamily: T.fontDisplay, fontSize: 16, fontWeight: 700, color: T.ink, marginBottom: 16 }}>
+              Add Country
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 16 }}>
+              <FormInput label="Country Code *" value={countryForm.id} onChange={v => setCountryForm(f => ({ ...f, id: v.toLowerCase().slice(0,2) }))} placeholder="vn" />
+              <FormInput label="Flag Emoji"     value={countryForm.flag} onChange={v => setCountryForm(f => ({ ...f, flag: v }))} placeholder="🇻🇳" />
+              <div style={{ gridColumn: "1 / -1" }}>
+                <FormInput label="Country Name *" value={countryForm.nameEn} onChange={v => setCountryForm(f => ({ ...f, nameEn: v }))} placeholder="Vietnam" />
+              </div>
+              <div style={{ gridColumn: "1 / -1" }}>
+                <FormSelect label="Continent" value={countryForm.continentId} onChange={v => setCountryForm(f => ({ ...f, continentId: v }))}
+                  options={continents.map(c => ({ value: c.id, label: c.nameEn }))} />
+              </div>
+            </div>
+            {/* Existing countries list */}
+            <div style={{ marginBottom: 16 }}>
+              <div style={{
+                fontFamily: T.fontMono, fontSize: 9, fontWeight: 600,
+                letterSpacing: "0.16em", textTransform: "uppercase",
+                color: T.inkFaint, marginBottom: 8,
+              }}>Existing Countries ({countries.length})</div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 3, maxHeight: 160, overflowY: "auto" }}>
+                {countries.sort((a,b) => a.nameEn.localeCompare(b.nameEn)).map(c => (
+                  <div key={c.id}
+                    onClick={() => setCountryForm({ ...c, id: (c.id || "").toLowerCase() })}
+                    style={{
+                      display: "flex", alignItems: "center", justifyContent: "space-between",
+                      padding: "6px 10px", borderRadius: 5, cursor: "pointer",
+                      background: countryForm.id === c.id ? T.summitBg : T.surfaceInset,
+                      border: `1px solid ${countryForm.id === c.id ? T.summitBorder : T.border}`,
+                    }}>
+                    <span style={{ fontFamily: T.fontBody, fontSize: 12, color: T.ink }}>
+                      {c.flag} {c.nameEn} <span style={{ color: T.inkSubtle, fontFamily: T.fontMono, fontSize: 10 }}>({c.id})</span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+              <Btn variant="ghost" onClick={() => { setEditingCountry(false); setCountryForm({}); }}>Cancel</Btn>
+              <Btn variant="primary" onClick={handleSaveCountry} disabled={saving || !countryForm.id || !countryForm.nameEn}>
+                {saving ? "Saving…" : "Save Country"}
+              </Btn>
+            </div>
+          </div>
+        </>
+      )}
+
       {/* Flash message */}
       {msg && (
         <div style={{
@@ -1334,7 +1548,487 @@ export default function AdminRacesTab({ db }) {
 }
 
 // ─── RACE DRAWER ──────────────────────────────────────────────────────────────
-function RaceDrawer({ mode, race, edition, onSave, onClose, onDelete, saving }) {
+// ─── DRAWER GPX IMPORT ────────────────────────────────────────────────────────
+/**
+ * Inline GPX Track import for Race Drawer.
+ * Track file only — no race selector needed (race context from drawer).
+ * Stations import stays in Import tab (needs CP matching UI).
+ */
+function DrawerGpxImport({ db, eventId, editionId, raceId, race, onApplied }) {
+  const [step, setStep]           = useState("idle"); // idle | parsing | parsed | applying | done | error
+  const [parseResult, setParseResult] = useState(null);
+  const [dragOver, setDragOver]   = useState(false);
+  const [errorMsg, setErrorMsg]   = useState(null);
+  const fileRef = useRef(null);
+
+  async function handleFile(file) {
+    if (!file) return;
+    setErrorMsg(null);
+    setParseResult(null);
+
+    if (!file.name.toLowerCase().endsWith(".gpx")) {
+      setErrorMsg("Only .gpx files supported.");
+      return;
+    }
+
+    setStep("parsing");
+    try {
+      const text = await readFileAsText(file);
+      const type = detectGpxType(text);
+      if (type === "stations") {
+        setErrorMsg("This looks like a Stations file (waypoints). Use Import tab → Mode 3 for stations matching.");
+        setStep("idle");
+        return;
+      }
+      const result = parseTrackFile(text);
+      if (!result.success) {
+        setErrorMsg(result.error);
+        setStep("idle");
+        return;
+      }
+      setParseResult(result);
+      setStep("parsed");
+    } catch (e) {
+      setErrorMsg(e.message);
+      setStep("idle");
+    }
+  }
+
+  async function handleApply() {
+    if (!parseResult || !raceId) return;
+    setStep("applying");
+    setErrorMsg(null);
+    try {
+      await updateRaceGpxData(db, eventId, editionId, raceId, {
+        distanceKm:       parseResult.distanceKm,
+        elevationGain:    parseResult.elevationGain,
+        elevationLoss:    parseResult.elevationLoss,
+        minElevation:     parseResult.minElevation,
+        maxElevation:     parseResult.maxElevation,
+        startLat:         parseResult.startLat,
+        startLon:         parseResult.startLon,
+        finishLat:        parseResult.finishLat,
+        finishLon:        parseResult.finishLon,
+        trackpointCount:  parseResult.trackpointCount,
+        elevationProfile: parseResult.elevationProfile || null,
+        trackUrl:         null,
+      });
+      setStep("done");
+      onApplied?.({
+        gpxDistanceKm:    parseResult.distanceKm,
+        gpxElevationGain: parseResult.elevationGain,
+        elevationProfile: parseResult.elevationProfile || null,
+      });
+    } catch (e) {
+      setErrorMsg(e.message);
+      setStep("parsed");
+    }
+  }
+
+  function reset() {
+    setStep("idle"); setParseResult(null); setErrorMsg(null);
+    if (fileRef.current) fileRef.current.value = "";
+  }
+
+  const hasGpx = race?.gpxDistanceKm;
+
+  return (
+    <div>
+      {/* Current GPX status */}
+      {hasGpx && step !== "done" && (
+        <div style={{
+          display: "flex", alignItems: "center", gap: 6,
+          padding: "6px 10px", marginBottom: 10,
+          background: `${T.glacier}12`, border: `1px solid ${T.glacier}30`,
+          borderRadius: 6, fontSize: 11, color: T.glacier, fontFamily: T.fontMono,
+        }}>
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+          GPX linked · {race.gpxDistanceKm}km · {race.gpxElevationGain ?? race.elevationGain}m D+ · {race.gpxTrackpointCount?.toLocaleString()} pts
+          <span style={{ marginLeft: 4, color: T.inkSubtle }}>— Re-import to update</span>
+        </div>
+      )}
+
+      {/* Drop zone — shown when idle or after done */}
+      {(step === "idle" || step === "done") && (
+        <>
+          {step === "done" && (
+            <div style={{
+              display: "flex", alignItems: "center", gap: 6,
+              padding: "6px 10px", marginBottom: 8,
+              background: `${T.glacier}12`, border: `1px solid ${T.glacier}30`,
+              borderRadius: 6, fontSize: 11, color: T.glacier, fontFamily: T.fontMono,
+            }}>
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+              Applied — elevation profile saved to race doc
+            </div>
+          )}
+          <div
+            onDragOver={e => { e.preventDefault(); setDragOver(true); }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={e => { e.preventDefault(); setDragOver(false); handleFile(e.dataTransfer.files[0]); }}
+            onClick={() => fileRef.current?.click()}
+            style={{
+              border: `1.5px dashed ${dragOver ? T.glacier : T.border}`,
+              borderRadius: 8, padding: "14px",
+              display: "flex", alignItems: "center", gap: 10,
+              cursor: "pointer", transition: "all 0.15s",
+              background: dragOver ? `${T.glacier}08` : "transparent",
+            }}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={T.inkSubtle} strokeWidth="2" strokeLinecap="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <div>
+              <div style={{ fontSize: 12, color: T.inkMuted, fontFamily: T.fontBody, fontWeight: 600 }}>
+                Drop .gpx track file
+              </div>
+              <div style={{ fontSize: 10, color: T.inkSubtle, fontFamily: T.fontBody, marginTop: 2 }}>
+                Extracts distance, D+/D−, elevation profile, start/finish coords
+              </div>
+            </div>
+            <input ref={fileRef} type="file" accept=".gpx" style={{ display: "none" }}
+              onChange={e => handleFile(e.target.files[0])} />
+          </div>
+        </>
+      )}
+
+      {/* Parsing state */}
+      {step === "parsing" && (
+        <div style={{ fontSize: 12, color: T.inkMuted, fontFamily: T.fontBody, padding: "8px 0" }}>
+          Parsing GPX…
+        </div>
+      )}
+
+      {/* Error */}
+      {errorMsg && (
+        <div style={{
+          marginTop: 8, padding: "8px 10px", borderRadius: 6,
+          background: `${T.blood}10`, border: `1px solid ${T.blood}30`,
+          fontSize: 11, color: T.blood, fontFamily: T.fontBody,
+        }}>⚠ {errorMsg}</div>
+      )}
+
+      {/* Parsed preview */}
+      {step === "parsed" && parseResult && (
+        <div style={{ marginTop: 0 }}>
+          <div style={{
+            background: T.surfaceInset, border: `1px solid ${T.border}`,
+            borderRadius: 8, padding: 12, marginBottom: 10,
+          }}>
+            {/* Sparkline preview */}
+            {parseResult.elevationProfile && (
+              <div style={{ marginBottom: 10 }}>
+                <ElevSparkline
+                  profile={parseResult.elevationProfile}
+                  distanceKm={parseResult.distanceKm}
+                  elevationGain={parseResult.elevationGain}
+                  color={T.glacier}
+                  height={44}
+                />
+              </div>
+            )}
+            {/* Stats grid */}
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "4px 16px" }}>
+              {[
+                ["Distance",   `${parseResult.distanceKm} km`],
+                ["D+",         `${parseResult.elevationGain} m`],
+                ["D−",         `${parseResult.elevationLoss} m`],
+                ["Elevation",  `${parseResult.minElevation}–${parseResult.maxElevation} m`],
+                ["Trackpoints",parseResult.trackpointCount?.toLocaleString()],
+                ["Profile pts", parseResult.elevationProfile ? `${parseResult.elevationProfile.length} samples` : "—"],
+              ].map(([k, v]) => (
+                <div key={k} style={{ display: "flex", justifyContent: "space-between", padding: "3px 0",
+                  borderBottom: `1px solid ${T.borderAlt}` }}>
+                  <span style={{ fontSize: 10, color: T.inkSubtle, fontFamily: T.fontMono,
+                    textTransform: "uppercase", letterSpacing: "0.08em" }}>{k}</span>
+                  <span style={{ fontSize: 11, color: T.ink, fontFamily: T.fontMono, fontWeight: 600 }}>{v}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button onClick={handleApply} disabled={step === "applying"} style={{
+              flex: 1, padding: "9px 0", borderRadius: 7, cursor: "pointer",
+              background: T.glacier, border: "none",
+              color: T.bg, fontFamily: T.fontDisplay, fontSize: 13, fontWeight: 700,
+              opacity: step === "applying" ? 0.6 : 1,
+            }}>
+              {step === "applying" ? "Applying…" : "Apply to Race"}
+            </button>
+            <button onClick={reset} style={{
+              padding: "9px 14px", borderRadius: 7, cursor: "pointer",
+              background: "transparent", border: `1px solid ${T.border}`,
+              color: T.inkMuted, fontFamily: T.fontBody, fontSize: 12,
+            }}>Cancel</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── GEAR EDITOR ──────────────────────────────────────────────────────────────
+/**
+ * GearEditor — edit mandatoryGear[] + recommendedGear[] for a race.
+ * mandatoryGear: [{ itemId, penaltyType }]
+ * recommendedGear: [itemId, ...]
+ * gearItems: gearItems catalog from Firestore (loaded by RaceDrawer)
+ */
+const PENALTY_OPTIONS = [
+  { value: "disqualification", label: "DQ" },
+  { value: "time_penalty",     label: "Time" },
+  { value: "warning",          label: "Warn" },
+];
+
+function GearEditor({ mandatoryGear, recommendedGear, gearItems, gearLoading, onChange }) {
+  const [search, setSearch] = useState("");
+  const [activeTab, setActiveTab] = useState("mandatory"); // "mandatory" | "recommended"
+
+  // Index for quick lookup
+  const itemIndex = useMemo(() => {
+    const m = {};
+    (gearItems || []).forEach(g => {
+      if (g.id)     m[g.id]     = g;
+      if (g.itemId) m[g.itemId] = g;
+    });
+    return m;
+  }, [gearItems]);
+
+  // Filtered catalog — exclude already-added items
+  const mandatoryIds  = new Set((mandatoryGear  || []).map(x => x.itemId));
+  const recommendedIds = new Set((recommendedGear || []).map(id => id));
+  const filtered = useMemo(() => {
+    if (!gearItems) return [];
+    const q = search.toLowerCase();
+    return gearItems.filter(g => {
+      const match = !q || g.nameEn?.toLowerCase().includes(q) || g.category?.toLowerCase().includes(q);
+      if (activeTab === "mandatory")    return match && !mandatoryIds.has(g.id);
+      if (activeTab === "recommended")  return match && !recommendedIds.has(g.id);
+      return match;
+    });
+  }, [gearItems, search, activeTab, mandatoryGear, recommendedGear]);
+
+  // Mandatory handlers
+  function addMandatory(itemId) {
+    onChange({
+      mandatoryGear: [...(mandatoryGear || []), { itemId, penaltyType: "disqualification" }],
+      recommendedGear: recommendedGear || [],
+    });
+  }
+  function removeMandatory(itemId) {
+    onChange({
+      mandatoryGear: (mandatoryGear || []).filter(x => x.itemId !== itemId),
+      recommendedGear: recommendedGear || [],
+    });
+  }
+  function setPenalty(itemId, penaltyType) {
+    onChange({
+      mandatoryGear: (mandatoryGear || []).map(x => x.itemId === itemId ? { ...x, penaltyType } : x),
+      recommendedGear: recommendedGear || [],
+    });
+  }
+
+  // Recommended handlers
+  function addRecommended(itemId) {
+    onChange({
+      mandatoryGear: mandatoryGear || [],
+      recommendedGear: [...(recommendedGear || []), itemId],
+    });
+  }
+  function removeRecommended(itemId) {
+    onChange({
+      mandatoryGear: mandatoryGear || [],
+      recommendedGear: (recommendedGear || []).filter(id => id !== itemId),
+    });
+  }
+
+  // Category color helper
+  function catColor(cat) {
+    const map = {
+      safety: T.blood, navigation: T.sky, clothing: T.glacier,
+      nutrition: T.summit, medical: T.purple, footwear: T.trail,
+      lighting: T.summit, hydration: T.glacier, signaling: T.blood,
+      gear: T.inkMuted, accessory: T.inkMuted, equipment: T.inkMuted,
+    };
+    return map[(cat || "").toLowerCase()] || T.inkMuted;
+  }
+
+  const tabSty = (active) => ({
+    flex: 1, padding: "7px 0",
+    background: active ? T.surfaceRaised : "transparent",
+    border: `1px solid ${active ? T.borderStrong : "transparent"}`,
+    borderRadius: 6, cursor: "pointer",
+    fontFamily: T.fontBody, fontSize: 11, fontWeight: active ? 600 : 400,
+    color: active ? T.ink : T.inkMuted, letterSpacing: "0.03em",
+    transition: "all 0.12s",
+  });
+
+  return (
+    <div>
+      {/* Tab switcher */}
+      <div style={{ display: "flex", gap: 4, marginBottom: 12 }}>
+        <button style={tabSty(activeTab === "mandatory")}    onClick={() => setActiveTab("mandatory")}>
+          Mandatory {(mandatoryGear || []).length > 0 && (
+            <span style={{ marginLeft: 4, background: T.blood, color: "#fff",
+              borderRadius: 10, padding: "1px 5px", fontSize: 9, fontWeight: 700 }}>
+              {(mandatoryGear || []).length}
+            </span>
+          )}
+        </button>
+        <button style={tabSty(activeTab === "recommended")}  onClick={() => setActiveTab("recommended")}>
+          Recommended {(recommendedGear || []).length > 0 && (
+            <span style={{ marginLeft: 4, background: T.glacier, color: T.bg,
+              borderRadius: 10, padding: "1px 5px", fontSize: 9, fontWeight: 700 }}>
+              {(recommendedGear || []).length}
+            </span>
+          )}
+        </button>
+      </div>
+
+      {/* Current list */}
+      {activeTab === "mandatory" && (mandatoryGear || []).length > 0 && (
+        <div style={{ marginBottom: 10 }}>
+          {(mandatoryGear || []).map(entry => {
+            const item = itemIndex[entry.itemId];
+            const displayName = item?.nameEn || item?.name || entry.itemId || "—";
+            const displayCat  = item?.category || "";
+            return (
+              <div key={entry.itemId} style={{
+                display: "flex", alignItems: "center", gap: 8,
+                padding: "6px 10px", marginBottom: 4,
+                background: T.surfaceInset,
+                border: `1px solid ${T.border}`,
+                borderLeft: `3px solid ${T.blood}`,
+                borderRadius: 6,
+                minWidth: 0,
+              }}>
+                <span style={{ fontSize: 10, color: catColor(displayCat), fontFamily: T.fontMono,
+                  textTransform: "uppercase", letterSpacing: "0.08em", flexShrink: 0, minWidth: 68 }}>{displayCat}</span>
+                <span style={{ flex: 1, fontSize: 12, color: T.ink, fontFamily: T.fontBody,
+                  overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{displayName}</span>
+                {/* Penalty selector */}
+                <div style={{ display: "flex", gap: 2, flexShrink: 0 }}>
+                  {PENALTY_OPTIONS.map(p => {
+                    const active = entry.penaltyType === p.value;
+                    return (
+                      <button key={p.value} onClick={() => setPenalty(entry.itemId, p.value)} style={{
+                        padding: "2px 6px", borderRadius: 4, cursor: "pointer",
+                        fontSize: 9, fontWeight: 700, fontFamily: T.fontMono,
+                        border: `1px solid ${active ? T.blood : T.border}`,
+                        background: active ? `${T.blood}22` : "transparent",
+                        color: active ? T.blood : T.inkSubtle,
+                        transition: "all 0.1s",
+                      }}>{p.label}</button>
+                    );
+                  })}
+                </div>
+                <button onClick={() => removeMandatory(entry.itemId)} style={{
+                  background: "none", border: "none", cursor: "pointer",
+                  color: T.inkFaint, padding: "0 2px", lineHeight: 1,
+                  fontSize: 14, transition: "color 0.1s",
+                }}
+                  onMouseEnter={e => e.currentTarget.style.color = T.blood}
+                  onMouseLeave={e => e.currentTarget.style.color = T.inkFaint}
+                >×</button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {activeTab === "recommended" && (recommendedGear || []).length > 0 && (
+        <div style={{ marginBottom: 10 }}>
+          {(recommendedGear || []).map(itemId => {
+            const item = itemIndex[itemId];
+            const displayName = item?.nameEn || item?.name || itemId || "—";
+            const displayCat  = item?.category || "";
+            return (
+              <div key={itemId} style={{
+                display: "flex", alignItems: "center", gap: 8,
+                padding: "6px 10px", marginBottom: 4,
+                background: T.surfaceInset,
+                border: `1px solid ${T.border}`,
+                borderLeft: `3px solid ${T.glacier}`,
+                borderRadius: 6,
+                minWidth: 0,
+              }}>
+                <span style={{ fontSize: 10, color: catColor(displayCat), fontFamily: T.fontMono,
+                  textTransform: "uppercase", letterSpacing: "0.08em", flexShrink: 0, minWidth: 68 }}>{displayCat}</span>
+                <span style={{ flex: 1, fontSize: 12, color: T.ink, fontFamily: T.fontBody,
+                  overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{displayName}</span>
+                <button onClick={() => removeRecommended(itemId)} style={{
+                  background: "none", border: "none", cursor: "pointer",
+                  color: T.inkFaint, padding: "0 2px", lineHeight: 1,
+                  fontSize: 14, transition: "color 0.1s",
+                }}
+                  onMouseEnter={e => e.currentTarget.style.color = T.blood}
+                  onMouseLeave={e => e.currentTarget.style.color = T.inkFaint}
+                >×</button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Search + add from catalog */}
+      <div style={{ position: "relative", marginBottom: 8 }}>
+        <input
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          placeholder={`Search gear catalog to add to ${activeTab}…`}
+          style={{
+            width: "100%", boxSizing: "border-box",
+            background: T.surfaceInset, border: `1px solid ${T.border}`,
+            borderRadius: 6, padding: "7px 10px 7px 30px",
+            color: T.ink, fontFamily: T.fontBody, fontSize: 12,
+            outline: "none",
+          }}
+        />
+        <svg style={{ position: "absolute", left: 9, top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }}
+          width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={T.inkSubtle} strokeWidth="2" strokeLinecap="round">
+          <circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/>
+        </svg>
+      </div>
+
+      {gearLoading ? (
+        <div style={{ fontSize: 11, color: T.inkSubtle, padding: "8px 0", fontFamily: T.fontBody }}>Loading catalog…</div>
+      ) : (
+        <div style={{
+          maxHeight: 180, overflowY: "auto",
+          border: filtered.length > 0 ? `1px solid ${T.border}` : "none",
+          borderRadius: 6,
+        }}>
+          {filtered.map(g => (
+            <div key={g.id} style={{
+              display: "flex", alignItems: "center", gap: 8,
+              padding: "6px 10px",
+              borderBottom: `1px solid ${T.borderAlt}`,
+              cursor: "pointer",
+              transition: "background 0.08s",
+              minWidth: 0,
+            }}
+              onMouseEnter={e => e.currentTarget.style.background = T.surfaceRaised}
+              onMouseLeave={e => e.currentTarget.style.background = "transparent"}
+              onClick={() => activeTab === "mandatory" ? addMandatory(g.id) : addRecommended(g.id)}
+            >
+              <span style={{ fontSize: 10, color: catColor(g.category), fontFamily: T.fontMono,
+                textTransform: "uppercase", letterSpacing: "0.08em", minWidth: 72, flexShrink: 0 }}>{g.category}</span>
+              <span style={{ flex: 1, fontSize: 12, color: T.inkMuted, fontFamily: T.fontBody,
+                overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{g.nameEn || g.name || g.id}</span>
+              <span style={{ fontSize: 10, color: activeTab === "mandatory" ? T.blood : T.glacier,
+                fontFamily: T.fontMono, letterSpacing: "0.04em", flexShrink: 0 }}>+ add</span>
+            </div>
+          ))}
+          {filtered.length === 0 && search && (
+            <div style={{ padding: "8px 10px", fontSize: 11, color: T.inkSubtle, fontFamily: T.fontBody }}>
+              No matching items
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function RaceDrawer({ mode, race, edition, onSave, onClose, onDelete, saving, db, eventId, editionId }) {
   const [form, setForm] = useState(race || {
     name: "", distanceKm: "", elevationGain: "", totalCutoffHrs: "",
     startDate: edition?.eventStartDate || "", startTime: "05:00",
@@ -1343,6 +2037,18 @@ function RaceDrawer({ mode, race, edition, onSave, onClose, onDelete, saving }) 
     runningStones: null, mandatoryGear: [], recommendedGear: [],
     specialRules: [], dataPhase: "announced", qualifications: [],
   });
+
+  const [gearItems, setGearItems]     = useState([]);
+  const [gearLoading, setGearLoading] = useState(true);
+
+  useEffect(() => {
+    if (!db) return;
+    setGearLoading(true);
+    listGearItemsAdmin(db)
+      .then(items => setGearItems(items))
+      .catch(() => {})
+      .finally(() => setGearLoading(false));
+  }, [db]);
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
@@ -1412,7 +2118,52 @@ function RaceDrawer({ mode, race, edition, onSave, onClose, onDelete, saving }) 
             </div>
             <FormInput label="Distance" type="number" value={form.distanceKm} onChange={v => set("distanceKm", parseFloat(v) || "")} placeholder="104.2" />
             <FormInput label="Elevation gain (m)" type="number" value={form.elevationGain} onChange={v => set("elevationGain", parseFloat(v) || "")} placeholder="5500" />
-            <FormInput label="Cutoff (hours)" type="number" value={form.totalCutoffHrs} onChange={v => set("totalCutoffHrs", parseFloat(v) || "")} placeholder="28" />
+            <div>
+              <label style={{
+                fontSize: 10, fontWeight: 600, letterSpacing: "0.14em", textTransform: "uppercase",
+                color: T.inkSubtle, fontFamily: T.fontMono, display: "block", marginBottom: 6,
+              }}>Cutoff</label>
+              <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                <div style={{ position: "relative", flex: 1 }}>
+                  <input
+                    type="number" min="0" max="999"
+                    value={Math.floor(form.totalCutoffHrs || 0)}
+                    onChange={e => {
+                      const h = parseInt(e.target.value) || 0;
+                      const m = Math.round(((form.totalCutoffHrs || 0) % 1) * 60);
+                      set("totalCutoffHrs", h + m / 60);
+                    }}
+                    style={{
+                      width: "100%", boxSizing: "border-box",
+                      background: T.surfaceInset, border: `1px solid ${T.border}`,
+                      borderRadius: 7, padding: "9px 28px 9px 10px",
+                      color: T.ink, fontFamily: T.fontBody, fontSize: 13, outline: "none",
+                    }}
+                  />
+                  <span style={{ position: "absolute", right: 8, top: "50%", transform: "translateY(-50%)",
+                    fontSize: 10, color: T.inkSubtle, fontFamily: T.fontMono, pointerEvents: "none" }}>h</span>
+                </div>
+                <div style={{ position: "relative", flex: 1 }}>
+                  <input
+                    type="number" min="0" max="59" step="5"
+                    value={Math.round(((form.totalCutoffHrs || 0) % 1) * 60)}
+                    onChange={e => {
+                      const h = Math.floor(form.totalCutoffHrs || 0);
+                      const m = Math.min(59, parseInt(e.target.value) || 0);
+                      set("totalCutoffHrs", h + m / 60);
+                    }}
+                    style={{
+                      width: "100%", boxSizing: "border-box",
+                      background: T.surfaceInset, border: `1px solid ${T.border}`,
+                      borderRadius: 7, padding: "9px 28px 9px 10px",
+                      color: T.ink, fontFamily: T.fontBody, fontSize: 13, outline: "none",
+                    }}
+                  />
+                  <span style={{ position: "absolute", right: 8, top: "50%", transform: "translateY(-50%)",
+                    fontSize: 10, color: T.inkSubtle, fontFamily: T.fontMono, pointerEvents: "none" }}>m</span>
+                </div>
+              </div>
+            </div>
             <FormSelect label="Category" value={form.raceCategory} onChange={v => set("raceCategory", v)}
               options={["5K","10K","20K","50K","100K","100M","200K+"].map(v => ({ value: v, label: v }))} />
           </div>
@@ -1521,6 +2272,50 @@ function RaceDrawer({ mode, race, edition, onSave, onClose, onDelete, saving }) 
                 </button>
               );
             })}
+          </div>
+
+          {/* GPX */}
+          {mode === "edit" && race?.id && (
+            <>
+              <Kicker style={{ marginTop: 8 }}>GPX Track</Kicker>
+              <div style={{
+                marginTop: 10, marginBottom: 20,
+                background: T.surfaceInset, border: `1px solid ${T.border}`,
+                borderRadius: 8, padding: 14,
+              }}>
+                <DrawerGpxImport
+                  db={db}
+                  eventId={eventId}
+                  editionId={editionId}
+                  raceId={race.id}
+                  race={form}
+                  onApplied={(gpxData) => setForm(f => ({
+                    ...f,
+                    gpxDistanceKm:    gpxData.gpxDistanceKm,
+                    gpxElevationGain: gpxData.gpxElevationGain,
+                    elevationProfile: gpxData.elevationProfile,
+                  }))}
+                />
+              </div>
+            </>
+          )}
+
+          {/* GEAR */}
+          <Kicker style={{ marginTop: 8 }}>Gear</Kicker>
+          <div style={{
+            marginTop: 10, marginBottom: 20,
+            background: T.surfaceInset, border: `1px solid ${T.border}`,
+            borderRadius: 8, padding: 14,
+          }}>
+            <GearEditor
+              mandatoryGear={form.mandatoryGear || []}
+              recommendedGear={form.recommendedGear || []}
+              gearItems={gearItems}
+              gearLoading={gearLoading}
+              onChange={({ mandatoryGear, recommendedGear }) =>
+                setForm(f => ({ ...f, mandatoryGear, recommendedGear }))
+              }
+            />
           </div>
         </div>
 
@@ -1643,7 +2438,7 @@ function RaceCard({ race, checkpointCount, onEdit, onDelete }) {
           {[
             { label: "Distance",  value: race.distanceKm,                    unit: "km" },
             { label: "Elev",      value: `↑${(race.elevationGain || 0).toLocaleString("en-US")}`, unit: "m", color: T.summit },
-            { label: "Cutoff",    value: race.totalCutoffHrs,                unit: "h", color: T.trail },
+            { label: "Cutoff",    value: (() => { const h = Math.floor(race.totalCutoffHrs || 0); const m = Math.round(((race.totalCutoffHrs || 0) % 1) * 60); return m > 0 ? `${h}h ${m}m` : `${h}h`; })(), unit: "", color: T.trail },
           ].map(s => (
             <div key={s.label} style={{ background: T.surface, padding: "8px 12px" }}>
               <div style={{
@@ -1662,7 +2457,7 @@ function RaceCard({ race, checkpointCount, onEdit, onDelete }) {
           ))}
         </div>
 
-        {/* Elevation profile — always shown (synthetic if no race.profile) */}
+        {/* Elevation profile — real GPX data if available, else synthetic */}
         {(race.distanceKm || race.elevationGain) && (
           <div style={{
             background: T.surfaceInset, borderRadius: 8,
@@ -1672,15 +2467,15 @@ function RaceCard({ race, checkpointCount, onEdit, onDelete }) {
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
               <Kicker>Elevation profile</Kicker>
               <span style={{ fontFamily: T.fontMono, fontSize: 10, color: T.inkSubtle }}>
-                {race.profile && race.profile.length > 1
-                  ? `${Math.min(...race.profile)}–${Math.max(...race.profile)} m`
+                {race.elevationProfile && race.elevationProfile.length > 1
+                  ? `${Math.min(...race.elevationProfile)}–${Math.max(...race.elevationProfile)} m`
                   : `↑${(race.elevationGain || 0).toLocaleString("en-US")} m`
                 }
                 {(checkpointCount != null || race.checkpointCount) ? ` · ${checkpointCount ?? race.checkpointCount ?? 0} CPs` : ""}
               </span>
             </div>
             <ElevSparkline
-              profile={race.profile}
+              profile={race.elevationProfile}
               distanceKm={race.distanceKm}
               elevationGain={race.elevationGain}
               color={diffColor}
@@ -1724,14 +2519,18 @@ function RaceCard({ race, checkpointCount, onEdit, onDelete }) {
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 8 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, fontFamily: T.fontMono, fontSize: 10, color: T.inkFaint }}>
             {(checkpointCount != null || race.checkpointCount) && (
-              <span>{checkpointCount ?? race.checkpointCount} CPs</span>
+              <span style={{ color: T.inkMuted }}>{checkpointCount ?? race.checkpointCount} CPs</span>
             )}
             {(race.mandatoryGear || []).length > 0 && (
-              <span>{race.mandatoryGear.length} gear items</span>
+              <span style={{ color: T.inkMuted }}>
+                {race.mandatoryGear.length}M
+                {(race.recommendedGear || []).length > 0 && <> · {race.recommendedGear.length}R</>}
+                {" gear"}
+              </span>
             )}
             {race.gpxDistanceKm && (
               <span style={{ color: T.glacier }}>
-                ✓ GPX {race.gpxDistanceKm}km · {race.gpxElevationGain}m D+
+                ✓ GPX {race.gpxDistanceKm}km · {race.elevationGain ?? race.gpxElevationGain}m D+
               </span>
             )}
           </div>

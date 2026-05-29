@@ -1,5 +1,5 @@
 # ZENX ULTRA — CURRENT SPRINT
-## Last updated: 2026-05-28
+## Last updated: 2026-05-29
 
 ---
 
@@ -37,22 +37,28 @@
 
 ---
 
-## PHASE D3 — Admin Fixes 🔄 IN PROGRESS — 2026-05-28
+## PHASE D3 — Admin Fixes 🔄 IN PROGRESS — 2026-05-29
 
 | Fix | Status | Notes |
 |-----|--------|-------|
 | Mục 1: Edit/Delete Event, Edition, Series | ✅ DONE 05-28 | handleDeleteEvent cascade, Series modal |
-| Mục 2: Gear Registry CRUD | 🔲 PLANNED | catalog + item add/edit/delete |
+| Mục 2: Gear Registry CRUD | ✅ DONE 05-29 | AdminGearTab v3.0, adminDb gear functions, firestore.rules, AdminSeedTab seed card |
 | Mục 3: Import Mode 1 | ✅ DONE 05-28 | schema transform raceEvent→event |
 | Mục 3: Import Mode 2 — Deterministic parser | 🔄 IN PROGRESS | Phase 1 done, more testing needed |
 | Mục 3: Import Mode 2 — UTMB service decoder | ✅ DONE 05-28 | +2..+6 tier system |
 | Mục 3: Import Mode 2 — Cutoff resolve | ✅ DONE 05-28 | monotonic, timezone-safe |
 | Mục 3: Import Mode 3 GPX | ✅ DONE (basic) | Apply to Race Doc, verify flow |
+| Mục 4: Race Gear Editor | ✅ DONE 05-29 | GearEditor + GPX inline import in Race Drawer |
 
 ### Import Mode 2 — còn lại
 - Test với nhiều race formats (VMM, VTM, VTS, CCC timechart)
 - `EVENT_SERVICE_PROFILES` mở rộng cho series khác
 - Service detail từ image (icon labels) cho non-UTMB races
+
+### Race Gear Editor — scope
+- UI edit `mandatoryGear[]` và `recommendedGear[]` trong AdminRacesTab Race Drawer
+- Pick từ `gearItems` Firestore registry (dropdown/search)
+- Hiện tại data chỉ set qua Import Mode 1 hoặc seedRaces.js
 
 ---
 
@@ -78,7 +84,7 @@
 
 ---
 
-## SYSTEM STATUS — 2026-05-28
+## SYSTEM STATUS — 2026-05-29
 
 | Component | Status |
 |-----------|--------|
@@ -92,10 +98,14 @@
 | Anthropic API Key | ✅ Valid — version 6 |
 | OpenWeather API Key | ✅ Valid — version 2 |
 | Firestore + Auth | ✅ Active |
+| firestore.rules | ✅ gearItems block deployed |
+| AdminGearTab.jsx | ✅ v3.0 — CRUD via drawer, Firestore-backed |
 | AdminImportTab.jsx | ✅ v3.0 — deterministic parser, UTMB decoder |
 | AdminRacesTab.jsx | ✅ Topo Atlas — edit/delete Event/Edition/Series |
-| adminDb.js | ✅ clean — no duplicates |
+| AdminSeedTab.jsx | ✅ Gear Registry seed card added |
+| adminDb.js | ✅ gear CRUD functions appended |
 | raceEngine.js | ✅ v2.0 |
 | predictionEngine.js | ✅ v2.0 |
 | seedRaces.js | ✅ v3.0 — 7 events, 32 races |
+| gearItems (Firestore) | ✅ 36 items seeded |
 | Git | ✅ main synced |

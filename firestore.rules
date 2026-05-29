@@ -54,6 +54,11 @@ service cloud.firestore {
       }
     }
 
+    match /gearItems/{itemId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     // ─── User Data ────────────────────────────────────────────────────────
 
     match /users/{uid} {

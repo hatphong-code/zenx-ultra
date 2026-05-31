@@ -19,11 +19,13 @@ import {
   deleteDoc,
   query,
   orderBy,
+  limit,
   where,
   writeBatch,
   serverTimestamp,
   addDoc,
 } from "firebase/firestore";
+import { appendActivityEntry } from "./adminSummaryDb";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CONTINENTS
@@ -253,6 +255,14 @@ export async function duplicateEditionAdmin(
       gpxProcessedAt: null,
       dataPhase: "announced",
     });
+    try {
+      await appendDataLog(db, eventId, newEditionId, newRaceId, {
+        action: "field_updated", source: "manual",
+        note:   `Duplicated from ${sourceEditionId}/${race.id}`,
+      });
+    } catch (e) {
+      console.warn("[dataLog] duplicate log failed (non-fatal):", e.message);
+    }
 
     // Optionally clone checkpoints
     if (includeCheckpoints) {
@@ -335,6 +345,10 @@ export async function deleteRaceAdmin(db, eventId, editionId, raceId) {
  * Update GPX computed fields on a race doc after parsing.
  */
 export async function updateRaceGpxData(db, eventId, editionId, raceId, gpxData) {
+  const newPhase = gpxData.stationsUrl ? "gpx_complete" : "gpx_track";
+  const ts = new Date().toISOString();
+
+  // Write race fields + mark gpx fields as source="gpx"
   await updateDoc(
     doc(db, "raceEvents", eventId, "editions", editionId, "races", raceId),
     {
@@ -352,10 +366,26 @@ export async function updateRaceGpxData(db, eventId, editionId, raceId, gpxData)
       gpxTrackpointCount: gpxData.trackpointCount ?? null,
       gpxProcessedAt: serverTimestamp(),
       elevationProfile: gpxData.elevationProfile ?? null,
-      dataPhase: gpxData.stationsUrl ? "gpx_complete" : "gpx_track",
+      dataPhase: newPhase,
+      // Record gpx as source for conflict-detectable fields
+      "_fieldSources.gpxDistanceKm":    { source: "gpx", resolvedAt: ts, resolvedBy: "import" },
+      "_fieldSources.gpxElevationGain": { source: "gpx", resolvedAt: ts, resolvedBy: "import" },
       updatedAt: serverTimestamp(),
     }
   );
+
+  // Append dataLog
+  try {
+    await appendDataLog(db, eventId, editionId, raceId, {
+      action:  "gpx_imported",
+      source:  "gpx",
+      fields:  ["gpxDistanceKm", "gpxElevationGain", "elevationProfile", "dataPhase"],
+      to:      newPhase,
+      note:    `GPX imported — ${gpxData.distanceKm ?? "?"}km · ${gpxData.elevationGain ?? "?"}m D+ · ${gpxData.trackpointCount ?? "?"} pts`,
+    });
+  } catch (e) {
+    console.warn("[dataLog] gpx import log failed (non-fatal):", e.message);
+  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -482,6 +512,17 @@ export async function enrichCheckpointsWithGpx(
     );
   }
   await batch.commit();
+
+  // Append dataLog
+  try {
+    await appendDataLog(db, eventId, editionId, raceId, {
+      action:  "checkpoints_written",
+      source:  "gpx",
+      note:    `${enrichments.length} CPs enriched with GPX coordinates (stations match)`,
+    });
+  } catch (e) {
+    console.warn("[dataLog] enrichCheckpointsWithGpx log failed (non-fatal):", e.message);
+  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -520,16 +561,32 @@ export async function writeAiImport(db, importData) {
     throw new Error("Import data must include event.id and edition.id");
   }
 
-  // Write event
+  // Write event + edition
   await saveRaceEventAdmin(db, event.id, event);
-
-  // Write edition
   await saveEditionAdmin(db, event.id, edition.id, edition);
 
-  // Write races
+  // Write races + log each
   for (const race of races) {
     if (!race.id) continue;
     await saveRaceAdmin(db, event.id, edition.id, race.id, race);
+    try {
+      // Record provenance for key fields written by AI import
+      const sourceMap = {};
+      const AI_FIELDS = ["distanceKm","elevationGain","totalCutoffHrs","terrainType","startDate","startTime"];
+      for (const f of AI_FIELDS) {
+        if (race[f] != null) sourceMap[f] = "ai_parsed";
+      }
+      if (Object.keys(sourceMap).length > 0) {
+        await recordFieldSources(db, event.id, edition.id, race.id, sourceMap, "AI Import Mode 1");
+      } else {
+        await appendDataLog(db, event.id, edition.id, race.id, {
+          action: "fields_imported", source: "ai_parsed",
+          note: "AI Import Mode 1 — no tracked fields",
+        });
+      }
+    } catch (e) {
+      console.warn("[dataLog] writeAiImport log failed (non-fatal):", e.message);
+    }
   }
 
   return {
@@ -559,6 +616,18 @@ export async function writeAiCheckpoints(db, eventId, editionId, raceId, checkpo
       updatedAt: serverTimestamp(),
     }
   );
+
+  // Append dataLog
+  try {
+    await appendDataLog(db, eventId, editionId, raceId, {
+      action:  "checkpoints_written",
+      source:  "ai_parsed",
+      to:      "race_book",
+      note:    `${checkpoints.length} CPs written via AI Import Mode 2${replace ? " (replace)" : " (merge)"}`,
+    });
+  } catch (e) {
+    console.warn("[dataLog] writeAiCheckpoints log failed (non-fatal):", e.message);
+  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -757,4 +826,209 @@ export async function updateRaceGear(db, eventId, editionId, raceId, mandatoryGe
       updatedAt:        serverTimestamp(),
     }
   );
+
+  // Append dataLog
+  try {
+    await appendDataLog(db, eventId, editionId, raceId, {
+      action: "gear_updated",
+      source: "manual",
+      note:   `${(mandatoryGear ?? []).length}M · ${(recommendedGear ?? []).length}R gear items`,
+    });
+  } catch (e) {
+    console.warn("[dataLog] updateRaceGear log failed (non-fatal):", e.message);
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// FIELD SOURCES — provenance tracking per race field
+// ─────────────────────────────────────────────────────────────────────────────
+//
+// Schema: race doc contains _fieldSources map:
+//   _fieldSources: {
+//     distanceKm:    { source: "manual"|"gpx"|"ai_parsed", resolvedAt: ISO, resolvedBy: "admin" }
+//     elevationGain: { source: "manual"|"gpx"|"ai_parsed", resolvedAt: ISO, resolvedBy: "admin" }
+//     ...
+//   }
+//
+// Written: when admin resolves a conflict OR when a source writes a field.
+// Read: by RaceQualityPanel to show provenance, detect stale conflicts.
+
+/**
+ * Resolve a field conflict — set canonical value + record provenance.
+ * Atomic: updates both the field value and _fieldSources in one write.
+ *
+ * @param {Firestore} db
+ * @param {string} eventId
+ * @param {string} editionId
+ * @param {string} raceId
+ * @param {string} field       — e.g. "distanceKm", "elevationGain"
+ * @param {*}      value       — canonical value to write
+ * @param {string} source      — "manual" | "gpx" | "ai_parsed"
+ */
+export async function resolveFieldConflict(db, eventId, editionId, raceId, field, value, source, note = "") {
+  const resolvedAt = new Date().toISOString();
+  const raceRef = doc(db, "raceEvents", eventId, "editions", editionId, "races", raceId);
+
+  // 1. Update canonical value + provenance map (atomic)
+  await updateDoc(raceRef, {
+    [field]: value,
+    [`_fieldSources.${field}`]: {
+      source,
+      resolvedAt,
+      resolvedBy: "admin",
+      ...(note ? { note } : {}),
+    },
+    updatedAt: serverTimestamp(),
+  });
+
+  // 2. Append to dataLog sub-collection (non-blocking — log failure must not break resolve)
+  try {
+    await appendDataLog(db, eventId, editionId, raceId, {
+      action:  "field_resolved",
+      field,
+      to:      value,
+      source,
+      note,
+    });
+  } catch (e) {
+    console.warn("[dataLog] append failed (non-fatal):", e.message);
+  }
+}
+
+/**
+ * Bulk-record field sources after an import (no value change, provenance only).
+ * Used by Import Mode 1/2 after writing race data to mark which source wrote each field.
+ *
+ * @param {Firestore} db
+ * @param {string} eventId
+ * @param {string} editionId
+ * @param {string} raceId
+ * @param {Object} sourceMap — { fieldName: "manual"|"gpx"|"ai_parsed", ... }
+ */
+export async function recordFieldSources(db, eventId, editionId, raceId, sourceMap, note = "") {
+  if (!sourceMap || Object.keys(sourceMap).length === 0) return;
+  const recordedAt = new Date().toISOString();
+  const updates = {};
+  for (const [field, source] of Object.entries(sourceMap)) {
+    updates[`_fieldSources.${field}`] = {
+      source,
+      resolvedAt: recordedAt,
+      resolvedBy: "import",
+      ...(note ? { note } : {}),
+    };
+  }
+  await updateDoc(
+    doc(db, "raceEvents", eventId, "editions", editionId, "races", raceId),
+    { ...updates, updatedAt: serverTimestamp() }
+  );
+
+  // Append single dataLog entry summarising all fields written by this import
+  try {
+    await appendDataLog(db, eventId, editionId, raceId, {
+      action: "fields_imported",
+      fields: Object.keys(sourceMap),
+      source: Object.values(sourceMap)[0] ?? "import",
+      note,
+    });
+  } catch (e) {
+    console.warn("[dataLog] append failed (non-fatal):", e.message);
+  }
+}
+// ─────────────────────────────────────────────────────────────────────────────
+// DATA LOG — append-only audit trail per race
+// ─────────────────────────────────────────────────────────────────────────────
+//
+// Sub-collection: raceEvents/{eventId}/editions/{editionId}/races/{raceId}/dataLog/{entryId}
+//
+// Entry schema:
+//   ts:      ISO timestamp (client-side, consistent across entries)
+//   action:  "field_resolved" | "field_updated" | "fields_imported" |
+//            "gpx_imported"   | "phase_changed" | "checkpoints_written" |
+//            "gear_updated"   | "note_added"
+//   field:   string (for single-field actions)
+//   fields:  string[] (for bulk actions)
+//   from:    previous value (optional — caller provides if available)
+//   to:      new value (optional)
+//   source:  "manual" | "gpx" | "ai_parsed" | "import" | "admin"
+//   note:    free-text context (optional)
+//   by:      "admin" | "import" | "system"
+//
+// Rules:
+//   - Never delete entries — append-only
+//   - Firestore rules: admin write, admin read (same as race doc)
+//   - No size limit concern: sub-collection scales independently
+//   - Queryable by action, by ts (orderBy)
+
+/**
+ * Append one entry to a race's dataLog sub-collection.
+ * Called internally by resolveFieldConflict, recordFieldSources, and
+ * any other admin operation that mutates race data.
+ *
+ * @param {Firestore} db
+ * @param {string} eventId
+ * @param {string} editionId
+ * @param {string} raceId
+ * @param {object} entry   — { action, field?, fields?, from?, to?, source?, note? }
+ * @returns {string}       — new dataLog doc ID
+ */
+export async function appendDataLog(db, eventId, editionId, raceId, entry) {
+  const ts = new Date().toISOString();
+  const ref = await addDoc(
+    collection(
+      db,
+      "raceEvents", eventId,
+      "editions",   editionId,
+      "races",      raceId,
+      "dataLog"
+    ),
+    {
+      ts,
+      by:     entry.by     || "admin",
+      action: entry.action || "note_added",
+      ...(entry.field   != null ? { field:   entry.field   } : {}),
+      ...(entry.fields  != null ? { fields:  entry.fields  } : {}),
+      ...(entry.from    != null ? { from:    entry.from    } : {}),
+      ...(entry.to      != null ? { to:      entry.to      } : {}),
+      ...(entry.source  != null ? { source:  entry.source  } : {}),
+      ...(entry.note    && entry.note.trim() ? { note: entry.note.trim() } : {}),
+    }
+  );
+
+  // Non-blocking: feed ring buffer for Dashboard Recent Activity
+  appendActivityEntry({
+    raceId,
+    displayName: entry.displayName ?? `${eventId} · ${raceId}`,
+    action:      entry.action || "note_added",
+    field:       entry.field  ?? null,
+    by:          entry.by     || "admin",
+    note:        entry.note   ?? null,
+  });
+
+  return ref.id;
+}
+
+/**
+ * Load dataLog entries for a race, newest first.
+ * @param {Firestore} db
+ * @param {string} eventId
+ * @param {string} editionId
+ * @param {string} raceId
+ * @param {number} limit   — max entries to fetch (default 50)
+ * @returns {Array<{id, ts, action, ...}>}
+ */
+export async function getDataLog(db, eventId, editionId, raceId, maxEntries = 50) {
+  const snap = await getDocs(
+    query(
+      collection(
+        db,
+        "raceEvents", eventId,
+        "editions",   editionId,
+        "races",      raceId,
+        "dataLog"
+      ),
+      orderBy("ts", "desc"),
+      limit(maxEntries)
+    )
+  );
+  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
 }

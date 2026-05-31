@@ -30,6 +30,10 @@ import {
   listGearItemsAdmin,
   updateRaceGear,
   updateRaceGpxData,
+  resolveFieldConflict,
+  getDataLog,
+  appendDataLog,
+  getCheckpoints as getCheckpointsAdmin,
 } from "../../lib/db/adminDb";
 import { getCheckpoints } from "../../lib/db/raceRegistryDb";
 import QualificationEditor from "./QualificationEditor";
@@ -712,7 +716,7 @@ function BrowseRail({
 // ─────────────────────────────────────────────────────────────────────────────
 // MAIN COMPONENT
 // ─────────────────────────────────────────────────────────────────────────────
-export default function AdminRacesTab({ db }) {
+export default function AdminRacesTab({ db, jumpToRace, onJumpHandled }) {
   // ── Data state
   const [continents,       setContinents]       = useState([]);
   const [countries,        setCountries]        = useState([]);
@@ -744,6 +748,27 @@ export default function AdminRacesTab({ db }) {
   const [editionForm, setEditionForm] = useState({});
   const [saving,      setSaving]      = useState(false);
   const [msg,         setMsg]         = useState(null);
+  const [pendingJump, setPendingJump] = useState(null); // { editionId, raceId } — set by jumpToRace flow
+  const [panelLogVer, setPanelLogVer] = useState({});   // { raceId: number } — notify panels to reload log
+
+  // ── Jump from Dashboard → auto-select event/edition/race ──────────────────
+  // Runs when jumpToRace changes OR when events finish loading.
+  // onJumpHandled called AFTER we've stored pendingJump — not before,
+  // so the parent (AdminApp) clears its state only once we've consumed it.
+  useEffect(() => {
+    if (!jumpToRace) return;
+    if (events.length === 0) return; // wait for events to load, effect re-runs when events change
+    const evt = events.find(e => e.id === jumpToRace.eventId);
+    if (!evt) {
+      // Event not found — still clear parent state to avoid infinite loop
+      onJumpHandled?.();
+      return;
+    }
+    setSelectedEvent(evt);
+    setPendingJump({ editionId: jumpToRace.editionId, raceId: jumpToRace.raceId });
+    // Clear parent state AFTER we've stored the pending jump
+    onJumpHandled?.();
+  }, [jumpToRace, events]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Load initial data
   useEffect(() => {
@@ -760,14 +785,29 @@ export default function AdminRacesTab({ db }) {
   // ── Load editions when event selected
   useEffect(() => {
     if (!selectedEvent) { setEditions([]); setSelectedEdition(null); return; }
-    getEditions(db, selectedEvent.id).then(setEditions);
-  }, [selectedEvent]);
+    getEditions(db, selectedEvent.id).then(eds => {
+      setEditions(eds);
+      // Resolve pendingJump: auto-select edition after editions load
+      if (pendingJump) {
+        const ed = eds.find(e => e.id === pendingJump.editionId);
+        if (ed) setSelectedEdition(ed);
+      }
+    });
+  }, [selectedEvent]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Load races when edition selected
   useEffect(() => {
     if (!selectedEdition || !selectedEvent) { setRaces([]); return; }
-    getRaces(db, selectedEvent.id, selectedEdition.id).then(setRaces);
-  }, [selectedEdition, selectedEvent]);
+    getRaces(db, selectedEvent.id, selectedEdition.id).then(rs => {
+      setRaces(rs);
+      // Resolve pendingJump: open race drawer after races load
+      if (pendingJump?.raceId) {
+        const race = rs.find(r => r.id === pendingJump.raceId);
+        if (race) setEditingRace(race);
+        setPendingJump(null);
+      }
+    });
+  }, [selectedEdition, selectedEvent]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Load checkpoint counts
   useEffect(() => {
@@ -839,9 +879,50 @@ export default function AdminRacesTab({ db }) {
     setSaving(true);
     try {
       const raceId = form.id || `${selectedEdition.id}_${String(form.distanceKm).replace(".", "")}k`;
+      const isNew  = !form.id;
+      // Use editingRace as prev snapshot — it is the original race obj before edits,
+      // races.find() may be stale if races state hasn't refreshed
+      const prev   = isNew ? null : (editingRace || races.find(r => r.id === raceId));
+
       await saveRaceAdmin(db, selectedEvent.id, selectedEdition.id, raceId, { ...form, id: raceId });
+
+      // Append dataLog — diff tracked fields
+      try {
+        const TRACKED = [
+          "name", "distanceKm", "elevationGain", "totalCutoffHrs",
+          "terrainType", "difficultyTier", "raceCategory", "startDate",
+          "startTime", "isMultiDay", "dataPhase",
+        ];
+        if (isNew) {
+          await appendDataLog(db, selectedEvent.id, selectedEdition.id, raceId, {
+            action: "field_updated", source: "manual",
+            note: "race created",
+            displayName: `${selectedEvent?.nameShort ?? selectedEvent?.id} · ${form.name ?? raceId}`,
+          });
+        } else if (prev) {
+          for (const field of TRACKED) {
+            const fromVal = prev[field];
+            const toVal   = form[field];
+            if (String(fromVal ?? "") !== String(toVal ?? "")) {
+              await appendDataLog(db, selectedEvent.id, selectedEdition.id, raceId, {
+                action: "field_updated",
+                field,
+                from:   fromVal ?? null,
+                to:     toVal   ?? null,
+                source: "manual",
+                displayName: `${selectedEvent?.nameShort ?? selectedEvent?.id} · ${form.name ?? raceId}`,
+              });
+            }
+          }
+        }
+      } catch (logErr) {
+        console.warn("[dataLog] drawer save log failed (non-fatal):", logErr.message);
+      }
+
       const updated = await getRaces(db, selectedEvent.id, selectedEdition.id);
       setRaces(updated);
+      // Notify quality panel to reload data log
+      setPanelLogVer(v => ({ ...v, [raceId]: (v[raceId] || 0) + 1 }));
       setAddingRace(false);
       setEditingRace(null);
       flash("✓ Race saved");
@@ -1339,15 +1420,28 @@ export default function AdminRacesTab({ db }) {
             </div>
           )}
 
-          {/* Race cards — always shown, edit opens drawer */}
+          {/* Race cards + quality panel */}
           {selectedEdition && races.sort((a, b) => b.distanceKm - a.distanceKm).map(race => (
-            <RaceCard
-              key={race.id}
-              race={race}
-              checkpointCount={checkpointCounts[race.id]}
-              onEdit={() => { setEditingRace(race); setAddingRace(false); }}
-              onDelete={() => handleDeleteRace(race)}
-            />
+            <React.Fragment key={race.id}>
+              <RaceCard
+                race={race}
+                checkpointCount={checkpointCounts[race.id]}
+                onEdit={() => { setEditingRace(race); setAddingRace(false); }}
+                onDelete={() => handleDeleteRace(race)}
+              />
+              <RaceQualityPanel
+                db={db}
+                eventId={selectedEvent?.id}
+                editionId={selectedEdition?.id}
+                race={race}
+                checkpointCount={checkpointCounts[race.id]}
+                externalLogVersion={panelLogVer[race.id] || 0}
+                onResolved={async () => {
+                  const updated = await getRaces(db, selectedEvent.id, selectedEdition.id);
+                  setRaces(updated);
+                }}
+              />
+            </React.Fragment>
           ))}
         </div>
       </div>
@@ -2358,6 +2452,826 @@ function RaceDrawer({ mode, race, edition, onSave, onClose, onDelete, saving, db
 
 
 // ─── RACE CARD ────────────────────────────────────────────────────────────────
+// ─── QUICK EDIT HELPERS ───────────────────────────────────────────────────────
+
+/** Reusable inline edit row: number input or select + note + save */
+function QuickEditInput({ field, editType, editOptions = {}, value, noteValue, onValue, onNote, onSave, saving }) {
+  const { unit = "", step = 1, min = 0, max = 9999, choices = [] } = editOptions;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 8 }}>
+      <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+        {editType === "number" ? (
+          <div style={{ position: "relative", flex: 1 }}>
+            <input
+              type="number" step={step} min={min} max={max}
+              value={value}
+              onChange={e => onValue(parseFloat(e.target.value) || "")}
+              onKeyDown={e => { if (e.key === "Enter" && value !== "") onSave(); }}
+              autoFocus
+              style={{
+                width: "100%", boxSizing: "border-box",
+                background: "#0D1217", border: `1px solid ${T.summitBorder}`,
+                borderRadius: 5, color: T.ink,
+                fontFamily: T.fontDisplay, fontSize: 15, fontWeight: 700,
+                padding: `8px ${unit ? "28px" : "10px"} 8px 10px`, outline: "none",
+              }}
+            />
+            {unit && (
+              <span style={{
+                position: "absolute", right: 8, top: "50%", transform: "translateY(-50%)",
+                fontSize: 10, color: T.inkSubtle, fontFamily: T.fontMono, pointerEvents: "none",
+              }}>{unit}</span>
+            )}
+          </div>
+        ) : (
+          <div style={{ display: "flex", gap: 5, flex: 1, flexWrap: "wrap" }}>
+            {choices.map(c => (
+              <button
+                key={c}
+                onClick={() => onValue(c)}
+                style={{
+                  padding: "5px 10px", borderRadius: 5, cursor: "pointer",
+                  background: value === c ? T.summitBg : T.surfaceInset,
+                  border: `1px solid ${value === c ? T.summitBorder : T.border}`,
+                  color: value === c ? T.summit : T.inkMuted,
+                  fontFamily: T.fontMono, fontSize: 11, fontWeight: 600,
+                }}
+              >{c}</button>
+            ))}
+          </div>
+        )}
+        <button
+          onClick={onSave}
+          disabled={saving || value === "" || value == null}
+          style={{
+            padding: "7px 14px", borderRadius: 5, cursor: "pointer", flexShrink: 0,
+            background: T.summitBg, border: `1px solid ${T.summitBorder}`,
+            color: T.summit, fontFamily: T.fontBody, fontSize: 11, fontWeight: 700,
+            opacity: (saving || value === "" || value == null) ? 0.4 : 1,
+          }}
+        >{saving ? "…" : "Save"}</button>
+      </div>
+      <input
+        value={noteValue}
+        onChange={e => onNote(e.target.value)}
+        placeholder="Note (optional)"
+        style={{
+          background: "#0D1217", border: `1px solid ${T.border}`,
+          borderRadius: 5, color: T.inkMuted,
+          fontFamily: T.fontBody, fontSize: 11,
+          padding: "5px 10px", outline: "none",
+        }}
+        onFocus={e => e.target.style.borderColor = T.borderStrong}
+        onBlur={e  => e.target.style.borderColor = T.border}
+      />
+    </div>
+  );
+}
+
+/**
+ * Always-present quick-edit section for key numeric fields —
+ * lets admin correct distanceKm / elevationGain / totalCutoffHrs
+ * even when they're not "missing", with full provenance + log.
+ */
+function QuickEditSection({ race, quickEdits, setQuickEdits, savingEdit, handleQuickEdit }) {
+  const FIELDS = [
+    { key: "distanceKm",    label: "Distance",      editType: "number", editOptions: { unit: "km", step: 0.1,  min: 1,   max: 500  } },
+    { key: "elevationGain", label: "Elevation Gain", editType: "number", editOptions: { unit: "m",  step: 10,   min: 0,   max: 30000 } },
+    { key: "totalCutoffHrs",label: "Cutoff",         editType: "number", editOptions: { unit: "h",  step: 0.25, min: 0.5, max: 150  } },
+  ];
+
+  const anyOpen = FIELDS.some(f => f.key in quickEdits);
+
+  return (
+    <div style={{ marginTop: 12 }}>
+      <div style={{
+        display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8,
+      }}>
+        <div style={{
+          fontFamily: T.fontMono, fontSize: 9, fontWeight: 700,
+          letterSpacing: "0.16em", textTransform: "uppercase", color: T.inkSubtle,
+        }}>Quick Edit Fields</div>
+        {!anyOpen && (
+          <span style={{ fontFamily: T.fontMono, fontSize: 9, color: T.inkFaint }}>
+            Click a field to correct value + log change
+          </span>
+        )}
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+        {FIELDS.map(f => {
+          const isOpen = f.key in quickEdits;
+          const current = race[f.key];
+          return (
+            <div key={f.key} style={{
+              background: T.surfaceInset,
+              border: `1px solid ${isOpen ? T.glacierBorder : T.border}`,
+              borderRadius: 6, overflow: "hidden",
+            }}>
+              <div style={{
+                display: "flex", alignItems: "center", justifyContent: "space-between",
+                padding: "7px 10px", gap: 8,
+              }}>
+                <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+                  <span style={{ fontFamily: T.fontMono, fontSize: 9, color: T.inkSubtle, textTransform: "uppercase", letterSpacing: "0.1em" }}>
+                    {f.label}
+                  </span>
+                  <span style={{ fontFamily: T.fontDisplay, fontSize: 15, fontWeight: 700, color: T.ink, letterSpacing: "-0.01em" }}>
+                    {current != null ? current : <span style={{ color: T.inkFaint, fontSize: 12 }}>—</span>}
+                    {current != null && <span style={{ fontFamily: T.fontMono, fontSize: 10, color: T.inkMuted, marginLeft: 3 }}>{f.editOptions.unit}</span>}
+                  </span>
+                  {race._fieldSources?.[f.key] && (
+                    <span style={{
+                      fontFamily: T.fontMono, fontSize: 9, color: T.inkFaint,
+                      background: T.surfaceInset, border: `1px solid ${T.border}`,
+                      borderRadius: 3, padding: "1px 5px",
+                    }}>{race._fieldSources[f.key].source}</span>
+                  )}
+                </div>
+                <button
+                  onClick={() => setQuickEdits(q => isOpen
+                    ? (({ [f.key]: _, [`${f.key}_note`]: __, ...rest }) => rest)(q)
+                    : { ...q, [f.key]: current ?? "" }
+                  )}
+                  style={{
+                    background: isOpen ? T.glacierBg : "none",
+                    border: `1px solid ${isOpen ? T.glacierBorder : T.border}`,
+                    borderRadius: 4, padding: "2px 8px",
+                    color: isOpen ? T.glacier : T.inkMuted,
+                    cursor: "pointer", fontFamily: T.fontMono, fontSize: 9,
+                  }}
+                >{isOpen ? "Cancel" : "Edit"}</button>
+              </div>
+              {isOpen && (
+                <div style={{ padding: "0 10px 10px", borderTop: `1px solid ${T.glacierBorder}22` }}>
+                  <QuickEditInput
+                    field={f.key} editType={f.editType} editOptions={f.editOptions}
+                    value={quickEdits[f.key]}
+                    noteValue={quickEdits[`${f.key}_note`] || ""}
+                    onValue={v => setQuickEdits(q => ({ ...q, [f.key]: v }))}
+                    onNote={v  => setQuickEdits(q => ({ ...q, [`${f.key}_note`]: v }))}
+                    onSave={() => handleQuickEdit(f.key, quickEdits[f.key])}
+                    saving={!!savingEdit[f.key]}
+                  />
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ─── RACE QUALITY PANEL ───────────────────────────────────────────────────────
+/**
+ * Data governance tool — shows completeness gaps, GPX conflicts, field provenance.
+ * Principle: value + source + confidence per field. Admin resolves, never auto-override.
+ */
+function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onResolved, externalLogVersion }) {
+  const [cps,         setCps]         = useState(null);   // null = not loaded yet
+  const [resolving,   setResolving]   = useState({});     // { fieldKey: true }
+  const [expanded,    setExpanded]    = useState(false);
+  const [dataLog,     setDataLog]     = useState(null);   // null = not loaded
+  const [logLoading,  setLogLoading]  = useState(false);
+  const [logVersion,  setLogVersion]  = useState(0);      // increment to force reload
+  const [noteInputs,  setNoteInputs]  = useState({});     // { fieldKey: string }
+  const [manualNote,  setManualNote]  = useState("");
+  const [addingNote,  setAddingNote]  = useState(false);
+  const [savingNote,  setSavingNote]  = useState(false);
+  const [quickEdits,  setQuickEdits]  = useState({});   // { fieldKey: draftValue }
+  const [savingEdit,  setSavingEdit]  = useState({});   // { fieldKey: true }
+
+  // Load checkpoints for CP-level completeness checks
+  // Load once on mount — cps cached, not re-fetched unless race changes
+  useEffect(() => {
+    if (!race?.id) return;
+    if (cps !== null) return; // already loaded
+    getCheckpointsAdmin(db, eventId, editionId, race.id)
+      .then(setCps)
+      .catch(() => setCps([]));
+  }, [race?.id]);
+
+  // Load dataLog on mount and whenever logVersion/externalLogVersion bumped
+  // Note: NOT gated on `expanded` — load in background so panel is instant when opened
+  // and always fresh after Drawer save or internal actions
+  useEffect(() => {
+    if (!race?.id) return;
+    setLogLoading(true);
+    getDataLog(db, eventId, editionId, race.id)
+      .then(entries => { setDataLog(entries); setLogLoading(false); })
+      .catch(() => { setDataLog([]); setLogLoading(false); });
+  }, [race?.id, logVersion, externalLogVersion]);
+
+  // ── Conflict detection ────────────────────────────────────────────────────
+  const conflicts = [];
+  if (race.gpxDistanceKm != null && race.distanceKm != null) {
+    const delta = Math.abs(race.gpxDistanceKm - race.distanceKm);
+    const pct   = delta / race.distanceKm;
+    if (pct > 0.02) {  // >2% threshold
+      conflicts.push({
+        key:      "distanceKm",
+        label:    "Distance",
+        unit:     "km",
+        manual:   race.distanceKm,
+        gpx:      race.gpxDistanceKm,
+        delta:    `${delta.toFixed(1)} km (${(pct * 100).toFixed(1)}%)`,
+        resolved: race._fieldSources?.distanceKm?.source,
+      });
+    }
+  }
+  if (race.gpxElevationGain != null && race.elevationGain != null) {
+    const delta = Math.abs(race.gpxElevationGain - race.elevationGain);
+    const pct   = delta / race.elevationGain;
+    if (pct > 0.05) {  // >5% threshold
+      conflicts.push({
+        key:      "elevationGain",
+        label:    "Elevation Gain",
+        unit:     "m",
+        manual:   race.elevationGain,
+        gpx:      race.gpxElevationGain,
+        delta:    `${delta.toFixed(0)} m (${(pct * 100).toFixed(1)}%)`,
+        resolved: race._fieldSources?.elevationGain?.source,
+      });
+    }
+  }
+
+  // ── Completeness checks — race level ─────────────────────────────────────
+  const raceMissing = [];
+  if (!race.startDate || !race.startTime)
+    raceMissing.push({ key: "startDate", label: "Start date/time", impact: "cotHrsFromStart → null" });
+  if (!race.totalCutoffHrs)
+    raceMissing.push({ key: "totalCutoffHrs", label: "Cutoff hours", impact: "no cutoff safety margin",
+      editType: "number", editOptions: { unit: "h", step: 0.5, min: 1, max: 100 } });
+  if (!race.terrainType)
+    raceMissing.push({ key: "terrainType", label: "Terrain type", impact: "RSI terrain multiplier missing",
+      editType: "select", editOptions: { choices: ["technical","moderate","runnable"] } });
+  if (!race.difficultyTier)
+    raceMissing.push({ key: "difficultyTier", label: "Difficulty tier", impact: "no visual tier badge",
+      editType: "select", editOptions: { choices: ["S","M","L","XL","XXL"] } });
+  if (!race.qualifications?.length)
+    raceMissing.push({ key: "qualifications", label: "Qualifications", impact: "no UTMB/ITRA display" });
+  if (!race.mandatoryGear?.length)
+    raceMissing.push({ key: "mandatoryGear", label: "Mandatory gear", impact: "checklist will be empty" });
+
+  // ── Completeness checks — CP level (only after loaded) ───────────────────
+  const cpMissing = [];
+  if (cps !== null) {
+    const total = cps.length;
+    if (total === 0) {
+      cpMissing.push({ key: "checkpoints", label: "No checkpoints", impact: "per-CP engine features disabled" });
+    } else {
+      const missingCutoff = cps.filter(cp => !cp.cutoffArrivalDatetime && cp.order !== 0).length;
+      const missingKm     = cps.filter(cp => cp.distanceFromStartKm == null).length;
+      const missingCoords = cps.filter(cp => cp.lat == null).length;
+      if (missingCutoff > 0)
+        cpMissing.push({ key: "cp_cutoff",  label: `${missingCutoff}/${total} CPs missing cutoff datetime`, impact: "per-CP cutoff status = null" });
+      if (missingKm > 0)
+        cpMissing.push({ key: "cp_km",      label: `${missingKm}/${total} CPs missing km mark`, impact: "fueling split incorrect" });
+      if (missingCoords > 0)
+        cpMissing.push({ key: "cp_coords",  label: `${missingCoords}/${total} CPs missing coordinates`, impact: "no map pin display" });
+    }
+  }
+
+  // ── Score ─────────────────────────────────────────────────────────────────
+  const totalIssues    = conflicts.length + raceMissing.length + (cps !== null ? cpMissing.length : 0);
+  const unresolvedConf = conflicts.filter(c => !c.resolved).length;
+  const scoreColor     = totalIssues === 0 ? T.glacier
+                       : unresolvedConf > 0 ? T.blood
+                       : raceMissing.length > 2 ? T.summit
+                       : T.trail;
+
+  // ── Resolve handler ───────────────────────────────────────────────────────
+  async function handleResolve(conflict, chosenSource) {
+    const value = chosenSource === "gpx" ? conflict.gpx : conflict.manual;
+    const note  = noteInputs[conflict.key] || "";
+    setResolving(r => ({ ...r, [conflict.key]: true }));
+    try {
+      await resolveFieldConflict(db, eventId, editionId, race.id, conflict.key, value, chosenSource, note);
+      setLogVersion(v => v + 1); // reload log
+      onResolved?.();
+    } catch (e) {
+      console.error("resolveFieldConflict failed", e);
+    } finally {
+      setResolving(r => ({ ...r, [conflict.key]: false }));
+    }
+  }
+
+  // ── Manual note handler ───────────────────────────────────────────────────
+  async function handleSaveNote() {
+    if (!manualNote.trim()) return;
+    setSavingNote(true);
+    try {
+      await appendDataLog(db, eventId, editionId, race.id, {
+        action: "note_added",
+        note:   manualNote.trim(),
+        by:     "admin",
+        displayName: race?.name ?? race?.id ?? raceId,
+      });
+      setManualNote("");
+      setAddingNote(false);
+      setLogVersion(v => v + 1); // reload log
+    } catch (e) {
+      console.error("appendDataLog failed", e);
+    } finally {
+      setSavingNote(false);
+    }
+  }
+
+  // ── Quick edit handler ───────────────────────────────────────────────────
+  async function handleQuickEdit(field, value) {
+    setSavingEdit(s => ({ ...s, [field]: true }));
+    try {
+      // Write field + provenance + log in one coordinated set of writes
+      await resolveFieldConflict(
+        db, eventId, editionId, race.id,
+        field, value, "manual",
+        quickEdits[`${field}_note`] || ""
+      );
+      setQuickEdits(q => {
+        const next = { ...q };
+        delete next[field];
+        delete next[`${field}_note`];
+        return next;
+      });
+      setLogVersion(v => v + 1); // reload log
+      onResolved?.();
+    } catch (e) {
+      console.error("quickEdit failed", e);
+    } finally {
+      setSavingEdit(s => ({ ...s, [field]: false }));
+    }
+  }
+
+  // ── Source badge ──────────────────────────────────────────────────────────
+  function SourceBadge({ source }) {
+    if (!source) return null;
+    const colors = {
+      manual:    { bg: T.skyBg,     border: T.skyBorder,     text: T.sky },
+      gpx:       { bg: T.glacierBg, border: T.glacierBorder, text: T.glacier },
+      ai_parsed: { bg: T.purpleBg,  border: T.purpleBorder,  text: T.purple },
+    };
+    const c = colors[source] || colors.manual;
+    return (
+      <span style={{
+        display: "inline-flex", alignItems: "center",
+        padding: "1px 6px", borderRadius: 3,
+        background: c.bg, border: `1px solid ${c.border}`, color: c.text,
+        fontFamily: T.fontMono, fontSize: 9, fontWeight: 600,
+        letterSpacing: "0.08em", textTransform: "uppercase",
+      }}>{source}</span>
+    );
+  }
+
+  // ── Collapse trigger ──────────────────────────────────────────────────────
+  const summaryLabel = totalIssues === 0
+    ? "✓ Data complete"
+    : `${totalIssues} issue${totalIssues > 1 ? "s" : ""}${unresolvedConf > 0 ? ` · ${unresolvedConf} conflict${unresolvedConf > 1 ? "s" : ""}` : ""}`;
+
+  return (
+    <div style={{
+      border: `1px solid ${scoreColor}33`,
+      borderRadius: 9, marginBottom: 8,
+      background: `${scoreColor}07`,
+      overflow: "hidden",
+    }}>
+      {/* Header — always visible */}
+      <button
+        onClick={() => setExpanded(e => !e)}
+        style={{
+          width: "100%", background: "none", border: "none",
+          padding: "10px 14px",
+          display: "flex", alignItems: "center", justifyContent: "space-between",
+          cursor: "pointer", gap: 8,
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <span style={{
+            display: "inline-flex", alignItems: "center", justifyContent: "center",
+            width: 16, height: 16, borderRadius: "50%",
+            background: scoreColor, flexShrink: 0,
+          }}>
+            <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="#0A0E12" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+              {totalIssues === 0
+                ? <><polyline points="20 6 9 17 4 12"/></>
+                : <><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></>
+              }
+            </svg>
+          </span>
+          <span style={{
+            fontFamily: T.fontMono, fontSize: 11, fontWeight: 600,
+            color: scoreColor, letterSpacing: "0.04em",
+          }}>{summaryLabel}</span>
+          {race._fieldSources && (
+            <span style={{ fontFamily: T.fontMono, fontSize: 9, color: T.inkFaint }}>
+              · {Object.keys(race._fieldSources).length} field{Object.keys(race._fieldSources).length !== 1 ? "s" : ""} tracked
+            </span>
+          )}
+        </div>
+        <svg
+          width="12" height="12" viewBox="0 0 24 24" fill="none"
+          stroke={T.inkSubtle} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+          style={{ transform: expanded ? "rotate(180deg)" : "none", transition: "transform 0.15s", flexShrink: 0 }}
+        >
+          <polyline points="6 9 12 15 18 9"/>
+        </svg>
+      </button>
+
+      {/* Expanded body */}
+      {expanded && (
+        <div style={{ padding: "0 14px 14px", borderTop: `1px solid ${scoreColor}22` }}>
+
+          {/* ── Conflicts ── */}
+          {conflicts.length > 0 && (
+            <div style={{ marginTop: 12 }}>
+              <div style={{
+                fontFamily: T.fontMono, fontSize: 9, fontWeight: 700,
+                letterSpacing: "0.16em", textTransform: "uppercase",
+                color: T.inkSubtle, marginBottom: 8,
+              }}>Source Conflicts</div>
+              {conflicts.map(c => (
+                <div key={c.key} style={{
+                  background: T.surfaceInset, border: `1px solid ${c.resolved ? T.border : T.bloodBorder}`,
+                  borderRadius: 7, padding: "10px 12px", marginBottom: 6,
+                }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+                    <span style={{ fontFamily: T.fontBody, fontSize: 12, fontWeight: 600, color: T.ink }}>{c.label}</span>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                      <span style={{ fontFamily: T.fontMono, fontSize: 10, color: T.inkSubtle }}>Δ {c.delta}</span>
+                      {c.resolved && <SourceBadge source={c.resolved} />}
+                    </div>
+                  </div>
+                  {/* Value comparison */}
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, marginBottom: 8 }}>
+                    {[
+                      { label: "Manual", value: c.manual, src: "manual", color: T.sky },
+                      { label: "GPX",    value: c.gpx,    src: "gpx",    color: T.glacier },
+                    ].map(opt => {
+                      const isCanonical = c.resolved === opt.src;
+                      return (
+                        <div key={opt.src} style={{
+                          background: isCanonical ? `${opt.color}15` : T.surface,
+                          border: `1px solid ${isCanonical ? opt.color + "44" : T.border}`,
+                          borderRadius: 6, padding: "8px 10px",
+                        }}>
+                          <div style={{ fontFamily: T.fontMono, fontSize: 9, color: isCanonical ? opt.color : T.inkSubtle, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 3 }}>
+                            {opt.label}{isCanonical ? " ✓ canonical" : ""}
+                          </div>
+                          <div style={{ fontFamily: T.fontDisplay, fontSize: 18, fontWeight: 700, color: isCanonical ? opt.color : T.inkMuted, letterSpacing: "-0.01em" }}>
+                            {opt.value}<span style={{ fontSize: 11, fontFamily: T.fontMono, marginLeft: 3 }}>{c.unit}</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {/* Note input */}
+                  <input
+                    value={noteInputs[c.key] || ""}
+                    onChange={e => setNoteInputs(n => ({ ...n, [c.key]: e.target.value }))}
+                    placeholder="Note (optional) — e.g. official website, pre-race announcement"
+                    style={{
+                      width: "100%", boxSizing: "border-box",
+                      background: T.surfaceInset, border: `1px solid ${T.border}`,
+                      borderRadius: 5, color: T.inkMuted,
+                      fontFamily: T.fontBody, fontSize: 11,
+                      padding: "6px 10px", marginBottom: 6, outline: "none",
+                    }}
+                    onFocus={e => e.target.style.borderColor = T.borderStrong}
+                    onBlur={e  => e.target.style.borderColor = T.border}
+                  />
+                  {/* Resolve buttons — always available (can re-resolve) */}
+                  {!c.resolved ? (
+                    <div style={{ display: "flex", gap: 6 }}>
+                      <button
+                        disabled={resolving[c.key]}
+                        onClick={() => handleResolve(c, "manual")}
+                        style={{
+                          flex: 1, padding: "6px 10px", borderRadius: 5, cursor: "pointer",
+                          background: T.skyBg, border: `1px solid ${T.skyBorder}`,
+                          color: T.sky, fontFamily: T.fontBody, fontSize: 11, fontWeight: 600,
+                          opacity: resolving[c.key] ? 0.5 : 1,
+                        }}
+                      >Keep Manual ({c.manual} {c.unit})</button>
+                      <button
+                        disabled={resolving[c.key]}
+                        onClick={() => handleResolve(c, "gpx")}
+                        style={{
+                          flex: 1, padding: "6px 10px", borderRadius: 5, cursor: "pointer",
+                          background: T.glacierBg, border: `1px solid ${T.glacierBorder}`,
+                          color: T.glacier, fontFamily: T.fontBody, fontSize: 11, fontWeight: 600,
+                          opacity: resolving[c.key] ? 0.5 : 1,
+                        }}
+                      >Use GPX ({c.gpx} {c.unit})</button>
+                    </div>
+                  ) : (
+                    <button
+                      disabled={resolving[c.key]}
+                      onClick={() => handleResolve(c, c.resolved === "gpx" ? "manual" : "gpx")}
+                      style={{
+                        padding: "4px 10px", borderRadius: 5, cursor: "pointer",
+                        background: "none", border: `1px solid ${T.border}`,
+                        color: T.inkMuted, fontFamily: T.fontMono, fontSize: 10,
+                        opacity: resolving[c.key] ? 0.5 : 1,
+                      }}
+                    >
+                      Switch to {c.resolved === "gpx" ? `manual (${c.manual} ${c.unit})` : `GPX (${c.gpx} ${c.unit})`}
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* ── Race-level missing ── */}
+          {raceMissing.length > 0 && (
+            <div style={{ marginTop: 12 }}>
+              <div style={{
+                fontFamily: T.fontMono, fontSize: 9, fontWeight: 700,
+                letterSpacing: "0.16em", textTransform: "uppercase",
+                color: T.inkSubtle, marginBottom: 8,
+              }}>Race Fields Missing</div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                {raceMissing.map(m => {
+                  const isEditing = m.key in quickEdits;
+                  return (
+                    <div key={m.key} style={{
+                      background: T.surfaceInset, border: `1px solid ${isEditing ? T.summitBorder : T.border}`,
+                      borderRadius: 6, overflow: "hidden",
+                    }}>
+                      <div style={{
+                        display: "flex", alignItems: "flex-start", justifyContent: "space-between",
+                        gap: 8, padding: "7px 10px",
+                      }}>
+                        <div>
+                          <span style={{ fontFamily: T.fontBody, fontSize: 12, color: T.inkMuted, fontWeight: 500 }}>{m.label}</span>
+                          <span style={{ fontFamily: T.fontMono, fontSize: 10, color: T.inkFaint, marginLeft: 8 }}>→ {m.impact}</span>
+                        </div>
+                        <div style={{ display: "flex", gap: 5, alignItems: "center", flexShrink: 0 }}>
+                          <span style={{
+                            fontFamily: T.fontMono, fontSize: 9, color: T.summit,
+                            background: T.summitBg, border: `1px solid ${T.summitBorder}`,
+                            borderRadius: 3, padding: "2px 6px",
+                          }}>missing</span>
+                          {m.editType && (
+                            <button
+                              onClick={() => setQuickEdits(q => isEditing
+                                ? (({ [m.key]: _, [`${m.key}_note`]: __, ...rest }) => rest)(q)
+                                : { ...q, [m.key]: "" }
+                              )}
+                              style={{
+                                background: isEditing ? T.summitBg : "none",
+                                border: `1px solid ${isEditing ? T.summitBorder : T.border}`,
+                                borderRadius: 4, padding: "2px 7px",
+                                color: isEditing ? T.summit : T.inkMuted,
+                                cursor: "pointer", fontFamily: T.fontMono, fontSize: 9,
+                              }}
+                            >{isEditing ? "Cancel" : "Fix"}</button>
+                          )}
+                        </div>
+                      </div>
+                      {isEditing && m.editType && (
+                        <div style={{ padding: "0 10px 10px", borderTop: `1px solid ${T.summitBorder}22` }}>
+                          <QuickEditInput
+                            field={m.key} editType={m.editType} editOptions={m.editOptions}
+                            value={quickEdits[m.key]}
+                            noteValue={quickEdits[`${m.key}_note`] || ""}
+                            onValue={v => setQuickEdits(q => ({ ...q, [m.key]: v }))}
+                            onNote={v => setQuickEdits(q => ({ ...q, [`${m.key}_note`]: v }))}
+                            onSave={() => handleQuickEdit(m.key, quickEdits[m.key])}
+                            saving={!!savingEdit[m.key]}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* ── Quick edit: numeric fields even when not missing ── */}
+          <QuickEditSection
+            race={race} quickEdits={quickEdits} setQuickEdits={setQuickEdits}
+            savingEdit={savingEdit} handleQuickEdit={handleQuickEdit}
+          />
+
+          {/* ── CP-level missing ── */}
+          {cps === null ? (
+            <div style={{ marginTop: 10, fontFamily: T.fontMono, fontSize: 10, color: T.inkFaint }}>Loading checkpoint data…</div>
+          ) : cpMissing.length > 0 ? (
+            <div style={{ marginTop: 12 }}>
+              <div style={{
+                fontFamily: T.fontMono, fontSize: 9, fontWeight: 700,
+                letterSpacing: "0.16em", textTransform: "uppercase",
+                color: T.inkSubtle, marginBottom: 8,
+              }}>Checkpoint Issues</div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                {cpMissing.map(m => (
+                  <div key={m.key} style={{
+                    display: "flex", alignItems: "flex-start", justifyContent: "space-between",
+                    gap: 8, padding: "7px 10px",
+                    background: T.surfaceInset, border: `1px solid ${T.border}`,
+                    borderRadius: 6,
+                  }}>
+                    <div>
+                      <span style={{ fontFamily: T.fontBody, fontSize: 12, color: T.inkMuted, fontWeight: 500 }}>{m.label}</span>
+                      <span style={{ fontFamily: T.fontMono, fontSize: 10, color: T.inkFaint, marginLeft: 8 }}>→ {m.impact}</span>
+                    </div>
+                    <span style={{
+                      flexShrink: 0,
+                      fontFamily: T.fontMono, fontSize: 9, color: T.trail,
+                      background: T.trailBg, border: `1px solid ${T.trailBorder}`,
+                      borderRadius: 3, padding: "2px 6px",
+                    }}>incomplete</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : cps.length > 0 ? (
+            <div style={{ marginTop: 10, display: "flex", alignItems: "center", gap: 6 }}>
+              <span style={{ fontFamily: T.fontMono, fontSize: 10, color: T.glacier }}>✓ {cps.length} checkpoints complete</span>
+            </div>
+          ) : null}
+
+          {/* ── Field provenance ── */}
+          {race._fieldSources && Object.keys(race._fieldSources).length > 0 && (
+            <div style={{ marginTop: 12 }}>
+              <div style={{
+                fontFamily: T.fontMono, fontSize: 9, fontWeight: 700,
+                letterSpacing: "0.16em", textTransform: "uppercase",
+                color: T.inkSubtle, marginBottom: 8,
+              }}>Field Provenance</div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                {Object.entries(race._fieldSources).map(([field, meta]) => (
+                  <div key={field} style={{
+                    display: "flex", alignItems: "center", gap: 5,
+                    padding: "4px 8px",
+                    background: T.surfaceInset, border: `1px solid ${T.border}`,
+                    borderRadius: 5,
+                  }}>
+                    <span style={{ fontFamily: T.fontMono, fontSize: 10, color: T.inkMuted }}>{field}</span>
+                    <SourceBadge source={meta.source} />
+                    {meta.resolvedAt && (
+                      <span style={{ fontFamily: T.fontMono, fontSize: 9, color: T.inkFaint }}>
+                        {meta.resolvedAt.slice(0, 10)}
+                      </span>
+                    )}
+                    {meta.note && (
+                      <span style={{ fontFamily: T.fontBody, fontSize: 10, color: T.inkFaint, fontStyle: "italic" }}>
+                        "{meta.note}"
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* ── Data Log ── */}
+          <div style={{ marginTop: 14, borderTop: `1px solid ${T.border}`, paddingTop: 12 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+              <div style={{
+                fontFamily: T.fontMono, fontSize: 9, fontWeight: 700,
+                letterSpacing: "0.16em", textTransform: "uppercase", color: T.inkSubtle,
+              }}>
+                Data Log{dataLog ? ` · ${dataLog.length} entries` : ""}
+              </div>
+              <button
+                onClick={() => setAddingNote(v => !v)}
+                style={{
+                  background: "none", border: `1px solid ${T.border}`,
+                  borderRadius: 4, padding: "3px 8px",
+                  color: T.inkMuted, cursor: "pointer",
+                  fontFamily: T.fontMono, fontSize: 9,
+                }}
+              >+ Note</button>
+            </div>
+
+            {/* Manual note input */}
+            {addingNote && (
+              <div style={{ marginBottom: 8, display: "flex", gap: 6 }}>
+                <input
+                  value={manualNote}
+                  onChange={e => setManualNote(e.target.value)}
+                  placeholder="Add a note to the audit trail…"
+                  onKeyDown={e => { if (e.key === "Enter") handleSaveNote(); if (e.key === "Escape") { setAddingNote(false); setManualNote(""); } }}
+                  autoFocus
+                  style={{
+                    flex: 1, background: T.surfaceInset, border: `1px solid ${T.borderStrong}`,
+                    borderRadius: 5, color: T.ink,
+                    fontFamily: T.fontBody, fontSize: 11,
+                    padding: "6px 10px", outline: "none",
+                  }}
+                />
+                <button
+                  onClick={handleSaveNote}
+                  disabled={savingNote || !manualNote.trim()}
+                  style={{
+                    padding: "6px 12px", borderRadius: 5, cursor: "pointer",
+                    background: T.summitBg, border: `1px solid ${T.summitBorder}`,
+                    color: T.summit, fontFamily: T.fontBody, fontSize: 11, fontWeight: 600,
+                    opacity: (savingNote || !manualNote.trim()) ? 0.4 : 1,
+                  }}
+                >{savingNote ? "…" : "Save"}</button>
+              </div>
+            )}
+
+            {/* Log entries */}
+            {logLoading ? (
+              <div style={{ fontFamily: T.fontMono, fontSize: 10, color: T.inkFaint }}>Loading log…</div>
+            ) : dataLog && dataLog.length > 0 ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: 3, maxHeight: 220, overflowY: "auto" }}>
+                {dataLog.map(entry => {
+                  const actionColors = {
+                    field_resolved:     T.glacier,
+                    fields_imported:    T.purple,
+                    gpx_imported:       T.glacier,
+                    field_updated:      T.sky,
+                    phase_changed:      T.summit,
+                    checkpoints_written:T.trail,
+                    gear_updated:       T.trail,
+                    note_added:         T.inkMuted,
+                  };
+                  const aColor = actionColors[entry.action] || T.inkMuted;
+                  const actionLabel = entry.action?.replace(/_/g, " ");
+                  return (
+                    <div key={entry.id} style={{
+                      display: "flex", alignItems: "flex-start", gap: 8,
+                      padding: "6px 8px",
+                      background: T.surfaceInset, border: `1px solid ${T.border}`,
+                      borderRadius: 5,
+                    }}>
+                      {/* Timestamp — local time */}
+                      <span style={{
+                        fontFamily: T.fontMono, fontSize: 9, color: T.inkFaint,
+                        flexShrink: 0, paddingTop: 1, minWidth: 80,
+                      }}>
+                        {entry.ts ? new Date(entry.ts).toLocaleDateString("en-CA") : "—"}
+                        <span style={{ display: "block", fontSize: 8 }}>
+                          {entry.ts ? new Date(entry.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}
+                        </span>
+                      </span>
+                      {/* Action badge */}
+                      <span style={{
+                        flexShrink: 0,
+                        fontFamily: T.fontMono, fontSize: 9, fontWeight: 600,
+                        color: aColor, background: `${aColor}15`,
+                        border: `1px solid ${aColor}33`,
+                        borderRadius: 3, padding: "1px 5px",
+                        textTransform: "uppercase", letterSpacing: "0.06em",
+                        alignSelf: "flex-start",
+                      }}>{actionLabel}</span>
+                      {/* Detail */}
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        {entry.field && (
+                          <span style={{ fontFamily: T.fontMono, fontSize: 10, color: T.inkMuted }}>
+                            {entry.field}
+                            {entry.from != null && <span style={{ color: T.inkFaint }}> {String(entry.from)} →</span>}
+                            {entry.to   != null && <span style={{ color: T.ink }}> {String(entry.to)}</span>}
+                            {entry.source && <> <SourceBadge source={entry.source} /></>}
+                          </span>
+                        )}
+                        {entry.fields && (
+                          <span style={{ fontFamily: T.fontMono, fontSize: 10, color: T.inkMuted }}>
+                            {entry.fields.join(", ")}
+                            {entry.source && <> <SourceBadge source={entry.source} /></>}
+                          </span>
+                        )}
+                        {entry.note && (
+                          <div style={{
+                            fontFamily: T.fontBody, fontSize: 11, color: T.inkMuted,
+                            fontStyle: "italic", marginTop: 2,
+                          }}>
+                            "{entry.note}"
+                          </div>
+                        )}
+                      </div>
+                      {/* By */}
+                      <span style={{ fontFamily: T.fontMono, fontSize: 9, color: T.inkFaint, flexShrink: 0 }}>
+                        {entry.by}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : dataLog && dataLog.length === 0 ? (
+              <div style={{ fontFamily: T.fontBody, fontSize: 11, color: T.inkFaint }}>
+                No log entries yet.
+              </div>
+            ) : null}
+          </div>
+
+          {/* ── All clear ── */}
+          {totalIssues === 0 && (!race._fieldSources || Object.keys(race._fieldSources).length === 0) && (
+            <div style={{ marginTop: 4, fontFamily: T.fontBody, fontSize: 12, color: T.inkMuted }}>
+              No conflicts detected. Add GPX data to enable conflict detection.
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function RaceCard({ race, checkpointCount, onEdit, onDelete }) {
   const diffColor  = getDiffColor(race.difficultyTier);
   const phaseColor = getPhaseColor(race.dataPhase);

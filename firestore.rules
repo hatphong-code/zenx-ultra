@@ -50,6 +50,13 @@ service cloud.firestore {
             allow read: if true;
             allow write: if isAdmin();
           }
+
+          match /dataLog/{entryId} {
+            allow read:   if isAdmin();
+            allow create: if isAdmin();
+            // No update/delete — append-only audit trail
+            allow update, delete: if false;
+          }
         }
       }
     }
@@ -105,6 +112,20 @@ service cloud.firestore {
       match /raceOutcomes/{docId} {
         allow read, write: if isOwner(uid);
       }
+    }
+
+    // ─── Admin Summary (Dashboard aggregated docs) ────────────────────────
+    // Read: admin only. Write: Cloud Function only (false on client)
+    match /adminSummary/{docId} {
+      allow read: if isAdmin();
+      // raceHealth: rebuilt by Cloud Function only — no client writes
+      allow write: if docId != "raceHealth" && isAdmin();
+    }
+
+    // ─── Admin Config (Config System — persistent settings) ───────────────
+    // Read + write: admin only
+    match /adminConfig/{docId} {
+      allow read, write: if isAdmin();
     }
 
     // ─── Deny All Others ──────────────────────────────────────────────────

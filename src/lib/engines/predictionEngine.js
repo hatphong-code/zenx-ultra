@@ -1,4 +1,10 @@
-// ZenX Ultra — Prediction Engine v2.0
+// ZenX Ultra — Prediction Engine v3.0
+// v3.0 (D3-S3):
+//   • No breaking API changes — input/output shape identical to v2.0
+//   • _distanceKm + _verticalGainM now injected via buildPredictionInput() in userRaceDb
+//     (previously caller had to manually set these on the rsi object)
+//   • perCpCutoffStatus now populated from registry checkpoints (via normalizeFirestoreCheckpoints)
+//   • All time math uses startDate from rsi.startDate (registry-sourced in D3-S3)
 // v2.0: estimatedFinishHrs, cutoffSafetyMargin, paceRequired,
 //       perCpCutoffStatus, dnfRiskCp — all now computed
 import { clamp } from "../utils";

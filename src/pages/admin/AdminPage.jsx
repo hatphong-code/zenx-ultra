@@ -8,19 +8,23 @@ import AdminRacesTab  from "./AdminRacesTab";
 import AdminGearTab   from "./AdminGearTab";
 import AdminUsersTab  from "./AdminUsersTab";
 import AdminImportTab from "./AdminImportTab";
-import AdminSeedTab   from "./AdminSeedTab";
+import AdminSeedTab        from "./AdminSeedTab";
+import AdminDashboardTab  from "./AdminDashboardTab";
+import AdminConfigTab     from "./AdminConfigTab";
 import { ADMIN_COLORS } from "./adminTokens";
 
 const TABS = [
-  { id: "races",  label: "Races",        icon: null },
-  { id: "gear",   label: "Gear Registry", icon: null },
-  { id: "users",  label: "Users",         icon: null },
-  { id: "import", label: "Import",        icon: "⟡", accent: ADMIN_COLORS.accentGreen },
-  { id: "seed",   label: "Seed",          icon: "⚙", accent: ADMIN_COLORS.accentAmber },
+  { id: "dashboard", label: "Dashboard",    icon: "⬡", accent: ADMIN_COLORS.accentBlue  },
+  { id: "races",     label: "Races",        icon: null },
+  { id: "gear",      label: "Gear Registry",icon: null },
+  { id: "users",     label: "Users",        icon: null },
+  { id: "import",    label: "Import",       icon: "⟡", accent: ADMIN_COLORS.accentGreen },
+  { id: "seed",      label: "Seed",         icon: "⚙", accent: ADMIN_COLORS.accentAmber },
+  { id: "config",    label: "Config",       icon: "⚙", accent: ADMIN_COLORS.accentAmber },
 ];
 
 // Tabs that use full-height 3-panel layout (no padding wrapper)
-const FULL_HEIGHT_TABS = ["races"];
+const FULL_HEIGHT_TABS = ["races", "dashboard", "config"];
 
 const S = {
   overlay: {
@@ -127,7 +131,8 @@ const S = {
 
 export default function AdminPage({ user, onClose }) {
   const { isAdmin, loading, denied } = useAdminGuard(user);
-  const [activeTab, setActiveTab] = useState("races");
+  const [activeTab,   setActiveTab]   = useState("races");
+  const [jumpToRace,  setJumpToRace]  = useState(null);
 
   if (loading) return (
     <div style={S.overlay}>
@@ -191,7 +196,22 @@ export default function AdminPage({ user, onClose }) {
       {/* ── Content ── */}
       {isFull ? (
         <div style={S.contentFull}>
-          <AdminRacesTab db={db} />
+          {activeTab === "dashboard" && (
+            <AdminDashboardTab
+              onNavigateToRace={({ eventId, editionId, raceId }) => {
+                setJumpToRace({ eventId, editionId, raceId });
+                setActiveTab("races");
+              }}
+            />
+          )}
+          {activeTab === "races" && (
+            <AdminRacesTab
+              db={db}
+              jumpToRace={jumpToRace}
+              onJumpHandled={() => setJumpToRace(null)}
+            />
+          )}
+          {activeTab === "config" && <AdminConfigTab />}
         </div>
       ) : (
         <div style={S.contentPadded}>

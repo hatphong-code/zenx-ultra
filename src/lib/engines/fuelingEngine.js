@@ -1,6 +1,12 @@
-// ZenX Ultra — Fueling Intelligence Engine v1.0
+// ZenX Ultra — Fueling Intelligence Engine v2.0
+// v2.0 (D3-S3):
+//   • computeFuelingPlan() accepts checkpoints[] (actual km marks) in raceData
+//     — falls back to even distribution if checkpoints[] not provided (legacy compat)
+//   • computeCarriedFoodList() uses checkpoints[] for per-CP cpStrategy
+//     — cpLabel, kmMark, hasFood, hasDroppingBag now come from registry CPs
+//   • buildFuelingRaceData() — helper to normalize race doc v3 → fuelingEngine input
 // Phase 1: Manual race data (distance, elevation, checkpoints count, expected time)
-// Phase 2 (D3): GPX import → per-segment exact computation
+// Phase 2 (D3-F3): GPX import → per-segment exact computation
 import { clamp } from "../utils";
 
 // ── Constants ────────────────────────────────────────────────────────────────
@@ -130,9 +136,15 @@ export function computeFuelingPlan(athleteProfile = {}, raceData = {}) {
     verticalGainM     = 2000,
     expectedFinishHrs = null,   // if null → estimate from pace model
     checkpointCount   = 5,
+    checkpoints       = [],     // v2.0: registry CP docs [{cpLabel,kmMark,cotHrsFromStart,...}]
     maxTempCelsius    = 25,
     humidityPercent   = 60,
   } = raceData;
+
+  // ── Resolve effective checkpoint list ────────────────────────────────────────
+  // v2.0: if checkpoints[] provided, use real km marks; else fall back to even split.
+  const hasRegistryCps = Array.isArray(checkpoints) && checkpoints.length > 0;
+  const effectiveCpCount = hasRegistryCps ? checkpoints.length : Math.max(checkpointCount, 1);
 
   // ── Step 1: Estimate finish time if not provided ──────────────────────────
   // Base pace model: 6 min/km road equivalent
@@ -171,18 +183,30 @@ export function computeFuelingPlan(athleteProfile = {}, raceData = {}) {
   // Fueling events count
   const fuelingEvents = Math.floor((estimatedFinishHrs * 60) / fuelingFrequencyMin);
 
-  // ── Step 5: Per-checkpoint breakdown (Phase 1 — even distribution) ────────
-  // Effective checkpoints = count + 1 (finish line)
-  const effectiveCPs  = Math.max(checkpointCount, 1);
+  // ── Step 5: Per-checkpoint breakdown ─────────────────────────────────────
+  // v2.0: if registry checkpoints[] available → use real km marks.
+  // Fallback: even distribution (legacy / custom races).
+  const effectiveCPs  = effectiveCpCount;
   const kmPerSegment  = distanceKm / effectiveCPs;
   const hrsPerSegment = estimatedFinishHrs / effectiveCPs;
   const kcalPerSegment = Math.round(absorbableKcal / effectiveCPs);
 
-  const checkpoints = Array.from({ length: effectiveCPs }, (_, i) => {
-    const cpNumber     = i + 1;
-    const isFinish     = cpNumber === effectiveCPs;
-    const cumulativeKm = Math.round(kmPerSegment * cpNumber);
-    const cumulativeHrs = parseFloat((hrsPerSegment * cpNumber).toFixed(2));
+  const checkpointRows = Array.from({ length: effectiveCPs }, (_, i) => {
+    const isFinish     = i === effectiveCPs - 1;
+
+    // v2.0: real km from registry, legacy: last item = finish at distanceKm
+    const cumulativeKm = hasRegistryCps
+      ? (checkpoints[i]?.kmMark ?? Math.round(kmPerSegment * (i + 1)))
+      : (isFinish ? distanceKm : Math.round(kmPerSegment * (i + 1)));
+
+    const cpLabel = hasRegistryCps
+      ? (checkpoints[i]?.cpLabel ?? `CP${i + 1}`)
+      : (isFinish ? "FINISH" : `CP${i + 1}`);
+
+    // Estimate cumulative hours proportionally to km position
+    const cumulativeHrs = parseFloat(
+      ((cumulativeKm / distanceKm) * estimatedFinishHrs).toFixed(2)
+    );
 
     const segmentGelUnits     = Math.ceil((kcalPerSegment * gelRatio) / GEL_KCAL);
     const segmentRealFoodG    = Math.round((kcalPerSegment * realFoodRatio) / REAL_FOOD_KCAL_PER_G);
@@ -191,16 +215,22 @@ export function computeFuelingPlan(athleteProfile = {}, raceData = {}) {
     const hydrationMlPerHr = 500
       + (maxTempCelsius > 28 ? 200 : 0)
       + (humidityPercent > 70 ? 150 : 0);
-    const segmentHydrationMl = Math.round(hydrationMlPerHr * hrsPerSegment);
+    const segHrs = i === 0 ? cumulativeHrs : cumulativeHrs - parseFloat(
+      (((hasRegistryCps ? (checkpoints[i-1]?.kmMark ?? kmPerSegment * i) : kmPerSegment * i) / distanceKm) * estimatedFinishHrs).toFixed(2)
+    );
+    const segmentHydrationMl = Math.round(hydrationMlPerHr * Math.max(segHrs, 0.5));
 
     return {
-      cp:               isFinish ? "FINISH" : `CP${cpNumber}`,
+      cp:               cpLabel,
       kmMark:           cumulativeKm,
       estimatedTimeHrs: cumulativeHrs,
       kcalNeeded:       kcalPerSegment,
       gelUnits:         segmentGelUnits,
       realFoodGrams:    segmentRealFoodG,
       hydrationMl:      segmentHydrationMl,
+      // v2.0: passthrough registry fields if available
+      hasFood:          hasRegistryCps ? (checkpoints[i]?.hasFood ?? true) : true,
+      hasDroppingBag:   hasRegistryCps ? (checkpoints[i]?.hasDroppingBag ?? false) : false,
     };
   });
 
@@ -263,8 +293,9 @@ export function computeFuelingPlan(athleteProfile = {}, raceData = {}) {
     fuelingEvents,
     fuelingFrequencyMin,
 
-    // Per-checkpoint
-    checkpoints,
+    // Per-checkpoint — v2.0: real km marks if registry CPs available
+    checkpoints:    checkpointRows,
+    hasRegistryCps,
 
     // Risk
     riskFlags,
@@ -276,7 +307,7 @@ export function computeFuelingPlan(athleteProfile = {}, raceData = {}) {
     // Meta
     confidenceScore,
     confidenceNote,
-    phase: "1_manual",
+    phase: hasRegistryCps ? "2_registry_cps" : "1_manual",
   };
 }
 
@@ -341,8 +372,8 @@ const ITEM_CATALOG = {
  *   vest/pack (on body), drop bag (at specific CPs)
  *
  * @param {object} fuelingPlan        — output of computeFuelingPlan()
- * @param {object} raceData           — { distanceKm, checkpointCount, cpFoodAvailability,
- *                                       hasDropBag, dropBagCpKm }
+ * @param {object} raceData           — { distanceKm, checkpointCount, checkpoints[],
+ *                                       cpFoodAvailability, hasDropBag, dropBagCpKm }
  * @param {object} gutProfile         — { gelTolerance, liquidCarbsOk, realFoodRaceOk }
  * @param {object} predictionOutputs  — { perCpCutoffStatus[], cpTimeline[], estimatedPaceMinPerKm }
  * @returns {object}                  — { vest[], dropBag[], cpStrategy[], packingNotes[] }
@@ -356,9 +387,10 @@ export function computeCarriedFoodList(
   const {
     distanceKm        = 50,
     checkpointCount   = 5,
+    checkpoints       = [],     // v2.0: registry CP docs [{cpLabel, kmMark, hasFood, hasDroppingBag}]
     cpFoodAvailability = "full",
     hasDropBag        = false,
-    dropBagCpKm       = null,   // km mark of drop bag CP
+    dropBagCpKm       = null,
     estimatedFinishHrs = fuelingPlan.estimatedFinishHrs ?? 10,
   } = raceData;
 
@@ -462,34 +494,53 @@ export function computeCarriedFoodList(
   }
 
   // ── Per-CP eating strategy ─────────────────────────────────────────────────
-  // Real-world ultra pattern (from race data):
+  // v2.0: if registry checkpoints[] provided → use real km marks + hasFood/hasDroppingBag.
+  // Legacy fallback: even distribution with checkpointCount.
+  //
+  // Real-world ultra pattern:
   //   MAIN meal every ~30km (hot food: cơm, mì ly, trứng...)
   //   SNACK between mains every ~10km (bánh mì, khoai, cháo gói...)
   //   GEL_ONLY if CP has no food supply
-  //
-  // v2.0: merge with perCpCutoffStatus from predictionEngine for COT timing
-  const kmPerCP         = distanceKm / Math.max(checkpointCount, 1);
+  const hasRegistryCps = Array.isArray(checkpoints) && checkpoints.length > 0;
+  const effectiveCpList = hasRegistryCps
+    ? checkpoints
+    : Array.from({ length: Math.max(checkpointCount, 1) }, (_, i) => ({
+        cpLabel:        `CP${i + 1}`,
+        kmMark:         Math.round((distanceKm / Math.max(checkpointCount, 1)) * (i + 1)),
+        hasFood:        cpFoodAvailability !== "gel_only",
+        hasDroppingBag: hasDropBag && dropBagCpKm != null
+          && Math.abs(Math.round((distanceKm / Math.max(checkpointCount, 1)) * (i + 1)) - dropBagCpKm)
+             < (distanceKm / Math.max(checkpointCount, 1)) / 2,
+      }));
+
+  const kmPerCP         = distanceKm / Math.max(effectiveCpList.length, 1);
   const mainMealEveryKm = 30;
   let   nextMainKm      = mainMealEveryKm;
 
   const { perCpCutoffStatus = [], cpTimeline = [] } = predictionOutputs;
 
   // Build lookup maps keyed by cpLabel for O(1) merge
-  const cutoffByLabel  = {};
+  const cutoffByLabel   = {};
   const timelineByLabel = {};
   perCpCutoffStatus.forEach(cp => { cutoffByLabel[cp.cpLabel]   = cp; });
   cpTimeline.forEach(cp        => { timelineByLabel[cp.cpLabel] = cp; });
 
-  const cpStrategy = Array.from({ length: checkpointCount }, (_, i) => {
-    const cpKm     = Math.round(kmPerCP * (i + 1));
-    const cpLabel  = `CP${i + 1}`;
-    const isDropBagCP = hasDropBag && dropBagCpKm
-      && Math.abs(cpKm - dropBagCpKm) < kmPerCP / 2;
-    const isLastCP = i === checkpointCount - 1;
+  const cpStrategy = effectiveCpList.map((cpEntry, i) => {
+    const cpKm    = cpEntry.kmMark ?? Math.round(kmPerCP * (i + 1));
+    const cpLabel = cpEntry.cpLabel ?? `CP${i + 1}`;
+
+    // Registry: use actual hasFood / hasDroppingBag; Legacy: infer from cpFoodAvailability
+    const cpActualHasFood  = hasRegistryCps
+      ? (cpEntry.hasFood ?? true)
+      : cpFoodAvailability !== "gel_only";
+    const isDropBagCP = hasRegistryCps
+      ? (cpEntry.hasDroppingBag ?? false)
+      : (hasDropBag && dropBagCpKm != null && Math.abs(cpKm - dropBagCpKm) < kmPerCP / 2);
+    const isLastCP    = i === effectiveCpList.length - 1;
 
     // Meal type
     let mealType;
-    if (!cpHasSnacks) {
+    if (!cpActualHasFood) {
       mealType = "gel_only";
     } else if (isDropBagCP || isLastCP || cpKm >= nextMainKm) {
       mealType = "main";
@@ -511,7 +562,7 @@ export function computeCarriedFoodList(
           : "Keep moving · take gel · refill at station";
 
     // COT intelligence from predictionEngine
-    const cutoffInfo  = cutoffByLabel[cpLabel]  ?? null;
+    const cutoffInfo   = cutoffByLabel[cpLabel]   ?? null;
     const timelineInfo = timelineByLabel[cpLabel] ?? null;
 
     return {
@@ -562,6 +613,47 @@ export function computeCarriedFoodList(
     totalCarriedWeightG,
     hasDropBag,
     dropBagCpKm,
-    phase: "1_manual",  // Phase 2 (D3): GPX-informed per-segment packing
+    phase: hasRegistryCps ? "2_registry_cps" : "1_manual",
+  };
+}
+
+/**
+ * buildFuelingRaceData — D3-S3 helper
+ *
+ * Normalize a race doc v3 (from loadRaceWithCheckpoints) into the
+ * shape expected by computeFuelingPlan() and computeCarriedFoodList().
+ *
+ * Call this in RacePage before passing data to fuelingEngine.
+ *
+ * @param {object} raceWithCps — output of loadRaceWithCheckpoints()
+ * @param {object} [envFeatures] — from environmentEngine
+ * @returns {object} — raceData ready for computeFuelingPlan()
+ */
+export function buildFuelingRaceData(raceWithCps, envFeatures = {}) {
+  const { _snapshot = {}, structure = {}, _checkpoints = [] } = raceWithCps;
+
+  const distanceKm    = _snapshot.distanceKm    ?? structure.distanceKm    ?? 50;
+  const verticalGainM = _snapshot.elevationGain ?? structure.verticalGainM ?? 2000;
+
+  // Normalize _checkpoints to fuelingEngine CP format
+  // (perCpCutoffs[] from raceEngine, or raw Firestore CPs)
+  const checkpoints = _checkpoints.map(cp => ({
+    cpLabel:        cp.code ?? cp.name ?? cp.cpLabel ?? `CP${cp.order}`,
+    kmMark:         cp.distanceFromStartKm ?? cp.kmMark ?? null,
+    hasFood:        cp.hasServices ?? cp.hasFood ?? true,
+    hasDroppingBag: cp.hasDroppingBag ?? false,
+  })).filter(cp => cp.kmMark != null);
+
+  return {
+    distanceKm,
+    verticalGainM,
+    checkpoints,                         // v2.0: real km marks
+    checkpointCount: checkpoints.length || (structure.checkpointCount ?? 5),
+    maxTempCelsius:  envFeatures.temperature ?? 25,
+    humidityPercent: envFeatures.humidity    ?? 60,
+    isMultiDay:      _snapshot.isMultiDay ?? structure.isMultiDay ?? false,
+    cpFoodAvailability: structure.cpFoodAvailability ?? "full",
+    hasDropBag:      structure.hasDropBag  ?? false,
+    dropBagCpKm:     structure.dropBagCpKm ?? null,
   };
 }

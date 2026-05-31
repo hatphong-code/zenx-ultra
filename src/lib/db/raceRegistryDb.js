@@ -297,3 +297,7 @@ export async function getEditionRaces(eventId, editionId) {
 export async function getRaceEventsPublic() {
   return getRaceEvents(_staticDb);
 }
+
+export async function getRegistryRace(eventId, editionId, raceId) {
+  return getRaceById(_staticDb, eventId, editionId, raceId);
+}

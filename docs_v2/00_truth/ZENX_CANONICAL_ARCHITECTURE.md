@@ -1,16 +1,16 @@
 # ZENX_CANONICAL_ARCHITECTURE.md
 ## ZenX Canonical Architecture
-### Version: v1.0
-### Status: Foundational Architecture Baseline
+### Version: v1.1
+### Status: Canonical — Updated D3 additions
 ### Classification: Source of Truth
 
 ---
 ---
 artifact: ZENX_CANONICAL_ARCHITECTURE
 artifact_id: ZX-D0-001
-version: v1.0
+version: v1.1
 status: canonical
-phase: D0
+phase: D3
 order: 01
 
 title: ZenX Canonical Architecture
@@ -43,7 +43,7 @@ tags:
   - ecosystem
   - platform
 
-last_updated: 2026-05-09
+last_updated: 2026-05-30
 ---
 
 # 0. PURPOSE
@@ -179,6 +179,9 @@ Owns:
 - race intelligence
 - adaptation systems
 - recovery optimization
+- race data platform (curated race registry, checkpoint data, gear registry)
+- admin intelligence system (data quality, audit trail, config governance)
+- checklist intelligence (mandatory gear per race, qualification systems)
 
 ---
 
@@ -443,6 +446,65 @@ AI exists to augment reasoning.
 
 ---
 
+# 3.9 Domain-Specific Engines (ZenX Ultra — implemented D1–D3)
+
+The following engines extend the canonical engine stack for the ZenX Ultra domain.
+All comply with canonical dependency rules and event architecture.
+
+---
+
+## Fueling Engine (v2.0)
+
+**Purpose:** Generate per-checkpoint fueling strategy for endurance races.
+
+Inputs: checkpoint km marks, race distance, athlete metabolic profile.
+Outputs: kcal/fluid targets per CP, total race fueling plan.
+
+---
+
+## Checklist Engine (v3.0)
+
+**Purpose:** Generate race-specific gear checklist from registry data.
+
+Inputs: race mandatory/recommended gear lists (from race registry), athlete profile.
+Outputs: priority-sorted checklist with BTC/ZenX badge per item.
+Architecture: registry-backed — gear items are platform vocabulary, not hardcoded.
+
+---
+
+## Qualification Engine (v1.1)
+
+**Purpose:** Model race qualification requirements across governing bodies.
+
+Supports: UTMB World Series (Running Stones), ITRA, VTS, URS, AIM.
+Architecture: extensible — add new body = add 1 registry entry, no schema change.
+
+---
+
+## Post-Race Engine (v1.1)
+
+**Purpose:** Capture race outcomes and generate adaptive re-planning.
+
+Inputs: race result, deviation from prediction, athlete response.
+Outputs: post-race analysis, AI-generated recovery + training re-plan.
+
+---
+
+## Admin Intelligence Engine (v1.0)
+
+**Purpose:** Govern race data quality, provenance, and audit trail across the race registry platform.
+
+Responsibilities:
+- field-level source tracking (_fieldSources provenance map)
+- conflict detection between data sources (GPX vs AI vs manual)
+- append-only audit trail (dataLog sub-collection — no delete)
+- aggregated race health dashboard (adminSummary — 2-doc read pattern)
+- config governance (Firestore-persistent, never session-only)
+
+Architecture principle: data governance is a first-class intelligence concern, not an admin utility.
+
+---
+
 # 4. CANONICAL INTELLIGENCE FLOW
 
 ## Shared Flow
@@ -532,7 +594,7 @@ Therefore:
 
 ---
 
-# 6.3 Feature Store Direction
+## 6.3 Feature Store Direction
 
 ZenX evolves toward:
 
@@ -540,6 +602,23 @@ ZenX evolves toward:
 - derived feature systems
 - ML-ready architecture
 - explainable prediction pipelines
+
+---
+
+## 6.4 Race Data as Platform Asset (ZenX Ultra — D3)
+
+Race data is a curated platform asset, not user-generated content.
+
+Principles:
+
+- **Field-level provenance** — every field carries source + resolvedAt + confidence
+- **No auto-override** — conflicts surface to admin; canonical value is a human decision
+- **Append-only audit trail** — all writes to race data are logged; no silent mutations
+- **Data maturity phases** — announced → race_book → gpx_track → gpx_complete
+- **Source priority hierarchy** — gpx > ai_parsed > manual (per field type)
+- **User isolation** — users see canonical values only; source conflicts are admin-layer concerns
+
+This principle applies to all future domains that maintain curated reference data.
 
 ---
 
@@ -591,7 +670,7 @@ Every AI output must expose:
 
 # 8.1 Monorepo Structure
 
-## Canonical Layout
+## Target Layout (D5+)
 
 ```txt
 zenx/
@@ -612,6 +691,19 @@ packages/
     config/
     types/
 ```
+
+## Current State (D3 — single repo per domain)
+
+ZenX Ultra operates as a standalone repo (`zenx-ultra`) with internal package
+conventions that mirror the target monorepo structure. Migration to monorepo
+is planned for D5+ when ZenX Trade reaches production parity.
+
+The internal structure already enforces package separation:
+- `src/lib/engines/` → future `packages/core/`
+- `src/lib/db/` → future `packages/database/`
+- `src/lib/i18n/` → future `packages/i18n/`
+- `src/components/ui/` → future `packages/ui/`
+- `functions/` → future shared `packages/ai/` + domain CFs
 
 ---
 
@@ -788,6 +880,34 @@ All future domains must:
 
 ---
 
+## Every write to mutable platform data must produce an audit log entry
+
+Race data, gear registry, admin config — all mutations are traceable.
+Silent writes that leave no audit trail are forbidden.
+
+---
+
+## Platform data reads must be aggregation-aware
+
+Dashboard and overview screens must read from pre-aggregated documents.
+Never query raw sub-collections at scale from a single screen load.
+
+---
+
+## Config is persistent, shared, and auditable
+
+System configuration must survive page reload, be visible to all admins,
+and be auditable. Session-only or hardcoded config is forbidden.
+
+---
+
+## Permissions are enforced at the data layer, not only the UI
+
+Client-side permission checks are UX. Server-side rules (Firestore security rules)
+are the actual security boundary. Both must exist.
+
+---
+
 # 15. FINAL ARCHITECTURAL DEFINITION
 
 ```txt
@@ -803,3 +923,7 @@ under extreme conditions.
 
 # END OF DOCUMENT
 
+---
+*v1.1 — D3 additions: ZenX Ultra domain capabilities, domain-specific engines (Section 3.9),
+race data as platform asset (Section 6.4), monorepo current vs target state (Section 8.1),
+expanded non-negotiable rules (Section 14). Core architecture unchanged.*

@@ -1,9 +1,15 @@
-﻿// ZenX Ultra  -  Cloud Functions v2.3
+﻿// ZenX Ultra  -  Cloud Functions v2.6
 // functions/index.js
+// Added: rebuildRaceHealth (onDocumentWritten trigger for adminSummary)
 
 const { onRequest } = require("firebase-functions/v2/https");
+const { onDocumentWritten } = require("firebase-functions/v2/firestore");
 const { defineSecret } = require("firebase-functions/params");
 const logger = require("firebase-functions/logger");
+const { initializeApp, getApps } = require("firebase-admin/app");
+const { getFirestore, FieldValue } = require("firebase-admin/firestore");
+
+if (!getApps().length) initializeApp();
 
 const anthropicKey    = defineSecret("ANTHROPIC_API_KEY");
 const openWeatherKey  = defineSecret("OPENWEATHER_API_KEY");
@@ -24,6 +30,221 @@ function setCORS(req, res) {
   res.set("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
   res.set("Access-Control-Allow-Headers", "Content-Type,Authorization");
 }
+
+// ── rebuildRaceHealth ─────────────────────────────────────────────────────────
+// Trigger: any write to raceEvents/{eventId}/editions/{editionId}/races/{raceId}
+// Action: rebuild adminSummary/raceHealth (full rebuild, ~300 races max)
+//         append to adminSummary/recentActivity ring buffer (max 50)
+//
+// Decision: FULL REBUILD strategy (locked 2026-05-30)
+// ~300 races × minimal fields ≈ 50ms, ~15KB doc. Simple, no partial-update races.
+
+exports.rebuildRaceHealth = onDocumentWritten(
+  { document: "raceEvents/{eventId}/editions/{editionId}/races/{raceId}", region: "asia-southeast1" },
+  async (event) => {
+    const db = getFirestore();
+
+    try {
+      // ── 1. Read milestone config (or use defaults) ──────────────────────────
+      let milestoneConfig = {};
+      try {
+        const cfgSnap = await db.doc("adminConfig/milestones").get();
+        if (cfgSnap.exists) milestoneConfig = cfgSnap.data()?.templates ?? {};
+      } catch (_) { /* use defaults if config not yet seeded */ }
+
+      const defaultMilestones = [
+        { phase: "race_book",    daysBeforeRace: 30, priority: "medium" },
+        { phase: "gpx_track",   daysBeforeRace: 14, priority: "medium" },
+        { phase: "gpx_complete",daysBeforeRace: 7,  priority: "medium" },
+      ];
+
+      function getMilestoneTemplate(seriesId) {
+        return milestoneConfig[seriesId] ?? milestoneConfig["default"] ?? defaultMilestones;
+      }
+
+      // ── 2. Load all events ──────────────────────────────────────────────────
+      const eventsSnap = await db.collection("raceEvents").get();
+      const raceRows = [];
+
+      for (const eventDoc of eventsSnap.docs) {
+        const eventData = eventDoc.data();
+        const editionsSnap = await eventDoc.ref.collection("editions").get();
+
+        for (const editionDoc of editionsSnap.docs) {
+          const editionData = editionDoc.data();
+          const racesSnap = await editionDoc.ref.collection("races").get();
+
+          for (const raceDoc of racesSnap.docs) {
+            const race = raceDoc.data();
+
+            // ── Compute issue & conflict counts ──────────────────────────────
+            const missingFields = [];
+            const unresolvedConflicts = [];
+
+            // Required fields check
+            if (!race.distanceKm)     missingFields.push("distanceKm");
+            if (!race.elevationGain)  missingFields.push("elevationGain");
+            if (!race.totalCutoffHrs) missingFields.push("totalCutoffHrs");
+            if (!race.terrainType)    missingFields.push("terrainType");
+            if (!race.qualifications?.length) missingFields.push("qualifications");
+            if (!race.mandatoryGear?.length)  missingFields.push("mandatoryGear");
+            if (!race.elevationProfile?.length) missingFields.push("gpxTrack");
+
+            // Checkpoint coverage check
+            let checkpointCount = 0;
+            try {
+              const cpSnap = await raceDoc.ref.collection("checkpoints").count().get();
+              checkpointCount = cpSnap.data().count;
+            } catch (_) {}
+            if (checkpointCount === 0) missingFields.push("checkpoints");
+
+            // Cutoff coverage: any checkpoint missing cutoffArrivalDatetime
+            if (checkpointCount > 0) {
+              try {
+                const cpDocs = await raceDoc.ref.collection("checkpoints").get();
+                const missingCutoff = cpDocs.docs.some(cp => !cp.data().cutoffArrivalDatetime);
+                if (missingCutoff) missingFields.push("cutoffs");
+              } catch (_) {}
+            }
+
+            // Conflict detection from _fieldSources
+            const sources = race._fieldSources ?? {};
+            for (const [field, src] of Object.entries(sources)) {
+              if (src.conflict && !src.resolvedAt) {
+                unresolvedConflicts.push({
+                  field,
+                  delta: src.conflictDelta ?? null,
+                  sources: src.conflictSources ?? [],
+                });
+              }
+            }
+
+            // ── Compute next milestone ────────────────────────────────────────
+            const startDate = race.startDate
+              ? new Date(race.startDate)
+              : (editionData.eventStartDate ? new Date(editionData.eventStartDate) : null);
+
+            let nextMilestone = null;
+            if (startDate) {
+              const template = getMilestoneTemplate(eventData.seriesId);
+              const currentPhase = race.dataPhase ?? "announced";
+              const phaseOrder = ["announced", "race_book", "gpx_track", "gpx_complete"];
+              const currentIdx = phaseOrder.indexOf(currentPhase);
+
+              for (const m of template) {
+                if (!m.phase) continue;
+                const mIdx = phaseOrder.indexOf(m.phase);
+                if (mIdx <= currentIdx) continue; // already done
+
+                const expectedBy = new Date(startDate);
+                expectedBy.setDate(expectedBy.getDate() - m.daysBeforeRace);
+                const now = new Date();
+                const daysRemaining = Math.round((expectedBy - now) / 86400000);
+
+                nextMilestone = {
+                  type: m.phase,
+                  expectedBy: expectedBy.toISOString(),
+                  daysRemaining,
+                  overdue: daysRemaining < 0,
+                  priority: m.priority,
+                };
+                break; // first incomplete milestone only
+              }
+            }
+
+            // ── DataLog: last entry ───────────────────────────────────────────
+            let lastDataLogEntry = null;
+            let lastUpdatedBy = null;
+            try {
+              const logSnap = await raceDoc.ref
+                .collection("dataLog")
+                .orderBy("ts", "desc")
+                .limit(1)
+                .get();
+              if (!logSnap.empty) {
+                const e = logSnap.docs[0].data();
+                lastDataLogEntry = e.ts?.toDate?.()?.toISOString() ?? e.ts ?? null;
+                lastUpdatedBy = e.by ?? null;
+              }
+            } catch (_) { /* dataLog may not exist yet */ }
+
+            raceRows.push({
+              raceId:     raceDoc.id,
+              eventId:    eventDoc.id,
+              editionId:  editionDoc.id,
+              displayName: `${eventData.nameShort ?? eventData.nameLong ?? "?"} · ${race.name ?? race.distanceKm + "K"}`,
+              eventName:  eventData.nameLong ?? eventData.nameShort ?? "",
+              countryCode: eventData.countryCode ?? null,
+              startDate:  startDate?.toISOString() ?? null,
+              dataPhase:  race.dataPhase ?? "announced",
+              issueCount: missingFields.length + unresolvedConflicts.length,
+              conflictCount: unresolvedConflicts.length,
+              missingFields,
+              unresolvedConflicts,
+              lastDataLogEntry,
+              lastUpdatedBy,
+              nextMilestone,
+            });
+          }
+        }
+      }
+
+      // ── 3. Write adminSummary/raceHealth ─────────────────────────────────────
+      await db.doc("adminSummary/raceHealth").set({
+        updatedAt: new Date().toISOString(),
+        races: raceRows,
+      });
+
+      logger.info("rebuildRaceHealth complete", {
+        raceCount: raceRows.length,
+        triggered: event.params,
+      });
+
+    } catch (err) {
+      logger.error("rebuildRaceHealth error", err);
+      // Don't throw — background trigger failure should not block user writes
+    }
+  }
+);
+
+// ── appendRecentActivity (HTTP, called from admin client) ────────────────────
+// Client calls this to append a dataLog entry to the ring buffer (non-blocking)
+// Body: { raceId, displayName, action, field, by, note }
+exports.appendRecentActivity = onRequest(
+  { region: "asia-southeast1" },
+  async (req, res) => {
+    setCORS(req, res);
+    if (req.method === "OPTIONS") return res.status(204).send("");
+    if (req.method !== "POST") return res.status(405).json({ error: "Method Not Allowed" });
+
+    try {
+      const db = getFirestore();
+      const { raceId, displayName, action, field, by, note } = req.body;
+
+      const entry = {
+        ts: new Date().toISOString(),
+        raceId: raceId ?? "",
+        displayName: displayName ?? "",
+        action: action ?? "updated",
+        field: field ?? null,
+        by: by ?? "admin",
+        note: note ?? null,
+      };
+
+      // Ring buffer: read, append, trim to 50, write back
+      const ref = db.doc("adminSummary/recentActivity");
+      const snap = await ref.get();
+      const existing = snap.exists ? (snap.data()?.entries ?? []) : [];
+      const updated = [entry, ...existing].slice(0, 50);
+
+      await ref.set({ entries: updated });
+      res.json({ ok: true });
+    } catch (err) {
+      logger.error("appendRecentActivity error", err);
+      res.status(500).json({ error: err.message });
+    }
+  }
+);
 
 // ── askCoach ──────────────────────────────────────────────────────────────────
 exports.askCoach = onRequest(
@@ -76,15 +297,6 @@ exports.generatePlan = onRequest(
 );
 
 // ── getWeather ────────────────────────────────────────────────────────────────
-// GET /getWeather?city=<city>&raceDate=<YYYY-MM-DD>
-//
-// Strategy: ALWAYS use /forecast (5d/3h) endpoint
-//   - Race within 5 days  → pick entries closest to race date → actual forecast
-//   - Race > 5 days or no date → pick next 24h entries → real daily min/max
-//
-// Why: /weather current only returns a single temp point (temp_min == temp_max == temp).
-// /forecast gives 3h intervals → we can extract true daily min/max from 24h window.
-// Athletes need day/night temp range for race planning regardless of how far out.
 exports.getWeather = onRequest(
   { secrets: [openWeatherKey], region: "asia-southeast1" },
   async (req, res) => {
@@ -105,7 +317,6 @@ exports.getWeather = onRequest(
       : null;
 
     try {
-      // Always use /forecast  -  gives 3h intervals for 5 days
       const url = `${baseUrl}/forecast?q=${encodeURIComponent(city)}&units=${units}&appid=${apiKey}`;
       const raw = await fetch(url);
       if (!raw.ok) {
@@ -116,42 +327,33 @@ exports.getWeather = onRequest(
       const data = await raw.json();
       const list = data.list ?? [];
 
-      // Determine target window
       const useRaceDate = daysUntil !== null && daysUntil >= 0 && daysUntil <= 5;
       let targetEntries;
       let mode;
 
       if (useRaceDate) {
-        // Forecast mode: entries within ±12h of race date noon
         const noonTs = raceDt.getTime();
         const sorted = [...list].sort((a, b) =>
           Math.abs(a.dt * 1000 - noonTs) - Math.abs(b.dt * 1000 - noonTs)
         );
-        targetEntries = sorted.slice(0, 8); // ~24h window
+        targetEntries = sorted.slice(0, 8);
         mode = "forecast";
       } else {
-        // Baseline mode: next 24h from now (8 entries × 3h = 24h)
-        // This gives real daily min/max for the location right now
         targetEntries = list.slice(0, 8);
-        mode = "current"; // still "current" semantically  -  used as climate baseline
+        mode = "current";
       }
 
-      // Extract min/max/avg from target window
-      const temps  = targetEntries.map(e => e.main?.temp      ?? 25);
+      const temps   = targetEntries.map(e => e.main?.temp ?? 25);
       const minTemp = Math.round(Math.min(...temps) * 10) / 10;
       const maxTemp = Math.round(Math.max(...temps) * 10) / 10;
       const avgTemp = Math.round((temps.reduce((s, v) => s + v, 0) / temps.length) * 10) / 10;
 
       logger.info("getWeather", { city, mode, daysUntil, minTemp, maxTemp });
 
-      // Return both the processed summary AND raw forecast list
-      // so parseOpenWeatherForecast in environmentEngine can work normally
       res.json({
         mode,
         daysUntil,
-        // Augmented summary for RacePage to use directly
         summary: { minTemp, maxTemp, avgTemp },
-        // Full forecast data  -  passed to parseOpenWeatherForecast as normal
         data,
       });
 
@@ -164,6 +366,7 @@ exports.getWeather = onRequest(
     }
   }
 );
+
 // ── generatePostRacePlan ──────────────────────────────────────────────────────
 exports.generatePostRacePlan = onRequest(
   { secrets: [anthropicKey], region: "asia-southeast1" },
@@ -282,9 +485,8 @@ OUTPUT FORMAT  -  return exactly this structure:
     }
   }
 );
+
 // ── extractRaceData ───────────────────────────────────────────────────────────
-// mode="race"         -  extract event/edition/races from poster (Mode 1)
-// mode="checkpoints"  -  extract checkpoint table from image (Mode 2)
 exports.extractRaceData = onRequest(
   { secrets: [anthropicKey], region: "asia-southeast1", timeoutSeconds: 120, memory: "512MiB" },
   async (req, res) => {
@@ -348,7 +550,6 @@ exports.extractRaceData = onRequest(
       const rawText = data.content && data.content[0] ? data.content[0].text : "";
       logger.info("extractRaceData", { mode, chars: rawText.length, first100: rawText.slice(0, 100) });
 
-      // Extract JSON by finding first [ or { and matching last ] or }
       const firstArr = rawText.indexOf("[");
       const firstObj = rawText.indexOf("{");
       let clean;

@@ -16,6 +16,8 @@ import AdminGearTab   from "./AdminGearTab";
 import AdminUsersTab  from "./AdminUsersTab";
 import AdminImportTab from "./AdminImportTab";
 import AdminSeedTab   from "./AdminSeedTab";
+import AdminDashboardTab from "./AdminDashboardTab";
+import AdminConfigTab   from "./AdminConfigTab";
 
 // ─── TOPO ATLAS TOKENS ────────────────────────────────────────────────────────
 const T = {
@@ -112,19 +114,23 @@ function ZenXLogo() {
 // ─── TAB BUTTON ───────────────────────────────────────────────────────────────
 // Icon SVGs inline (no external dep)
 const TAB_ICONS = {
+  dashboard: (c) => <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>,
   races:  (c) => <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 21V4l8 3 8-3v13l-8 3-8-3z"/><path d="M4 4v17"/></svg>,
   gear:   (c) => <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 1v3M12 20v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M1 12h3M20 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>,
   users:  (c) => <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>,
   import: (c) => <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></svg>,
   seed:   (c) => <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v6c0 1.7 4 3 9 3s9-1.3 9-3V5"/><path d="M3 11v6c0 1.7 4 3 9 3s9-1.3 9-3v-6"/></svg>,
+  config: (c) => <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07M8.46 8.46a5 5 0 0 0 0 7.07"/></svg>,
 };
 
 const TABS = [
-  { id: "races",  label: "Races" },
-  { id: "gear",   label: "Gear Registry" },
-  { id: "users",  label: "Users" },
-  { id: "import", label: "Import",  accent: true },
-  { id: "seed",   label: "Seed",    accent: true },
+  { id: "dashboard", label: "Dashboard" },
+  { id: "races",     label: "Races" },
+  { id: "gear",      label: "Gear Registry" },
+  { id: "users",     label: "Users" },
+  { id: "import",    label: "Import",  accent: true },
+  { id: "seed",      label: "Seed",    accent: true },
+  { id: "config",    label: "Config" },
 ];
 
 function TabButton({ tab, active, onClick }) {
@@ -166,7 +172,8 @@ function getInitials(email = "") {
 // ─── MAIN ─────────────────────────────────────────────────────────────────────
 export default function AdminApp({ user }) {
   const { isAdmin, loading, denied } = useAdminGuard(user);
-  const [activeTab, setActiveTab] = useState("races");
+  const [activeTab,  setActiveTab]  = useState("dashboard");
+  const [jumpToRace, setJumpToRace] = useState(null);
 
   async function handleSignOut() {
     await signOut(auth);
@@ -301,11 +308,28 @@ export default function AdminApp({ user }) {
 
       {/* ── CONTENT ─────────────────────────────────────────────────────────── */}
       <div style={{ flex: 1, minHeight: 0, position: "relative", overflow: "hidden" }}>
-        {/* Races: full-bleed 3-panel layout, no padding */}
-        {activeTab === "races" && <AdminRacesTab db={db} />}
+        {/* Full-bleed tabs: no padding */}
+        {/* AdminRacesTab always mounted — display:none when inactive to preserve state + jumpToRace flow */}
+        <div style={{ display: activeTab === "races" ? "contents" : "none" }}>
+          <AdminRacesTab
+            db={db}
+            jumpToRace={jumpToRace}
+            onJumpHandled={() => setJumpToRace(null)}
+          />
+        </div>
+        {/* AdminDashboardTab always mounted — same pattern as AdminRacesTab */}
+        <div style={{ display: activeTab === "dashboard" ? "contents" : "none" }}>
+          <AdminDashboardTab
+            onNavigateToRace={({ eventId, editionId, raceId }) => {
+              setJumpToRace({ eventId, editionId, raceId });
+              setActiveTab("races");
+            }}
+          />
+        </div>
+        {activeTab === "config" && <AdminConfigTab />}
 
         {/* Other tabs: constrained + padded */}
-        {activeTab !== "races" && (
+        {!["races", "dashboard", "config"].includes(activeTab) && (
           <div style={{
             height: "100%",
             overflowY: "auto",

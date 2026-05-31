@@ -16,7 +16,8 @@
 | D3-S1: Schema Foundation v3.0 | ✅ DONE 05-26 | races sub-collection, migration script |
 | D3-F0b: RaceForm Integration | ✅ DONE 05-26 | Prerequisites: Admin UI & F0a ✅ |
 | D3-S2: Qualifications + Data Cleanup | ✅ DONE 05-27 | qualificationBodies, seedRaces v3, QualEditor |
-| D3-S3: Engine Migration | 🔲 PLANNED | After Admin Fixes |
+| D3-S3: Engine Migration | ✅ DONE 05-29 | After Admin Fixes |
+| D3-S4: User UI Migration | ✅ DONE 05-30 | Build OK, CourseProfile deployed |
 | RacePage Weather City Fix | ✅ DONE 05-26 | event.location > startLocation |
 | D3-F1: Checklist Engine v1.0 | ✅ DONE 05-25 | Pure engine, no GPX needed |
 | D3-F2: Pre-Race Checklist Page UI | ✅ DONE 05-25 | BTC/ZenX badge, priority filter |
@@ -63,24 +64,31 @@
 ---
 
 ## PHASE D3-S3 — Engine Migration 🔲 PLANNED (sau Admin Fixes)
+D3-S3: Engine Migration + Test Suite | ✅ DONE 05-29 |
 
 | Module | Status | Notes |
 |--------|--------|-------|
-| `raceEngine.js` v3 | 🔲 | Input từ race doc + checkpoints[] |
-| `predictionEngine.js` v3 | 🔲 | Per-CP trajectory forecasting |
-| `checklistEngine.js` v3 | 🔲 | Input từ race doc mới |
-| `fuelingEngine.js` v2 | 🔲 | Per-CP fueling strategy |
-| `userRaceDb.js` v2 | 🔲 | Link sang race doc (eventId/editionId/raceId) |
+| `raceEngine.js` v3 | ✅ DONE 05-29 | Input từ race doc + checkpoints[] |
+| `predictionEngine.js` v3 | ✅ DONE 05-29 | Per-CP trajectory forecasting |
+| `checklistEngine.js` v3 | ✅ DONE 05-29 | Input từ race doc mới |
+| `fuelingEngine.js` v2 | ✅ DONE 05-29| Per-CP fueling strategy |
+| `userRaceDb.js` v2 | ✅ DONE 05-29 | Link sang race doc (eventId/editionId/raceId) |
 
 ---
 
-## PHASE D3-S4 — User UI Migration 🔲 PLANNED (sau S3)
+## PHASE D3 — Còn lại (next chats)
 
-| Module | Status |
-|--------|--------|
-| RacePage: 3-step race picker (event → edition → race) | 🔲 |
-| ChecklistPage: data từ race doc mới | 🔲 |
-| RSI/Prediction per-CP display | 🔲 |
+| Module | Status | Notes |
+|--------|--------|-------|
+| Race Data Quality Panel (Admin) | ✅ DONE 05-30 | Consolidation strategy + field-level source tracking |
+| Admin Dashboard MVP, Config System MVP | ✅ DONE 05-30 |
+| Admin Dashboard v2 — Full Redesign     | ✅ DONE 05-31 | Widget system, click-to-navigate, UX complete |
+| Race Card UX — drop bag, interaction | 🔲 PLANNED | |
+| RSI tab — audit & fix | 🔲 PLANNED | |
+| Prediction tab — audit & fix | 🔲 PLANNED | |
+| Checklist tab — audit & fix | 🔲 PLANNED | Priority |
+| D3-S3 Engine: cotHrsFromStart data | 🔲 BLOCKED | Cần admin fill cutoffArrivalDatetime |
+| D3-F4: PDF Export | 🔲 PLANNED | After Checklist |
 
 ---
 

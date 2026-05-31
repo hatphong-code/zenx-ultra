@@ -1,17 +1,16 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLang } from "../lib/i18n";
-import { addRace, getRaces, updateRace, deleteRace, saveRaceFuelingOutcome, getRaceHistory, updateRaceStatus, cancelRace, markRaceDNF, markRaceDNS, clearStaleFlags } from "../lib/db/userRaceDb.js";
-import { classifyCutoffStructure } from "../lib/engines/raceEngine";
+import { addRace, getRaces, updateRace, deleteRace, saveRaceFuelingOutcome, getRaceHistory, updateRaceStatus, cancelRace, markRaceDNF, markRaceDNS, clearStaleFlags, loadRaceWithCheckpoints, buildRaceEngineInput, buildPredictionInput } from "../lib/db/userRaceDb.js";
+import { computeRSI, classifyCutoffStructure, normalizeFirestoreCheckpoints } from "../lib/engines/raceEngine";
 import { getAthleteProfile } from "../lib/db/profileDb";
 import { getRecentWeeklySignals } from "../lib/db/trainingDb";
 import { saveEnvironmentSnapshot, getEnvironmentSnapshot } from "../lib/db/environmentDb";
-import { computeRSI } from "../lib/engines/raceEngine";
 import { computePrediction } from "../lib/engines/predictionEngine";
 import { computeEnvFeatures, parseOpenWeatherCurrent, parseOpenWeatherForecast } from "../lib/engines/environmentEngine";
-import { computeFuelingPlan, computeCarriedFoodList } from "../lib/engines/fuelingEngine";
+import { computeFuelingPlan, computeCarriedFoodList, buildFuelingRaceData } from "../lib/engines/fuelingEngine";
 import { toNum } from "../lib/utils";
-import { getRaceEventsPublic as getRaceEvents, getRaceEditions, getEditionRaces } from "../lib/db/raceRegistryDb.js";
+import { getRaceEventsPublic as getRaceEvents, getRaceEditions, getEditionRaces, getRegistryRace } from "../lib/db/raceRegistryDb.js";
 import { getQualBadges } from "../lib/engines/qualificationSystems.js";
 import SectionLabel from "../components/ui/SectionLabel";
 import ScoreBar     from "../components/ui/ScoreBar";
@@ -22,6 +21,14 @@ import ChecklistPage    from "./ChecklistPage";
 
 // Cloud Function URL — same region as askCoach
 const WEATHER_FN = "https://asia-southeast1-zenx-ultra.cloudfunctions.net/getWeather";
+
+// Format cutoff hours -> "46h 45m" or "46h"
+function fmtCutoff(hrs) {
+  if (!hrs) return "—";
+  const h = Math.floor(hrs);
+  const m = Math.round((hrs - h) * 60);
+  return m > 0 ? `${h}h ${m}m` : `${h}h`;
+}
 
 // ── Date helpers ───────────────────────────────────────────────────────────────
 /**
@@ -1364,7 +1371,7 @@ function FuelingPanel({ plan }) {
                   <span style={{ fontSize:12, color:"#6C7EF0", fontFamily:"monospace", textAlign:"center", alignSelf:"center" }}>
                     {cp.gelUnits}×
                   </span>
-                  <span style={{ fontSize:12, color:"#4ABFAB", fontFamily:"monospace", textAlign:"center", alignSelf:"center" }}>
+                  <span style={{ fontSize:12, color:"#00C896", fontFamily:"monospace", textAlign:"center", alignSelf:"center" }}>
                     {cp.hydrationMl >= 1000 ? `${(cp.hydrationMl/1000).toFixed(1)}L` : `${cp.hydrationMl}ml`}
                   </span>
                 </motion.div>
@@ -1580,7 +1587,7 @@ function RacePickerForm({ onPicked, onCustom, t, S }) {
       name:          `${selEvent.nameShort ?? selEvent.nameLong} ${race.name ?? race.distanceKm+"K"}`,
       distanceKm:    race.distanceKm    ?? null,
       elevationGain: race.elevationGain ?? null,
-      totalCutoffHrs:race.totalCutoffHrs ?? null,
+      totalCutoffHrs: race.totalCutoffHrs ?? null,
       startDate:     race.startDate    ?? selEdition.eventStartDate ?? null,
       startTime:     race.startTime    ?? "08:00",
       raceCategory:  race.raceCategory ?? null,
@@ -1844,7 +1851,7 @@ function RaceForm({ form, f, t, S, liveRSI, envFeatures, handleEnvFeatures, save
       </div>
       {/* ── 4. Total COT + Start Time ─ core pace math inputs ── */}
       <div style={S.grid2}>
-        <NI label={t.race.totalCutoffHrs} value={form.totalCutoffHrs} onChange={v=>f("totalCutoffHrs",v)} ph="49"/>
+        <NI label={t.totalCutoffHrs} value={form.totalCutoffHrs} onChange={v=>f("totalCutoffHrs",v)} ph="49"/>
         <div>
           <label style={S.lbl}>{t.race.startTime}</label>
           <div style={{ marginTop:4, background:"#1E2535", border:"1px solid #2D3A4F", borderRadius:7,
@@ -2001,6 +2008,273 @@ function RaceForm({ form, f, t, S, liveRSI, envFeatures, handleEnvFeatures, save
 }
 
 // ── RacePage ───────────────────────────────────────────────────────────────────
+// CourseProfile -- module-level component (avoids React-not-defined in JSX transform)
+// CourseProfile v2 — correct field names + 2-layer design
+// Fields from normalizeFirestoreCheckpoints output:
+//   cpLabel, kmMark (number), cotHrsFromStart (hours|null),
+//   hasFood, isWaterOnly, hasDroppingBag, _elevM
+function CourseProfile({ profile, cps, totalKm, showDetail, onToggleDetail, gradientId = "cp", totalCutoffHrs }) {
+  const W = 400, H_ELEV = 60;
+  const hasElev = profile && profile.length >= 2;
+  const hasCps  = cps && cps.length > 0;
+  if (!hasElev && !hasCps) return null;
+
+  // Elevation path
+  let minE = 0, maxE = 1, elevPath = "", elevFill = "";
+  if (hasElev) {
+    minE = Math.min(...profile); maxE = Math.max(...profile);
+    const range = maxE - minE || 1;
+    const pts = profile.map((e, i) => {
+      const x = (i / (profile.length - 1)) * W;
+      const y = H_ELEV - ((e - minE) / range) * (H_ELEV - 6) - 3;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    });
+    elevPath = pts.join(" ");
+    elevFill = `0,${H_ELEV} ${elevPath} ${W},${H_ELEV}`;
+  }
+
+  const km = totalKm || 1;
+
+  // CP positions — kmMark is already a number from normalizeFirestoreCheckpoints
+  const cpPos = hasCps ? cps.map(cp => ({
+    ...cp,
+    _km: parseFloat(cp.kmMark) || 0,
+    pct: Math.min(98, Math.max(2, (parseFloat(cp.kmMark) / km) * 100)),
+  })) : [];
+
+  // Elevation at CP position using _elevM if available, else interpolate
+  function cpElevY(cp) {
+    if (!hasElev) return H_ELEV / 2;
+    const e = cp._elevM != null ? cp._elevM
+      : (() => {
+          const i = Math.round((cp._km / km) * (profile.length - 1));
+          return profile[Math.min(i, profile.length - 1)];
+        })();
+    return H_ELEV - ((e - minE) / (maxE - minE || 1)) * (H_ELEV - 6) - 3;
+  }
+
+  // Segment distances
+  const segs = cpPos.map((cp, i) => {
+    const prev = i === 0 ? 0 : cpPos[i-1]._km;
+    return (cp._km - prev).toFixed(1);
+  });
+  const lastSeg = hasCps
+    ? (km - (cpPos[cpPos.length-1]?._km ?? 0)).toFixed(1)
+    : null;
+
+  // Elevation gain per segment from _elevM (if available)
+  const hasElevM = cpPos.some(cp => cp._elevM != null);
+  const segGains = hasElevM ? cpPos.map((cp, i) => {
+    const prevE = i === 0 ? (profile?.[0] ?? null) : cpPos[i-1]._elevM;
+    const curE  = cp._elevM;
+    if (prevE == null || curE == null) return null;
+    const gain = Math.round(Math.max(0, curE - prevE));
+    return gain > 0 ? `+${gain}` : `≈​0`;
+  }) : [];
+  // Last segment gain: last CP -> finish (use profile end)
+  const lastSegGain = hasElevM && cpPos.length > 0 ? (() => {
+    const lastE  = cpPos[cpPos.length-1]._elevM;
+    const finE   = profile?.length > 0 ? profile[profile.length-1] : null;
+    if (lastE == null || finE == null) return null;
+    const gain = Math.round(Math.max(0, finE - lastE));
+    return gain > 0 ? `+${gain}` : `≈​0`;
+  })() : null;
+
+  // COT display from cotHrsFromStart (hours)
+  function cotDisplay(hrs) {
+    if (hrs == null || isNaN(hrs)) return null;
+    const h = Math.floor(hrs);
+    const m = Math.round((hrs - h) * 60);
+    return `${h}h${m > 0 ? String(m).padStart(2,"0") : ""}`;
+  }
+
+  // Detail panel state (inline expand)
+
+  return (
+    <div style={{ width:"100%" }}>
+
+      {/* ── Layer 1: Elevation sparkline ── */}
+      {hasElev && (
+        <svg viewBox={`0 0 ${W} ${H_ELEV}`}
+          style={{ width:"100%", height:H_ELEV, display:"block" }}
+          preserveAspectRatio="none">
+          <defs>
+            <linearGradient id={`eg${gradientId}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#EF9F27" stopOpacity="0.5"/>
+              <stop offset="100%" stopColor="#EF9F27" stopOpacity="0.03"/>
+            </linearGradient>
+          </defs>
+          <polygon points={elevFill} fill={`url(#eg${gradientId})`}/>
+          <polyline points={elevPath} fill="none" stroke="#EF9F27"
+            strokeWidth="1.5" strokeLinejoin="round"/>
+          {/* CP vertical dashed lines only -- dots shown in track below */}
+          {cpPos.map((cp, i) => {
+            const x = (cp.pct / 100) * W;
+            return (
+              <line key={i} x1={x} y1={0} x2={x} y2={H_ELEV}
+                stroke={cp.hasFood ? "rgba(0,200,150,0.3)" : "rgba(74,94,114,0.3)"}
+                strokeWidth="0.8" strokeDasharray="2,3"/>
+            );
+          })}
+          {/* Start */}
+          <circle cx={0}
+            cy={hasElev ? H_ELEV - ((profile[0]-minE)/(maxE-minE||1))*(H_ELEV-6)-3 : H_ELEV/2}
+            r="3.5" fill="#00C896"/>
+          {/* Finish */}
+          <circle cx={W}
+            cy={hasElev ? H_ELEV - ((profile[profile.length-1]-minE)/(maxE-minE||1))*(H_ELEV-6)-3 : H_ELEV/2}
+            r="3.5" fill="#E05555"/>
+        </svg>
+      )}
+
+      {/* ── Layer 1: CP dot track ── */}
+      {hasCps && (
+        <div style={{ position:"relative", height:22, marginTop:2 }}>
+          <div style={{ position:"absolute", top:7, left:6, right:6,
+            height:1, background:"#2D3A4F" }}/>
+          {/* Start dot */}
+          <div style={{ position:"absolute", top:3, left:2,
+            width:9, height:9, borderRadius:"50%", background:"#00C896" }}/>
+          {/* CP dots */}
+          {cpPos.map((cp, i) => (
+            <div key={i} title={`${cp.cpLabel} · ${cp._km}km`}
+              style={{ position:"absolute", top:2,
+                left:`calc(${cp.pct}% - 4px)`,
+                width:10, height:10, borderRadius:"50%",
+                background: cp.hasFood ? "#00C896" : "#1A2030",
+                border:`2px solid ${cp.hasFood ? "#00C896" : "#4A5E72"}` }}>
+              {cp.hasDroppingBag && (
+                <div style={{ position:"absolute", top:-3, right:-3,
+                  width:5, height:5, borderRadius:1,
+                  background:"#8B6FD4", border:"1px solid #8B6FD4" }}/>
+              )}
+            </div>
+          ))}
+          {/* Finish */}
+          <div style={{ position:"absolute", top:3, right:2,
+            width:9, height:9, borderRadius:2, background:"#E05555" }}/>
+        </div>
+      )}
+
+      {/* ── Layer 1→2: Detail toggle button ── */}
+      {hasCps && (
+        <button onClick={onToggleDetail}
+          style={{ marginTop:6, width:"100%", padding:"5px 0",
+            background:"transparent", border:"1px solid #2D3A4F",
+            borderRadius:5, color:"#4A5E72", fontSize:9,
+            fontFamily:"monospace", letterSpacing:"0.12em",
+            cursor:"pointer", display:"flex", alignItems:"center",
+            justifyContent:"center", gap:5 }}>
+          <span style={{ color: showDetail ? "#00C896" : "#4A5E72" }}>
+            {showDetail ? "▲" : "▼"}
+          </span>
+          {showDetail ? "HIDE" : "COURSE DETAIL"} · {cps.length} CPs
+        </button>
+      )}
+
+      {/* ── Layer 2: Full CP detail table ── */}
+      {hasCps && showDetail && (
+        <div style={{ marginTop:6, borderTop:"1px solid #1E2D42",
+          paddingTop:6, overflowX:"auto",
+          WebkitOverflowScrolling:"touch" }}>
+          <table style={{ borderCollapse:"collapse", fontSize:9,
+            fontFamily:"monospace",
+            minWidth: cpPos.length * 48 + 52 }}>
+            <thead>
+              <tr>
+                <td style={{ width:44, color:"#4A5E72",
+                  letterSpacing:"0.08em", paddingBottom:4,
+                  paddingRight:4, position:"sticky", left:0,
+                  background:"#1A2030" }}></td>
+                {cpPos.map((cp, i) => (
+                  <td key={i} style={{ width:48, textAlign:"center",
+                    color: cp.hasFood ? "#00C896" : "#7FA898",
+                    fontWeight:700, letterSpacing:"0.04em",
+                    paddingBottom:4,
+                    borderLeft:"1px solid #1E2D42",
+                    paddingLeft:3, paddingRight:3 }}>
+                    {cp.cpLabel}
+                  </td>
+                ))}
+                <td style={{ width:48, textAlign:"center",
+                  color:"#E05555", fontWeight:700,
+                  borderLeft:"1px solid #1E2D42",
+                  paddingLeft:3, paddingBottom:4 }}>FIN</td>
+              </tr>
+            </thead>
+            <tbody>
+              {[
+                {
+                  label:"KM",
+                  vals: cpPos.map(cp => cp._km),
+                  fin: km,
+                  color:"#C8DED8",
+                },
+                {
+                  label:"SEG",
+                  vals: segs.map(s => `+${s}`),
+                  fin: `+${lastSeg}`,
+                  color:"#7FA898",
+                },
+                ...(hasElevM ? [{
+                  label:"D+",
+                  vals: segGains.map(g => g ?? "—"),
+                  fin: lastSegGain ?? "—",
+                  color:"#EF9F27",
+                  dimFn: v => v === "—",
+                }] : []),
+                {
+                  label:"COT",
+                  vals: cpPos.map(cp => cotDisplay(cp.cotHrsFromStart) ?? "—"),
+                  fin: totalCutoffHrs ? fmtCutoff(totalCutoffHrs) : "—",
+                  color:"#EF9F27",
+                  finColor:"#EF9F27",
+                  dimFn: v => v === "—",
+                },
+              ].map(({ label, vals, fin, color, finColor, dimFn }) => (
+                <tr key={label}>
+                  <td style={{ color:"#4A5E72", letterSpacing:"0.08em",
+                    padding:"3px 4px 3px 0",
+                    position:"sticky", left:0,
+                    background:"#1A2030" }}>{label}</td>
+                  {vals.map((v, i) => (
+                    <td key={i} style={{ textAlign:"center",
+                      color: dimFn?.(v) ? "#2D3A4F" : color,
+                      borderLeft:"1px solid #1E2D42",
+                      padding:"3px" }}>{v}</td>
+                  ))}
+                  <td style={{ textAlign:"center",
+                    color: dimFn?.(fin) ? "#2D3A4F" : (finColor ?? color),
+                    borderLeft:"1px solid #1E2D42",
+                    padding:"3px" }}>{fin}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          {/* Legend */}
+          <div style={{ display:"flex", gap:10, marginTop:6,
+            paddingTop:4, borderTop:"1px solid #1E2D42" }}>
+            {[[true,"#00C896","SERVICES"],[false,"#4A5E72","WATER ONLY"]].map(([f,c,l]) => (
+              <div key={l} style={{ display:"flex", alignItems:"center", gap:3 }}>
+                <div style={{ width:7, height:7, borderRadius:"50%",
+                  background: f ? "#00C896" : "#1A2030",
+                  border:`1.5px solid ${c}` }}/>
+                <span style={{ fontSize:8, color:"#4A5E72", fontFamily:"monospace" }}>{l}</span>
+              </div>
+            ))}
+            <div style={{ display:"flex", alignItems:"center", gap:3 }}>
+              <div style={{ width:6, height:6, borderRadius:1, background:"#8B6FD4" }}/>
+              <span style={{ fontSize:8, color:"#4A5E72", fontFamily:"monospace" }}>DROP BAG</span>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+
 export default function RacePage({ uid }) {
   const { t, lang } = useLang();
   const [mode,       setMode]       = useState("races");
@@ -2023,6 +2297,13 @@ export default function RacePage({ uid }) {
   const [envWeatherData, setEnvWeatherData] = useState(null);
   const [savedSnapshot,  setSavedSnapshot]  = useState(null);
   const [activeRaceId,   setActiveRaceId]   = useState(null);
+
+  // D3-S4: registry-linked race data (checkpoints + gear) for engine builders
+  const [_checkpoints,  setCheckpoints]  = useState([]);   // normalized CP array from Firestore
+  const [_registryGear, setRegistryGear] = useState(null); // { mandatory:[], recommended:[] } | null
+  const [expandedRaceId,   setExpandedRaceId]   = useState(null); // MY RACES collapsed/expanded
+  const [courseDetailOpen, setCourseDetailOpen] = useState(false); // CourseProfile detail toggle
+  const [_elevationProfile, setElevationProfile] = useState([]);  // GPX elevation from registry race doc
 
   const [form, setForm] = useState({
     name:"", raceDate:"", distanceKm:"", verticalGainM:"",
@@ -2066,6 +2347,66 @@ export default function RacePage({ uid }) {
     setFormMode(null);
     setPickerMode("picker");
   };
+
+  // D3-S4: load checkpoints + registry gear + elevation profile
+  async function loadCheckpointsForRace(raceDocId) {
+    try {
+      const raceWithCps = await loadRaceWithCheckpoints(uid, raceDocId);
+      if (!raceWithCps) return;
+      // Mirror userRaceDb._estimateCutoffDatetime: _snapshot.startDate ?? raceDate
+      const _snap   = raceWithCps._snapshot ?? {};
+      const _rdRaw  = raceWithCps.raceDate;
+      const _rdStr  = _rdRaw
+        ? (_rdRaw?.toDate ? _rdRaw.toDate() : new Date(_rdRaw)).toISOString().split('T')[0]
+        : null;
+      const _sdDate = _snap.startDate ?? _rdStr;
+      const _sdTime = _snap.startTime ?? raceWithCps.startTime ?? "08:00";
+      // Pre-convert Firestore Timestamps in checkpoint cutoff fields
+      const normalizedCpDocs = (raceWithCps._checkpoints ?? []).map(cp => ({
+        ...cp,
+        cutoffArrivalDatetime:   cp.cutoffArrivalDatetime?.toDate
+          ? cp.cutoffArrivalDatetime.toDate().toISOString()
+          : (cp.cutoffArrivalDatetime ?? null),
+        cutoffDepartureDatetime: cp.cutoffDepartureDatetime?.toDate
+          ? cp.cutoffDepartureDatetime.toDate().toISOString()
+          : (cp.cutoffDepartureDatetime ?? null),
+      }));
+      const cps = normalizeFirestoreCheckpoints(normalizedCpDocs, _sdDate, _sdTime);
+      setCheckpoints(cps);
+      // Sync real CP count into form
+      if (cps.length > 0) {
+        setForm(prev => ({ ...prev, checkpointCount: String(cps.length) }));
+      }
+      // Elevation: 1) full GPX profile (smooth), 2) sparse CP elevations
+      let elevLoaded = false;
+      if (raceWithCps.eventId && raceWithCps.editionId) {
+        try {
+          const regRace = await getRegistryRace(raceWithCps.eventId, raceWithCps.editionId, raceWithCps.raceId);
+          if (regRace?.elevationProfile?.length >= 3) {
+            setElevationProfile(regRace.elevationProfile);
+            elevLoaded = true;
+          }
+
+        } catch { /* elevation optional */ }
+      }
+      if (!elevLoaded) {
+        const cpElevs = cps.filter(cp => cp._elevM != null && !isNaN(cp._elevM)).map(cp => cp._elevM);
+        if (cpElevs.length >= 3) setElevationProfile(cpElevs);
+      }
+      // Registry gear
+      const mandatoryGear   = raceWithCps._snapshot?.mandatoryGear   ?? raceWithCps.mandatoryGear   ?? [];
+      const recommendedGear = raceWithCps._snapshot?.recommendedGear ?? raceWithCps.recommendedGear ?? [];
+      if (mandatoryGear.length > 0 || recommendedGear.length > 0) {
+        setRegistryGear({ mandatory: mandatoryGear, recommended: recommendedGear });
+      } else {
+        setRegistryGear(null);
+      }
+    } catch (e) {
+      console.warn("[D3-S4] loadCheckpointsForRace failed:", e.message);
+      setCheckpoints([]);
+      setRegistryGear(null);
+    }
+  }
 
   function loadRaceToForm(race) {
     const s = race.structure ?? {};
@@ -2116,6 +2457,14 @@ export default function RacePage({ uid }) {
     setEditingRaceId(race.id);
     setActiveRaceId(race.id);
     setError(null);
+    // D3-S4: reset stale CP/gear/elevation data, then async-load for registry races
+    setCheckpoints([]);
+    setRegistryGear(null);
+    setElevationProfile([]);
+    setCourseDetailOpen(false);
+    if (race.eventId && race.id) {
+      loadCheckpointsForRace(race.id);
+    }
     // Restore envFeatures from saved race data so engine computes correctly
     if (race.environment?.envFeatures) {
       setEnvFeatures(race.environment.envFeatures);
@@ -2173,29 +2522,64 @@ export default function RacePage({ uid }) {
       .catch(() => {});
   }, [uid, activeRaceId, races]);
 
+  // Auto-populate form on initial load (activeRaceId set by getRaces but form still empty)
+  useEffect(() => {
+    if (!activeRaceId || form.distanceKm || races.length === 0) return;
+    const r = races.find(x => x.id === activeRaceId);
+    if (r) loadRaceToForm(r);
+  }, [activeRaceId, races]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     if (!form.distanceKm) { setLiveRSI(null); setLivePred(null); return; }
 
-    const structure = {
-      distanceKm:           toNum(form.distanceKm),
-      verticalGainM:        toNum(form.verticalGainM),
-      technicalityIndex:    toNum(form.technicalityIndex),
-      totalCutoffHrs:       form.totalCutoffHrs ? toNum(form.totalCutoffHrs) : null,
-      startTime:            form.startTime || "08:00",
-      startDate:            form.raceDate  || null,
-      nightExposurePercent: toNum(form.nightExposurePercent),
-      altitudeMaxM:         toNum(form.altitudeMaxM),
-      altitudeStartM:       toNum(form.altitudeStartM),
-      isMultiDay:           deriveIsMultiDay(form.startTime, form.totalCutoffHrs ? toNum(form.totalCutoffHrs) : null),
-      checkpointCount:      toNum(form.checkpointCount),
-      perCpCutoffs:         form.perCpCutoffs ?? [],
-    };
-    const environment = {
+    // D3-S4: when registry CPs are loaded, prefer builder-based input path
+    let hasRegistryCps = _checkpoints.length > 0 && !!form.eventId;
+
+    let structure, environment;
+    if (hasRegistryCps) {
+      // Build engine input from registry race doc + real checkpoints
+      try {
+        const raceDoc = races.find(r => r.id === activeRaceId) ?? {};
+        const engineInput = buildRaceEngineInput({
+          ...raceDoc,
+          _checkpoints,
+          structure: {
+            ...(raceDoc.structure ?? {}),
+            distanceKm:    toNum(form.distanceKm),
+            verticalGainM: toNum(form.verticalGainM),
+          },
+        });
+        structure = engineInput;
+      } catch (e) {
+        console.warn("[D3-S4] buildRaceEngineInput failed, falling back:", e.message);
+        hasRegistryCps = false; // will fall through to legacy path
+      }
+    }
+
+    if (!hasRegistryCps) {
+      structure = {
+        distanceKm:           toNum(form.distanceKm),
+        verticalGainM:        toNum(form.verticalGainM),
+        technicalityIndex:    toNum(form.technicalityIndex),
+        totalCutoffHrs:       form.totalCutoffHrs ? toNum(form.totalCutoffHrs) : null,
+        startTime:            form.startTime || "08:00",
+        startDate:            form.raceDate  || null,
+        nightExposurePercent: toNum(form.nightExposurePercent),
+        altitudeMaxM:         toNum(form.altitudeMaxM),
+        altitudeStartM:       toNum(form.altitudeStartM),
+        isMultiDay:           deriveIsMultiDay(form.startTime, form.totalCutoffHrs ? toNum(form.totalCutoffHrs) : null),
+        checkpointCount:      toNum(form.checkpointCount),
+        perCpCutoffs:         form.perCpCutoffs ?? [],
+      };
+    }
+
+    environment = {
       avgTempCelsius:  toNum(form.avgTempCelsius),
       maxTempCelsius:  toNum(form.maxTempCelsius),
       humidityPercent: toNum(form.humidityPercent),
       windExposure:    form.windExposure,
     };
+
     const rsi = computeRSI(structure, environment);
     setLiveRSI(rsi);
 
@@ -2215,15 +2599,33 @@ export default function RacePage({ uid }) {
           ultraCount:          rawProfile?.experience?.ultraCount ?? 0,
           fuelingFrequencyMin: weekFeat.avgFuelingFrequencyMin ?? 45,
         };
-        const raceInput = {
-          distanceKm:           toNum(form.distanceKm),
-          verticalGainM:        toNum(form.verticalGainM),
-          expectedFinishHrs:    null,
-          checkpointCount:      toNum(form.checkpointCount) || 5,
-          maxTempCelsius:       toNum(form.maxTempCelsius),
-          humidityPercent:      toNum(form.humidityPercent),
-          cpFoodAvailability:   form.cpFoodAvailability,
-        };
+
+        // D3-S4: use buildFuelingRaceData when registry CPs available
+        let raceInput;
+        if (_checkpoints.length > 0 && form.eventId) {
+          try {
+            const raceDoc = races.find(r => r.id === activeRaceId) ?? {};
+            raceInput = buildFuelingRaceData(
+              { ...raceDoc, _checkpoints },
+              { temperature: toNum(form.avgTempCelsius), humidity: toNum(form.humidityPercent) }
+            );
+          } catch (e) {
+            console.warn("[D3-S4] buildFuelingRaceData failed, falling back:", e.message);
+            raceInput = null;
+          }
+        }
+        if (!raceInput) {
+          raceInput = {
+            distanceKm:           toNum(form.distanceKm),
+            verticalGainM:        toNum(form.verticalGainM),
+            expectedFinishHrs:    null,
+            checkpointCount:      toNum(form.checkpointCount) || 5,
+            maxTempCelsius:       toNum(form.maxTempCelsius),
+            humidityPercent:      toNum(form.humidityPercent),
+            cpFoodAvailability:   form.cpFoodAvailability,
+          };
+        }
+
         const plan = computeFuelingPlan(athleteInput, raceInput);
         setLiveFueling(plan);
 
@@ -2238,7 +2640,7 @@ export default function RacePage({ uid }) {
         setLiveCarry(computeCarriedFoodList(plan, carryRaceData, rawProfile?.gutProfile ?? {}, pred));
       }
     }
-  }, [form, athlFeat, weekFeat, envFeatures, rawProfile, raceHistory]);
+  }, [form, athlFeat, weekFeat, envFeatures, rawProfile, raceHistory, _checkpoints]);
 
   const handleEnvFeatures = useCallback((ef, rawWeatherData, cityName) => {
     setEnvFeatures(ef);
@@ -2558,7 +2960,7 @@ export default function RacePage({ uid }) {
                   <ScoreBar label={t.race.rsiAltitude}   value={liveRSI.altitudeStressIndex}                color="#8B6FD4"/>
                   <ScoreBar label={t.race.rsiCutoff}     value={liveRSI.cutoffPressureIndex}                color="#E05555"/>
                   <ScoreBar label={t.race.rsiNight}      value={Math.round(liveRSI.nightExposureRatio*100)} color="#4A5A9E"/>
-                  <ScoreBar label={t.race.rsiCheckpoint} value={liveRSI.checkpointComplexityIndex}          color="#2A8A7E"/>
+                  <ScoreBar label={t.race.rsiCheckpoint} value={liveRSI.checkpointComplexityIndex}          color="#00C896"/>
                 </> : (
                   <div style={{ height:74, display:"flex", alignItems:"center", justifyContent:"center" }}>
                     <span style={{ fontSize:12, color:"#4A5E72", letterSpacing:"0.1em", fontFamily:"monospace" }}>{t.race.enterData}</span>
@@ -2718,163 +3120,451 @@ export default function RacePage({ uid }) {
             }}>+ {t.race.newRace}</button>
           )}
 
-          {races.length === 0 ? <p style={S.empty}>{t.race.noRaces}</p> : races.map((race, i) => {
-            const rsi = race._rsi?.raceSeverityIndex ?? 0;
-            const col = rsi >= 80?"#E05555":rsi >= 60?"#EF9F27":rsi >= 40?"#F7C940":"#00C896";
-            const sevLabel = rsi >= 80 ? t.race.sevExtreme : rsi >= 60 ? t.race.sevSevere : rsi >= 40 ? t.race.sevModerate : t.race.sevManageable;
+          {races.length === 0 ? <p style={S.empty}>{t.race.noRaces}</p> : (() => {
+            // Sort: registered first, then by date ascending, then target
+            const sorted = [...races].sort((a, b) => {
+              const statusPriority = s => s === "registered" ? 0 : s === "target" ? 1 : 2;
+              const sp = statusPriority(a.status) - statusPriority(b.status);
+              if (sp !== 0) return sp;
+              const da = a.raceDate?.toDate ? a.raceDate.toDate() : new Date(a.raceDate ?? 0);
+              const db_ = b.raceDate?.toDate ? b.raceDate.toDate() : new Date(b.raceDate ?? 0);
+              return da - db_;
+            });
 
-            let dateLabel = t.race.raceCardNoDt;
-            if (race.raceDate) {
-              try {
-                const d = race.raceDate.toDate ? race.raceDate.toDate() : new Date(race.raceDate);
-                dateLabel = t.race.raceCardDate(d.toLocaleDateString(undefined, { day:"2-digit", month:"short", year:"numeric" }));
-              } catch {}
-            }
+            // Primary race = first non-terminal (registered or target, soonest)
+            const primaryIdx = sorted.findIndex(r => !TERMINAL_STATUSES.includes(r.status));
 
-            const distKm  = race.structure?.distanceKm  ?? "—";
-            const vertM   = race.structure?.verticalGainM != null ? race.structure.verticalGainM : "—";
+            return sorted.map((race, i) => {
+              const isPrimary = i === primaryIdx;
+              const isExpanded = expandedRaceId === race.id;
+              const rsi = race._rsi?.raceSeverityIndex ?? 0;
+              const col = rsi >= 80?"#E05555":rsi >= 60?"#EF9F27":rsi >= 40?"#F7C940":"#00C896";
+              const sevLabel = rsi >= 80 ? t.race.sevExtreme : rsi >= 60 ? t.race.sevSevere : rsi >= 40 ? t.race.sevModerate : t.race.sevManageable;
 
-            // Extended status colors — now includes cancelled / dnf / dns
-            const statusCol = {
-              target:    "#6C7EF0",
-              registered:"#00C896",
-              completed: "#7FA898",
-              cancelled: "#E05555",
-              dnf:       "#EF9F27",
-              dns:       "#4A5E72",
-            }[race.status] ?? "#7FA898";
+              let dateLabel = t.race.raceCardNoDt;
+              let daysUntil = null;
+              if (race.raceDate) {
+                try {
+                  const d = race.raceDate.toDate ? race.raceDate.toDate() : new Date(race.raceDate);
+                  dateLabel = t.race.raceCardDate(d.toLocaleDateString(undefined, { day:"2-digit", month:"short", year:"numeric" }));
+                  const today = new Date(); today.setHours(0,0,0,0);
+                  daysUntil = Math.ceil((d - today) / 86400000);
+                } catch {}
+              }
 
-            return (
-              <motion.div key={race.id} style={{ ...S.raceCard }}
-                initial={{ opacity:0,y:6 }} animate={{ opacity:1,y:0 }} transition={{ delay:i*0.05 }}
-                whileHover={{ borderColor:"rgba(0,200,150,0.2)" }}>
-                <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:6 }}>
-                  <div style={{ flex:1, marginRight:12 }}>
-                    <div style={{ fontSize:14, color:"#C8DED8", fontFamily:"monospace", marginBottom:2 }}>{race.name}</div>
-                    <div style={{ fontSize:11, color:"#4A5E72", letterSpacing:"0.06em", fontFamily:"monospace", marginBottom:5 }}>
-                      {dateLabel}
+              const distKm = race.structure?.distanceKm ?? "—";
+              const vertM  = race.structure?.verticalGainM != null ? race.structure.verticalGainM : "—";
+
+              const statusCol = {
+                target:"#6C7EF0", registered:"#00C896", completed:"#7FA898",
+                cancelled:"#E05555", dnf:"#EF9F27", dns:"#4A5E72",
+              }[race.status] ?? "#7FA898";
+
+              const isTerminal = TERMINAL_STATUSES.includes(race.status);
+
+              if (isPrimary) {
+                // ── PRIMARY RACE CARD — intelligence-first ─────────────────
+                const snap      = race._snapshot ?? {};
+                const rsiData   = race._rsi ?? {};
+                // Elevation: from async-loaded _elevationProfile state (async after loadCheckpointsForRace)
+                const elevProf  = (activeRaceId === race.id && _elevationProfile.length > 0)
+                  ? _elevationProfile
+                  : (snap.elevationProfile ?? []);
+                const hasGpx    = elevProf.length > 0;
+                const terrain   = snap.terrainType ?? race.structure?.terrainType ?? null;
+                const diffTier  = snap.difficultyTier ?? null;
+                const DIFF_COL  = { B:"#00C896", A:"#F7C940", S:"#EF9F27", SS:"#E05555" };
+                const diffCol   = DIFF_COL[diffTier] ?? "#7FA898";
+                const cutStr    = rsiData.cutoffStructureAuto;
+                const cutStyle  = {
+                  relaxed: {color:"#00C896",bg:"rgba(0,200,150,0.08)",border:"rgba(0,200,150,0.3)"},
+                  moderate:{color:"#F7C940",bg:"rgba(247,201,64,0.08)",border:"rgba(247,201,64,0.3)"},
+                  strict:  {color:"#EF9F27",bg:"rgba(239,159,39,0.08)",border:"rgba(239,159,39,0.3)"},
+                  extreme: {color:"#E05555",bg:"rgba(224,85,85,0.08)",border:"rgba(224,85,85,0.3)"},
+                }[cutStr] ?? null;
+
+                // RSI sub-scores for mini bars
+                const rsiSubs = [
+                  { label:"TERRAIN",    value: rsiData.terrainTechnicalityIndex ?? 0, color:"#6C7EF0" },
+                  { label:"THERMAL",    value: rsiData.thermalStressIndex ?? 0,        color:"#EF9F27" },
+                  { label:"CUTOFF",     value: rsiData.cutoffPressureIndex ?? 0,       color:"#E05555" },
+                  { label:"ALTITUDE",   value: rsiData.altitudeStressIndex ?? 0,       color:"#8B6FD4" },
+                ];
+
+                // CP timeline + elevation profile data prep
+                const cpList  = _checkpoints.length > 0 && activeRaceId === race.id ? _checkpoints : [];
+                const cpCount = cpList.length || race.structure?.checkpointCount || snap.cpCount || 0;
+
+
+                return (
+                  <motion.div key={race.id}
+                    initial={{ opacity:0, y:6 }} animate={{ opacity:1, y:0 }}
+                    style={{ background:"#1A2030", border:"1px solid rgba(0,200,150,0.2)",
+                      borderRadius:10, marginBottom:10, overflow:"hidden" }}>
+
+                    {/* ── TOP BAND: identity + countdown ── */}
+                    <div style={{ padding:"14px 16px 10px", borderBottom:"1px solid #1E2D42" }}>
+                      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start" }}>
+                        <div style={{ flex:1, marginRight:12 }}>
+                          {/* Status + countdown */}
+                          <div style={{ display:"flex", alignItems:"center", gap:6, marginBottom:5 }}>
+                            <span style={{ fontSize:9, fontWeight:700, letterSpacing:"0.14em",
+                              color: isTerminal ? "#4A5E72" : "#00C896",
+                              background: isTerminal ? "rgba(74,94,114,0.1)" : "rgba(0,200,150,0.1)",
+                              border:`1px solid ${isTerminal ? "rgba(74,94,114,0.25)" : "rgba(0,200,150,0.25)"}`,
+                              borderRadius:3, padding:"1px 6px", fontFamily:"monospace" }}>
+                              {isTerminal ? race.status.toUpperCase() : "● ACTIVE"}
+                            </span>
+                            <span style={{ fontSize:10, color:statusCol, fontFamily:"monospace",
+                              background:`${statusCol}10`, border:`1px solid ${statusCol}30`,
+                              borderRadius:3, padding:"1px 6px", letterSpacing:"0.06em" }}>
+                              {race.status.toUpperCase()}
+                            </span>
+                            {daysUntil != null && daysUntil > 0 && (
+                              <span style={{ fontSize:11, color:"#E8F2EE", fontFamily:"'DM Serif Display',serif",
+                                marginLeft:"auto" }}>
+                                {daysUntil}<span style={{ fontSize:9, color:"#4A5E72", fontFamily:"monospace", marginLeft:2 }}>D</span>
+                              </span>
+                            )}
+                          </div>
+                          {/* Name */}
+                          <div style={{ fontSize:17, color:"#E8F2EE", fontFamily:"monospace",
+                            fontWeight:700, letterSpacing:"0.02em", marginBottom:3 }}>
+                            {race.name}
+                          </div>
+                          {/* Date + location */}
+                          <div style={{ fontSize:11, color:"#7FA898", fontFamily:"monospace" }}>
+                            📅 {dateLabel}
+                            {snap.location && (
+                              <span style={{ color:"#4A5E72", marginLeft:8 }}>📍 {snap.location}</span>
+                            )}
+                          </div>
+                        </div>
+                        {/* RSI score */}
+                        <div style={{ textAlign:"right", flexShrink:0 }}>
+                          <div style={{ fontSize:34, fontFamily:"'DM Serif Display',serif",
+                            color:col, lineHeight:1 }}>{rsi || "—"}</div>
+                          <div style={{ fontSize:8, color:col, fontFamily:"monospace",
+                            letterSpacing:"0.12em", opacity:0.7 }}>RSI</div>
+                          <div style={{ fontSize:9, color:col, fontFamily:"monospace",
+                            letterSpacing:"0.08em", marginTop:1 }}>{sevLabel}</div>
+                        </div>
+                      </div>
                     </div>
-                    <div style={{ fontSize:12, color:"#7FA898", letterSpacing:"0.04em", fontFamily:"monospace" }}>
-                      {distKm}km · {vertM}m D+
-                      {race.totalCutoffHrs ? ` · ${race.totalCutoffHrs}h COT` : ""}
+
+                    {/* ── RACE SPECS GRID ── */}
+                    <div style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)",
+                      borderBottom:"1px solid #1E2D42" }}>
+                      {[
+                        { label:"DIST",    value:`${distKm}km`,               color:"#E8F2EE" },
+                        { label:"D+",      value:`${vertM}m`,                 color:"#EF9F27" },
+                        { label:"COT",     value: fmtCutoff(race.totalCutoffHrs), color:"#E05555" },
+                        { label:"START",   value: race.startTime ?? "—",    color:"#A0BEB6" },
+                      ].map(({ label, value, color }) => (
+                        <div key={label} style={{ padding:"8px 0", textAlign:"center",
+                          borderRight:"1px solid #1E2D42" }}>
+                          <div style={{ fontSize:9, color:"#4A5E72", fontFamily:"monospace",
+                            letterSpacing:"0.12em", marginBottom:3 }}>{label}</div>
+                          <div style={{ fontSize:14, color, fontFamily:"'DM Serif Display',serif" }}>{value}</div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Altitude range row */}
+                    {_elevationProfile.length > 1 && (
+                      <div style={{ display:"flex", justifyContent:"center", alignItems:"center",
+                        gap:4, padding:"5px 16px", borderBottom:"1px solid #1E2D42" }}>
+                        <span style={{ fontSize:9, color:"#4A5E72", fontFamily:"monospace",
+                          letterSpacing:"0.1em" }}>ALT</span>
+                        <span style={{ fontSize:10, color:"#8B6FD4", fontFamily:"monospace" }}>
+                          {Math.round(Math.min(..._elevationProfile))}–{Math.round(Math.max(..._elevationProfile))} m
+                        </span>
+                      </div>
+                    )}
+                    {/* -- COURSE PROFILE: elevation + CP timeline -- */}
+                    {(hasGpx || cpCount > 0) && (
+                      <div style={{ borderBottom:"1px solid #1E2D42", padding:"10px 12px 8px" }}>
+                        <div style={{ fontSize:9, color:"#4A5E72", fontFamily:"monospace",
+                          letterSpacing:"0.12em", marginBottom:6,
+                          display:"flex", justifyContent:"space-between" }}>
+                          <span>COURSE{cpCount > 0 ? ` · ${cpCount} CPs` : ""}{hasGpx ? " · GPX" : ""}</span>
+                          <span style={{ color:"#4A5E72", fontFamily:"monospace", fontSize:9 }}>
+                            {_elevationProfile.length > 1
+                              ? `${Math.round(Math.min(..._elevationProfile))}–${Math.round(Math.max(..._elevationProfile))}m`
+                              : (snap.gpxElevationGain ?? vertM) + "m D+"}
+                          </span>
+                        </div>
+                        <CourseProfile
+                          profile={elevProf}
+                          cps={cpList}
+                          totalKm={Number(distKm)}
+                          totalCutoffHrs={race.totalCutoffHrs}
+                          gradientId={race.id?.slice(-4) ?? "cp"}
+                          showDetail={courseDetailOpen}
+                          onToggleDetail={() => setCourseDetailOpen(v => !v)}
+                        />
+                      </div>
+                    )}
+                    {/* -- RSI SUB-SCORES -- */}                    {/* ── RSI SUB-SCORES ── */}
+                    {rsi > 0 && (
+                      <div style={{ padding:"10px 16px 8px", borderBottom:"1px solid #1E2D42" }}>
+                        <div style={{ fontSize:9, color:"#4A5E72", fontFamily:"monospace",
+                          letterSpacing:"0.12em", marginBottom:6 }}>RACE SEVERITY BREAKDOWN</div>
+                        <div style={{ display:"grid", gridTemplateColumns:"repeat(2,1fr)", gap:"4px 12px" }}>
+                          {rsiSubs.map(({ label, value, color }) => (
+                            <div key={label} style={{ display:"flex", alignItems:"center", gap:6 }}>
+                              <span style={{ fontSize:9, color:"#4A5E72", fontFamily:"monospace",
+                                letterSpacing:"0.08em", minWidth:50 }}>{label}</span>
+                              <div style={{ flex:1, height:3, background:"#2D3A4F", borderRadius:2, overflow:"hidden" }}>
+                                <div style={{ width:`${value}%`, height:"100%",
+                                  background:color, borderRadius:2 }}/>
+                              </div>
+                              <span style={{ fontSize:10, color, fontFamily:"monospace", minWidth:22,
+                                textAlign:"right" }}>{value}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* ── TAGS ROW: terrain · difficulty · cutoff · multi-night ── */}
+                    <div style={{ padding:"8px 16px", borderBottom:"1px solid #1E2D42",
+                      display:"flex", gap:5, flexWrap:"wrap", alignItems:"center" }}>
+                      {terrain && (
+                        <span style={{ fontSize:10, color:"#6C7EF0", background:"rgba(108,126,240,0.08)",
+                          border:"1px solid rgba(108,126,240,0.2)", padding:"2px 7px",
+                          borderRadius:3, fontFamily:"monospace", letterSpacing:"0.08em" }}>
+                          {terrain.toUpperCase()}
+                        </span>
+                      )}
+                      {diffTier && (
+                        <span style={{ fontSize:10, color:diffCol, background:`${diffCol}10`,
+                          border:`1px solid ${diffCol}40`, padding:"2px 7px",
+                          borderRadius:3, fontFamily:"monospace", letterSpacing:"0.08em" }}>
+                          TIER {diffTier}
+                        </span>
+                      )}
+                      {cutStr && cutStyle && (
+                        <span style={{ fontSize:10, color:cutStyle.color, background:cutStyle.bg,
+                          border:`1px solid ${cutStyle.border}`, padding:"2px 7px",
+                          borderRadius:3, fontFamily:"monospace", letterSpacing:"0.08em" }}>
+                          {cutStr.toUpperCase()} CUTOFF
+                        </span>
+                      )}
+                      {deriveIsMultiDay(race.startTime, race.totalCutoffHrs) && (
+                        <span style={{ fontSize:10, color:"#8B6FD4", background:"rgba(139,111,212,0.08)",
+                          border:"1px solid rgba(139,111,212,0.2)", padding:"2px 7px",
+                          borderRadius:3, fontFamily:"monospace" }}>MULTI-NIGHT</span>
+                      )}
+                      {snap.runningStones && (
+                        <span style={{ fontSize:10, color:"#4A5E72", fontFamily:"monospace",
+                          background:"rgba(0,0,0,0.2)", border:"1px solid #2D3A4F",
+                          padding:"2px 7px", borderRadius:3 }}>
+                          ◈ {snap.runningStones} pts
+                        </span>
+                      )}
+                      <QualificationBadges qualifications={race._snapshot?.qualifications ?? race.qualifications}/>
+                    </div>
+
+                    <StaleFlagsBanner race={race} uid={uid} onRecomputed={refreshRaces}/>
+
+                    {/* ── ACTION BAR — compact, tucked at bottom ── */}
+                    <div style={{ padding:"10px 16px", display:"flex", gap:6 }}>
+                      {!isTerminal ? (<>
+                        <button onClick={() => { loadRaceToForm(race); setFormMode(null); setMode("rsi"); }}
+                          style={{ flex:1, padding:"7px 0", background:"rgba(108,126,240,0.08)",
+                            border:"1px solid rgba(108,126,240,0.25)", borderRadius:6, color:"#6C7EF0",
+                            fontSize:11, fontFamily:"monospace", letterSpacing:"0.1em", cursor:"pointer" }}>
+                          RSI
+                        </button>
+                        <button onClick={() => { loadRaceToForm(race); setFormMode(null); setTimeout(() => setMode("predict"), 80); }}
+                          style={{ flex:2, padding:"7px 0", background:"rgba(0,200,150,0.08)",
+                            border:"1px solid rgba(0,200,150,0.25)", borderRadius:6, color:"#00C896",
+                            fontSize:11, fontFamily:"monospace", letterSpacing:"0.1em", cursor:"pointer" }}>
+                          → {t.race.prediction}
+                        </button>
+                        <button onClick={() => { loadRaceToForm(race); setFormMode("edit"); }}
+                          style={{ padding:"7px 12px", background:"transparent",
+                            border:"1px solid #2D3A4F", borderRadius:6, color:"#7FA898",
+                            fontSize:11, fontFamily:"monospace", letterSpacing:"0.06em", cursor:"pointer" }}>
+                          ✎
+                        </button>
+                        <button onClick={e => { e.stopPropagation();
+                          if (window.confirm(t.race?.deleteConfirm ?? `Xóa "${race.name}"?`)) doDeleteRace(race.id); }}
+                          style={{ padding:"7px 12px", background:"transparent",
+                            border:"1px solid rgba(224,85,85,0.2)", borderRadius:6, color:"#E05555",
+                            fontSize:11, fontFamily:"monospace", cursor:"pointer" }}>
+                          🗑
+                        </button>
+                      </>) : (<>
+                        <button onClick={() => { loadRaceToForm(race); setFormMode("edit"); }}
+                          style={{ flex:1, padding:"7px 0", background:"transparent",
+                            border:"1px solid #2D3A4F", borderRadius:6, color:"#7FA898",
+                            fontSize:11, fontFamily:"monospace", letterSpacing:"0.08em", cursor:"pointer" }}>
+                          ✎ {t.race.editBtn ?? "EDIT"}
+                        </button>
+                        <button onClick={e => { e.stopPropagation();
+                          if (window.confirm(t.race?.deleteConfirm ?? `Xóa "${race.name}"?`)) doDeleteRace(race.id); }}
+                          style={{ flex:1, padding:"7px 0", background:"transparent",
+                            border:"1px solid rgba(224,85,85,0.25)", borderRadius:6, color:"#E05555",
+                            fontSize:11, fontFamily:"monospace", letterSpacing:"0.06em", cursor:"pointer" }}>
+                          🗑 {t.race.deleteBtn ?? "DELETE"}
+                        </button>
+                      </>)}
+                    </div>
+
+                    {/* Race status actions: CANCEL only for registered, past races get complete/dnf/dns */}
+                    {(race.status === "registered" || isRacePast(race)) && (
+                      <div style={{ padding:"0 16px 4px" }}>
+                        <RaceActionPanel race={race} uid={uid} onStatusChanged={refreshRaces}/>
+                      </div>
+                    )}
+                    {["completed","dnf","dns"].includes(race.status) && (
+                      <RaceOutcomePanel race={race} uid={uid} t={{ ...t, lang }} onSaved={refreshRaces}/>
+                    )}
+                  </motion.div>
+                );
+              }
+
+              // ── SECONDARY RACE ROW — collapsed, click to expand ─────────
+              return (
+                <motion.div key={race.id}
+                  initial={{ opacity:0, y:4 }} animate={{ opacity:1, y:0 }} transition={{ delay: i * 0.04 }}>
+
+                  {/* Collapsed row — always visible */}
+                  <div onClick={() => setExpandedRaceId(isExpanded ? null : race.id)}
+                    style={{ display:"flex", alignItems:"center", gap:10, padding:"10px 14px",
+                      background: isExpanded ? "#1A2030" : "#1E2535",
+                      border:`1px solid ${isExpanded ? "rgba(108,126,240,0.25)" : "#2D3A4F"}`,
+                      borderRadius: isExpanded ? "9px 9px 0 0" : 9,
+                      cursor:"pointer", marginBottom: isExpanded ? 0 : 6,
+                      transition:"all 0.15s" }}>
+                    {/* Status dot */}
+                    <div style={{ width:6, height:6, borderRadius:"50%",
+                      background: statusCol, flexShrink:0 }}/>
+                    {/* Name + date */}
+                    <div style={{ flex:1, minWidth:0 }}>
+                      <div style={{ fontSize:13, color: isTerminal ? "#4A5E72" : "#C8DED8",
+                        fontFamily:"monospace", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
+                        {race.name}
+                      </div>
+                      <div style={{ fontSize:10, color:"#4A5E72", fontFamily:"monospace", marginTop:1 }}>
+                        {distKm}km · {vertM}m D+
+                        {daysUntil != null && daysUntil > 0 && ` · ${daysUntil}D`}
+                      </div>
+                    </div>
+                    {/* RSI + chevron */}
+                    <div style={{ display:"flex", alignItems:"center", gap:8, flexShrink:0 }}>
+                      {rsi > 0 && (
+                        <span style={{ fontSize:14, fontFamily:"'DM Serif Display',serif", color:col }}>{rsi}</span>
+                      )}
+                      <span style={{ fontSize:10, color:"#4A5E72", transition:"transform 0.2s",
+                        transform: isExpanded ? "rotate(180deg)" : "rotate(0deg)" }}>▼</span>
                     </div>
                   </div>
-                  <div style={{ textAlign:"right", flexShrink:0 }}>
-                    <div style={{ fontSize:26, fontFamily:"'DM Serif Display',serif", color:col, lineHeight:1 }}>{rsi}</div>
-                    <div style={{ fontSize:9, color:col, letterSpacing:"0.1em", fontFamily:"monospace", opacity:0.8 }}>{sevLabel}</div>
-                  </div>
-                </div>
-                <div style={{ display:"flex", gap:5, flexWrap:"wrap", marginTop:4 }}>
-                  {race.status && (
-                    <span style={{ fontSize:11, color:statusCol, border:`1px solid ${statusCol}40`, background:`${statusCol}10`, padding:"2px 6px", borderRadius:3, fontFamily:"monospace", letterSpacing:"0.06em" }}>
-                      {race.status.toUpperCase()}
-                    </span>
-                  )}
-                  {race._rsi?.thermalStressIndex > 50 && (
-                    <span style={{ fontSize:11, color:"#EF9F27", border:"1px solid rgba(239,159,39,0.3)", background:"rgba(239,159,39,0.08)", padding:"2px 6px", borderRadius:3, fontFamily:"monospace", letterSpacing:"0.06em" }}>HEAT</span>
-                  )}
-                  {race.structure?.nightExposurePercent > 20 && (
-                    <span style={{ fontSize:11, color:"#8B6FD4", border:"1px solid rgba(139,111,212,0.3)", background:"rgba(139,111,212,0.08)", padding:"2px 6px", borderRadius:3, fontFamily:"monospace", letterSpacing:"0.06em" }}>NIGHT</span>
-                  )}
-                  {deriveIsMultiDay(race.startTime, race.totalCutoffHrs) && (
-                    <span style={{ fontSize:11, color:"#6C7EF0", border:"1px solid rgba(108,126,240,0.3)", background:"rgba(108,126,240,0.08)", padding:"2px 6px", borderRadius:3, fontFamily:"monospace", letterSpacing:"0.06em" }}>MULTI-NIGHT</span>
-                  )}
-                  {race._rsi?.cutoffStructureAuto && (
-                    <span style={{ fontSize:11, fontFamily:"monospace", letterSpacing:"0.06em", padding:"2px 6px", borderRadius:3,
-                      ...({ relaxed:{color:"#00C896",border:"1px solid rgba(0,200,150,0.3)",background:"rgba(0,200,150,0.08)"},
-                           moderate:{color:"#F7C940",border:"1px solid rgba(247,201,64,0.3)",background:"rgba(247,201,64,0.08)"},
-                           strict:{color:"#EF9F27",border:"1px solid rgba(239,159,39,0.3)",background:"rgba(239,159,39,0.08)"},
-                           extreme:{color:"#E05555",border:"1px solid rgba(224,85,85,0.3)",background:"rgba(224,85,85,0.08)"},
-                      }[race._rsi.cutoffStructureAuto] ?? {}),
-                    }}>{race._rsi.cutoffStructureAuto.toUpperCase()}</span>
-                  )}
-                </div>
 
-                {/* ── Stale data warning (D3-S2) ── */}
-                <StaleFlagsBanner race={race} uid={uid} onRecomputed={refreshRaces}/>
+                  {/* Expanded detail */}
+                  <AnimatePresence>
+                    {isExpanded && (
+                      <motion.div initial={{ height:0, opacity:0 }} animate={{ height:"auto", opacity:1 }}
+                        exit={{ height:0, opacity:0 }} transition={{ duration:0.2 }}
+                        style={{ overflow:"hidden", background:"#1A2030",
+                          border:"1px solid rgba(108,126,240,0.25)", borderTop:"none",
+                          borderRadius:"0 0 9px 9px", padding:"12px 14px", marginBottom:6 }}>
 
-                {/* ── Qualification badges ── */}
-                <QualificationBadges qualifications={race._snapshot?.qualifications ?? race.qualifications}/>
+                        {/* Date + stats */}
+                        <div style={{ fontSize:11, color:"#7FA898", fontFamily:"monospace", marginBottom:8 }}>
+                          📅 {dateLabel}
+                          {race.totalCutoffHrs && ` · ⏱ ${race.totalCutoffHrs}h COT`}
+                          {race.startTime && ` · 🕗 ${race.startTime}`}
+                        </div>
 
-                {/* ── Race action buttons ── */}
-                {!TERMINAL_STATUSES.includes(race.status) ? (
-                  <div style={{ display:"flex", flexDirection:"column", gap:6, marginTop:10 }}>
-                    {/* Row 1: RSI + Prediction */}
-                    <div style={{ display:"flex", gap:6 }}>
-                      <button onClick={() => {
-                        loadRaceToForm(race); setFormMode(null); setMode("rsi");
-                      }} style={{
-                        flex:1, padding:"8px 0", background:"rgba(108,126,240,0.08)",
-                        border:"1px solid rgba(108,126,240,0.25)", borderRadius:6,
-                        color:"#6C7EF0", fontSize:11, fontFamily:"monospace",
-                        letterSpacing:"0.1em", cursor:"pointer",
-                      }}>RSI</button>
-                      <button onClick={() => {
-                        loadRaceToForm(race); setFormMode(null);
-                        setTimeout(() => setMode("predict"), 80);
-                      }} style={{
-                        flex:1.5, padding:"8px 0", background:"rgba(0,200,150,0.08)",
-                        border:"1px solid rgba(0,200,150,0.25)", borderRadius:6,
-                        color:"#00C896", fontSize:11, fontFamily:"monospace",
-                        letterSpacing:"0.1em", cursor:"pointer",
-                      }}>→ {t.race.prediction}</button>
-                    </div>
-                    {/* Row 2: Edit + Delete + Cancel */}
-                    <div style={{ display:"flex", gap:6 }}>
-                      <button onClick={() => { loadRaceToForm(race); setFormMode("edit"); }} style={{
-                        flex:1, padding:"7px 0", background:"transparent",
-                        border:"1px solid #2D3A4F", borderRadius:6,
-                        color:"#7FA898", fontSize:11, fontFamily:"monospace",
-                        letterSpacing:"0.08em", cursor:"pointer",
-                      }}>✎ {t.race.editBtn ?? "EDIT"}</button>
-                      <button onClick={e => {
-                        e.stopPropagation();
-                        const msg = t.race?.deleteConfirm ?? `Xóa "${race.name}"? Không thể hoàn tác.`;
-                        if (window.confirm(msg)) doDeleteRace(race.id);
-                      }} style={{
-                        flex:1, padding:"7px 0", background:"transparent",
-                        border:"1px solid rgba(224,85,85,0.25)", borderRadius:6,
-                        color:"#E05555", fontSize:11, fontFamily:"monospace",
-                        letterSpacing:"0.06em", cursor:"pointer",
-                      }}>🗑 {t.race.deleteBtn ?? "DELETE"}</button>
-                    </div>
-                  </div>
-                ) : (
-                  /* Terminal: Edit + Delete only */
-                  <div style={{ display:"flex", gap:6, marginTop:10 }}>
-                    <button onClick={() => { loadRaceToForm(race); setFormMode("edit"); }} style={{
-                      flex:1, padding:"7px 0", background:"transparent",
-                      border:"1px solid #2D3A4F", borderRadius:6,
-                      color:"#7FA898", fontSize:11, fontFamily:"monospace",
-                      letterSpacing:"0.08em", cursor:"pointer",
-                    }}>✎ {t.race.editBtn ?? "EDIT"}</button>
-                    <button onClick={e => {
-                      e.stopPropagation();
-                      const msg = t.race?.deleteConfirm ?? `Xóa "${race.name}"? Không thể hoàn tác.`;
-                      if (window.confirm(msg)) doDeleteRace(race.id);
-                    }} style={{
-                      flex:1, padding:"7px 0", background:"transparent",
-                      border:"1px solid rgba(224,85,85,0.25)", borderRadius:6,
-                      color:"#E05555", fontSize:11, fontFamily:"monospace",
-                      letterSpacing:"0.06em", cursor:"pointer",
-                    }}>🗑 {t.race.deleteBtn ?? "DELETE"}</button>
-                  </div>
-                )}
+                        {/* Badges */}
+                        <div style={{ display:"flex", gap:5, flexWrap:"wrap", marginBottom:10 }}>
+                          <span style={{ fontSize:10, color:statusCol, border:`1px solid ${statusCol}40`,
+                            background:`${statusCol}10`, padding:"2px 6px", borderRadius:3,
+                            fontFamily:"monospace", letterSpacing:"0.06em" }}>
+                            {race.status.toUpperCase()}
+                          </span>
+                          {race._rsi?.cutoffStructureAuto && (
+                            <span style={{ fontSize:10, fontFamily:"monospace", padding:"2px 6px", borderRadius:3,
+                              ...({relaxed:{color:"#00C896",border:"1px solid rgba(0,200,150,0.3)",background:"rgba(0,200,150,0.08)"},
+                                   moderate:{color:"#F7C940",border:"1px solid rgba(247,201,64,0.3)",background:"rgba(247,201,64,0.08)"},
+                                   strict:{color:"#EF9F27",border:"1px solid rgba(239,159,39,0.3)",background:"rgba(239,159,39,0.08)"},
+                                   extreme:{color:"#E05555",border:"1px solid rgba(224,85,85,0.3)",background:"rgba(224,85,85,0.08)"},
+                              }[race._rsi.cutoffStructureAuto] ?? {}),
+                            }}>{race._rsi.cutoffStructureAuto.toUpperCase()}</span>
+                          )}
+                          {deriveIsMultiDay(race.startTime, race.totalCutoffHrs) && (
+                            <span style={{ fontSize:10, color:"#6C7EF0", border:"1px solid rgba(108,126,240,0.3)",
+                              background:"rgba(108,126,240,0.08)", padding:"2px 6px", borderRadius:3,
+                              fontFamily:"monospace" }}>MULTI-NIGHT</span>
+                          )}
+                        </div>
 
-                {/* ── Post-Race Action Panel (Sprint B1) ── */}
-                <RaceActionPanel
-                  race={race}
-                  uid={uid}
-                  onStatusChanged={refreshRaces}
-                />
+                        <QualificationBadges qualifications={race._snapshot?.qualifications ?? race.qualifications}/>
+                        <StaleFlagsBanner race={race} uid={uid} onRecomputed={refreshRaces}/>
 
-                {/* ── Post-Race Outcome Checklist (Sprint B2) ── */}
-                {["completed", "dnf", "dns"].includes(race.status) && (
-                <RaceOutcomePanel race={race} uid={uid} t={{ ...t, lang }} onSaved={refreshRaces} />
-                )}
-              </motion.div>
-            );
-          })}
+                        {/* Action buttons */}
+                        {!isTerminal ? (
+                          <div style={{ display:"flex", flexDirection:"column", gap:6, marginTop:10 }}>
+                            <div style={{ display:"flex", gap:6 }}>
+                              <button onClick={e => { e.stopPropagation(); loadRaceToForm(race); setFormMode(null); setMode("rsi"); }} style={{
+                                flex:1, padding:"8px 0", background:"rgba(108,126,240,0.08)",
+                                border:"1px solid rgba(108,126,240,0.25)", borderRadius:6,
+                                color:"#6C7EF0", fontSize:11, fontFamily:"monospace", letterSpacing:"0.1em", cursor:"pointer",
+                              }}>RSI</button>
+                              <button onClick={e => { e.stopPropagation(); loadRaceToForm(race); setFormMode(null); setTimeout(() => setMode("predict"), 80); }} style={{
+                                flex:2, padding:"8px 0", background:"rgba(0,200,150,0.08)",
+                                border:"1px solid rgba(0,200,150,0.25)", borderRadius:6,
+                                color:"#00C896", fontSize:11, fontFamily:"monospace", letterSpacing:"0.1em", cursor:"pointer",
+                              }}>→ {t.race.prediction}</button>
+                            </div>
+                            <div style={{ display:"flex", gap:6 }}>
+                              <button onClick={e => { e.stopPropagation(); loadRaceToForm(race); setFormMode("edit"); }} style={{
+                                flex:1, padding:"7px 0", background:"transparent",
+                                border:"1px solid #2D3A4F", borderRadius:6,
+                                color:"#7FA898", fontSize:11, fontFamily:"monospace", letterSpacing:"0.08em", cursor:"pointer",
+                              }}>✎ {t.race.editBtn ?? "EDIT"}</button>
+                              <button onClick={e => {
+                                e.stopPropagation();
+                                if (window.confirm(t.race?.deleteConfirm ?? `Xóa "${race.name}"?`)) doDeleteRace(race.id);
+                              }} style={{
+                                flex:1, padding:"7px 0", background:"transparent",
+                                border:"1px solid rgba(224,85,85,0.25)", borderRadius:6,
+                                color:"#E05555", fontSize:11, fontFamily:"monospace", letterSpacing:"0.06em", cursor:"pointer",
+                              }}>🗑 {t.race.deleteBtn ?? "DELETE"}</button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div style={{ display:"flex", gap:6, marginTop:10 }}>
+                            <button onClick={e => { e.stopPropagation(); loadRaceToForm(race); setFormMode("edit"); }} style={{
+                              flex:1, padding:"7px 0", background:"transparent",
+                              border:"1px solid #2D3A4F", borderRadius:6,
+                              color:"#7FA898", fontSize:11, fontFamily:"monospace", letterSpacing:"0.08em", cursor:"pointer",
+                            }}>✎ {t.race.editBtn ?? "EDIT"}</button>
+                            <button onClick={e => {
+                              e.stopPropagation();
+                              if (window.confirm(t.race?.deleteConfirm ?? `Xóa "${race.name}"?`)) doDeleteRace(race.id);
+                            }} style={{
+                              flex:1, padding:"7px 0", background:"transparent",
+                              border:"1px solid rgba(224,85,85,0.25)", borderRadius:6,
+                              color:"#E05555", fontSize:11, fontFamily:"monospace", letterSpacing:"0.06em", cursor:"pointer",
+                            }}>🗑 {t.race.deleteBtn ?? "DELETE"}</button>
+                          </div>
+                        )}
+
+                        <RaceActionPanel race={race} uid={uid} onStatusChanged={refreshRaces}/>
+                        {["completed","dnf","dns"].includes(race.status) && (
+                          <RaceOutcomePanel race={race} uid={uid} t={{ ...t, lang }} onSaved={refreshRaces}/>
+                        )}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </motion.div>
+              );
+            });
+          })()}
         </motion.div>
       )}
 
@@ -2942,7 +3632,13 @@ export default function RacePage({ uid }) {
       {/* ── CHECKLIST ── */}
       {mode === "checklist" && (
         <motion.div initial={{ opacity:0 }} animate={{ opacity:1 }} style={{ paddingBottom:32 }}>
-          <ChecklistPage uid={uid} activeRaceId={activeRaceId} races={races} />
+          <ChecklistPage
+            uid={uid}
+            activeRaceId={activeRaceId}
+            races={races}
+            registryGear={_registryGear}
+            checkpoints={_checkpoints}
+          />
         </motion.div>
       )}
     </div>

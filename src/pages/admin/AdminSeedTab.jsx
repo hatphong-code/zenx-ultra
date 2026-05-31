@@ -205,8 +205,8 @@ export default function AdminSeedTab({ db }) {
         ))}
       </div>
 
-      {/* 3-col: Seed + Gear + Migration */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 16, marginBottom: 16 }}>
+      {/* 4-col: Seed + Gear + Config + Migration */}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 16, marginBottom: 16 }}>
 
         {/* Seed card */}
         <div style={{

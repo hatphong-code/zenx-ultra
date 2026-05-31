@@ -1,10 +1,11 @@
-// ZenX Ultra — Race + Prediction DB · v2.0 · D3-S2
-// Changes from v1:
-//   • addRace / updateRace accept eventId/editionId/raceId FK + _snapshot
-//   • _staleFlags written on create; cleared on explicit recompute
-//   • Dual-support: distanceKey (legacy) + raceId (v3) coexist until D3-S3 removes distanceKey
-//   • getRacesByRegistry() — query by eventId for admin/analytics
-//   • markStale() — set specific stale flags when registry race data changes
+// ZenX Ultra — Race + Prediction DB · v3.0 · D3-S3
+// Changes from v2 (D3-S2):
+//   • loadRaceWithCheckpoints() — load race doc + checkpoints[] sub-collection
+//   • buildRaceEngineInput() — normalize race doc v3 → raceEngine.computeRSI() input
+//   • buildPredictionInput() — assemble full prediction input object from race doc
+//   • getRaceCheckpoints() — load checkpoints[] for a given race (admin/analytics)
+//   • Dual-support preserved: distanceKey (legacy) coexists with raceId (v3)
+//   • distanceKey removal deferred to D4 after full user migration confirmed
 
 import {
   collection, addDoc, getDocs, updateDoc, deleteDoc, doc, setDoc, getDoc,
@@ -220,6 +221,238 @@ export async function clearStaleFlags(uid, raceId) {
     "_staleFlags.fueling":    false,
     updatedAt: serverTimestamp(),
   });
+}
+
+// ── D3-S3: Registry-aware Read Operations ─────────────────────────────────────
+
+/**
+ * getRaceCheckpoints — load checkpoints sub-collection for a user's race doc.
+ *
+ * Checkpoints come from the registry:
+ *   raceEvents/{eventId}/editions/{editionId}/races/{raceId}/checkpoints/{cpId}
+ *
+ * But are DENORMALIZED into the user's race doc at registration time (or lazily
+ * loaded here). This function loads from the registry path if available, otherwise
+ * falls back to `perCpCutoffs[]` stored on the user race doc (legacy/custom races).
+ *
+ * Returns checkpoints sorted by `order` ascending.
+ *
+ * @param {string} uid
+ * @param {string} userRaceId — doc id in users/{uid}/races
+ * @param {object} raceDoc — the already-loaded race doc (to avoid double-read)
+ * @returns {Array} checkpoints — normalized array for engine consumption
+ */
+export async function getRaceCheckpoints(uid, userRaceId, raceDoc) {
+  const { eventId, editionId, raceId, perCpCutoffs } = raceDoc ?? {};
+
+  // Registry path — preferred source
+  if (eventId && editionId && raceId) {
+    try {
+      const cpCol = collection(
+        db,
+        `raceEvents/${eventId}/editions/${editionId}/races/${raceId}/checkpoints`
+      );
+      const snap = await getDocs(query(cpCol, orderBy("order", "asc")));
+      if (!snap.empty) {
+        return snap.docs.map(d => ({ _cpDocId: d.id, ...d.data() }));
+      }
+    } catch (e) {
+      // Fall through to legacy if registry read fails (e.g., not yet migrated)
+      console.warn("[userRaceDb] registry checkpoint read failed, falling back:", e?.message);
+    }
+  }
+
+  // Legacy fallback — perCpCutoffs[] stored on the race doc itself
+  if (Array.isArray(perCpCutoffs) && perCpCutoffs.length > 0) {
+    return perCpCutoffs.map((cp, i) => ({
+      _legacy:              true,
+      order:                i + 1,
+      code:                 cp.cpLabel ?? `CP${i + 1}`,
+      name:                 cp.cpLabel ?? `CP${i + 1}`,
+      distanceFromStartKm:  cp.kmMark  ?? null,
+      cutoffArrivalDatetime: cp.cotHrsFromStart
+        ? _estimateCutoffDatetime(raceDoc, cp.cotHrsFromStart)
+        : null,
+      hasDroppingBag:       cp.hasDropBag   ?? false,
+      hasServices:          cp.hasFood      ?? true,
+      assistanceAllowed:    true,
+    }));
+  }
+
+  return [];
+}
+
+/**
+ * _estimateCutoffDatetime — internal helper: cotHrsFromStart → ISO datetime string
+ * Used when converting legacy perCpCutoffs[] to the new format.
+ */
+function _estimateCutoffDatetime(raceDoc, cotHrsFromStart) {
+  const startDate = raceDoc?._snapshot?.startDate ?? raceDoc?.raceDate;
+  const startTime = raceDoc?._snapshot?.startTime ?? raceDoc?.startTime ?? "08:00";
+  if (!startDate) return null;
+
+  try {
+    const startMs = new Date(`${startDate}T${startTime}:00Z`).getTime();
+    const cutoffMs = startMs + cotHrsFromStart * 3600 * 1000;
+    return new Date(cutoffMs).toISOString();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * loadRaceWithCheckpoints — load a user race doc AND its checkpoints in one call.
+ *
+ * Returns a single merged object:
+ * {
+ *   ...raceDoc,
+ *   _checkpoints: CheckpointDoc[],   ← sorted by order
+ * }
+ *
+ * This is the primary read function for RacePage + engine consumption in D3-S4.
+ *
+ * @param {string} uid
+ * @param {string} userRaceId
+ * @returns {object|null}
+ */
+export async function loadRaceWithCheckpoints(uid, userRaceId) {
+  const raceRef  = doc(db, `users/${uid}/races/${userRaceId}`);
+  const raceSnap = await getDoc(raceRef);
+  if (!raceSnap.exists()) return null;
+
+  const raceDoc = { id: raceSnap.id, ...raceSnap.data() };
+  const checkpoints = await getRaceCheckpoints(uid, userRaceId, raceDoc);
+
+  return { ...raceDoc, _checkpoints: checkpoints };
+}
+
+/**
+ * buildRaceEngineInput — normalize a loaded race doc (v3) into the shape
+ * that raceEngine.computeRSI() expects.
+ *
+ * Handles both registry-linked races (_snapshot present) and custom races
+ * (legacy structure field). Converts Firestore checkpoints[] → perCpCutoffs[].
+ *
+ * @param {object} raceWithCps — output of loadRaceWithCheckpoints()
+ * @returns {{ structure: object, environment: object }}
+ */
+export function buildRaceEngineInput(raceWithCps) {
+  const {
+    _snapshot     = {},
+    structure     = {},
+    environment   = {},
+    totalCutoffHrs,
+    startTime,
+    _checkpoints  = [],
+  } = raceWithCps;
+
+  // ── Resolve scalar race fields ──
+  // _snapshot (registry) wins; fallback to legacy structure fields.
+  const distanceKm    = _snapshot.distanceKm    ?? structure.distanceKm    ?? 50;
+  const elevationGain = _snapshot.elevationGain ?? structure.verticalGainM ?? 2000;
+  const cutoffHrs     = _snapshot.totalCutoffHrs ?? totalCutoffHrs         ?? null;
+  const raceStartTime = _snapshot.startTime      ?? startTime              ?? "08:00";
+  const raceStartDate = _snapshot.startDate                                ?? null;
+  const terrainType   = _snapshot.terrainType    ?? structure.terrainType  ?? "moderate";
+
+  // ── Convert Firestore checkpoints → perCpCutoffs[] ──────────────────────────
+  // raceEngine expects: [{ cpLabel, kmMark, cotHrsFromStart, hasFood, isWaterOnly }]
+  // Firestore has:      [{ code, name, order, distanceFromStartKm,
+  //                        cutoffArrivalDatetime, hasDroppingBag, hasServices }]
+  const perCpCutoffs = _checkpoints
+    .filter(cp => cp.distanceFromStartKm != null)
+    .map(cp => {
+      // Parse cutoffArrivalDatetime → cotHrsFromStart
+      let cotHrsFromStart = null;
+      if (cp.cutoffArrivalDatetime && raceStartDate && raceStartTime) {
+        try {
+          const startMs  = new Date(`${raceStartDate}T${raceStartTime}:00Z`).getTime();
+          const cutoffMs = new Date(cp.cutoffArrivalDatetime).getTime();
+          cotHrsFromStart = parseFloat(((cutoffMs - startMs) / 3600000).toFixed(2));
+        } catch { /* leave null */ }
+      }
+
+      return {
+        cpLabel:          cp.code ?? cp.name ?? `CP${cp.order}`,
+        kmMark:           cp.distanceFromStartKm,
+        cotHrsFromStart,
+        hasFood:          cp.hasServices ?? true,
+        isWaterOnly:      cp.hasServices === false,
+        hasDroppingBag:   cp.hasDroppingBag ?? false,
+        _lat:             cp.lat  ?? null,
+        _lon:             cp.lon  ?? null,
+        _elevM:           cp.elevationM ?? null,
+      };
+    });
+
+  const engineStructure = {
+    distanceKm,
+    verticalGainM:        elevationGain,
+    technicalityIndex:    _technicalityFromTerrain(terrainType),
+    totalCutoffHrs:       cutoffHrs,
+    startTime:            raceStartTime,
+    startDate:            raceStartDate,
+    nightExposurePercent: structure.nightExposurePercent ?? _estimateNightExposure(cutoffHrs, raceStartTime),
+    altitudeMaxM:         structure.altitudeMaxM         ?? 1000,
+    altitudeStartM:       structure.altitudeStartM       ?? 0,
+    isMultiDay:           _snapshot.isMultiDay ?? structure.isMultiDay ?? false,
+    checkpointCount:      _checkpoints.length > 0 ? _checkpoints.length : (structure.checkpointCount ?? 5),
+    perCpCutoffs,
+  };
+
+  return { structure: engineStructure, environment };
+}
+
+/** _technicalityFromTerrain — convert terrainType string → 0-10 index */
+function _technicalityFromTerrain(terrainType) {
+  return { runnable: 3, moderate: 5, technical: 8 }[terrainType] ?? 5;
+}
+
+/** _estimateNightExposure — rough estimate % of race in darkness given cutoff + start time */
+function _estimateNightExposure(cutoffHrs, startTime) {
+  if (!cutoffHrs || !startTime) return 0;
+  const [h] = startTime.split(":").map(Number);
+  const endHour = (h + cutoffHrs) % 24;
+  if (cutoffHrs < 8) return 0;
+  if (cutoffHrs >= 24) return 40;
+  // Simple heuristic: hours between 20:00-06:00 vs total
+  const nightHoursTotal = 10; // 20:00 → 06:00 = 10hrs
+  const overlap = Math.min(cutoffHrs, nightHoursTotal);
+  return Math.round((overlap / cutoffHrs) * 100);
+}
+
+/**
+ * buildPredictionInput — assemble the full input object for computePrediction().
+ *
+ * Merges athlete features + weekly features + RSI output + env features.
+ * The _distanceKm and _verticalGainM fields are passed through so predictionEngine
+ * can run pace estimation without re-reading the race doc.
+ *
+ * @param {object} rsi             — output of computeRSI()
+ * @param {object} raceWithCps     — output of loadRaceWithCheckpoints()
+ * @param {object} athleteFeatures — from athleteEngine
+ * @param {object} weeklyFeatures  — from signalEngine
+ * @param {object} envFeatures     — from environmentEngine
+ * @returns {object} — ready to pass as args to computePrediction()
+ */
+export function buildPredictionInput(rsi, raceWithCps, athleteFeatures, weeklyFeatures, envFeatures = {}) {
+  const { _snapshot = {}, structure = {} } = raceWithCps;
+  const distanceKm    = _snapshot.distanceKm    ?? structure.distanceKm    ?? 50;
+  const elevationGain = _snapshot.elevationGain ?? structure.verticalGainM ?? 2000;
+
+  // Inject raw race dims into RSI object for predictionEngine pace model
+  const rsiWithDims = {
+    ...rsi,
+    _distanceKm:   distanceKm,
+    _verticalGainM: elevationGain,
+  };
+
+  return {
+    athleteFeatures,
+    weeklyFeatures,
+    rsi:         rsiWithDims,
+    envFeatures,
+  };
 }
 
 // ── Status Operations (unchanged from v1) ─────────────────────────────────────

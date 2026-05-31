@@ -1,4 +1,9 @@
-// ZenX Ultra — Race Model Engine — RSI v2.0
+// ZenX Ultra — Race Model Engine — RSI v3.0
+// v3.0 (D3-S3):
+//   • normalizeFirestoreCheckpoints() — convert Firestore CP docs → perCpCutoffs[]
+//   • computeRSI() signature unchanged — no breaking changes for D3-S4 migration
+//   • All checkpoint data now flows through buildRaceEngineInput() in userRaceDb
+//   • perCpCutoffs[] now accepts optional _lat/_lon/_elevM from registry GPX data
 // v2.0: totalCutoffHrs replaces cutoffStructure label
 //       cutoffPressureIndex now computed from actual pace math
 //       startTime + perCpCutoffs added to schema
@@ -212,4 +217,72 @@ export function classifyCutoffStructure(cutoffPressureIndex) {
   if (cutoffPressureIndex >= 50) return "strict";
   if (cutoffPressureIndex >= 25) return "moderate";
   return "relaxed";
+}
+
+/**
+ * normalizeFirestoreCheckpoints — D3-S3 adapter
+ *
+ * Converts Firestore checkpoint docs (from registry sub-collection OR
+ * legacy perCpCutoffs[] stored on user race doc) into the canonical
+ * `perCpCutoffs[]` format that computeRSI() consumes.
+ *
+ * This function is exported so RacePage / userRaceDb can use it
+ * without re-importing Firestore. The normalization logic lives here
+ * (in the engine) rather than in the DB layer to keep it testable.
+ *
+ * Input shape (Firestore registry checkpoint):
+ * {
+ *   code, name, order, distanceFromStartKm,
+ *   cutoffArrivalDatetime,  ← ISO string or null
+ *   cutoffDepartureDatetime,
+ *   hasDroppingBag, hasServices, assistanceAllowed,
+ *   lat, lon, elevationM,
+ * }
+ *
+ * Output shape (raceEngine perCpCutoffs element):
+ * {
+ *   cpLabel, kmMark, cotHrsFromStart,
+ *   hasFood, isWaterOnly, hasDroppingBag,
+ *   _lat, _lon, _elevM,   ← optional, passthrough for future GPX use
+ * }
+ *
+ * @param {Array}  checkpoints  — Firestore CP docs, sorted by order
+ * @param {string} startDate    — "YYYY-MM-DD"
+ * @param {string} startTime    — "HH:MM"
+ * @returns {Array}             — perCpCutoffs[]
+ */
+export function normalizeFirestoreCheckpoints(checkpoints = [], startDate, startTime) {
+  if (!Array.isArray(checkpoints) || checkpoints.length === 0) return [];
+
+  const startMs = (startDate && startTime)
+    ? (() => {
+        try { return new Date(`${startDate}T${startTime}:00Z`).getTime(); }
+        catch { return null; }
+      })()
+    : null;
+
+  return checkpoints
+    .filter(cp => cp.distanceFromStartKm != null)
+    .map(cp => {
+      // Derive cotHrsFromStart from absolute cutoff datetime
+      let cotHrsFromStart = null;
+      if (cp.cutoffArrivalDatetime && startMs) {
+        try {
+          const cutoffMs = new Date(cp.cutoffArrivalDatetime).getTime();
+          cotHrsFromStart = parseFloat(((cutoffMs - startMs) / 3600000).toFixed(2));
+        } catch { /* leave null — engine handles gracefully */ }
+      }
+
+      return {
+        cpLabel:          cp.code ?? cp.name ?? `CP${cp.order}`,
+        kmMark:           cp.distanceFromStartKm,
+        cotHrsFromStart,
+        hasFood:          cp.hasServices    ?? true,
+        isWaterOnly:      cp.hasServices === false,
+        hasDroppingBag:   cp.hasDroppingBag ?? false,
+        _lat:             cp.lat            ?? null,
+        _lon:             cp.lon            ?? null,
+        _elevM:           cp.elevationM     ?? null,
+      };
+    });
 }

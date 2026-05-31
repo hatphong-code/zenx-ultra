@@ -1,8 +1,8 @@
 /**
  * ChecklistPage.jsx
  * ZenX Ultra — Pre-Race Checklist UI
- * Phase: D3-F2
- * Version: v2.0 — ZenX style system aligned
+ * Phase: D3-F2 / D3-S4
+ * Version: v3.0 — registry gear + checkpoints wired
  *
  * Style: monospace + DM Serif Display, consistent with RacePage/Dashboard
  */
@@ -13,8 +13,10 @@ import { useLang } from "../lib/i18n/index.jsx";
 import { auth, db } from "../firebase";
 import { collection, getDocs, doc, getDoc } from "firebase/firestore";
 import { computeAthleteFeatures } from "../lib/engines/athleteEngine.js";
-import { computeChecklist } from "../lib/engines/checklistEngine.js";
-import { resolveTemplate } from "../lib/engines/raceTemplates/index.js";
+import {
+  computeChecklist,
+  buildChecklistRaceData,
+} from "../lib/engines/checklistEngine.js";
 import SectionLabel from "../components/ui/SectionLabel.jsx";
 import ErrorBanner  from "../components/ui/ErrorBanner.jsx";
 
@@ -281,7 +283,7 @@ function TemplateBanner({ templateMeta, s, lang }) {
 // MAIN PAGE
 // ─────────────────────────────────────────────
 
-export default function ChecklistPage({ uid: uidProp, activeRaceId: activeRaceIdProp, races: racesProp }) {
+export default function ChecklistPage({ uid, activeRaceId, races: racesProp, registryGear = null, checkpoints = [] }) {
   const { t, lang } = useLang();
   const s = STR[lang] || STR.en;
 
@@ -304,16 +306,16 @@ export default function ChecklistPage({ uid: uidProp, activeRaceId: activeRaceId
         return da - db_;
       });
       setRaces(upcoming);
-      if (activeRaceIdProp && upcoming.find(r => r.id === activeRaceIdProp)) {
-        setSelectedRaceId(activeRaceIdProp);
+      if (activeRaceId && upcoming.find(r => r.id === activeRaceId)) {
+        setSelectedRaceId(activeRaceId);
       } else if (upcoming.length === 1) {
         setSelectedRaceId(upcoming[0].id);
       }
       return;
     }
-    const uid = uidProp || auth.currentUser?.uid;
-    if (!uid) return;
-    getDocs(collection(db, "users", uid, "races"))
+    const resolvedUid = uid || auth.currentUser?.uid;
+    if (!resolvedUid) return;
+    getDocs(collection(db, "users", resolvedUid, "races"))
       .then(snap => {
         const all = snap.docs.map(d => ({ id:d.id, ...d.data() }));
         const upcoming = all.filter(isUpcoming);
@@ -326,41 +328,46 @@ export default function ChecklistPage({ uid: uidProp, activeRaceId: activeRaceId
         if (upcoming.length === 1) setSelectedRaceId(upcoming[0].id);
       })
       .catch(() => setError("Failed to load races."));
-  }, [racesProp, activeRaceIdProp, uidProp]);
+  }, [racesProp, activeRaceId, uid]);
 
   // Compute checklist
   useEffect(() => {
     if (!selectedRaceId) { setChecklist(null); return; }
-    const uid = uidProp || auth.currentUser?.uid;
-    if (!uid) return;
+    const resolvedUid = uid || auth.currentUser?.uid;
+    if (!resolvedUid) return;
     setLoading(true); setError(null);
 
     Promise.all([
-      getDoc(doc(db, "users", uid, "ultraProfile", "data")),
-      getDoc(doc(db, "users", uid, "races", selectedRaceId)),
-      getDocs(collection(db, "users", uid, "weeklySignals")),
-      getDocs(collection(db, "users", uid, "environmentSnapshots")),
-      getDocs(collection(db, "users", uid, "predictions")),
+      getDoc(doc(db, "users", resolvedUid, "ultraProfile", "data")),
+      getDoc(doc(db, "users", resolvedUid, "races", selectedRaceId)),
+      getDocs(collection(db, "users", resolvedUid, "weeklySignals")),
+      getDocs(collection(db, "users", resolvedUid, "environmentSnapshots")),
+      getDocs(collection(db, "users", resolvedUid, "predictions")),
     ]).then(([profileSnap, raceSnap, signalsSnap, envSnap, predSnap]) => {
       const profile = profileSnap.exists() ? profileSnap.data() : {};
       const rawRace = raceSnap.exists() ? { id:selectedRaceId, ...raceSnap.data() } : null;
       if (!rawRace) { setError("Race not found."); setLoading(false); return; }
 
-      const s2 = rawRace.structure || {};
-      const distanceKm   = Number(s2.distanceKm    ?? rawRace.distanceKm    ?? 50);
-      const elevationGain = Number(s2.verticalGainM ?? rawRace.elevationGain ?? 2000);
-      const techIdx       = Number(s2.technicalityIndex ?? 5);
-      const terrainType   = techIdx >= 7 ? "technical" : techIdx >= 4 ? "moderate" : "runnable";
-
-      const raceData = {
-        ...rawRace, distanceKm, elevationGain, terrainType,
-        isMultiDay:           s2.isMultiDay           ?? rawRace.isMultiDay ?? false,
-        checkpointCount:      Number(s2.checkpointCount ?? 5),
-        cpFoodAvailability:   s2.cpFoodAvailability   ?? "full",
-        nightExposurePercent: Number(s2.nightExposurePercent ?? 0),
-        startTime:            rawRace.startTime        ?? "08:00",
-        raceOrg:              rawRace.raceOrg          ?? "",
-      };
+      // D3-S4: use buildChecklistRaceData when available (registry race with checkpoints)
+      // Falls back to manual construction for custom races
+      const raceData = selectedRaceId === activeRaceId && checkpoints.length > 0
+        ? buildChecklistRaceData({ ...rawRace, _checkpoints: checkpoints })
+        : (() => {
+            const s2 = rawRace.structure || {};
+            const distanceKm    = Number(s2.distanceKm    ?? rawRace.distanceKm    ?? 50);
+            const elevationGain = Number(s2.verticalGainM ?? rawRace.elevationGain ?? 2000);
+            const techIdx       = Number(s2.technicalityIndex ?? 5);
+            const terrainType   = techIdx >= 7 ? "technical" : techIdx >= 4 ? "moderate" : "runnable";
+            return {
+              ...rawRace, distanceKm, elevationGain, terrainType,
+              isMultiDay:           s2.isMultiDay           ?? rawRace.isMultiDay ?? false,
+              checkpointCount:      Number(s2.checkpointCount ?? 5),
+              cpFoodAvailability:   s2.cpFoodAvailability   ?? "full",
+              nightExposurePercent: Number(s2.nightExposurePercent ?? 0),
+              startTime:            rawRace.startTime        ?? "08:00",
+              raceOrg:              rawRace.raceOrg          ?? "",
+            };
+          })();
 
       const athleteFeatures = computeAthleteFeatures(profile);
 
@@ -377,29 +384,37 @@ export default function ChecklistPage({ uid: uidProp, activeRaceId: activeRaceId
       predDocs.sort((a,b) => (b.data().createdAt||"").localeCompare(a.data().createdAt||""));
       const prediction = predDocs[0]?.data() || null;
 
-      const result = computeChecklist({ raceData, athleteFeatures, envFeatures, fuelingProfile, prediction });
+      const result = computeChecklist({
+        raceData,
+        athleteFeatures,
+        envFeatures,
+        fuelingProfile,
+        prediction,
+        // D3-S4: registry gear from RacePage (null = engine-only mode for custom races)
+        registryGear: selectedRaceId === activeRaceId ? registryGear : null,
+        lang,
+      });
 
-      // Tag _source from template resolution
-      if (!result.templateMeta?.isGeneric) {
-        const resolved = resolveTemplate(raceData);
-        const templateIds = new Set([
-          ...(resolved.distanceConfig?.mandatoryItems  || []).map(i => i.id),
-          ...(resolved.distanceConfig?.recommendedItems || []).map(i => i.id),
-        ]);
-        const tag = items => items.map(item => ({
-          ...item,
-          _source:  templateIds.has(item.id) ? "template" : "engine",
-          _penalty: (item.penalty ?? item._penalty ?? "").toString().toLowerCase().replace("penalty.","") || null,
-        }));
-        if (result.gear?.items)      result.gear.items      = tag(result.gear.items);
-        if (result.nutrition?.items) result.nutrition.items = tag(result.nutrition.items);
-      }
+      // Tag _source for display (registry vs engine-computed)
+      const registryIds = new Set(
+        registryGear
+          ? [...(registryGear.mandatory || []), ...(registryGear.recommended || [])].map(i => i.id)
+          : []
+      );
+      const tagSource = items => items.map(item => ({
+        ...item,
+        _source:  registryIds.has(item.id) ? "registry" : "engine",
+        _penalty: (item.penalty ?? item._penalty ?? item.penaltyType ?? "").toString()
+          .toLowerCase().replace("penalty.","") || null,
+      }));
+      if (result.gear?.items)      result.gear.items      = tagSource(result.gear.items);
+      if (result.nutrition?.items) result.nutrition.items = tagSource(result.nutrition.items);
 
       setChecklist(result);
       setChecked({});
     }).catch(err => { console.error(err); setError("Failed to compute checklist."); })
       .finally(() => setLoading(false));
-  }, [selectedRaceId]);
+  }, [selectedRaceId, registryGear, checkpoints]);
 
   const toggleCheck = id => setChecked(p => ({ ...p, [id]: !p[id] }));
 

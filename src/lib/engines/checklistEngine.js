@@ -1,23 +1,29 @@
 /**
  * checklistEngine.js
  * ZenX Ultra — Pre-Race Checklist Engine
- * Version: v2.0
- * Phase: D3-F1b — Race Template System integrated
+ * Version: v3.0
+ * Phase: D3-S3 — Registry-aware gear checklist
  *
- * Pure function engine. No Firestore ops. No UI logic.
- * All inputs come from upstream engines (athlete, race, env, fueling).
+ * v3.0 changes:
+ * - computeGearChecklist() now accepts registryGear param:
+ *   { mandatory: [{itemId, penaltyType}], recommended: [itemId] }
+ *   sourced from race doc mandatoryGear[] + recommendedGear[]
+ * - resolveTemplate() dependency REMOVED — engine no longer uses raceTemplates/
+ * - Registry gear items win over engine-computed items on same itemId
+ * - buildChecklistRaceData() helper: normalize race doc v3 → checklistEngine input
+ * - Legacy path: if registryGear not provided, engine runs in standalone mode
+ *   (engine-computed items only — same behavior as v2.0 without a template match)
+ * - computeChecklist() updated: raceOrg param deprecated, registryGear param added
  *
- * v2.0 changes:
- * - computeGearChecklist() now accepts optional raceTemplate param
- * - mergeChecklistItems() merges race-org mandatory items with engine items
- * - computeChecklist() accepts raceOrg field, resolves template automatically
- * - Template items always win on id conflict
- * - Engine items fill gaps not covered by template
+ * v2.0 changes (reference):
+ * - computeGearChecklist() accepted optional raceTemplate param
+ * - mergeChecklistItems() merged race-org mandatory items with engine items
+ * - computeChecklist() accepted raceOrg field, resolved template automatically
  *
  * Architecture: Signal → Model → Context → Execution → Prediction → AI
  */
 
-import { resolveTemplate, mergeChecklistItems } from "./raceTemplates/index.js";
+// No raceTemplates import in v3 — gear comes from Firestore registry via race doc
 
 // ─────────────────────────────────────────────
 // CONSTANTS
@@ -49,6 +55,92 @@ const PRIORITY = {
   MEDIUM:   "medium",
   LOW:      "low",
 };
+
+// ─────────────────────────────────────────────
+// REGISTRY GEAR MERGE (replaces raceTemplates)
+// ─────────────────────────────────────────────
+
+/**
+ * mergeChecklistItems — registry items win over engine items on same id.
+ *
+ * Inlined from raceTemplates/index.js — no longer an external dependency.
+ *
+ * @param {Array} registryItems  — from normalizeRegistryGearItems()
+ * @param {Array} engineItems    — from engine-computed items
+ * @returns {Array}              — merged, registry priority
+ */
+export function mergeChecklistItems(registryItems = [], engineItems = []) {
+  const registryIds = new Set(registryItems.map(i => i.id));
+  const uniqueEngineItems = engineItems.filter(i => !registryIds.has(i.id));
+  return [...registryItems, ...uniqueEngineItems];
+}
+
+/**
+ * normalizeRegistryGearItems — convert Firestore gear item format to checklist item format.
+ *
+ * Input (from gearItems/{itemId} collection + race mandatoryGear[]/recommendedGear[]):
+ * {
+ *   itemId,         ← from mandatoryGear[] ref
+ *   penaltyType,    ← from mandatoryGear[] ("disqualification"|"time_penalty"|null)
+ *   nameEn, nameVi,
+ *   category,
+ *   weightG,
+ *   checklistPriority,  ← "critical"|"high"|"medium"|"low"
+ *   description, descriptionVi,
+ *   usageContext[],
+ *   isMandatory,    ← true if from mandatoryGear[], false if recommendedGear[]
+ * }
+ *
+ * Output (checklist item format):
+ * {
+ *   id, category, label, quantity, unit, priority, note,
+ *   isMandatory, penaltyType, weightG, source: "registry"
+ * }
+ *
+ * @param {Array} mandatoryGear   — from race doc mandatoryGear[] (populated from gearItems)
+ * @param {Array} recommendedGear — from race doc recommendedGear[] (populated from gearItems)
+ * @param {string} lang           — "vi" | "en"
+ * @returns {{ mandatory: Array, recommended: Array }}
+ */
+export function normalizeRegistryGearItems(mandatoryGear = [], recommendedGear = [], lang = "vi") {
+  const normalize = (items, isMandatory) => items
+    .filter(item => item && item.itemId)
+    .map(item => ({
+      id:          item.itemId,
+      category:    _mapGearCategory(item.category),
+      label:       lang === "vi" ? (item.nameVi || item.nameEn || item.itemId) : (item.nameEn || item.itemId),
+      quantity:    1,
+      unit:        "pcs",
+      priority:    item.checklistPriority ?? (isMandatory ? PRIORITY.CRITICAL : PRIORITY.MEDIUM),
+      note:        lang === "vi" ? (item.descriptionVi || item.description || "") : (item.description || ""),
+      isMandatory,
+      penaltyType: item.penaltyType ?? null,
+      weightG:     item.weightG    ?? null,
+      source:      "registry",
+    }));
+
+  return {
+    mandatory:   normalize(mandatoryGear,   true),
+    recommended: normalize(recommendedGear, false),
+  };
+}
+
+/** Map gearItems.category → GEAR_CATEGORIES keys */
+function _mapGearCategory(category) {
+  const MAP = {
+    navigation:    GEAR_CATEGORIES.NAVIGATION,
+    safety:        GEAR_CATEGORIES.SAFETY,
+    clothing:      GEAR_CATEGORIES.CLOTHING,
+    footwear:      GEAR_CATEGORIES.FOOTWEAR,
+    hydration:     GEAR_CATEGORIES.HYDRATION,
+    nutrition:     GEAR_CATEGORIES.MANDATORY,
+    recovery:      GEAR_CATEGORIES.RECOVERY,
+    mandatory:     GEAR_CATEGORIES.MANDATORY,
+    communication: GEAR_CATEGORIES.MANDATORY,
+    lighting:      GEAR_CATEGORIES.MANDATORY,
+  };
+  return MAP[category] ?? GEAR_CATEGORIES.OPTIONAL;
+}
 
 // ─────────────────────────────────────────────
 // HELPERS
@@ -283,14 +375,19 @@ export function computeNutritionChecklist(
 /**
  * computeGearChecklist
  *
- * @param {object} raceData           — race fields including optional raceOrg
- * @param {object} athleteFeatures    — from athleteEngine
- * @param {object} envFeatures        — from environmentEngine
- * @param {object|null} raceTemplate  — optional: pre-resolved { template, distanceConfig }
- *                                       if null, resolves from raceData.raceOrg automatically
+ * v3.0: accepts registryGear param (from race doc mandatoryGear[]/recommendedGear[])
+ *       instead of raceTemplate (deprecated raceTemplates/ system).
+ *
+ * @param {object} raceData         — race fields
+ * @param {object} athleteFeatures  — from athleteEngine
+ * @param {object} envFeatures      — from environmentEngine
+ * @param {object|null} registryGear — pre-normalized registry items:
+ *   { mandatory: ChecklistItem[], recommended: ChecklistItem[] }
+ *   Pass result of normalizeRegistryGearItems() or null for standalone mode.
+ * @param {string} [lang]           — "vi" | "en"
  * @returns {{ items, meta, templateMeta }}
  */
-export function computeGearChecklist(raceData, athleteFeatures, envFeatures, raceTemplate = null) {
+export function computeGearChecklist(raceData, athleteFeatures, envFeatures, registryGear = null, lang = "vi") {
   const { distanceKm = 50, elevationGain = 2000, terrainType = "moderate", isMultiDay = false } = raceData;
   const heat   = heatStressLevel(envFeatures);
   const rain   = envFeatures?.rainCondition || "none";
@@ -301,20 +398,22 @@ export function computeGearChecklist(raceData, athleteFeatures, envFeatures, rac
   const isTechnical  = terrainType === "technical";
   const isLong       = distanceKm >= 80;
 
-  // ── Resolve template ──
-  const resolved = raceTemplate || resolveTemplate(raceData);
-  const { template, distanceConfig, isGeneric } = resolved;
-  const templateMandatory   = distanceConfig?.mandatoryItems   || [];
-  const templateRecommended = distanceConfig?.recommendedItems || [];
+  // ── Registry gear (v3.0) ──
+  // registryGear is pre-normalized from normalizeRegistryGearItems()
+  // If null (custom race / legacy), engine runs standalone.
+  const registryMandatory   = registryGear?.mandatory   ?? [];
+  const registryRecommended = registryGear?.recommended ?? [];
+  const registryIds = new Set([
+    ...registryMandatory.map(i => i.id),
+    ...registryRecommended.map(i => i.id),
+  ]);
 
-  // ── Engine-computed items (conditional) ──
-  // Engine SKIPS items already covered by template mandatory list
-  const templateIds = new Set(templateMandatory.map(i => i.id));
+  const hasRegistry = registryMandatory.length > 0 || registryRecommended.length > 0;
 
   const engineItems = [];
 
   // Race vest — skip if template covers it
-  if (!templateIds.has("race_vest")) {
+  if (!registryIds.has("race_vest")) {
     engineItems.push({
       id: "race_vest",
       category: GEAR_CATEGORIES.MANDATORY,
@@ -338,7 +437,7 @@ export function computeGearChecklist(raceData, athleteFeatures, envFeatures, rac
   });
 
   // Headlamp — skip if template covers
-  if (!templateIds.has("headlamp")) {
+  if (!registryIds.has("headlamp")) {
     engineItems.push({
       id: "headlamp",
       category: GEAR_CATEGORIES.MANDATORY,
@@ -353,7 +452,7 @@ export function computeGearChecklist(raceData, athleteFeatures, envFeatures, rac
   }
 
   // Emergency blanket — skip if template covers
-  if (!templateIds.has("emergency_blanket")) {
+  if (!registryIds.has("emergency_blanket")) {
     engineItems.push({
       id: "emergency_blanket",
       category: GEAR_CATEGORIES.SAFETY,
@@ -366,7 +465,7 @@ export function computeGearChecklist(raceData, athleteFeatures, envFeatures, rac
   }
 
   // Whistle — skip if template covers
-  if (!templateIds.has("whistle")) {
+  if (!registryIds.has("whistle")) {
     engineItems.push({
       id: "whistle",
       category: GEAR_CATEGORIES.SAFETY,
@@ -379,7 +478,7 @@ export function computeGearChecklist(raceData, athleteFeatures, envFeatures, rac
   }
 
   // First aid — skip if template covers
-  if (!templateIds.has("first_aid")) {
+  if (!registryIds.has("first_aid")) {
     engineItems.push({
       id: "first_aid",
       category: GEAR_CATEGORIES.SAFETY,
@@ -392,7 +491,7 @@ export function computeGearChecklist(raceData, athleteFeatures, envFeatures, rac
   }
 
   // Phone — skip if template covers
-  if (!templateIds.has("phone")) {
+  if (!registryIds.has("phone")) {
     engineItems.push({
       id: "phone",
       category: GEAR_CATEGORIES.MANDATORY,
@@ -405,7 +504,7 @@ export function computeGearChecklist(raceData, athleteFeatures, envFeatures, rac
   }
 
   // Rain jacket — skip if template covers
-  if (!templateIds.has("rain_jacket")) {
+  if (!registryIds.has("rain_jacket")) {
     if (rain !== "none" || temp < 15) {
       engineItems.push({
         id: "rain_jacket",
@@ -422,7 +521,7 @@ export function computeGearChecklist(raceData, athleteFeatures, envFeatures, rac
   }
 
   // Warm layer — skip if template covers
-  if (!templateIds.has("warm_layer")) {
+  if (!registryIds.has("warm_layer")) {
     if (temp < 10 || isMultiDay) {
       engineItems.push({
         id: "warm_layer",
@@ -439,7 +538,7 @@ export function computeGearChecklist(raceData, athleteFeatures, envFeatures, rac
   }
 
   // Gloves — skip if template covers
-  if (!templateIds.has("gloves")) {
+  if (!registryIds.has("gloves")) {
     if (temp < 5 || (isMultiDay && elevationGain > 3000)) {
       engineItems.push({
         id: "gloves",
@@ -454,7 +553,7 @@ export function computeGearChecklist(raceData, athleteFeatures, envFeatures, rac
   }
 
   // Sun protection / cap
-  if (!templateIds.has("hat_buff") && !templateIds.has("sun_protection")) {
+  if (!registryIds.has("hat_buff") && !registryIds.has("sun_protection")) {
     if (heat === "high") {
       engineItems.push({
         id: "sun_protection",
@@ -502,7 +601,7 @@ export function computeGearChecklist(raceData, athleteFeatures, envFeatures, rac
   });
 
   // Blister kit — skip if template covers
-  if (!templateIds.has("blister_kit")) {
+  if (!registryIds.has("blister_kit")) {
     if (isLong || isMultiDay) {
       engineItems.push({
         id: "blister_kit",
@@ -517,7 +616,7 @@ export function computeGearChecklist(raceData, athleteFeatures, envFeatures, rac
   }
 
   // Trail poles
-  if (!templateIds.has("trail_poles")) {
+  if (!registryIds.has("trail_poles")) {
     if (elevationGain >= 2500 || isTechnical) {
       engineItems.push({
         id: "trail_poles",
@@ -534,7 +633,7 @@ export function computeGearChecklist(raceData, athleteFeatures, envFeatures, rac
   }
 
   // GPS watch — skip if template covers
-  if (!templateIds.has("gps_watch")) {
+  if (!registryIds.has("gps_watch")) {
     if (isTechnical || isLong) {
       engineItems.push({
         id: "gps_watch",
@@ -564,7 +663,7 @@ export function computeGearChecklist(raceData, athleteFeatures, envFeatures, rac
   }
 
   // Anti-chafe — skip if template covers
-  if (!templateIds.has("chafe_cream")) {
+  if (!registryIds.has("chafe_cream")) {
     if (isMultiDay || isLong) {
       engineItems.push({
         id: "chafe_cream",
@@ -579,7 +678,7 @@ export function computeGearChecklist(raceData, athleteFeatures, envFeatures, rac
   }
 
   // Power bank — skip if template covers
-  if (!templateIds.has("power_bank")) {
+  if (!registryIds.has("power_bank")) {
     if (nightRace || isLong || isMultiDay) {
       engineItems.push({
         id: "power_bank",
@@ -595,9 +694,9 @@ export function computeGearChecklist(raceData, athleteFeatures, envFeatures, rac
     }
   }
 
-  // ── Merge: template items override engine items on same id ──
+  // ── Merge: registry items override engine items on same id ──
   const allItems = mergeChecklistItems(
-    [...templateMandatory, ...templateRecommended],
+    [...registryMandatory, ...registryRecommended],
     engineItems
   );
 
@@ -613,15 +712,17 @@ export function computeGearChecklist(raceData, athleteFeatures, envFeatures, rac
       elevationGain,
     },
     templateMeta: {
-      org:          template?.org || "generic",
-      orgName:      template?.orgName || "Generic",
-      distanceKey:  resolved.distanceKey,
-      distanceLabel: distanceConfig?.label || "",
-      isGeneric,
-      notes:        distanceConfig?.notes   || [],
-      notesVi:      distanceConfig?.notesVi || [],
-      kcalPerHourRequired: template?.kcalPerHourRequired || null,
-      hydrationMinMl:      distanceConfig?.hydrationMinMl || null,
+      org:          hasRegistry ? "registry" : "engine_only",
+      orgName:      hasRegistry ? "Race Registry" : "ZenX Engine",
+      distanceKey:  raceData.raceId ?? raceData.distanceKey ?? null,
+      distanceLabel: `${distanceKm}km`,
+      isGeneric:    !hasRegistry,
+      notes:        [],
+      notesVi:      [],
+      kcalPerHourRequired: null,
+      hydrationMinMl:      null,
+      mandatoryCount:      registryMandatory.length,
+      recommendedCount:    registryRecommended.length,
     },
   };
 }
@@ -630,15 +731,17 @@ export function computeGearChecklist(raceData, athleteFeatures, envFeatures, rac
 // CONFIDENCE SCORE
 // ─────────────────────────────────────────────
 
-export function computeChecklistConfidence(raceData, athleteFeatures, envFeatures, fuelingProfile) {
+export function computeChecklistConfidence(raceData, athleteFeatures, envFeatures, fuelingProfile, registryGear = null) {
   let score = 60;
 
   if (raceData?.distanceKm)     score += 5;
   if (raceData?.elevationGain)  score += 5;
   if (raceData?.terrainType)    score += 5;
-  if (raceData?.cutoffTime)     score += 3;
+  if (raceData?.cutoffTime || raceData?.totalCutoffHrs) score += 3;
   if (raceData?.startTime)      score += 3;
-  if (raceData?.raceOrg)        score += 4;  // v2.0: bonus for having org template
+  // v3.0: registry gear bonus replaces raceOrg template bonus
+  if (registryGear?.mandatory?.length > 0) score += 6;
+  else if (registryGear?.recommended?.length > 0) score += 2;
   if (athleteFeatures?.weightKg) score += 2;
   if (athleteFeatures?.gutProfile?.sensitivity) score += 3;
   if (envFeatures?.temperature !== undefined)   score += 5;
@@ -655,12 +758,19 @@ export function computeChecklistConfidence(raceData, athleteFeatures, envFeature
 /**
  * computeChecklist — top-level function for UI consumption.
  *
+ * v3.0: accepts registryGear param from race doc mandatoryGear[]/recommendedGear[].
+ *       raceOrg field deprecated — no longer used for template resolution.
+ *
  * @param {object} params
- * @param {object} params.raceData         — must include raceOrg for template system
+ * @param {object} params.raceData         — race fields
  * @param {object} params.athleteFeatures
  * @param {object} params.envFeatures
  * @param {object} params.fuelingProfile
  * @param {object} params.prediction       — optional
+ * @param {object} [params.registryGear]   — optional: pre-normalized registry gear:
+ *   { mandatory: ChecklistItem[], recommended: ChecklistItem[] }
+ *   from normalizeRegistryGearItems(race.mandatoryGear, race.recommendedGear)
+ * @param {string} [params.lang]           — "vi" | "en"
  * @returns {ChecklistResult}
  */
 export function computeChecklist({
@@ -668,7 +778,9 @@ export function computeChecklist({
   athleteFeatures,
   envFeatures,
   fuelingProfile,
-  prediction = null,
+  prediction    = null,
+  registryGear  = null,   // v3.0: replaces raceOrg template system
+  lang          = "vi",
 }) {
   if (!raceData) {
     return {
@@ -678,9 +790,6 @@ export function computeChecklist({
       error:        "raceData is required",
     };
   }
-
-  // Resolve template once — pass to gear engine to avoid double resolution
-  const resolvedTemplate = resolveTemplate(raceData);
 
   const nutrition = computeNutritionChecklist(
     raceData,
@@ -694,11 +803,12 @@ export function computeChecklist({
     raceData,
     athleteFeatures,
     envFeatures,
-    resolvedTemplate   // ← pass resolved template
+    registryGear,  // v3.0: registry gear items (or null for standalone mode)
+    lang,
   );
 
   const confidence = computeChecklistConfidence(
-    raceData, athleteFeatures, envFeatures, fuelingProfile
+    raceData, athleteFeatures, envFeatures, fuelingProfile, registryGear
   );
 
   return {
@@ -708,5 +818,36 @@ export function computeChecklist({
     templateMeta:  gear.templateMeta,
     generatedAt:   new Date().toISOString(),
     raceId:        raceData.id || null,
+  };
+}
+
+// ─────────────────────────────────────────────
+// D3-S3 HELPERS
+// ─────────────────────────────────────────────
+
+/**
+ * buildChecklistRaceData — normalize race doc v3 → checklistEngine input shape.
+ *
+ * Call this in ChecklistPage / RacePage before passing to computeChecklist().
+ *
+ * @param {object} raceWithCps — output of loadRaceWithCheckpoints()
+ * @returns {object}           — raceData for computeChecklist()
+ */
+export function buildChecklistRaceData(raceWithCps) {
+  const { _snapshot = {}, structure = {}, _checkpoints = [] } = raceWithCps;
+
+  return {
+    id:              raceWithCps.id,
+    distanceKm:      _snapshot.distanceKm    ?? structure.distanceKm    ?? 50,
+    elevationGain:   _snapshot.elevationGain ?? structure.verticalGainM ?? 2000,
+    terrainType:     _snapshot.terrainType   ?? structure.terrainType   ?? "moderate",
+    isMultiDay:      _snapshot.isMultiDay    ?? structure.isMultiDay    ?? false,
+    totalCutoffHrs:  _snapshot.totalCutoffHrs ?? raceWithCps.totalCutoffHrs ?? null,
+    startTime:       _snapshot.startTime     ?? raceWithCps.startTime   ?? "08:00",
+    startDate:       _snapshot.startDate                                ?? null,
+    raceId:          raceWithCps.raceId                                 ?? null,
+    eventId:         raceWithCps.eventId                                ?? null,
+    // Passthrough for engine logic
+    checkpointCount: _checkpoints.length || (structure.checkpointCount ?? 5),
   };
 }

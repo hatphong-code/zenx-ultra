@@ -2764,7 +2764,6 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
       await appendDataLog(db, eventId, editionId, race.id, {
         action: "note_added",
         note:   manualNote.trim(),
-        by:     "admin",
         displayName: race?.name ?? race?.id ?? raceId,
       });
       setManualNote("");

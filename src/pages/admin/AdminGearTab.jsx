@@ -584,8 +584,7 @@ export default function AdminGearTab({ db }) {
         setItems(Object.values(registry));
       }
     } catch(e) {
-      console.error("loadItems error:", e);  // ← THÊM DÒNG NÀY
-      console.log("AdminGearTab db:", db);   // ← THÊM DÒNG NÀY
+      console.error("loadItems error:", e);
       setLoadError(e.message);
       const registry = gearItemRegistryModule?.GEAR_ITEMS ?? gearItemRegistryModule?.default ?? {};
       setItems(Object.values(registry));

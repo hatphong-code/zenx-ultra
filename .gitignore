@@ -2,9 +2,14 @@ node_modules/
 dist/
 .env
 .env.local
+*.env
+serviceAccountKey.json
+**/serviceAccountKey.json
 .DS_Store
 *.log
 .firebase/
 docs/api.key
+docs_v2/_archive/api.key
+**/api.key
 *.bak
 src/files.zip

@@ -1,5 +1,5 @@
 # ZENX ULTRA — CURRENT SPRINT
-## Last updated: 2026-05-29
+## Last updated: 2026-05-31
 
 ---
 
@@ -83,6 +83,9 @@ D3-S3: Engine Migration + Test Suite | ✅ DONE 05-29 |
 | Race Data Quality Panel (Admin) | ✅ DONE 05-30 | Consolidation strategy + field-level source tracking |
 | Admin Dashboard MVP, Config System MVP | ✅ DONE 05-30 |
 | Admin Dashboard v2 — Full Redesign     | ✅ DONE 05-31 | Widget system, click-to-navigate, UX complete |
+| Admin Dashboard v2.1 — Security + Aggregates + Widget Polish | ✅ DONE 05-31 | Secured appendRecentActivity, dashboardState aggregates, User Stats/Gear Registry/Race Calendar live |
+| Config Tab — UX Safety + Validation | ✅ DONE 05-31 | Dirty guard, reset, partial-config defaults, General/Milestones validation |
+| Config Permissions — Role Schema + Staff Assignment | ✅ DONE 05-31 | adminConfig/permissions, role-based Admin UI, Firestore rules + CF guard |
 | Race Card UX — drop bag, interaction | 🔲 PLANNED | |
 | RSI tab — audit & fix | 🔲 PLANNED | |
 | Prediction tab — audit & fix | 🔲 PLANNED | |
@@ -92,7 +95,7 @@ D3-S3: Engine Migration + Test Suite | ✅ DONE 05-29 |
 
 ---
 
-## SYSTEM STATUS — 2026-05-29
+## SYSTEM STATUS — 2026-05-31
 
 | Component | Status |
 |-----------|--------|
@@ -103,10 +106,14 @@ D3-S3: Engine Migration + Test Suite | ✅ DONE 05-29 |
 | Cloud Functions (generatePlan) | ✅ Active |
 | Cloud Functions (generatePostRacePlan) | ✅ Active v2.4 |
 | Cloud Functions (extractRaceData) | ✅ Active — ELEVATION RULES updated |
+| Cloud Functions (appendRecentActivity) | ✅ Active — Firebase ID token + admin role required |
+| Cloud Functions (dashboard aggregates) | ✅ Active — userStats, gearRegistry, rebuildDashboardAggregates |
 | Anthropic API Key | ✅ Valid — version 6 |
 | OpenWeather API Key | ✅ Valid — version 2 |
 | Firestore + Auth | ✅ Active |
-| firestore.rules | ✅ gearItems block deployed |
+| firestore.rules | ✅ adminSummary/adminConfig/gearItems deployed |
+| AdminDashboardTab.jsx | ✅ v2.1 — aggregate-backed widgets, dynamic Gear Registry chart |
+| AdminConfigTab.jsx | ✅ v2.1 — aggregate rebuild + widget config |
 | AdminGearTab.jsx | ✅ v3.0 — CRUD via drawer, Firestore-backed |
 | AdminImportTab.jsx | ✅ v3.0 — deterministic parser, UTMB decoder |
 | AdminRacesTab.jsx | ✅ Topo Atlas — edit/delete Event/Edition/Series |

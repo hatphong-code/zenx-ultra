@@ -171,7 +171,7 @@ function getInitials(email = "") {
 
 // ─── MAIN ─────────────────────────────────────────────────────────────────────
 export default function AdminApp({ user }) {
-  const { isAdmin, loading, denied } = useAdminGuard(user);
+  const { isAdmin, loading, denied, role, can } = useAdminGuard(user);
   const [activeTab,  setActiveTab]  = useState("dashboard");
   const [jumpToRace, setJumpToRace] = useState(null);
 
@@ -203,12 +203,12 @@ export default function AdminApp({ user }) {
     </div>
   );
 
-  if (denied || !isAdmin) return (
+  if (denied) return (
     <div style={baseStyle}>
       <div style={centerStyle}>
         <span style={{ fontSize: 13, color: T.blood }}>⊘ Access denied</span>
         <span style={{ fontSize: 11, color: T.inkSubtle, maxWidth: 340, textAlign: "center", lineHeight: 1.6 }}>
-          This area requires admin role. Contact the system administrator for access.
+          This area requires an Admin System role. Contact the system administrator for access.
         </span>
         <button
           style={{
@@ -224,6 +224,21 @@ export default function AdminApp({ user }) {
   );
 
   const initials = getInitials(user?.email);
+  const visibleTabs = TABS.filter(tab => {
+    if (tab.id === "dashboard") return can("dashboard", "read");
+    if (tab.id === "races") return can("races", "read");
+    if (tab.id === "gear") return can("gear", "read");
+    if (tab.id === "users") return can("users", "read");
+    if (tab.id === "import") return can("import", "read");
+    if (tab.id === "seed") return can("seed", "read");
+    if (tab.id === "config") return can("config", "read");
+    return false;
+  });
+
+  function selectTab(tabId) {
+    const allowed = visibleTabs.some(tab => tab.id === tabId);
+    if (allowed) setActiveTab(tabId);
+  }
 
   return (
     <div style={baseStyle}>
@@ -252,17 +267,17 @@ export default function AdminApp({ user }) {
               border: `1px solid ${T.trailBorder}`,
               background: T.trailBg,
               padding: "2px 7px", borderRadius: 3,
-            }}>Admin</span>
+            }}>{isAdmin ? "Admin" : role}</span>
           </div>
 
           {/* Tabs — right-aligned */}
           <div style={{ marginLeft: "auto", display: "flex", gap: 2, alignItems: "center" }}>
-            {TABS.map(tab => (
+            {visibleTabs.map(tab => (
               <TabButton
                 key={tab.id}
                 tab={tab}
                 active={activeTab === tab.id}
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => selectTab(tab.id)}
               />
             ))}
           </div>
@@ -322,11 +337,11 @@ export default function AdminApp({ user }) {
           <AdminDashboardTab
             onNavigateToRace={({ eventId, editionId, raceId }) => {
               setJumpToRace({ eventId, editionId, raceId });
-              setActiveTab("races");
+              selectTab("races");
             }}
           />
         </div>
-        {activeTab === "config" && <AdminConfigTab />}
+        {activeTab === "config" && <AdminConfigTab can={can} />}
 
         {/* Other tabs: constrained + padded */}
         {!["races", "dashboard", "config"].includes(activeTab) && (
@@ -336,10 +351,10 @@ export default function AdminApp({ user }) {
             padding: "28px 40px 48px",
             boxSizing: "border-box",
           }}>
-            {activeTab === "gear"   && <AdminGearTab   db={db} />}
-            {activeTab === "users"  && <AdminUsersTab  db={db} />}
-            {activeTab === "import" && <AdminImportTab db={db} />}
-            {activeTab === "seed"   && <AdminSeedTab   db={db} />}
+            {activeTab === "gear"   && can("gear", "read")   && <AdminGearTab   db={db} />}
+            {activeTab === "users"  && can("users", "read")  && <AdminUsersTab  db={db} can={can} />}
+            {activeTab === "import" && can("import", "read") && <AdminImportTab db={db} />}
+            {activeTab === "seed"   && can("seed", "read")   && <AdminSeedTab   db={db} />}
           </div>
         )}
       </div>

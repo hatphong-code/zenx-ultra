@@ -375,3 +375,129 @@
 - `AdminApp.jsx` display:none pattern: Dashboard + Races always mounted — performance trade-off nhưng cần thiết cho jumpToRace flow
 - `filterMissingField` là filter độc lập với `filterPhase` và `filterIssues` — 3 loại trừ nhau
 - `rebuildRaceHealth` cần touch 1 race sau deploy để rebuild với countryCode mới
+
+---
+
+## [D3 — Admin Dashboard v2.1 · Security + Aggregates + Widget Polish] — DONE 2026-05-31
+
+### What was done
+- `.gitignore`: ignore `*.env`, `serviceAccountKey.json`, nested service account keys, and archived `api.key` files.
+- Removed tracked secret files: `serviceAccountKey.json`, `_code_backup/serviceAccountKey.json`, `docs_v2/_archive/api.key`.
+- `functions/index.js`: added Firebase ID token + admin-role guard, secured `appendRecentActivity`, added `userStats` / `gearRegistry` aggregate triggers, and added admin-only `rebuildDashboardAggregates`.
+- `adminSummaryDb.js`: added `dashboardState` subscription, widget config mirroring, merge-safe `saveAdminConfig`, and `rebuildDashboardAggregatesAdmin`.
+- `AdminConfigTab.jsx`: added aggregate rebuild action and moved User Stats, Gear Registry, Race Calendar into Available Now.
+- `AdminDashboardTab.jsx`: dashboard now reads `adminSummary/dashboardState` for aggregate-backed widgets; restored `RaceCalendar`; rendered User Stats, Race Calendar, and Gear Registry from aggregate docs.
+- Gear Registry widget: replaced fixed-category assumptions with data-driven category listing and donut chart; total is the denominator; all categories render dynamically.
+- Removed debug/dead-code residue from `AdminGearTab.jsx`, `AdminImportTab.jsx`, and empty `src/pages/RaceOutcomePanel.jsx`.
+
+### Bugs encountered and fixed
+- Firebase service account key and archived API key were tracked in repo -> removed from working tree and user revoked the exposed Firebase service account key in Google Cloud.
+- `appendRecentActivity` was public CORS-only -> now requires Firebase ID token and `users/{uid}.role === "admin"`.
+- Dashboard config drift between `adminConfig/dashboardWidgets` and `adminSummary/dashboardState` -> save/rebuild now mirror widget config into `dashboardState`.
+- `RaceCalendar is not defined` runtime crash after cleanup -> restored module-level `RaceCalendar` component and kept click navigation intact.
+- User Stats and Gear Registry toggles were enabled but did not show -> Dashboard now consumes aggregate `dashboardState` data instead of raw collection scans.
+- Race Calendar was blocked in Config -> moved to available widgets after confirming aggregate-safe rendering.
+- Gear Registry donut showed a dark gap and missed categories -> removed category cap/Other logic; chart now uses all categories.
+- Gear Registry category list spacing was visually tight -> adjusted list/divider spacing for better card balance.
+
+### Decisions made during implementation
+- `adminSummary/dashboardState` is the dashboard aggregate/config mirror doc.
+- Dashboard widgets must not scan raw `users` or `gearItems`; they consume aggregate docs only.
+- `Rebuild Aggregates` is an admin-only HTTP function protected by Firebase Auth and Firestore admin role.
+- Gear Registry chart is data-driven: no fixed category count, no hardcoded maximum, no assumption that 8 categories is final.
+
+### Verification
+- `node --check functions/index.js`: pass.
+- `npm.cmd test`: pass — 6 files / 128 tests.
+- `npm.cmd run build`: pass.
+- User deployed functions/hosting and confirmed Dashboard, Config, User Stats, Gear Registry, and Race Calendar are working.
+
+### Notes for next sprint
+- If the repository was pushed before secret removal, purge git history or rotate any affected downstream credentials.
+- Bundle chunk-size warning still exists; handle later with route-level code splitting.
+- Affiliate Stats still needs real aggregate docs before enabling.
+
+---
+
+## [D4 — Config Tab UX Safety + Validation] — DONE 2026-05-31
+
+### What was done
+- `AdminConfigTab.jsx`: added dirty-state tracking per Config sub-tab.
+- Added unsaved-change guard when switching Config sub-tabs and browser refresh/close guard via `beforeunload`.
+- Added `Reset` action and disabled save when there are no changes.
+- General tab now initializes from safe defaults when `adminConfig/system` is missing instead of staying in Loading state.
+- Milestones tab now initializes from default templates when `adminConfig/milestones` is missing instead of staying in Loading state.
+- Dashboard tab now re-syncs local form state when Firestore config changes.
+- Added validation for General thresholds and Milestone templates.
+- `adminSummaryDb.js`: `seedAdminConfig()` now preserves existing config docs and seeds only missing docs.
+- `CURRENT_SPRINT.md`: logged Config Tab UX Safety + Validation as DONE.
+
+### Bugs / risks fixed
+- Partial config docs could leave individual tabs stuck in Loading.
+- Admin could switch Config sub-tabs and silently lose unsaved local edits.
+- Save button was active even when nothing changed.
+- Seed action could overwrite existing config docs during partial-config recovery.
+- Milestone templates accepted invalid days, invalid ids, duplicate phases, and invalid priorities.
+
+### Verification
+- `node --check functions/index.js`: pass.
+- `npm.cmd run build`: pass.
+- `npm.cmd test`: pass — 6 files / 128 tests.
+
+### Next
+- Permissions tab: role schema + staff assignment + server/client enforcement.
+- DataLog tab: feature-level log config and `appendDataLog` consumption.
+
+---
+
+## [D4 — Config Permissions · Role Schema + Staff Assignment] — DONE 2026-05-31
+
+### What was done
+- `AdminConfigTab.jsx`: unlocked Permissions sub-tab for admins with `config: write`.
+- Added default role schema: `admin`, `race_data`, `marketing`, `partner_rel`, `viewer`.
+- Added role permission matrix for `dashboard`, `races`, `gear`, `users`, `import`, `seed`, `config`, `activity`.
+- Added staff assignment UI that updates `users/{uid}.role` and stores a staff snapshot in `adminConfig/permissions.staff`.
+- `seedAdminConfig()`: now seeds missing `adminConfig/permissions` without overwriting existing config.
+- `useAdminGuard.js`: now loads `adminConfig/permissions`, exposes `role`, `permissions`, and `can(area, level)`.
+- `AdminApp.jsx`: filters top-level tabs by role permissions and shows staff role badge for non-admin staff.
+- `AdminUsersTab.jsx`: disables role mutation for users without `users: write`.
+- `functions/index.js`: Cloud Function auth guard now checks role permissions, not only `role === "admin"`.
+- `firestore.rules`: added `hasPermission(area, level)` and enforced role-based writes for races, gear, users, dashboard summary, activity, and config reads.
+
+### Security fixes
+- Closed role escalation path: users can no longer update their own `role` field.
+- `adminConfig` writes remain admin-only; staff roles can read config only when their role grants it.
+- `appendRecentActivity` now accepts any role with `activity: write`.
+- `rebuildDashboardAggregates` now requires `dashboard: write`.
+
+### Verification
+- `node --check functions/index.js`: pass.
+- `npm.cmd run build`: pass.
+- `npm.cmd test`: pass — 6 files / 128 tests.
+
+### Limitation
+- Firebase CLI is not installed locally, so `firestore.rules` syntax was reviewed manually but not validated by CLI in this session.
+
+### Next
+- DataLog Config tab: feature-level log policy + `appendDataLog` consumption.
+
+---
+
+## [D4 — DataLog Actor Tracking Fix] — DONE 2026-05-31
+
+### What was done
+- `adminDb.js`: `appendDataLog()` now resolves actor from `auth.currentUser.email || displayName || uid`.
+- `adminDb.js`: `appendActivityEntry()` receives the same resolved actor, so Dashboard Activity Stream and Contributors use the actual editor.
+- `AdminRacesTab.jsx`: removed hardcoded `by: "admin"` from manual note logging.
+- `firestore.rules`: `adminSummary/recentActivity` write now requires `activity: write`; `adminSummary/dashboardState` remains `dashboard: write`.
+
+### Bug fixed
+- Staff role edits worked, but dataLog/recentActivity still showed `admin`, so Contributors could not attribute work to `race_data` users.
+- Role `race_data` had `activity: write`, but recentActivity writes were still gated by `dashboard: write`.
+
+### Verification
+- `npm.cmd run build`: pass.
+- `npm.cmd test`: pass — 6 files / 128 tests.
+
+### Deploy note
+- Requires deploy of hosting and firestore rules. Existing old Activity Stream entries remain `admin`; new edits after deploy should show the signed-in account.

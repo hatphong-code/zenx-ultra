@@ -12,6 +12,35 @@ service cloud.firestore {
       return isAuth() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "admin";
     }
 
+    function userRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isStaffRole() {
+      return isAuth() && userRole() in ["admin", "race_data", "marketing", "partner_rel", "viewer"];
+    }
+
+    function permissionConfigExists() {
+      return exists(/databases/$(database)/documents/adminConfig/permissions);
+    }
+
+    function hasPermission(area, level) {
+      return isAdmin()
+        || (
+          isStaffRole()
+          && permissionConfigExists()
+          && userRole() in get(/databases/$(database)/documents/adminConfig/permissions).data.roles
+          && (
+            get(/databases/$(database)/documents/adminConfig/permissions).data.roles[userRole()].permissions.all == true
+            || get(/databases/$(database)/documents/adminConfig/permissions).data.roles[userRole()].permissions[area] == "write"
+            || (
+              level == "read"
+              && get(/databases/$(database)/documents/adminConfig/permissions).data.roles[userRole()].permissions[area] == "read"
+            )
+          )
+        );
+    }
+
     function isOwner(uid) {
       return isAuth() && request.auth.uid == uid;
     }
@@ -21,39 +50,39 @@ service cloud.firestore {
 
     match /continents/{docId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if hasPermission("config", "write");
     }
 
     match /countries/{docId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if hasPermission("config", "write");
     }
 
     match /series/{docId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if hasPermission("config", "write");
     }
 
     match /raceEvents/{eventId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if hasPermission("races", "write");
 
       match /editions/{editionId} {
         allow read: if true;
-        allow write: if isAdmin();
+        allow write: if hasPermission("races", "write");
 
         match /races/{raceId} {
           allow read: if true;
-          allow write: if isAdmin();
+          allow write: if hasPermission("races", "write");
 
           match /checkpoints/{cpId} {
             allow read: if true;
-            allow write: if isAdmin();
+            allow write: if hasPermission("races", "write");
           }
 
           match /dataLog/{entryId} {
-            allow read:   if isAdmin();
-            allow create: if isAdmin();
+            allow read:   if hasPermission("activity", "read");
+            allow create: if hasPermission("activity", "write");
             // No update/delete — append-only audit trail
             allow update, delete: if false;
           }
@@ -63,15 +92,21 @@ service cloud.firestore {
 
     match /gearItems/{itemId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if hasPermission("gear", "write");
     }
 
     // ─── User Data ────────────────────────────────────────────────────────
 
     match /users/{uid} {
-      allow get: if isOwner(uid) || isAdmin();
-      allow list: if isAdmin();
-      allow write: if isOwner(uid) || isAdmin();
+      allow get: if isOwner(uid) || hasPermission("users", "read");
+      allow list: if hasPermission("users", "read");
+      allow create: if isOwner(uid)
+        && (!("role" in request.resource.data) || request.resource.data.role == "user");
+      allow update: if (
+        isOwner(uid)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["role"])
+      ) || hasPermission("users", "write");
+      allow delete: if hasPermission("users", "write");
 
       match /ultraProfile/{docId} {
         allow read, write: if isOwner(uid);
@@ -117,15 +152,18 @@ service cloud.firestore {
     // ─── Admin Summary (Dashboard aggregated docs) ────────────────────────
     // Read: admin only. Write: Cloud Function only (false on client)
     match /adminSummary/{docId} {
-      allow read: if isAdmin();
+      allow read: if hasPermission("dashboard", "read");
       // raceHealth: rebuilt by Cloud Function only — no client writes
-      allow write: if docId != "raceHealth" && isAdmin();
+      allow write: if
+        (docId == "recentActivity" && hasPermission("activity", "write"))
+        || (docId == "dashboardState" && hasPermission("dashboard", "write"));
     }
 
     // ─── Admin Config (Config System — persistent settings) ───────────────
     // Read + write: admin only
     match /adminConfig/{docId} {
-      allow read, write: if isAdmin();
+      allow read: if hasPermission("config", "read");
+      allow write: if isAdmin();
     }
 
     // ─── Deny All Others ──────────────────────────────────────────────────

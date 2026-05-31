@@ -1319,7 +1319,7 @@ function Mode3Import({ db }) {
         finishLon: parseResult.finishLon,
         trackpointCount: parseResult.trackpointCount,
         elevationProfile: parseResult.elevationProfile || null,
-        trackUrl: null, // TODO: upload to Firebase Storage
+        trackUrl: null, // Storage upload is outside the D3 GPX import scope.
       });
       setStep("done");
     } catch (e) {
@@ -1352,7 +1352,7 @@ function Mode3Import({ db }) {
       );
       // Update race dataPhase
       await updateRaceGpxData(db, eventId, editionId, raceId, {
-        stationsUrl: null, // TODO: Firebase Storage
+        stationsUrl: null, // Storage upload is outside the D3 GPX import scope.
         distanceKm: parseResult.distanceKm ?? null,
         elevationGain: parseResult.elevationGain ?? null,
       });

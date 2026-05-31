@@ -13,7 +13,7 @@ import {
   ADMIN_SHADOW,
 } from "./adminTokens";
 
-export default function AdminUsersTab({ db }) {
+export default function AdminUsersTab({ db, can = () => true }) {
   const [users, setUsers]     = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState(null);
@@ -49,6 +49,7 @@ export default function AdminUsersTab({ db }) {
   }
 
   async function toggleRole(user) {
+    if (!can("users", "write")) return;
     const newRole = user.role === "admin" ? "user" : "admin";
     setSaving(user.id);
     try {
@@ -219,6 +220,7 @@ export default function AdminUsersTab({ db }) {
                       <RoleToggleBtn
                         isAdmin={isAdmin}
                         saving={isSaving}
+                        disabled={!can("users", "write")}
                         onClick={() => toggleRole(u)}
                       />
                     </td>
@@ -294,7 +296,7 @@ function RoleBadge({ role }) {
   );
 }
 
-function RoleToggleBtn({ isAdmin, saving, onClick }) {
+function RoleToggleBtn({ isAdmin, saving, disabled, onClick }) {
   const [hover, setHover] = useState(false);
   const bg = isAdmin
     ? (hover ? "rgba(194,84,80,0.18)" : ADMIN_COLORS.accentRedBg)
@@ -304,7 +306,7 @@ function RoleToggleBtn({ isAdmin, saving, onClick }) {
   return (
     <button
       onClick={onClick}
-      disabled={saving}
+      disabled={saving || disabled}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       style={{
@@ -317,13 +319,15 @@ function RoleToggleBtn({ isAdmin, saving, onClick }) {
         letterSpacing: "0.12em",
         textTransform: "uppercase",
         padding: "5px 12px",
-        cursor: saving ? "wait" : "pointer",
-        opacity: saving ? 0.6 : 1,
+        cursor: saving ? "wait" : disabled ? "not-allowed" : "pointer",
+        opacity: saving || disabled ? 0.6 : 1,
         transition: "background 0.12s, border-color 0.12s, opacity 0.12s",
         display: "inline-flex", alignItems: "center", gap: 6,
       }}
     >
-      {saving ? (
+      {disabled ? (
+        "Read Only"
+      ) : saving ? (
         <>
           <Spinner color={color} size={10} />
           <span>Saving…</span>

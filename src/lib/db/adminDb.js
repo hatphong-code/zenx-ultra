@@ -25,7 +25,35 @@ import {
   serverTimestamp,
   addDoc,
 } from "firebase/firestore";
+import { auth } from "../../firebase";
 import { appendActivityEntry } from "./adminSummaryDb";
+
+async function getCurrentActor(db) {
+  const user = auth.currentUser;
+  if (!user) {
+    return { label: "unknown_admin", email: null, name: null, role: "unknown" };
+  }
+
+  let role = "unknown";
+  let name = user.displayName || null;
+  try {
+    const snap = await getDoc(doc(db, "users", user.uid));
+    if (snap.exists()) {
+      const data = snap.data();
+      role = data.role || role;
+      name = data.displayName || name;
+    }
+  } catch (_) {
+    // Actor metadata is useful but should never block the data write.
+  }
+
+  return {
+    label: user.email || name || user.uid,
+    email: user.email || null,
+    name,
+    role,
+  };
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CONTINENTS
@@ -867,6 +895,7 @@ export async function updateRaceGear(db, eventId, editionId, raceId, mandatoryGe
  */
 export async function resolveFieldConflict(db, eventId, editionId, raceId, field, value, source, note = "") {
   const resolvedAt = new Date().toISOString();
+  const actor = await getCurrentActor(db);
   const raceRef = doc(db, "raceEvents", eventId, "editions", editionId, "races", raceId);
 
   // 1. Update canonical value + provenance map (atomic)
@@ -875,7 +904,7 @@ export async function resolveFieldConflict(db, eventId, editionId, raceId, field
     [`_fieldSources.${field}`]: {
       source,
       resolvedAt,
-      resolvedBy: "admin",
+      resolvedBy: actor.label,
       ...(note ? { note } : {}),
     },
     updatedAt: serverTimestamp(),
@@ -973,6 +1002,14 @@ export async function recordFieldSources(db, eventId, editionId, raceId, sourceM
  */
 export async function appendDataLog(db, eventId, editionId, raceId, entry) {
   const ts = new Date().toISOString();
+  const actor = entry.by && entry.by !== "admin"
+    ? {
+      label: entry.by,
+      email: entry.byEmail || (String(entry.by).includes("@") ? entry.by : null),
+      name: entry.byName || null,
+      role: entry.byRole || "system",
+    }
+    : await getCurrentActor(db);
   const ref = await addDoc(
     collection(
       db,
@@ -983,7 +1020,10 @@ export async function appendDataLog(db, eventId, editionId, raceId, entry) {
     ),
     {
       ts,
-      by:     entry.by     || "admin",
+      by:     actor.label,
+      ...(actor.email ? { byEmail: actor.email } : {}),
+      ...(actor.name ? { byName: actor.name } : {}),
+      ...(actor.role ? { byRole: actor.role } : {}),
       action: entry.action || "note_added",
       ...(entry.field   != null ? { field:   entry.field   } : {}),
       ...(entry.fields  != null ? { fields:  entry.fields  } : {}),
@@ -1000,7 +1040,10 @@ export async function appendDataLog(db, eventId, editionId, raceId, entry) {
     displayName: entry.displayName ?? `${eventId} · ${raceId}`,
     action:      entry.action || "note_added",
     field:       entry.field  ?? null,
-    by:          entry.by     || "admin",
+    by:          actor.label,
+    byEmail:     actor.email,
+    byName:      actor.name,
+    byRole:      actor.role,
     note:        entry.note   ?? null,
   });
 

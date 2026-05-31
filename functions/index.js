@@ -7,6 +7,7 @@ const { onDocumentWritten } = require("firebase-functions/v2/firestore");
 const { defineSecret } = require("firebase-functions/params");
 const logger = require("firebase-functions/logger");
 const { initializeApp, getApps } = require("firebase-admin/app");
+const { getAuth } = require("firebase-admin/auth");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 
 if (!getApps().length) initializeApp();
@@ -207,8 +208,177 @@ exports.rebuildRaceHealth = onDocumentWritten(
   }
 );
 
+async function rebuildDashboardUserStats(db) {
+  const snap = await db.collection("users").get();
+  const now = Date.now();
+  const cut30 = now - 30 * 86400000;
+  const cut7 = now - 7 * 86400000;
+  let active30 = 0;
+  let active7 = 0;
+  const countryMap = {};
+
+  snap.docs.forEach(doc => {
+    const data = doc.data();
+    const updated = data.updatedAt || data.createdAt;
+    if (updated) {
+      const ts = updated.toDate ? updated.toDate().getTime() : new Date(updated).getTime();
+      if (ts > cut30) active30++;
+      if (ts > cut7) active7++;
+    }
+
+    const country =
+      data.nationality ||
+      data.country ||
+      data.profile?.nationality ||
+      data.profile?.country ||
+      data.ultraProfile?.nationality ||
+      "unknown";
+    const code = String(country || "unknown").toUpperCase().slice(0, 2);
+    countryMap[code] = (countryMap[code] || 0) + 1;
+  });
+
+  const countries = Object.entries(countryMap)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 8)
+    .map(([code, count]) => ({ code, count }));
+
+  const userStats = {
+    updatedAt: new Date().toISOString(),
+    total: snap.size,
+    active30,
+    active7,
+    countries,
+  };
+
+  await db.doc("adminSummary/dashboardState").set({ userStats }, { merge: true });
+  return userStats;
+}
+
+exports.rebuildDashboardUserStats = onDocumentWritten(
+  { document: "users/{uid}", region: "asia-southeast1" },
+  async () => {
+    try {
+      const stats = await rebuildDashboardUserStats(getFirestore());
+      logger.info("rebuildDashboardUserStats complete", { total: stats.total });
+    } catch (err) {
+      logger.error("rebuildDashboardUserStats error", err);
+    }
+  }
+);
+
+async function rebuildDashboardGearRegistry(db) {
+  const snap = await db.collection("gearItems").get();
+  const byCategory = {};
+  let products = 0;
+  let withAffiliate = 0;
+  let critical = 0;
+
+  snap.docs.forEach(doc => {
+    const item = doc.data();
+    const category = item.category || "other";
+    byCategory[category] = (byCategory[category] || 0) + 1;
+    const itemProducts = Array.isArray(item.products) ? item.products : [];
+    products += itemProducts.length;
+    if (itemProducts.some(p => p.affiliateUrl)) withAffiliate++;
+    if (item.checklistPriority === "critical") critical++;
+  });
+
+  const total = snap.size;
+  const categories = Object.entries(byCategory)
+    .sort((a, b) => b[1] - a[1])
+    .map(([category, count]) => ({ category, count }));
+
+  const gearRegistry = {
+    updatedAt: new Date().toISOString(),
+    total,
+    categories,
+    products,
+    withAffiliate,
+    affiliatePct: total ? Math.round((withAffiliate / total) * 100) : 0,
+    critical,
+  };
+
+  await db.doc("adminSummary/dashboardState").set({ gearRegistry }, { merge: true });
+  return gearRegistry;
+}
+
+exports.rebuildDashboardGearRegistry = onDocumentWritten(
+  { document: "gearItems/{itemId}", region: "asia-southeast1" },
+  async () => {
+    try {
+      const stats = await rebuildDashboardGearRegistry(getFirestore());
+      logger.info("rebuildDashboardGearRegistry complete", { total: stats.total });
+    } catch (err) {
+      logger.error("rebuildDashboardGearRegistry error", err);
+    }
+  }
+);
+
+exports.rebuildDashboardAggregates = onRequest(
+  { region: "asia-southeast1" },
+  async (req, res) => {
+    setCORS(req, res);
+    if (req.method === "OPTIONS") return res.status(204).send("");
+    if (req.method !== "POST") return res.status(405).json({ error: "Method Not Allowed" });
+
+    const db = getFirestore();
+    try {
+      await requireAdmin(req, db, "dashboard", "write");
+      const widgetSnap = await db.doc("adminConfig/dashboardWidgets").get();
+      const widgets = widgetSnap.exists ? (widgetSnap.data()?.widgets ?? null) : null;
+      const [userStats, gearRegistry] = await Promise.all([
+        rebuildDashboardUserStats(db),
+        rebuildDashboardGearRegistry(db),
+      ]);
+      if (widgets) {
+        await db.doc("adminSummary/dashboardState").set({
+          widgets,
+          widgetsUpdatedAt: new Date().toISOString(),
+        }, { merge: true });
+      }
+      res.json({ ok: true, widgets, userStats, gearRegistry });
+    } catch (err) {
+      logger.error("rebuildDashboardAggregates error", err);
+      res.status(err.status || 500).json({ error: err.message });
+    }
+  }
+);
+
 // ── appendRecentActivity (HTTP, called from admin client) ────────────────────
-// Client calls this to append a dataLog entry to the ring buffer (non-blocking)
+function roleHasPermission(roleDef, area, level = "read") {
+  if (roleDef?.permissions?.all) return true;
+  const value = roleDef?.permissions?.[area] || "none";
+  if (value === "write") return true;
+  return level === "read" && value === "read";
+}
+
+async function requireAdmin(req, db, area = "dashboard", level = "read") {
+  const header = req.headers.authorization || "";
+  const match = header.match(/^Bearer\s+(.+)$/i);
+  if (!match) {
+    const err = new Error("Missing Authorization bearer token");
+    err.status = 401;
+    throw err;
+  }
+
+  const decoded = await getAuth().verifyIdToken(match[1]);
+  const userSnap = await db.doc(`users/${decoded.uid}`).get();
+  const role = userSnap.exists ? userSnap.data()?.role : null;
+  let allowed = role === "admin";
+  if (!allowed && role) {
+    const permSnap = await db.doc("adminConfig/permissions").get();
+    const roleDef = permSnap.exists ? permSnap.data()?.roles?.[role] : null;
+    allowed = roleHasPermission(roleDef, area, level);
+  }
+  if (!allowed) {
+    const err = new Error("Permission denied");
+    err.status = 403;
+    throw err;
+  }
+  return { ...decoded, role };
+}
+
+// Admin-only endpoint to append a dataLog entry to the ring buffer (non-blocking)
 // Body: { raceId, displayName, action, field, by, note }
 exports.appendRecentActivity = onRequest(
   { region: "asia-southeast1" },
@@ -219,6 +389,7 @@ exports.appendRecentActivity = onRequest(
 
     try {
       const db = getFirestore();
+      const adminUser = await requireAdmin(req, db, "activity", "write");
       const { raceId, displayName, action, field, by, note } = req.body;
 
       const entry = {
@@ -227,7 +398,7 @@ exports.appendRecentActivity = onRequest(
         displayName: displayName ?? "",
         action: action ?? "updated",
         field: field ?? null,
-        by: by ?? "admin",
+        by: by ?? adminUser.email ?? adminUser.uid ?? "admin",
         note: note ?? null,
       };
 
@@ -241,7 +412,7 @@ exports.appendRecentActivity = onRequest(
       res.json({ ok: true });
     } catch (err) {
       logger.error("appendRecentActivity error", err);
-      res.status(500).json({ error: err.message });
+      res.status(err.status || 500).json({ error: err.message });
     }
   }
 );

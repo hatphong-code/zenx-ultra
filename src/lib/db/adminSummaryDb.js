@@ -9,7 +9,7 @@
  * Non-negotiable rule #19: Dashboard reads ≤ 3 Firestore docs
  */
 
-import { db } from "../../firebase";
+import { auth, db } from "../../firebase";
 import {
   doc,
   getDoc,
@@ -22,7 +22,10 @@ import {
 
 const RACE_HEALTH_DOC    = "adminSummary/raceHealth";
 const RECENT_ACTIVITY_DOC = "adminSummary/recentActivity";
+const DASHBOARD_STATE_DOC = "adminSummary/dashboardState";
 const RING_BUFFER_SIZE   = 50;
+const REBUILD_DASHBOARD_AGGREGATES_URL =
+  "https://asia-southeast1-zenx-ultra.cloudfunctions.net/rebuildDashboardAggregates";
 
 // ─── Read helpers ────────────────────────────────────────────────────────────
 
@@ -103,6 +106,24 @@ export function subscribeRecentActivity(callback) {
     (err) => {
       console.error("[adminSummaryDb] subscribeRecentActivity error:", err);
       callback({ entries: [] });
+    }
+  );
+}
+
+export function subscribeDashboardState(callback) {
+  const ref = doc(db, "adminSummary", "dashboardState");
+  return onSnapshot(
+    ref,
+    (snap) => {
+      if (snap.exists()) {
+        callback(snap.data());
+      } else {
+        callback({ widgets: null, userStats: null, gearRegistry: null });
+      }
+    },
+    (err) => {
+      console.error("[adminSummaryDb] subscribeDashboardState error:", err);
+      callback({ widgets: null, userStats: null, gearRegistry: null });
     }
   );
 }
@@ -229,11 +250,80 @@ export async function seedAdminConfig() {
     seededAt: new Date().toISOString(),
   };
 
-  await setDoc(doc(db, "adminConfig", "system"),           defaultSystem);
-  await setDoc(doc(db, "adminConfig", "milestones"),       defaultMilestones);
-  await setDoc(doc(db, "adminConfig", "dashboardWidgets"), defaultDashboardWidgets);
+  const defaultPermissions = {
+    roles: {
+      admin: {
+        label: "Admin",
+        description: "Full system access",
+        permissions: { all: true },
+      },
+      race_data: {
+        label: "Race Data",
+        description: "Manage race registry, imports, and data quality",
+        permissions: {
+          dashboard: "read", races: "write", gear: "read", users: "read",
+          import: "write", seed: "read", config: "read", activity: "write",
+        },
+      },
+      marketing: {
+        label: "Marketing",
+        description: "Manage gear and affiliate surfaces",
+        permissions: {
+          dashboard: "read", races: "read", gear: "write", users: "read",
+          import: "none", seed: "none", config: "read", activity: "read",
+        },
+      },
+      partner_rel: {
+        label: "Partner Relations",
+        description: "Read registry and add partner notes",
+        permissions: {
+          dashboard: "read", races: "read", gear: "read", users: "none",
+          import: "none", seed: "none", config: "read", activity: "read",
+        },
+      },
+      viewer: {
+        label: "Viewer",
+        description: "Read-only admin access",
+        permissions: {
+          dashboard: "read", races: "read", gear: "read", users: "none",
+          import: "none", seed: "none", config: "read", activity: "read",
+        },
+      },
+    },
+    staff: {},
+    seededAt: new Date().toISOString(),
+  };
 
-  return { system: defaultSystem, milestones: defaultMilestones, dashboardWidgets: defaultDashboardWidgets };
+  const systemRef = doc(db, "adminConfig", "system");
+  const milestonesRef = doc(db, "adminConfig", "milestones");
+  const dashboardWidgetsRef = doc(db, "adminConfig", "dashboardWidgets");
+  const permissionsRef = doc(db, "adminConfig", "permissions");
+  const [systemSnap, milestonesSnap, dashboardWidgetsSnap, permissionsSnap] = await Promise.all([
+    getDoc(systemRef),
+    getDoc(milestonesRef),
+    getDoc(dashboardWidgetsRef),
+    getDoc(permissionsRef),
+  ]);
+
+  if (!systemSnap.exists()) await setDoc(systemRef, defaultSystem);
+  if (!milestonesSnap.exists()) await setDoc(milestonesRef, defaultMilestones);
+  if (!dashboardWidgetsSnap.exists()) await setDoc(dashboardWidgetsRef, defaultDashboardWidgets);
+  if (!permissionsSnap.exists()) await setDoc(permissionsRef, defaultPermissions);
+
+  const dashboardWidgets = dashboardWidgetsSnap.exists()
+    ? dashboardWidgetsSnap.data()
+    : defaultDashboardWidgets;
+  await setDoc(doc(db, "adminSummary", "dashboardState"), {
+    widgets: dashboardWidgets.widgets,
+    widgetsUpdatedAt: new Date().toISOString(),
+  }, { merge: true });
+
+  return {
+    system: systemSnap.exists() ? systemSnap.data() : defaultSystem,
+    milestones: milestonesSnap.exists() ? milestonesSnap.data() : defaultMilestones,
+    dashboardWidgets,
+    permissions: permissionsSnap.exists() ? permissionsSnap.data() : defaultPermissions,
+  };
 }
 
 /**
@@ -259,6 +349,32 @@ export async function loadAllAdminConfig() {
 }
 
 /**
+ * Load only Dashboard widget config.
+ * Keeps AdminDashboardTab inside its ≤3-doc read contract:
+ * raceHealth + recentActivity + dashboardWidgets.
+ */
+export async function loadDashboardWidgetConfig() {
+  try {
+    const snap = await getDoc(doc(db, "adminSummary", "dashboardState"));
+    if (snap.exists() && snap.data()?.widgets) return { widgets: snap.data().widgets };
+
+    const fallback = await getDoc(doc(db, "adminConfig", "dashboardWidgets"));
+    if (fallback.exists()) {
+      const data = fallback.data();
+      await setDoc(doc(db, "adminSummary", "dashboardState"), {
+        widgets: data.widgets ?? null,
+        widgetsUpdatedAt: new Date().toISOString(),
+      }, { merge: true });
+      return data;
+    }
+    return null;
+  } catch (e) {
+    console.error("[adminSummaryDb] loadDashboardWidgetConfig error:", e);
+    return null;
+  }
+}
+
+/**
  * Save a single adminConfig doc
  * @param {string} configId - "system" | "permissions" | "dataLogConfig" | "milestones"
  * @param {object} data
@@ -268,12 +384,35 @@ export async function saveAdminConfig(configId, data, merge = false) {
   try {
     const payload = { ...data, updatedAt: new Date().toISOString() };
     if (merge) {
-      await updateDoc(doc(db, "adminConfig", configId), payload);
+      await setDoc(doc(db, "adminConfig", configId), payload, { merge: true });
     } else {
       await setDoc(doc(db, "adminConfig", configId), payload);
+    }
+    if (configId === "dashboardWidgets") {
+      await setDoc(doc(db, "adminSummary", "dashboardState"), {
+        widgets: payload.widgets ?? null,
+        widgetsUpdatedAt: payload.updatedAt,
+      }, { merge: true });
     }
   } catch (e) {
     console.error("[adminSummaryDb] saveAdminConfig error:", e);
     throw e;
   }
+}
+
+export async function rebuildDashboardAggregatesAdmin() {
+  const user = auth.currentUser;
+  if (!user) throw new Error("Admin authentication required");
+  const token = await user.getIdToken();
+  const res = await fetch(REBUILD_DASHBOARD_AGGREGATES_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({}),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.error || "Failed to rebuild dashboard aggregates");
+  return json;
 }

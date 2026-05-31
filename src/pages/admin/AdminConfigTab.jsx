@@ -5,13 +5,80 @@
 // Phase D4: Permissions + DataLog (locked)
 // Phase D5: Registry + Import Profiles (locked)
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   ADMIN_COLORS, ADMIN_S, ADMIN_TYPE, ADMIN_RADIUS,
 } from "./adminTokens";
 import {
-  loadAllAdminConfig, saveAdminConfig, seedAdminConfig,
+  loadAllAdminConfig, rebuildDashboardAggregatesAdmin, saveAdminConfig, seedAdminConfig,
 } from "../../lib/db/adminSummaryDb";
+import { db } from "../../firebase";
+import { getUsers, setUserRole } from "../../lib/db/adminDb";
+
+const clone = (value) => JSON.parse(JSON.stringify(value));
+
+const PERMISSION_AREAS = ["dashboard", "races", "gear", "users", "import", "seed", "config", "activity"];
+const PERMISSION_LEVELS = ["none", "read", "write"];
+const DEFAULT_PERMISSIONS_CONFIG = {
+  roles: {
+    admin: {
+      label: "Admin",
+      description: "Full system access",
+      permissions: { all: true },
+    },
+    race_data: {
+      label: "Race Data",
+      description: "Manage race registry, imports, and data quality",
+      permissions: {
+        dashboard: "read", races: "write", gear: "read", users: "read",
+        import: "write", seed: "read", config: "read", activity: "write",
+      },
+    },
+    marketing: {
+      label: "Marketing",
+      description: "Manage gear and affiliate surfaces",
+      permissions: {
+        dashboard: "read", races: "read", gear: "write", users: "read",
+        import: "none", seed: "none", config: "read", activity: "read",
+      },
+    },
+    partner_rel: {
+      label: "Partner Relations",
+      description: "Read registry and add partner notes",
+      permissions: {
+        dashboard: "read", races: "read", gear: "read", users: "none",
+        import: "none", seed: "none", config: "read", activity: "read",
+      },
+    },
+    viewer: {
+      label: "Viewer",
+      description: "Read-only admin access",
+      permissions: {
+        dashboard: "read", races: "read", gear: "read", users: "none",
+        import: "none", seed: "none", config: "read", activity: "read",
+      },
+    },
+  },
+  staff: {},
+};
+
+function normalizePermissionsConfig(config = {}) {
+  const roles = { ...DEFAULT_PERMISSIONS_CONFIG.roles, ...(config?.roles ?? {}) };
+  Object.keys(roles).forEach(roleId => {
+    roles[roleId] = {
+      label: roles[roleId].label ?? roleId,
+      description: roles[roleId].description ?? "",
+      permissions: roleId === "admin"
+        ? { all: true }
+        : { ...(DEFAULT_PERMISSIONS_CONFIG.roles[roleId]?.permissions ?? {}), ...(roles[roleId].permissions ?? {}) },
+    };
+  });
+  return {
+    roles,
+    staff: { ...(config?.staff ?? {}) },
+  };
+}
+
 
 // ── Shared sub-components ─────────────────────────────────────────────────────
 
@@ -19,7 +86,7 @@ function FieldLabel({ children }) {
   return <div style={{ ...ADMIN_TYPE.label, marginBottom: 6 }}>{children}</div>;
 }
 
-function ConfigInput({ label, value, onChange, type = "text", hint }) {
+function ConfigInput({ label, value, onChange, type = "text", hint, error }) {
   return (
     <div style={{ marginBottom: 14 }}>
       <FieldLabel>{label}</FieldLabel>
@@ -27,8 +94,13 @@ function ConfigInput({ label, value, onChange, type = "text", hint }) {
         type={type}
         value={value ?? ""}
         onChange={e => onChange(type === "number" ? Number(e.target.value) : e.target.value)}
-        style={{ ...ADMIN_S.input, marginBottom: 0 }}
+        style={{
+          ...ADMIN_S.input,
+          marginBottom: 0,
+          borderColor: error ? ADMIN_COLORS.accentRed : ADMIN_COLORS.surfaceBorder,
+        }}
       />
+      {error && <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.accentRed, marginTop: 4 }}>{error}</div>}
       {hint && <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle, marginTop: 4 }}>{hint}</div>}
     </div>
   );
@@ -61,7 +133,7 @@ function ConfigToggle({ label, value, onChange, hint }) {
   );
 }
 
-function SaveBar({ onSave, saving, saved, error }) {
+function SaveBar({ onSave, onReset, saving, saved, dirty, error, disabled }) {
   return (
     <div style={{
       ...ADMIN_S.rowBetween,
@@ -70,15 +142,30 @@ function SaveBar({ onSave, saving, saved, error }) {
       borderTop: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
     }}>
       {error && <span style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.accentRed, marginRight: "auto" }}>{error}</span>}
+      {!error && dirty && !saving && <span style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.accentAmber, marginRight: "auto" }}>Unsaved changes</span>}
+      {dirty && (
+        <button
+          onClick={onReset}
+          disabled={saving}
+          style={{
+            ...ADMIN_S.btn,
+            ...ADMIN_S.btnGhost,
+            opacity: saving ? 0.6 : 1,
+            cursor: saving ? "not-allowed" : "pointer",
+          }}
+        >
+          Reset
+        </button>
+      )}
       {saved && !saving && <span style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.accentBlue }}>✓ Saved</span>}
       <button
         onClick={onSave}
-        disabled={saving}
+        disabled={saving || disabled || !dirty}
         style={{
           ...ADMIN_S.btn,
           ...ADMIN_S.btnPrimary,
-          opacity: saving ? 0.6 : 1,
-          cursor: saving ? "not-allowed" : "pointer",
+          opacity: saving || disabled || !dirty ? 0.55 : 1,
+          cursor: saving || disabled || !dirty ? "not-allowed" : "pointer",
         }}
       >
         {saving ? "Saving…" : "Save Changes"}
@@ -88,15 +175,65 @@ function SaveBar({ onSave, saving, saved, error }) {
 }
 
 // ── General tab ───────────────────────────────────────────────────────────────
-function GeneralTab({ config, onSave }) {
+const DEFAULT_SYSTEM_CONFIG = {
+  defaultLanguage: "vi",
+  conflictThresholds: {
+    distanceKm: 0.02,
+    elevationGain: 0.05,
+  },
+  affiliateTracking: true,
+  maintenanceMode: false,
+};
+
+function normalizeSystemConfig(config = {}) {
+  return {
+    ...DEFAULT_SYSTEM_CONFIG,
+    ...(config ?? {}),
+    conflictThresholds: {
+      ...DEFAULT_SYSTEM_CONFIG.conflictThresholds,
+      ...(config?.conflictThresholds ?? {}),
+    },
+  };
+}
+
+function validateSystemConfig(form) {
+  const errors = {};
+  if (!["vi", "en"].includes(form.defaultLanguage)) {
+    errors.defaultLanguage = "Default language must be vi or en.";
+  }
+  const distancePct = (form.conflictThresholds?.distanceKm ?? 0) * 100;
+  const elevationPct = (form.conflictThresholds?.elevationGain ?? 0) * 100;
+  if (!Number.isFinite(distancePct) || distancePct <= 0 || distancePct > 50) {
+    errors.distanceKm = "Distance threshold must be between 0.1% and 50%.";
+  }
+  if (!Number.isFinite(elevationPct) || elevationPct <= 0 || elevationPct > 50) {
+    errors.elevationGain = "Elevation threshold must be between 0.1% and 50%.";
+  }
+  return errors;
+}
+
+function GeneralTab({ config, onSave, onDirtyChange }) {
   const [form,   setForm]   = useState(null);
+  const [base,   setBase]   = useState(null);
   const [saving, setSaving] = useState(false);
   const [saved,  setSaved]  = useState(false);
   const [error,  setError]  = useState(null);
 
   useEffect(() => {
-    if (config) setForm(JSON.parse(JSON.stringify(config)));
+    const next = normalizeSystemConfig(config);
+    setBase(clone(next));
+    setForm(clone(next));
+    setSaved(false);
+    setError(null);
   }, [config]);
+
+  const dirty = !!form && !!base && JSON.stringify(form) !== JSON.stringify(base);
+  const validation = form ? validateSystemConfig(form) : {};
+  const hasValidationError = Object.keys(validation).length > 0;
+
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
 
   const set = (path, value) => {
     setForm(prev => {
@@ -111,10 +248,26 @@ function GeneralTab({ config, onSave }) {
   };
 
   const handleSave = async () => {
+    if (hasValidationError) {
+      setError("Fix validation errors before saving.");
+      return;
+    }
     setSaving(true); setError(null);
-    try { await onSave("system", form, false); setSaved(true); }
+    try {
+      await onSave("system", form, false);
+      setBase(clone(form));
+      setSaved(true);
+      onDirtyChange?.(false);
+    }
     catch (e) { setError(e.message); }
     setSaving(false);
+  };
+
+  const handleReset = () => {
+    setForm(clone(base));
+    setSaved(false);
+    setError(null);
+    onDirtyChange?.(false);
   };
 
   if (!form) return <div style={{ ...ADMIN_TYPE.base, color: ADMIN_COLORS.textSubtle, padding: 20 }}>Loading config…</div>;
@@ -155,6 +308,7 @@ function GeneralTab({ config, onSave }) {
             type="number"
             value={((form.conflictThresholds?.distanceKm ?? 0.02) * 100).toFixed(1)}
             onChange={v => set("conflictThresholds.distanceKm", Number(v) / 100)}
+            error={validation.distanceKm}
             hint="Default: 2% — distance values within this delta are flagged as conflict"
           />
           <ConfigInput
@@ -162,6 +316,7 @@ function GeneralTab({ config, onSave }) {
             type="number"
             value={((form.conflictThresholds?.elevationGain ?? 0.05) * 100).toFixed(1)}
             onChange={v => set("conflictThresholds.elevationGain", Number(v) / 100)}
+            error={validation.elevationGain}
             hint="Default: 5% — elevation values within this delta are flagged as conflict"
           />
         </div>
@@ -186,7 +341,15 @@ function GeneralTab({ config, onSave }) {
         </div>
       </div>
 
-      <SaveBar onSave={handleSave} saving={saving} saved={saved} error={error} />
+      <SaveBar
+        onSave={handleSave}
+        onReset={handleReset}
+        saving={saving}
+        saved={saved}
+        dirty={dirty}
+        error={error}
+        disabled={hasValidationError}
+      />
     </div>
   );
 }
@@ -194,6 +357,62 @@ function GeneralTab({ config, onSave }) {
 // ── Milestones tab ────────────────────────────────────────────────────────────
 const PHASE_OPTIONS    = ["race_book", "gpx_track", "gpx_complete", "conflicts_resolved", "gear_confirmed"];
 const PRIORITY_OPTIONS = ["low", "medium", "high", "critical"];
+const DEFAULT_MILESTONE_TEMPLATES = {
+  utmb_world_series: [
+    { phase: "race_book", daysBeforeRace: 60, priority: "high" },
+    { phase: "gpx_track", daysBeforeRace: 30, priority: "high" },
+    { phase: "gpx_complete", daysBeforeRace: 14, priority: "medium" },
+    { phase: "conflicts_resolved", daysBeforeRace: 7, priority: "critical" },
+    { phase: "gear_confirmed", daysBeforeRace: 3, priority: "high" },
+  ],
+  vts_topas: [
+    { phase: "race_book", daysBeforeRace: 45, priority: "high" },
+    { phase: "gpx_track", daysBeforeRace: 21, priority: "medium" },
+  ],
+  default: [
+    { phase: "race_book", daysBeforeRace: 30, priority: "medium" },
+    { phase: "gpx_track", daysBeforeRace: 14, priority: "medium" },
+  ],
+};
+
+function normalizeMilestoneTemplates(config = {}) {
+  const templates = config?.templates ?? DEFAULT_MILESTONE_TEMPLATES;
+  return clone(templates);
+}
+
+function validateMilestoneTemplates(templates) {
+  const errors = [];
+  if (!templates?.default?.length) {
+    errors.push("Default template must contain at least one milestone.");
+  }
+  Object.entries(templates ?? {}).forEach(([seriesId, milestones]) => {
+    if (!/^[a-z0-9_]+$/.test(seriesId)) {
+      errors.push(`${seriesId}: series id must use lowercase letters, numbers, and underscores.`);
+    }
+    if (!Array.isArray(milestones) || milestones.length === 0) {
+      errors.push(`${seriesId}: must contain at least one milestone.`);
+      return;
+    }
+    const seen = new Set();
+    milestones.forEach((m, idx) => {
+      const phase = m.phase ?? m.type;
+      if (!PHASE_OPTIONS.includes(phase)) {
+        errors.push(`${seriesId} #${idx + 1}: invalid phase.`);
+      }
+      if (!Number.isFinite(Number(m.daysBeforeRace)) || Number(m.daysBeforeRace) < 0 || Number(m.daysBeforeRace) > 365) {
+        errors.push(`${seriesId} #${idx + 1}: days before race must be 0-365.`);
+      }
+      if (!PRIORITY_OPTIONS.includes(m.priority)) {
+        errors.push(`${seriesId} #${idx + 1}: invalid priority.`);
+      }
+      if (seen.has(phase)) {
+        errors.push(`${seriesId}: duplicate milestone phase "${phase}".`);
+      }
+      seen.add(phase);
+    });
+  });
+  return errors;
+}
 
 const PRIORITY_COLOR = {
   low:      ADMIN_COLORS.textSubtle,
@@ -308,29 +527,66 @@ function SeriesBlock({ seriesId, milestones, onChange, onDelete }) {
   );
 }
 
-function MilestonesTab({ config, onSave }) {
+function MilestonesTab({ config, onSave, onDirtyChange }) {
   const [templates, setTemplates] = useState(null);
+  const [base,      setBase]      = useState(null);
   const [saving,    setSaving]    = useState(false);
   const [saved,     setSaved]     = useState(false);
   const [error,     setError]     = useState(null);
   const [newId,     setNewId]     = useState("");
 
   useEffect(() => {
-    if (config?.templates) setTemplates(JSON.parse(JSON.stringify(config.templates)));
+    const next = normalizeMilestoneTemplates(config);
+    setBase(clone(next));
+    setTemplates(clone(next));
+    setSaved(false);
+    setError(null);
   }, [config]);
 
+  const dirty = !!templates && !!base && JSON.stringify(templates) !== JSON.stringify(base);
+  const validation = templates ? validateMilestoneTemplates(templates) : [];
+  const hasValidationError = validation.length > 0;
+
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+
   const handleSave = async () => {
+    if (hasValidationError) {
+      setError(validation[0]);
+      return;
+    }
     setSaving(true); setError(null);
-    try { await onSave("milestones", { templates }, false); setSaved(true); }
+    try {
+      await onSave("milestones", { templates }, false);
+      setBase(clone(templates));
+      setSaved(true);
+      onDirtyChange?.(false);
+    }
     catch (e) { setError(e.message); }
     setSaving(false);
   };
 
+  const handleReset = () => {
+    setTemplates(clone(base));
+    setNewId("");
+    setSaved(false);
+    setError(null);
+    onDirtyChange?.(false);
+  };
+
   const addSeries = () => {
     const id = newId.trim().toLowerCase().replace(/\s+/g, "_");
-    if (!id || templates[id]) return;
+    if (!/^[a-z0-9_]+$/.test(id)) {
+      setError("Series id must use lowercase letters, numbers, and underscores.");
+      return;
+    }
+    if (templates[id]) {
+      setError("Series id already exists.");
+      return;
+    }
     setTemplates(prev => ({ ...prev, [id]: [{ phase: "race_book", daysBeforeRace: 30, priority: "medium" }] }));
-    setNewId(""); setSaved(false);
+    setNewId(""); setSaved(false); setError(null);
   };
 
   if (!templates) return <div style={{ ...ADMIN_TYPE.base, color: ADMIN_COLORS.textSubtle, padding: 20 }}>Loading config…</div>;
@@ -344,6 +600,19 @@ function MilestonesTab({ config, onSave }) {
         <span style={{ color: ADMIN_COLORS.accentAmber }}>upcoming alerts</span> and{" "}
         <span style={{ color: ADMIN_COLORS.textSecondary }}>next milestone</span> per race.
       </div>
+      {validation.length > 0 && (
+        <div style={{
+          ...ADMIN_TYPE.sm,
+          color: ADMIN_COLORS.accentRed,
+          background: ADMIN_COLORS.accentRedBg,
+          border: `1px solid ${ADMIN_COLORS.accentRedBorder}`,
+          borderRadius: ADMIN_RADIUS.md,
+          padding: "8px 10px",
+          marginBottom: 12,
+        }}>
+          {validation[0]}
+        </div>
+      )}
 
       {seriesOrder.map(sid => (
         <SeriesBlock
@@ -381,7 +650,15 @@ function MilestonesTab({ config, onSave }) {
         ID must match <span style={{ fontFamily: ADMIN_TYPE.fontMono }}>seriesId</span> field in raceEvents docs
       </div>
 
-      <SaveBar onSave={handleSave} saving={saving} saved={saved} error={error} />
+      <SaveBar
+        onSave={handleSave}
+        onReset={handleReset}
+        saving={saving}
+        saved={saved}
+        dirty={dirty}
+        error={error}
+        disabled={hasValidationError}
+      />
     </div>
   );
 }
@@ -398,7 +675,7 @@ const WIDGET_REGISTRY = [
   { id: "geography",       label: "Geography",          desc: "Country breakdown from race registry",             dataReady: true  },
   { id: "userStats",       label: "User Stats",         desc: "Registered users count and recent activity",       dataReady: true  },
   { id: "gearRegistry",    label: "Gear Registry",      desc: "Gear items by category, products, affiliate %",    dataReady: true  },
-  { id: "raceCalendar",    label: "Race Calendar",      desc: "Timeline by month — needs complete startDate data",dataReady: false },
+  { id: "raceCalendar",    label: "Race Calendar",      desc: "Timeline by month — uses aggregated race dates",   dataReady: true  },
   { id: "affiliateStats",  label: "Affiliate Stats",    desc: "Click & conversion tracking — Phase D4+",          dataReady: false },
 ];
 
@@ -410,14 +687,37 @@ const DEFAULT_WIDGETS = {
   raceCalendar: false, affiliateStats: false,
 };
 
-function DashboardWidgetsTab({ config, onSave }) {
+function normalizeDashboardWidgetConfig(widgets = {}) {
+  return { ...DEFAULT_WIDGETS, ...widgets };
+}
+
+function DashboardWidgetsTab({ config, onSave, onDirtyChange }) {
   const saved_cfg = config?.widgets || {};
-  const [form,   setForm]   = useState({ ...DEFAULT_WIDGETS, ...saved_cfg });
+  const [form,   setForm]   = useState(normalizeDashboardWidgetConfig(saved_cfg));
+  const [base,   setBase]   = useState(normalizeDashboardWidgetConfig(saved_cfg));
   const [saving, setSaving] = useState(false);
   const [saved,  setSaved]  = useState(false);
   const [error,  setError]  = useState(null);
+  const [rebuilding, setRebuilding] = useState(false);
+  const [rebuilt, setRebuilt] = useState(null);
+
+  useEffect(() => {
+    const next = normalizeDashboardWidgetConfig(config?.widgets || {});
+    setBase(next);
+    setForm(next);
+    setSaved(false);
+    setError(null);
+  }, [config]);
+
+  const dirty = JSON.stringify(form) !== JSON.stringify(base);
+
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
 
   const toggle = (id) => {
+    const widget = WIDGET_REGISTRY.find(w => w.id === id);
+    if (widget && !widget.dataReady) return;
     setForm(prev => ({ ...prev, [id]: !prev[id] }));
     setSaved(false);
   };
@@ -425,14 +725,37 @@ function DashboardWidgetsTab({ config, onSave }) {
   const handleSave = async () => {
     setSaving(true); setError(null);
     try {
-      await onSave("dashboardWidgets", { widgets: form }, false);
+      await onSave("dashboardWidgets", { widgets: normalizeDashboardWidgetConfig(form) }, false);
+      setBase(normalizeDashboardWidgetConfig(form));
       setSaved(true);
+      onDirtyChange?.(false);
     } catch (e) { setError(e.message); }
     setSaving(false);
   };
 
+  const handleReset = () => {
+    setForm({ ...base });
+    setSaved(false);
+    setError(null);
+    setRebuilt(null);
+    onDirtyChange?.(false);
+  };
+
   const ready   = WIDGET_REGISTRY.filter(w =>  w.dataReady);
   const planned = WIDGET_REGISTRY.filter(w => !w.dataReady);
+
+  const handleRebuild = async () => {
+    setRebuilding(true);
+    setError(null);
+    setRebuilt(null);
+    try {
+      const result = await rebuildDashboardAggregatesAdmin();
+      setRebuilt(result);
+    } catch (e) {
+      setError(e.message);
+    }
+    setRebuilding(false);
+  };
 
   return (
     <div style={{ maxWidth: 560 }}>
@@ -440,6 +763,30 @@ function DashboardWidgetsTab({ config, onSave }) {
         Toggle widgets on or off depending on data availability.
         Widgets marked <span style={{ color: ADMIN_COLORS.textSubtle, fontFamily: ADMIN_TYPE.fontMono }}>NOT READY</span> will
         be hidden in the dashboard until enabled.
+      </div>
+
+      <div style={{ ...ADMIN_S.cardInset, marginBottom: 20 }}>
+        <div style={{ ...ADMIN_TYPE.md, color: ADMIN_COLORS.textSecondary, marginBottom: 4 }}>Aggregate Data</div>
+        <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle, marginBottom: 10 }}>
+          Rebuilds adminSummary/dashboardState for User Stats and Gear Registry without scanning raw collections in Dashboard.
+        </div>
+        <button
+          onClick={handleRebuild}
+          disabled={rebuilding}
+          style={{
+            ...ADMIN_S.btn,
+            ...ADMIN_S.btnSecondary,
+            opacity: rebuilding ? 0.6 : 1,
+            cursor: rebuilding ? "wait" : "pointer",
+          }}
+        >
+          {rebuilding ? "Rebuilding..." : "Rebuild Aggregates"}
+        </button>
+        {rebuilt?.ok && (
+          <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.accentBlue, marginTop: 8 }}>
+            Rebuilt: {rebuilt.userStats?.total ?? 0} users · {rebuilt.gearRegistry?.total ?? 0} gear items
+          </div>
+        )}
       </div>
 
       {/* Ready widgets */}
@@ -471,10 +818,12 @@ function DashboardWidgetsTab({ config, onSave }) {
                 </div>
                 <button
                   onClick={() => toggle(w.id)}
+                  disabled={!w.dataReady}
                   style={{
                     width: 40, height: 22, borderRadius: ADMIN_RADIUS.pill,
-                    border: "none", flexShrink: 0, cursor: "pointer",
+                    border: "none", flexShrink: 0, cursor: w.dataReady ? "pointer" : "not-allowed",
                     background: form[w.id] ? ADMIN_COLORS.accentBlue : ADMIN_COLORS.surfaceBorder,
+                    opacity: w.dataReady ? 1 : 0.5,
                     position: "relative", transition: "background 0.2s",
                   }}
                 >
@@ -503,7 +852,15 @@ function DashboardWidgetsTab({ config, onSave }) {
         </div>
       </div>
 
-      <SaveBar onSave={handleSave} saving={saving} saved={saved} error={error} />
+      <SaveBar
+        onSave={handleSave}
+        onReset={handleReset}
+        saving={saving}
+        saved={saved}
+        dirty={dirty}
+        error={error}
+        disabled={false}
+      />
     </div>
   );
 }
@@ -523,23 +880,226 @@ function LockedTab({ label, phase }) {
 }
 
 // ── Main ──────────────────────────────────────────────────────────────────────
+function PermissionsTab({ config, onSave, onDirtyChange }) {
+  const [form, setForm] = useState(() => normalizePermissionsConfig(config));
+  const [base, setBase] = useState(() => normalizePermissionsConfig(config));
+  const [users, setUsers] = useState([]);
+  const [loadingUsers, setLoadingUsers] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    const next = normalizePermissionsConfig(config);
+    setBase(clone(next));
+    setForm(clone(next));
+    setSaved(false);
+    setError(null);
+  }, [config]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoadingUsers(true);
+    getUsers(db)
+      .then(list => {
+        if (cancelled) return;
+        setUsers(list.sort((a, b) => (a.email || "").localeCompare(b.email || "")));
+      })
+      .catch(e => !cancelled && setError(e.message))
+      .finally(() => !cancelled && setLoadingUsers(false));
+    return () => { cancelled = true; };
+  }, []);
+
+  const dirty = JSON.stringify(form) !== JSON.stringify(base);
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+
+  const roleIds = Object.keys(form.roles);
+  const staffUsers = users.filter(u => u.role && u.role !== "user");
+
+  const updateRolePermission = (roleId, area, level) => {
+    setForm(prev => ({
+      ...prev,
+      roles: {
+        ...prev.roles,
+        [roleId]: {
+          ...prev.roles[roleId],
+          permissions: {
+            ...prev.roles[roleId].permissions,
+            [area]: level,
+          },
+        },
+      },
+    }));
+    setSaved(false);
+  };
+
+  const assignRole = async (user, roleId) => {
+    setError(null);
+    try {
+      await setUserRole(db, user.id, roleId);
+      const nextStaff = { ...form.staff };
+      if (roleId === "user") {
+        delete nextStaff[user.id];
+      } else {
+        nextStaff[user.id] = {
+          role: roleId,
+          email: user.email ?? null,
+          displayName: user.displayName ?? null,
+          updatedAt: new Date().toISOString(),
+        };
+      }
+      setForm(prev => ({ ...prev, staff: nextStaff }));
+      setUsers(prev => prev.map(u => (u.id === user.id ? { ...u, role: roleId } : u)));
+      setSaved(false);
+    } catch (e) {
+      setError(e.message);
+    }
+  };
+
+  const handleSave = async () => {
+    setSaving(true); setError(null);
+    try {
+      await onSave("permissions", form, false);
+      setBase(clone(form));
+      setSaved(true);
+      onDirtyChange?.(false);
+    } catch (e) {
+      setError(e.message);
+    }
+    setSaving(false);
+  };
+
+  const handleReset = () => {
+    setForm(clone(base));
+    setSaved(false);
+    setError(null);
+    onDirtyChange?.(false);
+  };
+
+  return (
+    <div style={{ maxWidth: 900 }}>
+      <div style={{ ...ADMIN_TYPE.base, color: ADMIN_COLORS.textMuted, marginBottom: 18, lineHeight: 1.6 }}>
+        Configure role permissions and assign staff roles. Admin remains the only superuser role.
+      </div>
+
+      <FieldLabel>Role Schema</FieldLabel>
+      <div style={{ ...ADMIN_S.cardInset, marginBottom: 20, overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 720 }}>
+          <thead>
+            <tr>
+              <th style={permissionTh}>Role</th>
+              {PERMISSION_AREAS.map(area => <th key={area} style={permissionTh}>{area}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {roleIds.map(roleId => {
+              const role = form.roles[roleId];
+              const isAdmin = roleId === "admin";
+              return (
+                <tr key={roleId}>
+                  <td style={permissionTd}>
+                    <div style={{ ...ADMIN_TYPE.md, color: ADMIN_COLORS.textPrimary, fontWeight: 700 }}>{role.label}</div>
+                    <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle }}>{roleId}</div>
+                  </td>
+                  {PERMISSION_AREAS.map(area => (
+                    <td key={area} style={permissionTd}>
+                      {isAdmin ? (
+                        <span style={{ ...ADMIN_S.badge, ...ADMIN_S.badgeActive }}>all</span>
+                      ) : (
+                        <select
+                          value={role.permissions?.[area] ?? "none"}
+                          onChange={e => updateRolePermission(roleId, area, e.target.value)}
+                          style={{ ...ADMIN_S.input, marginBottom: 0, padding: "5px 6px", fontSize: 11 }}
+                        >
+                          {PERMISSION_LEVELS.map(level => <option key={level} value={level}>{level}</option>)}
+                        </select>
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <FieldLabel>Staff Assignment</FieldLabel>
+      <div style={{ ...ADMIN_S.cardInset, marginBottom: 20 }}>
+        {loadingUsers ? (
+          <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.textSubtle }}>Loading users...</div>
+        ) : users.length === 0 ? (
+          <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.textSubtle }}>No users found.</div>
+        ) : (
+          <div style={{ display: "grid", gap: 8 }}>
+            {users.map(user => (
+              <div key={user.id} style={{ display: "grid", gridTemplateColumns: "1fr 160px", gap: 12, alignItems: "center", paddingBottom: 8, borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}` }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ ...ADMIN_TYPE.md, color: ADMIN_COLORS.textPrimary }}>{user.email || user.id}</div>
+                  <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle }}>{user.displayName || user.id}</div>
+                </div>
+                <select
+                  value={user.role ?? "user"}
+                  onChange={e => assignRole(user, e.target.value)}
+                  style={{ ...ADMIN_S.input, marginBottom: 0 }}
+                >
+                  <option value="user">user</option>
+                  {roleIds.map(roleId => <option key={roleId} value={roleId}>{roleId}</option>)}
+                </select>
+              </div>
+            ))}
+          </div>
+        )}
+        <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle, marginTop: 10 }}>
+          Active staff: {staffUsers.length}. Role changes update users immediately; Save persists the staff snapshot and role schema.
+        </div>
+      </div>
+
+      <SaveBar
+        onSave={handleSave}
+        onReset={handleReset}
+        saving={saving}
+        saved={saved}
+        dirty={dirty}
+        error={error}
+        disabled={false}
+      />
+    </div>
+  );
+}
+
+const permissionTh = {
+  ...ADMIN_TYPE.label,
+  textAlign: "left",
+  padding: "8px 6px",
+  borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
+};
+
+const permissionTd = {
+  padding: "8px 6px",
+  borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
+  verticalAlign: "top",
+};
+
 const CONFIG_TABS = [
   { id: "general",    label: "General",         phase: null },
   { id: "milestones", label: "Milestones",       phase: null },
   { id: "dashboard",  label: "Dashboard",        phase: null },
-  { id: "permissions",label: "Permissions",      phase: "D4", locked: true },
+  { id: "permissions",label: "Permissions",      phase: null },
   { id: "datalog",    label: "DataLog",          phase: "D4", locked: true },
   { id: "registry",   label: "Registry",         phase: "D4", locked: true },
   { id: "import",     label: "Import Profiles",  phase: "D5", locked: true },
 ];
 
-export default function AdminConfigTab() {
+export default function AdminConfigTab({ can = () => true }) {
   const [active,  setActive]  = useState("general");
   const [config,  setConfig]  = useState({});
   const [loading, setLoading] = useState(true);
   const [seeding, setSeeding] = useState(false);
   const [seeded,  setSeeded]  = useState(false);
   const [seedErr, setSeedErr] = useState(null);
+  const [dirtyByTab, setDirtyByTab] = useState({});
 
   useEffect(() => {
     setLoading(true);
@@ -549,6 +1109,34 @@ export default function AdminConfigTab() {
   const handleSave = async (docId, data) => {
     await saveAdminConfig(docId, data, false);
     setConfig(prev => ({ ...prev, [docId]: data }));
+  };
+
+  const hasUnsavedChanges = Object.values(dirtyByTab).some(Boolean);
+
+  const setTabDirty = useCallback((tabId, dirty) => {
+    setDirtyByTab(prev => {
+      if (prev[tabId] === dirty) return prev;
+      return { ...prev, [tabId]: dirty };
+    });
+  }, []);
+
+  useEffect(() => {
+    const handleBeforeUnload = (e) => {
+      if (!hasUnsavedChanges) return;
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [hasUnsavedChanges]);
+
+  const handleTabChange = (tabId) => {
+    if (tabId === active) return;
+    if (dirtyByTab[active] && !window.confirm("You have unsaved config changes. Discard them and switch tab?")) {
+      return;
+    }
+    setDirtyByTab(prev => ({ ...prev, [active]: false }));
+    setActive(tabId);
   };
 
   const handleSeed = async () => {
@@ -570,7 +1158,7 @@ export default function AdminConfigTab() {
     );
   }
 
-  const noConfig = !config.system && !config.milestones;
+  const noConfig = !config.system || !config.milestones || !config.dashboardWidgets || !config.permissions;
 
   return (
     <div style={{ display: "flex", height: "100%", fontFamily: ADMIN_TYPE.fontFamily, color: ADMIN_COLORS.textPrimary }}>
@@ -587,7 +1175,7 @@ export default function AdminConfigTab() {
           return (
             <button
               key={tab.id}
-              onClick={() => !tab.locked && setActive(tab.id)}
+              onClick={() => !tab.locked && handleTabChange(tab.id)}
               style={{
                 display: "flex", alignItems: "center", justifyContent: "space-between",
                 width: "100%", padding: "8px 16px",
@@ -605,7 +1193,7 @@ export default function AdminConfigTab() {
                 transition: "background 0.1s, color 0.1s",
               }}
             >
-              <span>{tab.label}</span>
+              <span>{tab.label}{dirtyByTab[tab.id] ? " *" : ""}</span>
               {tab.locked && (
                 <span style={{
                   ...ADMIN_TYPE.xs,
@@ -639,10 +1227,10 @@ export default function AdminConfigTab() {
           }}>
             <div>
               <div style={{ ...ADMIN_TYPE.md, fontWeight: 600, color: ADMIN_COLORS.accentAmber, marginBottom: 4 }}>
-                Config not yet seeded
+                Config missing or incomplete
               </div>
               <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.textMuted }}>
-                Seed default config values to Firestore to get started.
+                Seed default config values for any missing Config System docs.
               </div>
               {seedErr && <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.accentRed, marginTop: 4 }}>{seedErr}</div>}
             </div>
@@ -664,10 +1252,14 @@ export default function AdminConfigTab() {
           </div>
         )}
 
-        {active === "general"     && <GeneralTab          config={config.system}           onSave={handleSave} />}
-        {active === "milestones"  && <MilestonesTab       config={config.milestones}       onSave={handleSave} />}
-        {active === "dashboard"   && <DashboardWidgetsTab config={config.dashboardWidgets} onSave={handleSave} />}
-        {active === "permissions" && <LockedTab label="Permissions & Roles"     phase="D4" />}
+        {active === "general"     && <GeneralTab          config={config.system}           onSave={handleSave} onDirtyChange={dirty => setTabDirty("general", dirty)} />}
+        {active === "milestones"  && <MilestonesTab       config={config.milestones}       onSave={handleSave} onDirtyChange={dirty => setTabDirty("milestones", dirty)} />}
+        {active === "dashboard"   && <DashboardWidgetsTab config={config.dashboardWidgets} onSave={handleSave} onDirtyChange={dirty => setTabDirty("dashboard", dirty)} />}
+        {active === "permissions" && (
+          can("config", "write")
+            ? <PermissionsTab config={config.permissions} onSave={handleSave} onDirtyChange={dirty => setTabDirty("permissions", dirty)} />
+            : <LockedTab label="Permissions require config write access" phase="ADMIN" />
+        )}
         {active === "datalog"     && <LockedTab label="DataLog Configuration"   phase="D4" />}
         {active === "registry"    && <LockedTab label="Registry Management"     phase="D4" />}
         {active === "import"      && <LockedTab label="Import Profiles"          phase="D5" />}

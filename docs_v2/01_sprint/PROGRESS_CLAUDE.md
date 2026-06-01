@@ -1,5 +1,5 @@
 # ZENX ULTRA — PROGRESS LOG
-## Maintained by Claude | Updated: 2026-05-29
+## Maintained by Claude | Updated: 2026-06-01
 
 ---
 
@@ -378,6 +378,35 @@
 
 ---
 
+## [D4 - Admin Import Hardening: Auth + Mode 2 Write Path] - DONE 2026-05-31
+### Implementation Notes
+- `extractRaceData` now requires a Firebase ID token and `import:write` admin permission before calling Anthropic.
+- `AdminImportTab.jsx` sends the current Firebase ID token for Mode 1 race extraction and Mode 2 checkpoint image extraction.
+- Mode 2 checkpoint import now uses `writeAiCheckpoints(...)`, preserving replace behavior, DataLog integration, and dataPhase handling.
+- Import write actions are UI-gated: AI extraction requires `import:write`; commits require `import:write` + `races:write`.
+- Static fake "Recent imports" data was removed and replaced with a clear import audit empty state.
+- `AdminSeedTab.jsx` now gates seed/gear/migration writes behind `seed:write`.
+- Seed v3 Dry Run is wired to `runSeedV3(..., { dryRun: true })`.
+### Verification
+- `node --check functions/index.js` PASS
+- `npm.cmd run build` PASS
+- `npm.cmd test` PASS - 6 files / 128 tests
+
+---
+
+## [D4 - Admin Seed Tab: Data Utilities + Export/Backup v1] - DONE 2026-06-01
+### Implementation Notes
+- Reframed Seed tab as Data Utilities for bootstrap/test data while real production race data is still being collected.
+- Renamed Seed v3 UI to Mock Race Seed and clarified that it writes simulated registry data.
+- Renamed Gear Registry card to Gear Registry Seed and clarified that it does not touch race data.
+- Added Export / Backup v1 with local JSON downloads for race registry, gear registry, admin config, and pre-migration backup.
+- Restore/import remains intentionally disabled; CSV template import remains future scope.
+### Verification
+- `npm.cmd run build` PASS
+- `npm.cmd test` PASS - 6 files / 128 tests
+
+---
+
 ## [D3 — Admin Dashboard v2.1 · Security + Aggregates + Widget Polish] — DONE 2026-05-31
 
 ### What was done
@@ -501,3 +530,42 @@
 
 ### Deploy note
 - Requires deploy of hosting and firestore rules. Existing old Activity Stream entries remain `admin`; new edits after deploy should show the signed-in account.
+
+---
+
+## [D4 — Dashboard Activity Stream Timestamp + Mojibake Cleanup] — DONE 2026-05-31
+
+### What was done
+- `AdminDashboardTab.jsx`: Activity Stream timestamps now show full local timestamp as `YYYY-MM-DD HH:mm`.
+- Replaced Activity Stream field/actor separators with ASCII `-` so admin logs do not render mojibake.
+- Cleaned visible mojibake glyphs in Dashboard status, milestone alerts, filters, table fallbacks, and widget descriptions.
+- `CURRENT_SPRINT.md`: logged Activity Stream timestamp + actor UI polish as DONE.
+
+### Bug fixed
+- Activity Stream showed timestamps without year and rendered the separator as `Â·`, making audit logs unclear.
+- Some Dashboard UI glyphs rendered as mojibake in production.
+
+### Verification
+- `node --check functions/index.js`: pass.
+- `npm.cmd run build`: pass.
+- `npm.cmd test`: pass — 6 files / 128 tests.
+
+---
+
+## [D4 — Admin Import Mode 1: Country + Edition Schema] — DONE 2026-06-01
+
+### What was done
+- `extractRaceData` race prompt now asks for `raceEvent.countryCode`, `raceEvent.countryName`, `edition.eventStartDate`, and `edition.eventEndDate`.
+- Prompt now explicitly maps China/Great Wall to `CN` and warns not to use `CH` for China.
+- Mode 1 import now normalizes the Cloud Function result before Firestore write:
+  - maps country names/codes against existing `countries` docs,
+  - prioritizes strong text aliases such as `China` / `Great Wall` before trusting an AI-returned two-letter code,
+  - writes `event.countryCode` when resolved,
+  - creates a minimal known country doc when needed, so Atlas continent grouping works,
+  - converts old `edition.currentRaceDate` into schema field `edition.eventStartDate`,
+  - creates stable `edition.id` and race IDs from normalized slugs.
+- This fixes new Mode 1 imports where the event appeared without country/continent grouping and the edition was not visible in Race tab because it lacked `eventStartDate`.
+
+### Notes
+- Continent remains derived through `countries/{countryCode}.continentId`; Mode 1 does not directly write continent docs.
+- Unknown countries should be handled later by the dedicated Registry/country management flow.

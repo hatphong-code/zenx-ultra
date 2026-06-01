@@ -28,7 +28,9 @@ export const SEED_COUNTRIES = [
   { code: "VN", name: "Việt Nam",    nameEn: "Vietnam",   continentId: "asia" },
   { code: "TH", name: "Thái Lan",   nameEn: "Thailand",  continentId: "asia" },
   { code: "HK", name: "Hồng Kông",  nameEn: "Hong Kong", continentId: "asia" },
+  { code: "CN", name: "China",      nameEn: "China",      continentId: "asia" },
   { code: "MY", name: "Malaysia",   nameEn: "Malaysia",  continentId: "asia" },
+  { code: "AU", name: "Australia",  nameEn: "Australia", continentId: "oceania" },
   { code: "FR", name: "Pháp",       nameEn: "France",    continentId: "europe" },
   { code: "OM", name: "Oman",       nameEn: "Oman",      continentId: "asia" },
 ];

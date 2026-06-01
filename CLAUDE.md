@@ -51,19 +51,23 @@ src/
 │   ├── GearPage.jsx           ← Gear registry + race loadout planning
 │   ├── ChecklistPage.jsx      ← Pre-race checklists
 │   └── admin/                 ← Admin-only tools (role: "admin" required)
-│       ├── AdminApp.jsx       ← ACTIVE root admin layout (Topo Atlas dark theme) — imported in App.jsx
-│       ├── AdminPage.jsx      ← ORPHANED — superseded by AdminApp.jsx, do not use
-│       ├── AdminRacesTab.jsx  ← Race registry CRUD (continent/country/series/event/edition/race)
-│       ├── AdminGearTab.jsx   ← Gear item registry viewer
-│       ├── AdminUsersTab.jsx  ← Active — user list + role toggle (dark theme)
-│       ├── AdminUsersTab.dark.jsx ← Draft variant, not active
-│       ├── AdminImportTab.jsx ← AI-powered import (text/image → ZenX schema via Claude vision)
-│       ├── AdminSeedTab.jsx   ← Browser-based seed runner with progress callback
-│       ├── QualificationEditor.jsx      ← Active — add/remove qualifications per race
-│       ├── QualificationEditor.dark.jsx ← Draft variant, not active
-│       └── adminTokens.js    ← Topo Atlas dark design tokens — ACTIVE (replaced light theme)
+│       ├── AdminApp.jsx           ← ACTIVE root admin layout (Topo Atlas) — entry point, NOT AdminPage.jsx
+│       ├── AdminPage.jsx          ← ORPHANED — superseded by AdminApp.jsx, do not use
+│       ├── AdminRacesTab.jsx      ← Race registry CRUD (continent/country/series/event/edition/race)
+│       ├── AdminGearTab.jsx       ← Gear item registry CRUD (Firestore-backed, drawer-based)
+│       ├── AdminUsersTab.jsx      ← Active — user list + role toggle (dark theme)
+│       ├── AdminImportTab.jsx     ← AI-powered import (text/image → ZenX schema via Claude vision)
+│       ├── AdminSeedTab.jsx       ← Browser-based seed runner with progress callback
+│       ├── AdminDashboardTab.jsx  ← v2.1: 11 widgets, aggregate-backed, dynamic Gear Registry chart
+│       ├── AdminConfigTab.jsx     ← v2.1: General, Milestones, Dashboard, dirty guard, reset, validation
+│       ├── QualificationEditor.jsx ← Active — add/remove qualifications per race
+│       └── adminTokens.js         ← Topo Atlas dark design tokens — ACTIVE
 ├── lib/
 │   ├── db/                    ← Firestore CRUD operations (one file per domain)
+│   │   ├── adminDb.js         ← Admin CRUD + appendDataLog (all race writes)
+│   │   ├── adminSummaryDb.js  ← adminSummary reads/writes (2-doc Dashboard pattern)
+│   │   ├── raceRegistryDb.js  ← Race registry queries + getRegistryRace
+│   │   └── userRaceDb.js      ← v3.0: loadRaceWithCheckpoints + builder helpers
 │   ├── engines/               ← Business logic — pure functions, no Firestore ops
 │   ├── i18n/                  ← Translations (vi, en) + LangProvider context
 │   └── utils.js               ← Shared helpers (getWeekId, normalizeScore, clamp, etc.)
@@ -131,7 +135,16 @@ functions/
 - `/users/{uid}/weeklySignals/{weekId}` — Aggregated weekly metrics (load, readiness, fatigue)
 - `/users/{uid}/races/{raceId}` — User's race entries (eventId, editionId, raceId, _snapshot, environment, _rsi, _prediction, _fueling, status, outcome)
 
-**Firestore Rules**: Admin can write to public collections. Users own their data (read/write own docs). See `firestore.rules` for exact ACLs.
+**Admin collections** (admin-only):
+- `/adminSummary/raceHealth` — aggregated race health (rebuilt by CF on every race write)
+- `/adminSummary/recentActivity` — ring buffer 50 entries (appended client-side by appendDataLog)
+- `/adminConfig/system` — global system settings (language, conflict thresholds)
+- `/adminConfig/milestones` — per-series milestone templates
+- `/adminConfig/dashboardWidgets` — widget visibility config for Admin Dashboard
+
+**Firestore Rules**: Admin can write to public collections. Users own their data (read/write own docs).
+`adminSummary/raceHealth` is CF-only write. `adminSummary/recentActivity` allows isAdmin() write.
+See `firestore.rules` for exact ACLs.
 
 ### Key Engines
 
@@ -168,7 +181,7 @@ functions/
 - `parseOpenWeatherCurrent()` / `parseOpenWeatherForecast()` — API response parsing
 
 **gearItemRegistry.js**
-- ~28 gear items with identity, checklist logic, and products[]
+- ~36 gear items with identity, checklist logic, and products[] (seeded to Firestore gearItems collection)
 - products[]: brand, model, priceVnd, affiliateUrl, partnerId
 
 **seedRaces.js**
@@ -236,6 +249,10 @@ Bootstrap: Firebase Console → users/{uid} → set `role: "admin"` manually on 
 2. **generatePlan** — POST `/generatePlan` — Extended generation for training plans. Body: `{ system, messages, max_tokens }`
 3. **getWeather** — GET `/getWeather?city=<city>&raceDate=<YYYY-MM-DD>` — OpenWeather 5-day forecast
 4. **extractRaceData** — POST `/extractRaceData` — Claude vision parse race book image → ZenX JSON
+5. **rebuildRaceHealth** — onDocumentWritten trigger on `raceEvents/.../races/{raceId}` → rebuilds `adminSummary/raceHealth` (full rebuild, ~300 races max)
+6. **generatePostRacePlan** — POST `/generatePostRacePlan` — AI post-race re-planning
+7. **appendRecentActivity** — HTTP CF, Firebase ID token + admin role required — appends to recentActivity ring buffer
+8. **rebuildDashboardAggregates** — aggregates userStats, gearRegistry stats for Dashboard widgets
 
 All require secrets: `ANTHROPIC_API_KEY`, `OPENWEATHER_API_KEY` (set via Firebase secrets, never in client code).
 
@@ -273,6 +290,12 @@ CORS allowed origins: `https://zenx-ultra.web.app`, `https://zenx.asia`, `http:/
 - **Prediction accuracy**: Only as good as athlete's weekly signal data; DNF risk assumes 8+ weeks history
 - **API keys**: Never in client code — always via Cloud Function secrets
 - **Admin tokens**: `adminTokens.js` uses Topo Atlas dark palette — do not mix with user-facing design tokens
+- **AdminApp.jsx is the real entry point**, not AdminPage.jsx — architecture drift, do not use AdminPage.jsx
+- **display:none pattern**: AdminDashboardTab + AdminRacesTab always mounted — never use conditional render for these tabs (causes jumpToRace race condition)
+- **appendDataLog**: every write to race doc must call this — no exception, or Activity Stream will be incomplete
+- **adminSummary/raceHealth**: CF-only write — never write from client, use appendActivityEntry for recentActivity only
+- **appendRecentActivity**: secured via Firebase ID token + admin role check — not open endpoint
+- **Config tab dirty guard**: AdminConfigTab has unsaved changes detection — do not navigate away without saving
 
 ---
 
@@ -410,5 +433,5 @@ Every output must be traceable to its input and the logic that produced it.
 ---
 
 *Maintained by: Founder — Ha Thanh Phong*
-*Last updated: see git history*
+*Last updated: 2026-05-31 — D3 complete, D4 Config Tab sprint active*
 *Do not modify without Founder approval*

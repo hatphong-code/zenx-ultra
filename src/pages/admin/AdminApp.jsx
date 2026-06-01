@@ -353,8 +353,8 @@ export default function AdminApp({ user }) {
           }}>
             {activeTab === "gear"   && can("gear", "read")   && <AdminGearTab   db={db} />}
             {activeTab === "users"  && can("users", "read")  && <AdminUsersTab  db={db} can={can} />}
-            {activeTab === "import" && can("import", "read") && <AdminImportTab db={db} />}
-            {activeTab === "seed"   && can("seed", "read")   && <AdminSeedTab   db={db} />}
+            {activeTab === "import" && can("import", "read") && <AdminImportTab db={db} can={can} />}
+            {activeTab === "seed"   && can("seed", "read")   && <AdminSeedTab   db={db} can={can} />}
           </div>
         )}
       </div>

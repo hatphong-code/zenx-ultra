@@ -130,7 +130,7 @@ const S = {
 };
 
 export default function AdminPage({ user, onClose }) {
-  const { isAdmin, loading, denied } = useAdminGuard(user);
+  const { isAdmin, loading, denied, can } = useAdminGuard(user);
   const [activeTab,   setActiveTab]   = useState("races");
   const [jumpToRace,  setJumpToRace]  = useState(null);
 
@@ -217,8 +217,8 @@ export default function AdminPage({ user, onClose }) {
         <div style={S.contentPadded}>
           {activeTab === "gear"   && <AdminGearTab db={db} />}
           {activeTab === "users"  && <AdminUsersTab db={db} />}
-          {activeTab === "import" && <AdminImportTab db={db} />}
-          {activeTab === "seed"   && <AdminSeedTab db={db} />}
+          {activeTab === "import" && <AdminImportTab db={db} can={can} />}
+          {activeTab === "seed"   && <AdminSeedTab db={db} can={can} />}
         </div>
       )}
 

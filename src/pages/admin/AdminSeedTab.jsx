@@ -5,9 +5,17 @@
  */
 
 import React, { useState } from "react";
+import { doc, getDoc } from "firebase/firestore";
 import { runSeedV3, getSeedSummary } from "../../lib/engines/seedRaces";
 import { runRaceMigration, dryRunRaceMigration } from "../../../scripts/migrateRaceSchema";
-import { seedGearItemsAdmin } from "../../lib/db/adminDb";
+import {
+  getCheckpoints,
+  getEditions,
+  getRaceEvents,
+  getRaces,
+  listGearItemsAdmin,
+  seedGearItemsAdmin,
+} from "../../lib/db/adminDb";
 import * as gearItemRegistryModule from "../../lib/engines/gearItemRegistry";
 
 // ─── TOPO ATLAS TOKENS ────────────────────────────────────────────────────────
@@ -94,8 +102,42 @@ function ArrowUpIcon({ color, size = 16 }) {
   );
 }
 
+function cleanForJson(value) {
+  return JSON.parse(JSON.stringify(value, (_key, v) => {
+    if (v && typeof v.toDate === "function") return v.toDate().toISOString();
+    if (v && typeof v === "object" && "seconds" in v && "nanoseconds" in v) {
+      return new Date(v.seconds * 1000 + Math.floor(v.nanoseconds / 1000000)).toISOString();
+    }
+    return v;
+  }));
+}
+
+function downloadJson(filename, payload) {
+  const blob = new Blob([JSON.stringify(cleanForJson(payload), null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+function exportEnvelope(type, collections) {
+  return {
+    meta: {
+      type,
+      exportedAt: new Date().toISOString(),
+      app: "zenx-ultra",
+      schema: "admin-data-export-v1",
+    },
+    collections,
+  };
+}
+
 // ─── MAIN ─────────────────────────────────────────────────────────────────────
-export default function AdminSeedTab({ db }) {
+export default function AdminSeedTab({ db, can = () => false }) {
   const [seedLog, setSeedLog]       = useState([]);
   const [migLog,  setMigLog]        = useState([]);
   const [running, setRunning]       = useState(null);
@@ -103,11 +145,75 @@ export default function AdminSeedTab({ db }) {
   const [migResult,  setMigResult]  = useState(null);
   const [gearLog,  setGearLog]      = useState([]);
   const [gearResult, setGearResult] = useState(null);
+  const [exportLog, setExportLog] = useState([]);
 
   const summary = getSeedSummary();
+  const canWrite = can("seed", "write");
+
+  async function buildRaceRegistryExport() {
+    const events = await getRaceEvents(db);
+    const enrichedEvents = await Promise.all(events.map(async event => {
+      const editions = await getEditions(db, event.id);
+      const enrichedEditions = await Promise.all(editions.map(async edition => {
+        const races = await getRaces(db, event.id, edition.id);
+        const enrichedRaces = await Promise.all(races.map(async race => ({
+          ...race,
+          checkpoints: await getCheckpoints(db, event.id, edition.id, race.id),
+        })));
+        return { ...edition, races: enrichedRaces };
+      }));
+      return { ...event, editions: enrichedEditions };
+    }));
+    return exportEnvelope("race-registry", { raceEvents: enrichedEvents });
+  }
+
+  async function buildGearRegistryExport() {
+    const gearItems = await listGearItemsAdmin(db);
+    return exportEnvelope("gear-registry", { gearItems });
+  }
+
+  async function buildAdminConfigExport() {
+    const ids = ["system", "permissions", "dataLogConfig", "milestones", "dashboardWidgets"];
+    const snaps = await Promise.all(ids.map(id => getDoc(doc(db, "adminConfig", id))));
+    const adminConfig = Object.fromEntries(snaps.map((snap, i) => [
+      ids[i],
+      snap.exists() ? { id: snap.id, ...snap.data() } : null,
+    ]));
+    return exportEnvelope("admin-config", { adminConfig });
+  }
+
+  function exportFilename(kind) {
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+    return `zenx-${kind}-${stamp}.json`;
+  }
+
+  async function handleExport(kind) {
+    setRunning(`export-${kind}`);
+    setExportLog([]);
+    try {
+      const payload = kind === "race-registry"
+        ? await buildRaceRegistryExport()
+        : kind === "gear-registry"
+          ? await buildGearRegistryExport()
+          : kind === "admin-config"
+            ? await buildAdminConfigExport()
+            : exportEnvelope("pre-migration-backup", {
+                raceRegistry: (await buildRaceRegistryExport()).collections.raceEvents,
+                gearRegistry: (await buildGearRegistryExport()).collections.gearItems,
+                adminConfig: (await buildAdminConfigExport()).collections.adminConfig,
+              });
+      downloadJson(exportFilename(kind), payload);
+      setExportLog([`Exported ${kind}`]);
+    } catch (e) {
+      setExportLog([`FATAL: ${e.message}`]);
+    } finally {
+      setRunning(null);
+    }
+  }
 
   async function handleSeed() {
-    if (!window.confirm(`Run Seed v3? This will WRITE ${summary.events} events, ${summary.editions} editions, ${summary.races} races to Firestore.\n\nExisting docs with same IDs will be overwritten (merge).`)) return;
+    if (!canWrite) { alert("seed:write permission required."); return; }
+    if (!window.confirm(`Run mock seed? This will WRITE ${summary.events} events, ${summary.editions} editions, ${summary.races} races to Firestore.\n\nExisting docs with same IDs will be overwritten (merge).`)) return;
     setRunning("seed"); setSeedLog([]); setSeedResult(null);
     try {
       const result = await runSeedV3(db, msg => setSeedLog(p => [...p, msg]));
@@ -118,10 +224,11 @@ export default function AdminSeedTab({ db }) {
   }
 
   async function handleSeedGear() {
+    if (!canWrite) { alert("seed:write permission required."); return; }
     const registry = gearItemRegistryModule?.GEAR_ITEMS ?? gearItemRegistryModule?.default ?? {};
     const items = Object.values(registry);
     if (items.length === 0) { alert("gearItemRegistry is empty — nothing to seed."); return; }
-    if (!window.confirm(`Seed ${items.length} gear items to Firestore?\n\nSafe to re-run — uses setDoc merge. Existing items with same ID will be merged.`)) return;
+    if (!window.confirm(`Seed ${items.length} gear items to Firestore?\n\nSafe to re-run with setDoc merge. Existing items with same ID will be merged.`)) return;
     setRunning("gear"); setGearLog([]); setGearResult(null);
     try {
       setGearLog(["Starting gear seed…"]);
@@ -147,7 +254,18 @@ export default function AdminSeedTab({ db }) {
     } finally { setRunning(null); }
   }
 
+  async function handleSeedDryRun() {
+    setRunning("seed-dry"); setSeedLog([]); setSeedResult(null);
+    try {
+      const result = await runSeedV3(db, msg => setSeedLog(p => [...p, msg]), { dryRun: true });
+      setSeedResult({ ...result, isDryRun: true });
+    } catch (e) {
+      setSeedLog(p => [...p, `FATAL: ${e.message}`]);
+    } finally { setRunning(null); }
+  }
+
   async function handleMigration() {
+    if (!canWrite) { alert("seed:write permission required."); return; }
     if (!window.confirm("Run migration? This will update users' race docs: distanceKey → eventId/editionId/raceId.\n\nDocs that can't be auto-resolved will be flagged for review.")) return;
     setRunning("mig"); setMigLog([]); setMigResult(null);
     try {
@@ -176,12 +294,30 @@ export default function AdminSeedTab({ db }) {
           fontFamily: T.fontMono, fontSize: 9, fontWeight: 600,
           letterSpacing: "0.20em", textTransform: "uppercase",
           color: T.inkFaint, marginBottom: 8,
-        }}>Operations</div>
+        }}>Data Utilities</div>
         <div style={{
           fontFamily: T.fontDisplay, fontSize: 28, fontWeight: 700,
           color: T.ink, letterSpacing: "-0.015em", lineHeight: 1,
-        }}>Seed &amp; Migrations</div>
+        }}>Mock Seed, Registry Tools &amp; Migration</div>
+        <div style={{ fontFamily: T.fontBody, fontSize: 13, color: T.inkMuted, marginTop: 8, maxWidth: 720, lineHeight: 1.6 }}>
+          Utilities for bootstrap/test data while real race data is still being collected. This is not the final production import workflow.
+        </div>
       </div>
+
+      {!canWrite && (
+        <div style={{
+          background: T.summitBg,
+          border: `1px solid ${T.summitBorder}`,
+          borderRadius: 8,
+          padding: "10px 14px",
+          marginBottom: 16,
+          fontFamily: T.fontBody,
+          fontSize: 12,
+          color: T.summit,
+        }}>
+          Read-only: seed:write permission is required for seed, gear seed, and migration writes. Dry runs remain available.
+        </div>
+      )}
 
       {/* Stat tiles */}
       <div style={{
@@ -205,7 +341,7 @@ export default function AdminSeedTab({ db }) {
         ))}
       </div>
 
-      {/* 4-col: Seed + Gear + Config + Migration */}
+      {/* 4-col: Mock seed + Gear + Migration + Backup/export */}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 16, marginBottom: 16 }}>
 
         {/* Seed card */}
@@ -221,10 +357,10 @@ export default function AdminSeedTab({ db }) {
             }}><DbIcon color={T.glacier} size={18} /></div>
             <div>
               <div style={{ fontFamily: T.fontDisplay, fontSize: 16, fontWeight: 700, color: T.ink }}>
-                Seed v3 · Schema v3.0
+                Mock Race Seed
               </div>
               <div style={{ fontFamily: T.fontBody, fontSize: 12, color: T.inkMuted, marginTop: 1 }}>
-                Writes the canonical registry. Safe to re-run — uses setDoc merge.
+                Seeds simulated race registry data for development, QA, and empty-system demos.
               </div>
             </div>
           </div>
@@ -235,15 +371,17 @@ export default function AdminSeedTab({ db }) {
             fontFamily: T.fontBody, fontSize: 12, color: T.summit, lineHeight: 1.5,
           }}>
             <strong style={{ color: T.ink }}>⚠ Heads up.</strong>{" "}
-            Existing docs with same IDs will be merged. Run a dry-run first if uncertain.
+            This writes mock/test registry data. Existing docs with same IDs will be merged. Run a dry-run first if uncertain.
           </div>
 
           <div style={{ display: "flex", gap: 8, marginBottom: seedLog.length > 0 ? 14 : 0 }}>
-            <Btn variant="primary" onClick={handleSeed} disabled={!!running}
+            <Btn variant="primary" onClick={handleSeed} disabled={!!running || !canWrite}
               icon={<DbIcon color="#0A0E12" size={13} />}>
-              {running === "seed" ? "Running…" : "Run Seed v3"}
+              {running === "seed" ? "Running..." : "Run Mock Seed"}
             </Btn>
-            <Btn variant="ghost">Dry Run</Btn>
+            <Btn variant="ghost" onClick={handleSeedDryRun} disabled={!!running}>
+              {running === "seed-dry" ? "Analyzing..." : "Dry Run"}
+            </Btn>
           </div>
 
           {seedLog.length > 0 && (
@@ -260,7 +398,7 @@ export default function AdminSeedTab({ db }) {
                        : T.inkMuted,
                 }}>{line}</div>
               ))}
-              {running === "seed" && (
+              {(running === "seed" || running === "seed-dry") && (
                 <div style={{ color: T.summit }}>▌</div>
               )}
             </div>
@@ -269,7 +407,7 @@ export default function AdminSeedTab({ db }) {
           {seedResult && (
             <div style={{ marginTop: 10, fontSize: 12, fontFamily: T.fontBody }}>
               {seedResult.success
-                ? <span style={{ color: T.glacier }}>✓ Seed complete: {seedResult.counts?.events} events · {seedResult.counts?.editions} editions · {seedResult.counts?.races} races</span>
+                ? <span style={{ color: T.glacier }}>{seedResult.isDryRun ? "Dry run complete" : "Seed complete"}: {seedResult.counts?.events} events - {seedResult.counts?.editions} editions - {seedResult.counts?.races} races</span>
                 : <span style={{ color: T.summit }}>⚠ Completed with {seedResult.counts?.errors} errors</span>
               }
             </div>
@@ -294,10 +432,10 @@ export default function AdminSeedTab({ db }) {
             </div>
             <div>
               <div style={{ fontFamily: T.fontDisplay, fontSize: 16, fontWeight: 700, color: T.ink }}>
-                Gear Registry
+                Gear Registry Seed
               </div>
               <div style={{ fontFamily: T.fontBody, fontSize: 12, color: T.inkMuted, marginTop: 1 }}>
-                Seed từ gearItemRegistry.js vào Firestore.
+                Seeds canonical gear definitions from gearItemRegistry.js into Firestore.
               </div>
             </div>
           </div>
@@ -307,12 +445,12 @@ export default function AdminSeedTab({ db }) {
             borderRadius: 6, padding: "9px 12px", marginBottom: 14,
             fontFamily: T.fontBody, fontSize: 12, color: T.glacier, lineHeight: 1.5,
           }}>
-            Safe to re-run — <code style={{ fontFamily: T.fontMono, fontSize: 11 }}>setDoc merge</code>.
-            {" "}Không đụng race data.
+            Safe to re-run with <code style={{ fontFamily: T.fontMono, fontSize: 11 }}>setDoc merge</code>.
+            {" "}Does not touch race data.
           </div>
 
           <div style={{ display: "flex", gap: 8, marginBottom: gearLog.length > 0 ? 14 : 0 }}>
-            <Btn variant="summit" onClick={handleSeedGear} disabled={!!running}
+            <Btn variant="summit" onClick={handleSeedGear} disabled={!!running || !canWrite}
               icon={<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0A0E12" strokeWidth="2.5" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg>}>
               {running === "gear" ? "Seeding…" : "Seed Gear Items"}
             </Btn>
@@ -408,10 +546,65 @@ export default function AdminSeedTab({ db }) {
             <Btn variant="ghost" onClick={handleDryRun} disabled={!!running}>
               {running === "mig-dry" ? "Analyzing…" : "Dry Run"}
             </Btn>
-            <Btn variant="summit" onClick={handleMigration} disabled={!!running}>
+            <Btn variant="summit" onClick={handleMigration} disabled={!!running || !canWrite}>
               {running === "mig" ? "Migrating…" : "Run Migration"}
             </Btn>
           </div>
+        </div>
+
+        {/* Backup / Export planned card */}
+        <div style={{
+          background: T.surface, border: `1px solid ${T.border}`,
+          borderRadius: 12, padding: 20, opacity: 0.82,
+        }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
+            <div style={{
+              width: 36, height: 36, borderRadius: 8,
+              background: "rgba(127,162,200,0.10)", border: "1px solid rgba(127,162,200,0.30)",
+              display: "flex", alignItems: "center", justifyContent: "center",
+            }}><DbIcon color={T.sky} size={18} /></div>
+            <div>
+              <div style={{ fontFamily: T.fontDisplay, fontSize: 16, fontWeight: 700, color: T.ink }}>
+                Export / Backup
+              </div>
+              <div style={{ fontFamily: T.fontBody, fontSize: 12, color: T.inkMuted, marginTop: 1 }}>
+                Production-safe read-only data movement tools.
+              </div>
+            </div>
+          </div>
+
+          <div style={{ fontFamily: T.fontBody, fontSize: 12, color: T.inkMuted, lineHeight: 1.7, marginBottom: 14 }}>
+            Download local JSON snapshots before bulk imports or migrations. Restore/import is intentionally not enabled yet.
+          </div>
+
+          <div style={{
+            background: T.surfaceInset,
+            border: `1px solid ${T.border}`,
+            borderRadius: 6,
+            padding: "9px 12px",
+            fontFamily: T.fontMono,
+            fontSize: 10,
+            color: T.inkSubtle,
+            lineHeight: 1.7,
+          }}>
+            <Btn variant="ghost" onClick={() => handleExport("race-registry")} disabled={!!running}>
+              {running === "export-race-registry" ? "Exporting..." : "Race Registry JSON"}
+            </Btn>
+            <Btn variant="ghost" onClick={() => handleExport("gear-registry")} disabled={!!running}>
+              {running === "export-gear-registry" ? "Exporting..." : "Gear Registry JSON"}
+            </Btn>
+            <Btn variant="ghost" onClick={() => handleExport("admin-config")} disabled={!!running}>
+              {running === "export-admin-config" ? "Exporting..." : "Admin Config JSON"}
+            </Btn>
+            <Btn variant="summit" onClick={() => handleExport("pre-migration-backup")} disabled={!!running}>
+              {running === "export-pre-migration-backup" ? "Exporting..." : "Pre-migration Backup"}
+            </Btn>
+          </div>
+          {exportLog.length > 0 && (
+            <div style={{ marginTop: 10, fontFamily: T.fontMono, fontSize: 11, color: exportLog[0].startsWith("FATAL") ? T.blood : T.glacier }}>
+              {exportLog[0]}
+            </div>
+          )}
         </div>
       </div>
 

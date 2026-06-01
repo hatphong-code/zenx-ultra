@@ -1,5 +1,5 @@
 # ZENX ULTRA — CURRENT SPRINT
-## Last updated: 2026-05-31
+## Last updated: 2026-06-01
 
 ---
 
@@ -86,6 +86,11 @@ D3-S3: Engine Migration + Test Suite | ✅ DONE 05-29 |
 | Admin Dashboard v2.1 — Security + Aggregates + Widget Polish | ✅ DONE 05-31 | Secured appendRecentActivity, dashboardState aggregates, User Stats/Gear Registry/Race Calendar live |
 | Config Tab — UX Safety + Validation | ✅ DONE 05-31 | Dirty guard, reset, partial-config defaults, General/Milestones validation |
 | Config Permissions — Role Schema + Staff Assignment | ✅ DONE 05-31 | adminConfig/permissions, role-based Admin UI, Firestore rules + CF guard |
+| Admin Dashboard Activity Stream — Timestamp + Actor UI | ✅ DONE 05-31 | Full-year timestamp, readable labels, actor email + role, mojibake cleanup |
+| Admin Import Hardening — Auth + Mode 2 Write Path | ✅ DONE 05-31 | extractRaceData requires import:write; client sends Firebase ID token; Mode 2 uses writeAiCheckpoints |
+| Admin Import Mode 1 — Country + Edition Schema | ✅ DONE 06-01 | AI prompt returns countryCode + eventStartDate; client normalizes country/edition, creates known country docs, guards China→CN vs Switzerland→CH |
+| Admin Import/Seed Permissions — UI Gate + Dry Run | ✅ DONE 05-31 | Import write actions gated; fake Recent imports removed; Seed dry-run wired; seed writes require seed:write |
+| Admin Seed Tab — Data Utilities + Export/Backup v1 | ✅ DONE 06-01 | Reframed as mock/test seed + registry tools + migration; added JSON export and pre-migration backup downloads |
 | Race Card UX — drop bag, interaction | 🔲 PLANNED | |
 | RSI tab — audit & fix | 🔲 PLANNED | |
 | Prediction tab — audit & fix | 🔲 PLANNED | |

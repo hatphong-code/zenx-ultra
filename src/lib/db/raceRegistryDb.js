@@ -301,3 +301,59 @@ export async function getRaceEventsPublic() {
 export async function getRegistryRace(eventId, editionId, raceId) {
   return getRaceById(_staticDb, eventId, editionId, raceId);
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// GEAR ITEM ENRICHMENT (for ChecklistPage / engine consumption)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * loadEnrichedGearItems — enrich raw gear refs from a race doc with full
+ * gearItems catalog data in a single Firestore read.
+ *
+ * Race doc stores gear as refs only:
+ *   mandatoryGear[]  = [{ itemId, penaltyType }]
+ *   recommendedGear[] = [itemId, ...]
+ *
+ * checklistEngine.normalizeRegistryGearItems() expects enriched objects:
+ *   { itemId, penaltyType, nameEn, nameVi, category, checklistPriority,
+ *     description, descriptionVi, weightG, usageContext[] }
+ *
+ * Strategy: load ALL gearItems (36 docs, ~5KB) once, join in-memory.
+ * Avoids N individual reads; negligible cost at this scale.
+ *
+ * @param {Array} mandatoryRefs   — race.mandatoryGear[]  [{itemId, penaltyType}]
+ * @param {Array} recommendedRefs — race.recommendedGear[] [itemId | {itemId}]
+ * @returns {Promise<{ mandatory: object[], recommended: object[] }>}
+ *   Each item is the merged object ready for normalizeRegistryGearItems().
+ *   Items whose itemId is not found in catalog are silently dropped.
+ */
+export async function loadEnrichedGearItems(mandatoryRefs = [], recommendedRefs = []) {
+  if (mandatoryRefs.length === 0 && recommendedRefs.length === 0) {
+    return { mandatory: [], recommended: [] };
+  }
+
+  // Load full catalog once
+  const snap = await getDocs(collection(_staticDb, "gearItems"));
+  const catalog = {};
+  snap.docs.forEach(d => { catalog[d.id] = { itemId: d.id, ...d.data() }; });
+
+  // Mandatory: [{itemId, penaltyType}] → enriched
+  const mandatory = mandatoryRefs
+    .map(ref => {
+      const itemId = typeof ref === "string" ? ref : ref?.itemId;
+      if (!itemId || !catalog[itemId]) return null;
+      return { ...catalog[itemId], penaltyType: ref?.penaltyType ?? null };
+    })
+    .filter(Boolean);
+
+  // Recommended: [itemId | {itemId}] → enriched (no penaltyType)
+  const recommended = recommendedRefs
+    .map(ref => {
+      const itemId = typeof ref === "string" ? ref : ref?.itemId;
+      if (!itemId || !catalog[itemId]) return null;
+      return { ...catalog[itemId], penaltyType: null };
+    })
+    .filter(Boolean);
+
+  return { mandatory, recommended };
+}

@@ -14,6 +14,7 @@ import {
   getEditionById,
   getRaces,
   getCheckpoints,
+  getCountries,
   writeAiImport,
   writeAiCheckpoints,
   batchSaveCheckpoints,
@@ -29,6 +30,7 @@ import {
   readFileAsText,
   formatFileSize,
 } from "../../lib/engines/gpxParser";
+import { auth } from "../../firebase";
 
 // ─── TOPO ATLAS TOKENS ────────────────────────────────────────────────────────
 const T = {
@@ -120,8 +122,170 @@ const S = {
   progressFill: { background: T.glacier, height: "100%", transition: "width 0.3s" },
 };
 
+async function authHeaders() {
+  const token = await auth.currentUser?.getIdToken();
+  if (!token) throw new Error("Admin session expired. Sign in again.");
+  return {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${token}`,
+  };
+}
+
+function ReadOnlyNotice({ canExtract, canCommit }) {
+  if (canExtract && canCommit) return null;
+  return (
+    <div style={{
+      background: T.summitBg,
+      border: `1px solid ${T.summitBorder}`,
+      borderRadius: 6,
+      padding: "9px 12px",
+      marginBottom: 12,
+      fontSize: 12,
+      color: T.summit,
+      lineHeight: 1.5,
+    }}>
+      {!canExtract
+        ? "Read-only: import:write permission is required to run AI extraction."
+        : "Limited access: committing imported data requires import:write and races:write permissions."}
+    </div>
+  );
+}
+
 function Badge({ label, color = "#3C4853" }) {
   return <span style={{ ...S.badge, background: `${color}22`, color, border: `1px solid ${color}44` }}>{label}</span>;
+}
+
+function slugPart(value, fallback = "race") {
+  return String(value || fallback)
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 48) || fallback;
+}
+
+function normalizeDate(value) {
+  if (!value) return null;
+  const text = String(value).trim();
+  const iso = text.match(/\d{4}-\d{2}-\d{2}/);
+  if (iso) return iso[0];
+  return text;
+}
+
+const KNOWN_COUNTRIES = {
+  VN: { code: "VN", name: "Vietnam", nameEn: "Vietnam", continentId: "asia" },
+  TH: { code: "TH", name: "Thailand", nameEn: "Thailand", continentId: "asia" },
+  HK: { code: "HK", name: "Hong Kong", nameEn: "Hong Kong", continentId: "asia" },
+  CN: { code: "CN", name: "China", nameEn: "China", continentId: "asia" },
+  MY: { code: "MY", name: "Malaysia", nameEn: "Malaysia", continentId: "asia" },
+  FR: { code: "FR", name: "France", nameEn: "France", continentId: "europe" },
+  AU: { code: "AU", name: "Australia", nameEn: "Australia", continentId: "oceania" },
+  OM: { code: "OM", name: "Oman", nameEn: "Oman", continentId: "asia" },
+  CH: { code: "CH", name: "Switzerland", nameEn: "Switzerland", continentId: "europe" },
+};
+
+function buildCountryMatcher(countries = []) {
+  const byKey = new Map();
+  for (const country of countries) {
+    const id = String(country.id || country.code || "").trim();
+    if (id) byKey.set(id.toLowerCase(), id);
+    for (const value of [country.nameEn, country.name, country.label]) {
+      if (value) byKey.set(String(value).trim().toLowerCase(), id || country.code);
+    }
+  }
+
+  return function resolveCountryCode(...values) {
+    const haystack = values.filter(Boolean).map(v => String(v)).join(" ").toLowerCase();
+    if (!haystack) return "";
+
+    const aliases = [
+      ["great wall", "CN"], ["china", "CN"], ["chinese", "CN"],
+      ["vietnam", "VN"], ["viet nam", "VN"], ["việt nam", "VN"],
+      ["thailand", "TH"], ["thai lan", "TH"], ["thái lan", "TH"],
+      ["hong kong", "HK"], ["hồng kông", "HK"],
+      ["malaysia", "MY"],
+      ["france", "FR"], ["pháp", "FR"],
+      ["australia", "AU"], ["úc", "AU"],
+      ["oman", "OM"],
+    ];
+    const match = aliases.find(([name]) => haystack.includes(name));
+    if (match) return byKey.get(match[1].toLowerCase()) || match[1];
+
+    for (const [key, id] of byKey.entries()) {
+      if (!key || !id) continue;
+      if (haystack === key || haystack.includes(key)) return id;
+    }
+
+    const explicitCode = values
+      .filter(Boolean)
+      .map(v => String(v).trim())
+      .find(v => /^[a-z]{2}$/i.test(v));
+    if (explicitCode) {
+      return byKey.get(explicitCode.toLowerCase()) || explicitCode.toUpperCase();
+    }
+
+    return "";
+  };
+}
+
+function normalizeMode1Payload(result, countries = []) {
+  if (!result?.raceEvent && result?.event) return result;
+
+  const raceEvent = result?.raceEvent || {};
+  const editionRaw = result?.edition || {};
+  const resolveCountryCode = buildCountryMatcher(countries);
+  const eventId = slugPart(raceEvent.id || raceEvent.nameShort || raceEvent.nameLong, "event");
+  const editionId = slugPart(
+    editionRaw.editionId || editionRaw.id || `${eventId}_${(editionRaw.currentRaceDate || editionRaw.eventStartDate || "").slice(0, 4)}`,
+    `${eventId}_edition`
+  );
+  const eventStartDate = normalizeDate(editionRaw.eventStartDate || editionRaw.currentRaceDate || editionRaw.startDate || editionRaw.raceDate);
+  const eventEndDate = normalizeDate(editionRaw.eventEndDate || editionRaw.endDate) || eventStartDate;
+  const countryCode = resolveCountryCode(
+    raceEvent.countryCode,
+    raceEvent.country,
+    raceEvent.countryName,
+    raceEvent.location,
+    result?.countryCode,
+    result?.country,
+    result?.countryName
+  );
+  const countryDoc = countryCode
+    ? countries.find(c => String(c.id || c.code || "").toLowerCase() === String(countryCode).toLowerCase()) || KNOWN_COUNTRIES[String(countryCode).toUpperCase()]
+    : null;
+
+  const { country, countryName, continentId, ...eventRest } = raceEvent;
+  const { editionId: _editionId, id: _id, currentRaceDate, raceDate, startDate, endDate, ...editionRest } = editionRaw;
+
+  return {
+    event: {
+      ...eventRest,
+      id: eventId,
+      ...(countryCode ? { countryCode } : {}),
+      ...(countryName || country ? { countryName: countryName || country } : {}),
+      ...(continentId ? { continentId } : {}),
+    },
+    ...(countryDoc ? { country: countryDoc } : {}),
+    edition: {
+      ...editionRest,
+      id: editionId,
+      displayName: editionRaw.displayName || `${raceEvent.nameShort || eventId.toUpperCase()} ${eventStartDate?.slice(0, 4) || ""}`.trim(),
+      ...(eventStartDate ? { eventStartDate } : {}),
+      ...(eventEndDate ? { eventEndDate } : {}),
+      status: editionRaw.status || "announced",
+    },
+    races: (result.distances || []).map((d, i) => {
+      const key = slugPart(d.key || d.name || `race_${i + 1}`, `race_${i + 1}`);
+      return {
+        id: d.id || `${editionId}_${key}`,
+        name: d.name || d.key || `Race ${i + 1}`,
+        eventId,
+        editionId,
+        startDate: normalizeDate(d.startDate) || eventStartDate,
+        ...d,
+      };
+    }),
+  };
 }
 
 function Dropzone({ accept, onFile, label }) {
@@ -171,7 +335,7 @@ function Dropzone({ accept, onFile, label }) {
 }
 
 
-function Mode1Import({ db }) {
+function Mode1Import({ db, canExtract, canCommit }) {
   const [step, setStep] = useState("input"); // input | review | done
   const [inputText, setInputText] = useState("");
   const [images, setImages] = useState([]);
@@ -181,6 +345,10 @@ function Mode1Import({ db }) {
   const [error, setError] = useState(null);
 
   async function handleExtract() {
+    if (!canExtract) {
+      setError("import:write permission required to run AI extraction.");
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -198,7 +366,7 @@ function Mode1Import({ db }) {
         "https://asia-southeast1-zenx-ultra.cloudfunctions.net/extractRaceData",
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: await authHeaders(),
           body: JSON.stringify({
             images: base64Images,   // raw base64 strings — function handles both formats
             text: inputText || "",
@@ -223,25 +391,18 @@ function Mode1Import({ db }) {
   }
 
   async function handleImport() {
+    if (!canCommit) {
+      setError("import:write and races:write permissions required to import race data.");
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
       // Transform Cloud Function schema → writeAiImport schema
       // CF returns: { raceEvent: { id, ... }, edition: { editionId, ... }, distances: [] }
       // writeAiImport expects: { event: { id, ... }, edition: { id, ... }, races: [] }
-      let importPayload = result;
-      if (result?.raceEvent && !result?.event) {
-        const { editionId, ...editionRest } = result.edition || {};
-        importPayload = {
-          event: { ...result.raceEvent },
-          edition: { id: editionId, ...editionRest },
-          races: (result.distances || []).map((d, i) => ({
-            id: d.key ? `${result.edition?.editionId}_${d.key}` : `${result.edition?.editionId}_race_${i}`,
-            name: d.key || `Race ${i + 1}`,
-            ...d,
-          })),
-        };
-      }
+      const countries = await getCountries(db).catch(() => []);
+      const importPayload = normalizeMode1Payload(result, countries);
       const res = await writeAiImport(db, importPayload);
       setImportResult(res);
       setStep("done");
@@ -259,6 +420,7 @@ function Mode1Import({ db }) {
         <div style={{ fontSize: 12, color: "#7FA898", marginBottom: 16 }}>
           Upload race poster images or paste race announcement text. Claude vision extracts event/edition/race data.
         </div>
+        <ReadOnlyNotice canExtract={canExtract} canCommit={canCommit} />
 
         {step === "input" && (
           <>
@@ -281,7 +443,7 @@ function Mode1Import({ db }) {
               </div>
             )}
             {error && <div style={{ color: "#E05555", fontSize: 12, marginBottom: 8 }}>⚠ {error}</div>}
-            <button style={{ ...S.btn, ...S.btnPrimary }} onClick={handleExtract} disabled={loading || (!inputText && images.length === 0)}>
+            <button style={{ ...S.btn, ...S.btnPrimary }} onClick={handleExtract} disabled={loading || !canExtract || (!inputText && images.length === 0)}>
               {loading ? "Extracting..." : "Extract with AI"}
             </button>
           </>
@@ -294,7 +456,7 @@ function Mode1Import({ db }) {
             {error && <div style={{ color: "#E05555", fontSize: 12, margin: "8px 0" }}>⚠ {error}</div>}
             <div style={{ ...S.row, marginTop: 12 }}>
               <button style={{ ...S.btn, ...S.btnSecondary }} onClick={() => setStep("input")}>← Back</button>
-              <button style={{ ...S.btn, ...S.btnPrimary }} onClick={handleImport} disabled={loading}>
+              <button style={{ ...S.btn, ...S.btnPrimary }} onClick={handleImport} disabled={loading || !canCommit}>
                 {loading ? "Importing..." : "Import to Firestore"}
               </button>
             </div>
@@ -750,7 +912,7 @@ function hasResolvableCutoffs(cps) {
   );
 }
 
-function Mode2Import({ db }) {
+function Mode2Import({ db, canExtract, canCommit }) {
   const [step, setStep] = useState("select");
   const [events, setEvents] = useState([]);
   const [editions, setEditions] = useState([]);
@@ -799,6 +961,10 @@ function Mode2Import({ db }) {
   // ── Main extract handler ──────────────────────────────────────────────────
   async function handleExtract() {
     if (!raceId) return;
+    if (inputMode === "image" && !canExtract) {
+      setError("import:write permission required to run AI extraction.");
+      return;
+    }
     setLoading(true); setError(null); setParseMethod(null);
 
     try {
@@ -817,7 +983,7 @@ function Mode2Import({ db }) {
           "https://asia-southeast1-zenx-ultra.cloudfunctions.net/extractRaceData",
           {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: await authHeaders(),
             body: JSON.stringify({ images: base64Images, mode: "checkpoints", text: "" }),
           }
         );
@@ -905,16 +1071,13 @@ function Mode2Import({ db }) {
 
   async function handleImport() {
     if (!raceId || checkpoints.length === 0) return;
+    if (!canCommit) {
+      setError("import:write and races:write permissions required to import checkpoints.");
+      return;
+    }
     setLoading(true); setError(null);
     try {
-      const m = await import("../../lib/db/adminDb");
-      if (replaceExisting) {
-        const existing = await m.getCheckpoints ? m.getCheckpoints(db, eventId, editionId, raceId).catch(() => []) : [];
-        // delete existing handled by saveCheckpointAdmin with replace flag
-      }
-      for (const cp of checkpoints) {
-        await m.saveCheckpointAdmin(db, eventId, editionId, raceId, cp.id, cp);
-      }
+      await writeAiCheckpoints(db, eventId, editionId, raceId, checkpoints, replaceExisting);
       setStep("done");
     } catch (e) {
       setError(e.message);
@@ -930,6 +1093,7 @@ function Mode2Import({ db }) {
       {/* Race selector */}
       {step === "select" && (
         <div style={{ marginBottom: 16 }}>
+          <ReadOnlyNotice canExtract={canExtract} canCommit={canCommit} />
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12, marginBottom: 12 }}>
             <div style={S.formGroup}>
               <label style={S.label}>Event</label>
@@ -1069,6 +1233,7 @@ function Mode2Import({ db }) {
                 style={{ ...S.btn, ...S.btnPrimary, marginTop: 10 }}
                 onClick={handleExtract}
                 disabled={loading ||
+                  (inputMode === "image" && !canExtract) ||
                   (inputMode === "image" && images.length === 0) ||
                   (inputMode === "text" && !textInput.trim()) ||
                   (inputMode === "file" && images.length === 0)
@@ -1184,7 +1349,7 @@ function Mode2Import({ db }) {
           {error && <div style={{ color: T.blood, fontSize: 12, margin: "8px 0" }}>⚠ {error}</div>}
           <div style={{ display: "flex", gap: 8 }}>
             <button style={{ ...S.btn, ...S.btnSecondary }} onClick={() => setStep("select")}>← Back</button>
-            <button style={{ ...S.btn, ...S.btnPrimary }} onClick={handleImport} disabled={loading}>
+            <button style={{ ...S.btn, ...S.btnPrimary }} onClick={handleImport} disabled={loading || !canCommit}>
               {loading ? "Importing..." : `Import ${checkpoints.length} Checkpoints`}
             </button>
           </div>
@@ -1209,7 +1374,7 @@ function Mode2Import({ db }) {
 // MODE 3: GPX Import
 // ─────────────────────────────────────────────────────────────────────────────
 
-function Mode3Import({ db }) {
+function Mode3Import({ db, canCommit }) {
   const [events, setEvents] = useState([]);
   const [editions, setEditions] = useState([]);
   const [races, setRacesData] = useState([]);
@@ -1304,6 +1469,10 @@ function Mode3Import({ db }) {
 
   async function handleApplyTrack() {
     if (!parseResult?.success || !raceId) return;
+    if (!canCommit) {
+      setError("import:write and races:write permissions required to apply GPX data.");
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -1331,6 +1500,10 @@ function Mode3Import({ db }) {
 
   async function handleApplyStations() {
     if (!matchResult || !raceId) return;
+    if (!canCommit) {
+      setError("import:write and races:write permissions required to apply station matches.");
+      return;
+    }
     const matched = matchResult.filter(m => m.matchedCpId);
     if (matched.length === 0) {
       setError("No waypoints matched to checkpoints. Check codes.");
@@ -1374,6 +1547,7 @@ function Mode3Import({ db }) {
           <strong style={{ color: "#C8DED8" }}>Track file:</strong> Extracts cumulative distance, D+/D-, elevation range, start/finish coords.<br />
           <strong style={{ color: "#C8DED8" }}>Stations file:</strong> Extracts CP waypoints and matches them to existing checkpoints by code.
         </div>
+        <ReadOnlyNotice canExtract={true} canCommit={canCommit} />
 
         {/* Race selector */}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: 12 }}>
@@ -1458,7 +1632,7 @@ function Mode3Import({ db }) {
                 ))}
               </div>
             </div>
-            <button style={{ ...S.btn, ...S.btnPrimary }} onClick={handleApplyTrack} disabled={loading}>
+            <button style={{ ...S.btn, ...S.btnPrimary }} onClick={handleApplyTrack} disabled={loading || !canCommit}>
               Apply to Race Doc
             </button>
           </div>
@@ -1499,7 +1673,7 @@ function Mode3Import({ db }) {
             <button
               style={{ ...S.btn, ...S.btnPrimary }}
               onClick={handleApplyStations}
-              disabled={loading || !matchResult || matchResult.filter(m => m.matchedCpId).length === 0}
+              disabled={loading || !canCommit || !matchResult || matchResult.filter(m => m.matchedCpId).length === 0}
             >
               Apply {matchResult?.filter(m => m.matchedCpId).length || 0} Matches to Checkpoints
             </button>
@@ -1538,8 +1712,10 @@ const MODES = [
   { id: 3, kicker: "Mode 03", name: "GPX Track / Stations", desc: "Track file → distance & D+ · Stations → CP coords",  icon: ICONS.mountain, color: "#4FB3A9" },
 ];
 
-export default function AdminImportTab({ db }) {
+export default function AdminImportTab({ db, can = () => false }) {
   const [mode, setMode] = useState(1);
+  const canExtract = can("import", "write");
+  const canCommit = can("import", "write") && can("races", "write");
 
   return (
     <div style={{ color: T.ink, fontFamily: T.fontBody }}>
@@ -1597,52 +1773,47 @@ export default function AdminImportTab({ db }) {
       }}>
         {/* Left: mode content — key forces remount on mode switch, resetting all state */}
         <div style={{ padding: 24, borderRight: `1px solid ${T.border}` }}>
-          {mode === 1 && <Mode1Import key="m1" db={db} />}
-          {mode === 2 && <Mode2Import key="m2" db={db} />}
-          {mode === 3 && <Mode3Import key="m3" db={db} />}
+          {mode === 1 && <Mode1Import key="m1" db={db} canExtract={canExtract} canCommit={canCommit} />}
+          {mode === 2 && <Mode2Import key="m2" db={db} canExtract={canExtract} canCommit={canCommit} />}
+          {mode === 3 && <Mode3Import key="m3" db={db} canCommit={canCommit} />}
         </div>
 
-        {/* Right: recent imports (static for now) */}
+        {/* Right: import audit */}
         <div style={{ padding: 24, display: "flex", flexDirection: "column", gap: 12 }}>
           <div style={{
             fontFamily: T.fontMono, fontSize: 9, fontWeight: 600,
             letterSpacing: "0.18em", textTransform: "uppercase", color: T.inkFaint,
             marginBottom: 4,
-          }}>Recent imports</div>
+          }}>Import audit</div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {[
-              { kind: "race",       label: "VHU 2027 — poster",      ago: "12 min ago", items: 4,  status: "success" },
-              { kind: "checkpoint", label: "VMM 100M — cutoffs.jpg",  ago: "1 hr ago",   items: 14, status: "success" },
-              { kind: "gpx",        label: "VHU 100K — track.gpx",   ago: "3 hr ago",   items: 1,  status: "success" },
-              { kind: "race",       label: "CMTR 2026 — flyer.png",  ago: "Yesterday",  items: 3,  status: "review"  },
-            ].map((imp, i) => {
-              const statusColor = imp.status === "success" ? T.glacier : imp.status === "review" ? T.summit : T.blood;
-              const KindIcon = imp.kind === "race" ? ICONS.flag : imp.kind === "checkpoint" ? ICONS.clock : ICONS.mountain;
-              return (
-                <div key={i} style={{
-                  display: "flex", alignItems: "center", gap: 12, padding: "10px 12px",
-                  background: T.surfaceInset, border: `1px solid ${T.border}`,
-                  borderLeft: `3px solid ${statusColor}`, borderRadius: 6,
-                }}>
-                  <div style={{
-                    width: 28, height: 28, borderRadius: 6, background: `${statusColor}1A`,
-                    display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
-                  }}>{KindIcon(statusColor, 13)}</div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontFamily: T.fontBody, fontSize: 12, fontWeight: 600, color: T.ink }}>{imp.label}</div>
-                    <div style={{ fontFamily: T.fontMono, fontSize: 10, color: T.inkSubtle, marginTop: 1 }}>
-                      {imp.ago} · {imp.items} items
-                    </div>
-                  </div>
-                  <span style={{
-                    padding: "2px 8px", borderRadius: 3, fontFamily: T.fontMono,
-                    fontSize: 9, fontWeight: 700, letterSpacing: "0.10em", textTransform: "uppercase",
-                    background: `${statusColor}18`, color: statusColor, border: `1px solid ${statusColor}30`,
-                  }}>{imp.status}</span>
-                </div>
-              );
-            })}
+            <div style={{
+              background: T.surfaceInset,
+              border: `1px solid ${T.border}`,
+              borderRadius: 8,
+              padding: "14px 16px",
+              fontFamily: T.fontBody,
+              fontSize: 12,
+              color: T.inkMuted,
+              lineHeight: 1.55,
+            }}>
+              No import audit feed is wired yet. Successful commits are recorded in race DataLog and Dashboard Activity Stream.
+            </div>
+            <div style={{
+              background: T.surfaceInset,
+              border: `1px solid ${T.border}`,
+              borderRadius: 8,
+              padding: "14px 16px",
+              fontFamily: T.fontBody,
+              fontSize: 12,
+              color: T.inkMuted,
+              lineHeight: 1.7,
+            }}>
+              <div style={{ fontFamily:T.fontMono, fontSize:9, letterSpacing:"0.14em", textTransform:"uppercase", color:T.inkFaint, marginBottom:8 }}>Operational checks</div>
+              <div>AI extraction: requires import:write.</div>
+              <div>Commit to race registry: requires import:write + races:write.</div>
+              <div>Review imported data before committing.</div>
+            </div>
           </div>
 
           <div style={{
@@ -1650,7 +1821,7 @@ export default function AdminImportTab({ db }) {
             background: T.skyBg, border: `1px solid ${T.skyBorder}`,
             borderRadius: 8, fontFamily: T.fontBody, fontSize: 12, color: T.sky, lineHeight: 1.5,
           }}>
-            <strong style={{ color: T.ink }}>💡 Tip.</strong> For best results, include the full event poster
+            <strong style={{ color: T.ink }}>Tip.</strong> For best results, include the full event poster
             plus a clear shot of the distances/dates table. Claude handles Vietnamese and English.
           </div>
         </div>

@@ -583,10 +583,16 @@ export async function setUserRole(db, uid, role) {
  * @returns {Promise<{success: boolean, written: {event, edition, races: number}}>}
  */
 export async function writeAiImport(db, importData) {
-  const { event, edition, races = [] } = importData;
+  const { event, edition, races = [], country = null } = importData;
 
   if (!event?.id || !edition?.id) {
     throw new Error("Import data must include event.id and edition.id");
+  }
+
+  // Write country metadata first when Mode 1 can resolve it, so Atlas grouping works.
+  if (country?.code || country?.id) {
+    const countryCode = country.code || country.id;
+    await saveCountryAdmin(db, countryCode, country);
   }
 
   // Write event + edition

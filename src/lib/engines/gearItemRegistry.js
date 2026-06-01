@@ -1,29 +1,25 @@
 /**
  * ZenX Ultra — Gear Item Registry
- * Version: v2.0 (D3-S1)
- * 
+ * Version: v3.0 (D3 — Checklist Audit)
+ *
  * Source of truth cho tất cả gear items.
  * JS file, không phải Firestore — stable vocabulary, referenced by itemId.
- * 
- * Categories:
- *   safety      — mandatory safety items (bị DSQ nếu thiếu)
- *   navigation  — GPS, map, compass
- *   clothing    — apparel, footwear
- *   hydration   — vest, bottles, bladder
- *   nutrition   — food, gels, supplements
- *   medical     — first aid, emergency
- *   gear        — poles, headlamp, general equipment
- *   accessory   — optional comfort items
- * 
- * penaltyType:
- *   "dsq"  — Disqualified nếu không có
- *   "time" — Time penalty
- *   null   — Recommended only
- * 
- * checklistPriority:
- *   "critical" — Phải có, safety-related
- *   "high"     — Quan trọng, ảnh hưởng race
- *   "normal"   — Recommended
+ * Seeded to Firestore gearItems collection via AdminSeedTab.
+ *
+ * v3.0 changes:
+ *   - 12 new items added from UTMB/MY Ultra/Kosciuszko/Chiang Dao analysis
+ *   - emergency_blanket: fixed (foil only, NOT bivy sack)
+ *   - survival_blanket: NEW — bivy sack ≥1.4×2m (100K+ races)
+ *   - running_pack: NEW — mandatory carry pack with timing chip
+ *   - water_container: NEW — sealed ≥1L (≠ soft flask)
+ *   - food_reserve: NEW — 800kcal mandatory carry
+ *   - reflective_vest, compass, ziplock_bag, spoon_bowl, dry_sack: NEW
+ *   - beanie, warm_gloves: NEW (split from generic gloves)
+ *   - sunglasses: NEW
+ *   - water_bottle: renamed/clarified (soft flask only)
+ *   - phone_charged: updated with LiveTrail note
+ *   - gloves: clarified as lightweight only
+ * Total: 48 items (was 36)
  */
 
 export const GEAR_ITEMS = {
@@ -32,14 +28,40 @@ export const GEAR_ITEMS = {
 
   emergency_blanket: {
     id: "emergency_blanket",
-    name: "Emergency Blanket / Bivouac Bag",
-    nameVi: "Chăn cứu hộ / Túi bivouac",
+    name: "Emergency Foil Blanket",
+    nameVi: "Chăn cứu hộ phản nhiệt",
     category: "safety",
     defaultPenalty: "dsq",
     checklistPriority: "critical",
-    weightG: 85,
+    weightG: 50,
     isConsumable: false,
-    notes: "Minimum size 140×200cm for bivouac bag. Emergency blanket accepted for shorter distances.",
+    notes: "Lightweight foil blanket for shorter races (≤50K). For 100K+ races, use survival_blanket (bivy sack) instead — Kosciuszko explicitly states 'NOT an emergency blanket'.",
+    products: [],
+  },
+
+  survival_blanket: {
+    id: "survival_blanket",
+    name: "Survival Blanket / Bivy Sack",
+    nameVi: "Túi sinh tồn / Bivy sack",
+    category: "safety",
+    defaultPenalty: "dsq",
+    checklistPriority: "critical",
+    weightG: 150,
+    isConsumable: false,
+    notes: "Minimum 1.4×2m (Chiang Dao), 1.6×2m (UTMB). Must be a bivy sack or equivalent — NOT a foil emergency blanket (Kosciuszko explicitly excludes foil blankets). Reusable, windproof.",
+    products: [],
+  },
+
+  reflective_vest: {
+    id: "reflective_vest",
+    name: "Reflective Vest / Safety Band",
+    nameVi: "Áo phản quang / Băng phản quang",
+    category: "safety",
+    defaultPenalty: "dsq",
+    checklistPriority: "critical",
+    weightG: 80,
+    isConsumable: false,
+    notes: "High-visibility vest or reflective band ≥2 inches. Required for night sections on road crossings. Kosciuszko and Chiang Dao mandatory.",
     products: [],
   },
 
@@ -156,7 +178,7 @@ export const GEAR_ITEMS = {
     checklistPriority: "critical",
     weightG: 200,
     isConsumable: false,
-    notes: "Must have race director and sweep runner numbers saved.",
+    notes: "UTMB series: LiveTrail app installed + activated, international roaming on, airplane mode forbidden. Save race director and emergency numbers. Start with full charge.",
     products: [],
   },
 
@@ -175,6 +197,19 @@ export const GEAR_ITEMS = {
 
   // ─── NAVIGATION ───────────────────────────────────────────────────────────
 
+  compass: {
+    id: "compass",
+    name: "Compass",
+    nameVi: "La bàn",
+    category: "navigation",
+    defaultPenalty: null,
+    checklistPriority: "high",
+    weightG: 25,
+    isConsumable: false,
+    notes: "Required for MY Ultra 50K and 100K. Basic baseplate compass sufficient. GPS watch does not replace compass.",
+    products: [],
+  },
+
   gps_watch: {
     id: "gps_watch",
     name: "GPS Watch / Device",
@@ -189,6 +224,32 @@ export const GEAR_ITEMS = {
   },
 
   // ─── HYDRATION ────────────────────────────────────────────────────────────
+
+  running_pack: {
+    id: "running_pack",
+    name: "Running Pack / Hydration Vest",
+    nameVi: "Ba lô chạy trail / Hydration vest",
+    category: "gear",
+    defaultPenalty: "dsq",
+    checklistPriority: "critical",
+    weightG: 350,
+    isConsumable: false,
+    notes: "Must have attachment point for timing chip. Required to carry all mandatory gear throughout the race. Minimum 6L for 50K, 12L+ recommended for 100K+.",
+    products: [],
+  },
+
+  water_container: {
+    id: "water_container",
+    name: "Sealed Water Container ≥1L",
+    nameVi: "Bình nước kín ≥1L",
+    category: "hydration",
+    defaultPenalty: "dsq",
+    checklistPriority: "critical",
+    weightG: 100,
+    isConsumable: false,
+    notes: "Must be sealed and resealable, designed for hydration. Plastic bags and ziplock bags are prohibited (UTMB, MY Ultra). Minimum 1L for 50K+, 2L for Kosciuszko Miler.",
+    products: [],
+  },
 
   hydration_vest: {
     id: "hydration_vest",
@@ -205,14 +266,14 @@ export const GEAR_ITEMS = {
 
   water_bottle: {
     id: "water_bottle",
-    name: "Reusable Water Bottle / Soft Flask",
-    nameVi: "Bình nước tái sử dụng / Soft flask",
+    name: "Soft Flask / Running Bottle",
+    nameVi: "Soft flask / Bình chạy trail",
     category: "hydration",
     defaultPenalty: null,
     checklistPriority: "high",
     weightG: 80,
     isConsumable: false,
-    notes: "Many races ban single-use plastic. Soft flasks preferred.",
+    notes: "Soft flask for hydration vest front pockets. Not the same as water_container (sealed mandatory carry). 500ml each, 2 recommended.",
     products: [],
   },
 
@@ -243,6 +304,19 @@ export const GEAR_ITEMS = {
   },
 
   // ─── NUTRITION ────────────────────────────────────────────────────────────
+
+  food_reserve: {
+    id: "food_reserve",
+    name: "Food Reserve (minimum 800kcal)",
+    nameVi: "Lương thực dự phòng (tối thiểu 800kcal)",
+    category: "nutrition",
+    defaultPenalty: "dsq",
+    checklistPriority: "critical",
+    weightG: 200,
+    isConsumable: true,
+    notes: "UTMB recommendation: 2 gels + 2 power bars = ~800kcal. Must be carried at all times, separate from race fueling. Checked at mandatory gear checks.",
+    products: [],
+  },
 
   energy_gel: {
     id: "energy_gel",
@@ -337,6 +411,45 @@ export const GEAR_ITEMS = {
     products: [],
   },
 
+  dry_sack: {
+    id: "dry_sack",
+    name: "Lightweight Dry Sack",
+    nameVi: "Túi chống nước nhẹ",
+    category: "gear",
+    defaultPenalty: "dsq",
+    checklistPriority: "high",
+    weightG: 40,
+    isConsumable: false,
+    notes: "Waterproof dry bag for protecting electronics and clothing layers. Kosciuszko mandatory for Miler/100.",
+    products: [],
+  },
+
+  spoon_bowl: {
+    id: "spoon_bowl",
+    name: "Spoon + Bowl / Reusable Bowl",
+    nameVi: "Muỗng + Tô / Tô tái sử dụng",
+    category: "gear",
+    defaultPenalty: "dsq",
+    checklistPriority: "high",
+    weightG: 60,
+    isConsumable: false,
+    notes: "Required for races with hot meals at checkpoints. MY Ultra and Chiang Dao 160. A minimum drinking cup is accepted as a bowl substitute.",
+    products: [],
+  },
+
+  ziplock_bag: {
+    id: "ziplock_bag",
+    name: "Ziplock Bag (personal trash)",
+    nameVi: "Túi ziplock (đựng rác cá nhân)",
+    category: "accessory",
+    defaultPenalty: null,
+    checklistPriority: "high",
+    weightG: 10,
+    isConsumable: false,
+    notes: "Required for eco-zero-waste races (MY Ultra). Carry all personal waste including gel wrappers until next checkpoint bin.",
+    products: [],
+  },
+
   drop_bag: {
     id: "drop_bag",
     name: "Drop Bag",
@@ -347,6 +460,32 @@ export const GEAR_ITEMS = {
     weightG: 200,
     isConsumable: false,
     notes: "Label clearly with bib number and destination CP. Check race drop bag policy.",
+    products: [],
+  },
+
+  beanie: {
+    id: "beanie",
+    name: "Beanie / Balaclava",
+    nameVi: "Mũ len / Balaclava",
+    category: "clothing",
+    defaultPenalty: "dsq",
+    checklistPriority: "critical",
+    weightG: 60,
+    isConsumable: false,
+    notes: "Warm head cover for cold/night sections. UTMB weather-conditional mandatory. Kosciuszko: beanie balaclava or head sock (Buff) accepted.",
+    products: [],
+  },
+
+  warm_gloves: {
+    id: "warm_gloves",
+    name: "Warm Waterproof Gloves",
+    nameVi: "Găng tay ấm chống nước",
+    category: "clothing",
+    defaultPenalty: "dsq",
+    checklistPriority: "critical",
+    weightG: 120,
+    isConsumable: false,
+    notes: "Full-finger, windproof/waterproof. UTMB weather-conditional. Kosciuszko: polypropylene/wool thermal gloves. MY Ultra: mandatory for 50K+. Different from lightweight running gloves.",
     products: [],
   },
 
@@ -378,14 +517,14 @@ export const GEAR_ITEMS = {
 
   gloves: {
     id: "gloves",
-    name: "Gloves",
-    nameVi: "Găng tay",
+    name: "Running Gloves (lightweight)",
+    nameVi: "Găng tay chạy (nhẹ)",
     category: "clothing",
     defaultPenalty: null,
     checklistPriority: "high",
-    weightG: 80,
+    weightG: 60,
     isConsumable: false,
-    notes: "Required for high altitude races (>2500m at night). Lightweight running gloves sufficient.",
+    notes: "Lightweight running gloves for mild cold. For mandatory warm/waterproof gloves (UTMB, Kosci, MY Ultra), use warm_gloves instead.",
     products: [],
   },
 
@@ -451,6 +590,19 @@ export const GEAR_ITEMS = {
     weightG: 200,
     isConsumable: false,
     notes: "Minimum 10,000mAh for 24h+ races. Verify GPS watch charging cable compatible.",
+    products: [],
+  },
+
+  sunglasses: {
+    id: "sunglasses",
+    name: "Sunglasses",
+    nameVi: "Kính râm",
+    category: "accessory",
+    defaultPenalty: null,
+    checklistPriority: "normal",
+    weightG: 30,
+    isConsumable: false,
+    notes: "Kosciuszko additional list (weather-activated). Photo-chromatic lenses suitable for both sun and bad weather. MY Ultra: recommended for all distances.",
     products: [],
   },
 

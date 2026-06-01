@@ -2,7 +2,7 @@
  * ChecklistPage.jsx
  * ZenX Ultra — Pre-Race Checklist UI
  * Phase: D3-F2 / D3-S4
- * Version: v3.0 — registry gear + checkpoints wired
+ * Version: v4.0 — 3-tab model: MANDATORY | RACE PACK | NUTRITION
  *
  * Style: monospace + DM Serif Display, consistent with RacePage/Dashboard
  */
@@ -16,26 +16,71 @@ import { computeAthleteFeatures } from "../lib/engines/athleteEngine.js";
 import {
   computeChecklist,
   buildChecklistRaceData,
+  normalizeRegistryGearItems,
 } from "../lib/engines/checklistEngine.js";
-import SectionLabel from "../components/ui/SectionLabel.jsx";
 import ErrorBanner  from "../components/ui/ErrorBanner.jsx";
 
 // ─────────────────────────────────────────────
 // CATEGORY CONFIG
 // ─────────────────────────────────────────────
 
+// ── 3-tab model: MANDATORY | RACE PACK | NUTRITION ──────────────────────────
+// MANDATORY  — items with penaltyType (DSQ/time) + weather-conditional gear
+// RACE PACK  — essential gear without penalty: safety, navigation, clothing, recovery
+// NUTRITION  — fueling plan: gels, water, electrolytes, supplements
+
+// Items within MANDATORY tab: grouped by penalty severity then category
+const CATEGORY_ORDER_MANDATORY = ["btc_dsq","btc_time","btc_weather","safety","navigation","mandatory"];
+// Items within RACE PACK tab
+const CATEGORY_ORDER_RACEPACK  = ["safety","navigation","hydration","clothing","footwear","recovery","optional"];
+// Items within NUTRITION tab
 const CATEGORY_ORDER_NUTRITION = ["gel","solid","hot_food","liquid","electrolyte","supplement"];
-const CATEGORY_ORDER_GEAR      = ["mandatory","safety","navigation","hydration","clothing","footwear","recovery","optional"];
 
 const CATEGORY_LABEL = {
-  en: { gel:"ENERGY GELS", solid:"SOLID FOOD", hot_food:"HOT FOOD", liquid:"HYDRATION",
-        electrolyte:"ELECTROLYTES", supplement:"SUPPLEMENTS", mandatory:"MANDATORY",
-        safety:"SAFETY", navigation:"NAVIGATION", hydration:"HYDRATION CARRY",
-        clothing:"CLOTHING", footwear:"FOOTWEAR", recovery:"RECOVERY", optional:"OPTIONAL" },
-  vi: { gel:"GEL NĂNG LƯỢNG", solid:"THỨC ĂN ĐẶC", hot_food:"ĐỒ ĂN NÓNG", liquid:"NƯỚC UỐNG",
-        electrolyte:"ĐIỆN GIẢI", supplement:"BỔ SUNG", mandatory:"BẮT BUỘC",
-        safety:"AN TOÀN", navigation:"DẪN ĐƯỜNG", hydration:"BÌNH NƯỚC",
-        clothing:"TRANG PHỤC", footwear:"GIÀY DÉP", recovery:"HỒI PHỤC", optional:"TÙY CHỌN" },
+  en: {
+    // MANDATORY tab groups
+    btc_dsq:     "RACE ORG — DISQUALIFICATION",
+    btc_time:    "RACE ORG — TIME PENALTY",
+    btc_weather: "RACE ORG — WEATHER ACTIVATED",
+    // RACE PACK tab
+    safety:"SAFETY", navigation:"NAVIGATION", hydration:"HYDRATION CARRY",
+    clothing:"CLOTHING", footwear:"FOOTWEAR", recovery:"RECOVERY", optional:"OPTIONAL",
+    mandatory:"GENERAL",
+    // NUTRITION tab
+    gel:"ENERGY GELS", solid:"SOLID FOOD", hot_food:"HOT FOOD", liquid:"HYDRATION",
+    electrolyte:"ELECTROLYTES", supplement:"SUPPLEMENTS",
+  },
+  vi: {
+    btc_dsq:     "BAN TỔ CHỨC — BỊ LOẠI",
+    btc_time:    "BAN TỔ CHỨC — PHẠT GIỜ",
+    btc_weather: "BAN TỔ CHỨC — KHI CÓ THỜI TIẾT XẤU",
+    safety:"AN TOÀN", navigation:"DẪN ĐƯỜNG", hydration:"BÌNH NƯỚC",
+    clothing:"TRANG PHỤC", footwear:"GIÀY DÉP", recovery:"HỒI PHỤC", optional:"TÙY CHỌN",
+    mandatory:"CHUNG",
+    gel:"GEL NĂNG LƯỢNG", solid:"THỨC ĂN ĐẶC", hot_food:"ĐỒ ĂN NÓNG", liquid:"NƯỚC UỐNG",
+    electrolyte:"ĐIỆN GIẢI", supplement:"BỔ SUNG",
+  },
+};
+
+// Header colors per category group
+const CATEGORY_HEADER_COLOR = {
+  btc_dsq:     "#E05555",   // red — DSQ
+  btc_time:    "#EF9F27",   // orange — time penalty
+  btc_weather: "#6C7EF0",   // indigo — weather conditional
+  safety:      "#EF9F27",
+  navigation:  "#6C7EF0",
+  mandatory:   "#7FA898",
+  hydration:   "#6C7EF0",
+  clothing:    "#7FA898",
+  footwear:    "#7FA898",
+  recovery:    "#7FA898",
+  optional:    "#4A5E72",
+  gel:         "#E05555",
+  solid:       "#EF9F27",
+  hot_food:    "#EF9F27",
+  liquid:      "#6C7EF0",
+  electrolyte: "#7FA898",
+  supplement:  "#7FA898",
 };
 
 const PRIORITY_COLOR = { critical:"#E05555", high:"#EF9F27", medium:"#F7C940", low:"#7FA898" };
@@ -47,7 +92,7 @@ const PRIORITY_COLOR = { critical:"#E05555", high:"#EF9F27", medium:"#F7C940", l
 const STR = {
   en: {
     title:"RACE CHECKLIST", selectRace:"SELECT RACE", noRaces:"No upcoming races. Register a race first.",
-    tabNutrition:"NUTRITION", tabGear:"GEAR",
+    tabMandatory:"MANDATORY", tabRacePack:"RACE PACK", tabNutrition:"NUTRITION",
     filterAll:"ALL", filterCritical:"CRITICAL", filterHigh:"HIGH",
     confidence:"CHECKLIST CONFIDENCE", btcBadge:"BTC", zenxBadge:"ZENX",
     dsqBadge:"DSQ", timePenalty:"+TIME", totalKcal:"TOTAL KCAL", totalWater:"WATER CARRY",
@@ -59,7 +104,7 @@ const STR = {
   },
   vi: {
     title:"CHECKLIST TRƯỚC RACE", selectRace:"CHỌN RACE", noRaces:"Không có race sắp tới.",
-    tabNutrition:"DINH DƯỠNG", tabGear:"TRANG BỊ",
+    tabMandatory:"BẮT BUỘC", tabRacePack:"HÀNH LÝ", tabNutrition:"DINH DƯỠNG",
     filterAll:"TẤT CẢ", filterCritical:"QUAN TRỌNG", filterHigh:"CAO",
     confidence:"ĐỘ CHÍNH XÁC CHECKLIST", btcBadge:"BTC", zenxBadge:"ZENX",
     dsqBadge:"DSQ", timePenalty:"+GIỜ", totalKcal:"TỔNG KCAL", totalWater:"NƯỚC MANG",
@@ -140,7 +185,7 @@ function Badge({ label, color, bg }) {
 }
 
 function CheckItem({ item, checked, onToggle }) {
-  const isOrgItem = item._source === "template";
+  const isOrgItem = item._source === "registry";
   return (
     <motion.div layout initial={{ opacity:0, y:4 }} animate={{ opacity:1, y:0 }} transition={{ duration:0.18 }}
       onClick={() => onToggle(item.id)}
@@ -181,7 +226,7 @@ function CheckItem({ item, checked, onToggle }) {
             ? <Badge label="BTC" color="#fff" bg="#E05555"/>
             : <Badge label="ZENX" color="#00C896" bg="rgba(0,200,150,0.1)"/>}
           {item._penalty === "dsq"  && <Badge label="DSQ"   color="#fff"     bg="#E05555"/>}
-          {item._penalty === "time" && <Badge label="+TIME"  color="#EF9F27"  bg="rgba(239,159,39,0.15)"/>}
+          {item._penalty === "time" && <Badge label={s.timePenalty}  color="#EF9F27"  bg="rgba(239,159,39,0.15)"/>}
           {item.kcal > 0 && (
             <span style={{ fontSize:10, color:"#4A5E72", fontFamily:"monospace" }}>{item.kcal} kcal</span>
           )}
@@ -205,7 +250,9 @@ function CategorySection({ category, items, checked, onToggle, lang, defaultOpen
   const checkedCount = items.filter(i => checked[i.id]).length;
   const hasCritical  = items.some(i => i.priority === "critical");
   const hasHigh      = items.some(i => i.priority === "high");
-  const headerColor  = hasCritical ? "#E05555" : hasHigh ? "#EF9F27" : "#7FA898";
+  // Use category-specific color if defined, otherwise fallback to priority color
+  const headerColor  = CATEGORY_HEADER_COLOR[category]
+    ?? (hasCritical ? "#E05555" : hasHigh ? "#EF9F27" : "#7FA898");
 
   return (
     <div style={{ marginBottom:10 }}>
@@ -292,7 +339,7 @@ export default function ChecklistPage({ uid, activeRaceId, races: racesProp, reg
   const [checklist,      setChecklist]      = useState(null);
   const [loading,        setLoading]        = useState(false);
   const [error,          setError]          = useState(null);
-  const [tab,            setTab]            = useState("nutrition");
+  const [tab,            setTab]            = useState("mandatory");
   const [priorityFilter, setPriorityFilter] = useState("all");
   const [checked,        setChecked]        = useState({});
 
@@ -384,39 +431,101 @@ export default function ChecklistPage({ uid, activeRaceId, races: racesProp, reg
       predDocs.sort((a,b) => (b.data().createdAt||"").localeCompare(a.data().createdAt||""));
       const prediction = predDocs[0]?.data() || null;
 
+      // D3-S4: normalize enriched registry gear into ChecklistItem format before engine
+      const activeRegistryGear = selectedRaceId === activeRaceId ? registryGear : null;
+      const normalizedRegistryGear = activeRegistryGear
+        ? normalizeRegistryGearItems(
+            activeRegistryGear.mandatory   ?? [],
+            activeRegistryGear.recommended ?? [],
+            lang
+          )
+        : null;
+
       const result = computeChecklist({
         raceData,
         athleteFeatures,
         envFeatures,
         fuelingProfile,
         prediction,
-        // D3-S4: registry gear from RacePage (null = engine-only mode for custom races)
-        registryGear: selectedRaceId === activeRaceId ? registryGear : null,
+        registryGear: normalizedRegistryGear,
         lang,
       });
 
-      // Tag _source for display (registry vs engine-computed)
+      // Tag _source — registry items have source:"registry" set by normalizeRegistryGearItems
+      // engine items have no source field; tag them as "engine"
       const registryIds = new Set(
-        registryGear
-          ? [...(registryGear.mandatory || []), ...(registryGear.recommended || [])].map(i => i.id)
+        normalizedRegistryGear
+          ? [
+              ...(normalizedRegistryGear.mandatory   ?? []),
+              ...(normalizedRegistryGear.recommended ?? []),
+            ].map(i => i.id)
           : []
       );
       const tagSource = items => items.map(item => ({
         ...item,
         _source:  registryIds.has(item.id) ? "registry" : "engine",
         _penalty: (item.penalty ?? item._penalty ?? item.penaltyType ?? "").toString()
-          .toLowerCase().replace("penalty.","") || null,
+          .toLowerCase().replace(/^penalty[._]/i, "") || null,
       }));
       if (result.gear?.items)      result.gear.items      = tagSource(result.gear.items);
       if (result.nutrition?.items) result.nutrition.items = tagSource(result.nutrition.items);
+
+      // Patch templateMeta.orgName with the actual race name from snapshot
+      // checklistEngine hardcodes "Race Registry" — override with real name here
+      if (result.templateMeta && !result.templateMeta.isGeneric) {
+        const raceName = rawRace?._snapshot?.name ?? rawRace?.name ?? null;
+        if (raceName) {
+          result.templateMeta = { ...result.templateMeta, orgName: raceName };
+          if (result.gear?.templateMeta) result.gear.templateMeta = result.templateMeta;
+        }
+      }
 
       setChecklist(result);
       setChecked({});
     }).catch(err => { console.error(err); setError("Failed to compute checklist."); })
       .finally(() => setLoading(false));
-  }, [selectedRaceId, registryGear, checkpoints]);
+  }, [selectedRaceId, registryGear, checkpoints, lang]);
 
   const toggleCheck = id => setChecked(p => ({ ...p, [id]: !p[id] }));
+
+  // ── Split gear items into MANDATORY tab vs RACE PACK tab ────────────────────
+  // MANDATORY: registry items with penalty (DSQ/time/weather) + nutrition-category items from registry
+  // RACE PACK: engine-computed essential gear without penalty
+  const { mandatoryTabItems, racePackItems } = useMemo(() => {
+    const all = checklist?.gear?.items ?? [];
+    const mandatory = [];
+    const racePack  = [];
+    all.forEach(item => {
+      const isPenalty  = item._source === "registry" && (item._penalty === "dsq" || item._penalty === "time");
+      const isWeather  = item._source === "registry" && item._penalty === "weather";
+      const isRegistry = item._source === "registry";
+      if (isPenalty || isWeather || isRegistry) mandatory.push(item);
+      else racePack.push(item);
+    });
+    return { mandatoryTabItems: mandatory, racePackItems: racePack };
+  }, [checklist]);
+
+  // Group MANDATORY items into btc_dsq / btc_time / btc_weather buckets
+  const filteredMandatory = useMemo(() => {
+    let items = mandatoryTabItems;
+    if (priorityFilter !== "all") items = items.filter(i => i.priority === priorityFilter);
+    // Map each item to a display bucket
+    const buckets = { btc_dsq: [], btc_time: [], btc_weather: [] };
+    items.forEach(item => {
+      if (item._penalty === "dsq")     buckets.btc_dsq.push(item);
+      else if (item._penalty === "time")    buckets.btc_time.push(item);
+      else if (item._penalty === "weather") buckets.btc_weather.push(item);
+      else                                  buckets.btc_dsq.push(item); // registry, no specific penalty → treat as DSQ-level
+    });
+    return buckets;
+  }, [mandatoryTabItems, priorityFilter]);
+
+  const filteredRacePack = useMemo(() => {
+    if (!racePackItems.length) return {};
+    let items = racePackItems;
+    if (priorityFilter !== "all") items = items.filter(i => i.priority === priorityFilter);
+    return groupByCategory(items, CATEGORY_ORDER_RACEPACK);
+  }, [racePackItems, priorityFilter]);
 
   const filteredNutrition = useMemo(() => {
     if (!checklist?.nutrition?.items) return {};
@@ -425,15 +534,12 @@ export default function ChecklistPage({ uid, activeRaceId, races: racesProp, reg
     return groupByCategory(items, CATEGORY_ORDER_NUTRITION);
   }, [checklist, priorityFilter]);
 
-  const filteredGear = useMemo(() => {
-    if (!checklist?.gear?.items) return {};
-    let items = checklist.gear.items;
-    if (priorityFilter !== "all") items = items.filter(i => i.priority === priorityFilter);
-    return groupByCategory(items, CATEGORY_ORDER_GEAR);
-  }, [checklist, priorityFilter]);
-
-  const activeItems  = tab === "nutrition" ? filteredNutrition : filteredGear;
-  const activeOrder  = tab === "nutrition" ? CATEGORY_ORDER_NUTRITION : CATEGORY_ORDER_GEAR;
+  const activeItems = tab === "mandatory" ? filteredMandatory
+                    : tab === "racepack"  ? filteredRacePack
+                    : filteredNutrition;
+  const activeOrder = tab === "mandatory" ? CATEGORY_ORDER_MANDATORY
+                    : tab === "racepack"  ? CATEGORY_ORDER_RACEPACK
+                    : CATEGORY_ORDER_NUTRITION;
   const totalItems   = Object.values(activeItems).reduce((s,a) => s + a.length, 0);
   const checkedCount = Object.values(activeItems).reduce((s,a) => s + a.filter(i => checked[i.id]).length, 0);
 
@@ -498,18 +604,21 @@ export default function ChecklistPage({ uid, activeRaceId, races: racesProp, reg
           {/* Template banner */}
           <TemplateBanner templateMeta={templateMeta} s={s} lang={lang}/>
 
-          {/* Tabs — matches RacePage tab style */}
+          {/* Tabs — 3-tab model: MANDATORY | RACE PACK | NUTRITION */}
           <div style={{ display:"flex", borderBottom:"1px solid #1E2D42", marginBottom:14 }}>
-            {[["nutrition", s.tabNutrition], ["gear", s.tabGear]].map(([id, label]) => (
-              <button key={id} onClick={() => setTab(id)}
-                style={{ flex:1, padding:"10px 0", background:"none", border:"none",
-                  borderBottom:`2px solid ${tab===id ? "#00C896" : "transparent"}`,
-                  color: tab===id ? "#00C896" : "#7FA898",
-                  fontSize:13, letterSpacing:"0.12em", cursor:"pointer",
-                  fontFamily:"monospace", fontWeight:700, transition:"all 0.15s" }}>
-                {label}
-              </button>
-            ))}
+            {[["mandatory", s.tabMandatory], ["racepack", s.tabRacePack], ["nutrition", s.tabNutrition]].map(([id, label]) => {
+              const accentColor = id === "mandatory" ? "#E05555" : id === "racepack" ? "#EF9F27" : "#00C896";
+              return (
+                <button key={id} onClick={() => setTab(id)}
+                  style={{ flex:1, padding:"10px 0", background:"none", border:"none",
+                    borderBottom:`2px solid ${tab===id ? accentColor : "transparent"}`,
+                    color: tab===id ? accentColor : "#7FA898",
+                    fontSize:11, letterSpacing:"0.1em", cursor:"pointer",
+                    fontFamily:"monospace", fontWeight:700, transition:"all 0.15s" }}>
+                  {label}
+                </button>
+              );
+            })}
           </div>
 
           {/* Meta stats — matches RacePage predCard stat grid */}
@@ -520,7 +629,7 @@ export default function ChecklistPage({ uid, activeRaceId, races: racesProp, reg
               <StatCard label={s.totalWater} value={fmtMl(nutritionMeta.totalWaterMlTarget)} accent="#6C7EF0"/>
             </div>
           )}
-          {tab === "gear" && (
+          {(tab === "mandatory" || tab === "racepack") && (
             <div style={{ display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:8, marginBottom:12 }}>
               <StatCard label={s.nightRace}    value={gearMeta.nightRace ? s.yes : s.no} accent={gearMeta.nightRace ? "#EF9F27" : "#4A5E72"}/>
               <StatCard label={s.multiDay}     value={gearMeta.isMultiDay ? s.yes : s.no} accent={gearMeta.isMultiDay ? "#8B6FD4" : "#4A5E72"}/>
@@ -561,7 +670,7 @@ export default function ChecklistPage({ uid, activeRaceId, races: racesProp, reg
             return (
               <CategorySection key={cat} category={cat} items={items}
                 checked={checked} onToggle={toggleCheck} lang={lang}
-                defaultOpen={["mandatory","safety","gel","liquid"].includes(cat)}/>
+                defaultOpen={["btc_dsq","btc_time","mandatory","safety","gel","liquid"].includes(cat)}/>
             );
           })}
         </>

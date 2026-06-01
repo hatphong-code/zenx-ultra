@@ -10,7 +10,7 @@ import { computePrediction } from "../lib/engines/predictionEngine";
 import { computeEnvFeatures, parseOpenWeatherCurrent, parseOpenWeatherForecast } from "../lib/engines/environmentEngine";
 import { computeFuelingPlan, computeCarriedFoodList, buildFuelingRaceData } from "../lib/engines/fuelingEngine";
 import { toNum } from "../lib/utils";
-import { getRaceEventsPublic as getRaceEvents, getRaceEditions, getEditionRaces, getRegistryRace } from "../lib/db/raceRegistryDb.js";
+import { getRaceEventsPublic as getRaceEvents, getRaceEditions, getEditionRaces, getRegistryRace, loadEnrichedGearItems } from "../lib/db/raceRegistryDb.js";
 import { getQualBadges } from "../lib/engines/qualificationSystems.js";
 import SectionLabel from "../components/ui/SectionLabel";
 import ScoreBar     from "../components/ui/ScoreBar";
@@ -2377,27 +2377,37 @@ export default function RacePage({ uid }) {
       if (cps.length > 0) {
         setForm(prev => ({ ...prev, checkpointCount: String(cps.length) }));
       }
+      // Load registry race doc once — used for both elevation profile and gear refs
+      let regRace = null;
+      if (raceWithCps.eventId && raceWithCps.editionId && raceWithCps.raceId) {
+        try {
+          regRace = await getRegistryRace(raceWithCps.eventId, raceWithCps.editionId, raceWithCps.raceId);
+        } catch { /* optional */ }
+      }
+
       // Elevation: 1) full GPX profile (smooth), 2) sparse CP elevations
       let elevLoaded = false;
-      if (raceWithCps.eventId && raceWithCps.editionId) {
-        try {
-          const regRace = await getRegistryRace(raceWithCps.eventId, raceWithCps.editionId, raceWithCps.raceId);
-          if (regRace?.elevationProfile?.length >= 3) {
-            setElevationProfile(regRace.elevationProfile);
-            elevLoaded = true;
-          }
-
-        } catch { /* elevation optional */ }
+      if (regRace?.elevationProfile?.length >= 3) {
+        setElevationProfile(regRace.elevationProfile);
+        elevLoaded = true;
       }
       if (!elevLoaded) {
         const cpElevs = cps.filter(cp => cp._elevM != null && !isNaN(cp._elevM)).map(cp => cp._elevM);
         if (cpElevs.length >= 3) setElevationProfile(cpElevs);
       }
-      // Registry gear
-      const mandatoryGear   = raceWithCps._snapshot?.mandatoryGear   ?? raceWithCps.mandatoryGear   ?? [];
-      const recommendedGear = raceWithCps._snapshot?.recommendedGear ?? raceWithCps.recommendedGear ?? [];
-      if (mandatoryGear.length > 0 || recommendedGear.length > 0) {
-        setRegistryGear({ mandatory: mandatoryGear, recommended: recommendedGear });
+
+      // Registry gear — read from registry race doc (source of truth), not _snapshot
+      // _snapshot does NOT store mandatoryGear/recommendedGear (snapshot = scalar fields only)
+      const mandatoryRefs   = regRace?.mandatoryGear   ?? [];
+      const recommendedRefs = regRace?.recommendedGear ?? [];
+      if (mandatoryRefs.length > 0 || recommendedRefs.length > 0) {
+        try {
+          const enriched = await loadEnrichedGearItems(mandatoryRefs, recommendedRefs);
+          setRegistryGear(enriched.mandatory.length > 0 || enriched.recommended.length > 0 ? enriched : null);
+        } catch (gearErr) {
+          console.warn("[D3-S4] gear enrich failed, falling back to engine-only:", gearErr.message);
+          setRegistryGear(null);
+        }
       } else {
         setRegistryGear(null);
       }

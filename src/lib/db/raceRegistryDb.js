@@ -311,15 +311,17 @@ export async function getRegistryRace(eventId, editionId, raceId) {
  * gearItems catalog data in a single Firestore read.
  *
  * Race doc stores gear as refs only:
- *   mandatoryGear[]  = [{ itemId, penaltyType }]
- *   recommendedGear[] = [itemId, ...]
+ *   mandatoryGear[]  = [{ itemId, penaltyType, condition?, officialNote?, officialNoteVi? }]
+ *   recommendedGear[] = [itemId | { itemId, officialNote?, officialNoteVi? }]
  *
  * checklistEngine.normalizeRegistryGearItems() expects enriched objects:
- *   { itemId, penaltyType, nameEn, nameVi, category, checklistPriority,
+ *   { itemId, penaltyType, condition, officialNote, officialNoteVi,
+ *     nameEn, nameVi, category, checklistPriority,
  *     description, descriptionVi, weightG, usageContext[] }
  *
- * Strategy: load ALL gearItems (36 docs, ~5KB) once, join in-memory.
- * Avoids N individual reads; negligible cost at this scale.
+ * Merge order: catalog fields ← race-ref overrides
+ *   (penaltyType, condition, officialNote, officialNoteVi come from race ref,
+ *    not from the catalog — they are race-specific, not item-global)
  *
  * @param {Array} mandatoryRefs   — race.mandatoryGear[]  [{itemId, penaltyType}]
  * @param {Array} recommendedRefs — race.recommendedGear[] [itemId | {itemId}]
@@ -337,21 +339,35 @@ export async function loadEnrichedGearItems(mandatoryRefs = [], recommendedRefs 
   const catalog = {};
   snap.docs.forEach(d => { catalog[d.id] = { itemId: d.id, ...d.data() }; });
 
-  // Mandatory: [{itemId, penaltyType}] → enriched
+  // Mandatory: [{itemId, penaltyType, condition?, officialNote?, officialNoteVi?}] → enriched
+  // Merge order: catalog base ← ref overrides (penaltyType, condition, officialNote, officialNoteVi)
+  // This ensures race-specific fields (condition, officialNote) survive enrichment.
   const mandatory = mandatoryRefs
     .map(ref => {
       const itemId = typeof ref === "string" ? ref : ref?.itemId;
       if (!itemId || !catalog[itemId]) return null;
-      return { ...catalog[itemId], penaltyType: ref?.penaltyType ?? null };
+      return {
+        ...catalog[itemId],
+        penaltyType:    ref?.penaltyType    ?? null,
+        condition:      ref?.condition      ?? null,
+        officialNote:   ref?.officialNote   ?? null,
+        officialNoteVi: ref?.officialNoteVi ?? null,
+      };
     })
     .filter(Boolean);
 
-  // Recommended: [itemId | {itemId}] → enriched (no penaltyType)
+  // Recommended: [itemId | {itemId, officialNote?, officialNoteVi?}] → enriched
   const recommended = recommendedRefs
     .map(ref => {
       const itemId = typeof ref === "string" ? ref : ref?.itemId;
       if (!itemId || !catalog[itemId]) return null;
-      return { ...catalog[itemId], penaltyType: null };
+      return {
+        ...catalog[itemId],
+        penaltyType:    null,
+        condition:      ref?.condition      ?? null,
+        officialNote:   ref?.officialNote   ?? null,
+        officialNoteVi: ref?.officialNoteVi ?? null,
+      };
     })
     .filter(Boolean);
 

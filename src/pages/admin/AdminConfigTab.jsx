@@ -13,7 +13,17 @@ import {
   loadAllAdminConfig, rebuildDashboardAggregatesAdmin, saveAdminConfig, seedAdminConfig,
 } from "../../lib/db/adminSummaryDb";
 import { db } from "../../firebase";
-import { getUsers, setUserRole } from "../../lib/db/adminDb";
+import AdminSeedTab from "./AdminSeedTab";
+import {
+  deleteContinentAdmin,
+  deleteCountryAdmin,
+  getContinents,
+  getCountries,
+  getUsers,
+  saveContinentAdmin,
+  saveCountryAdmin,
+  setUserRole,
+} from "../../lib/db/adminDb";
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
@@ -1082,13 +1092,525 @@ const permissionTd = {
   verticalAlign: "top",
 };
 
+const BASELINE_CONTINENTS = [
+  { id: "asia", name: "Asia", nameEn: "Asia", order: 1 },
+  { id: "europe", name: "Europe", nameEn: "Europe", order: 2 },
+  { id: "oceania", name: "Oceania", nameEn: "Oceania", order: 3 },
+  { id: "africa", name: "Africa", nameEn: "Africa", order: 4 },
+  { id: "north_america", name: "North America", nameEn: "North America", order: 5 },
+  { id: "south_america", name: "South America", nameEn: "South America", order: 6 },
+];
+
+const BASELINE_COUNTRIES = [
+  { code: "VN", name: "Vietnam", nameEn: "Vietnam", continentId: "asia", aliases: ["Viet Nam"] },
+  { code: "TH", name: "Thailand", nameEn: "Thailand", continentId: "asia", aliases: [] },
+  { code: "HK", name: "Hong Kong", nameEn: "Hong Kong", continentId: "asia", aliases: [] },
+  { code: "CN", name: "China", nameEn: "China", continentId: "asia", aliases: ["Great Wall", "Chinese"] },
+  { code: "MY", name: "Malaysia", nameEn: "Malaysia", continentId: "asia", aliases: [] },
+  { code: "ID", name: "Indonesia", nameEn: "Indonesia", continentId: "asia", aliases: [] },
+  { code: "SG", name: "Singapore", nameEn: "Singapore", continentId: "asia", aliases: [] },
+  { code: "PH", name: "Philippines", nameEn: "Philippines", continentId: "asia", aliases: [] },
+  { code: "KH", name: "Cambodia", nameEn: "Cambodia", continentId: "asia", aliases: [] },
+  { code: "LA", name: "Laos", nameEn: "Laos", continentId: "asia", aliases: ["Lao PDR"] },
+  { code: "MM", name: "Myanmar", nameEn: "Myanmar", continentId: "asia", aliases: ["Burma"] },
+  { code: "JP", name: "Japan", nameEn: "Japan", continentId: "asia", aliases: [] },
+  { code: "KR", name: "South Korea", nameEn: "South Korea", continentId: "asia", aliases: ["Korea"] },
+  { code: "TW", name: "Taiwan", nameEn: "Taiwan", continentId: "asia", aliases: [] },
+  { code: "IN", name: "India", nameEn: "India", continentId: "asia", aliases: [] },
+  { code: "NP", name: "Nepal", nameEn: "Nepal", continentId: "asia", aliases: [] },
+  { code: "AU", name: "Australia", nameEn: "Australia", continentId: "oceania", aliases: [] },
+  { code: "NZ", name: "New Zealand", nameEn: "New Zealand", continentId: "oceania", aliases: ["Aotearoa"] },
+  { code: "FR", name: "France", nameEn: "France", continentId: "europe", aliases: [] },
+  { code: "CH", name: "Switzerland", nameEn: "Switzerland", continentId: "europe", aliases: ["Swiss"] },
+  { code: "IT", name: "Italy", nameEn: "Italy", continentId: "europe", aliases: [] },
+  { code: "ES", name: "Spain", nameEn: "Spain", continentId: "europe", aliases: [] },
+  { code: "PT", name: "Portugal", nameEn: "Portugal", continentId: "europe", aliases: [] },
+  { code: "DE", name: "Germany", nameEn: "Germany", continentId: "europe", aliases: [] },
+  { code: "AT", name: "Austria", nameEn: "Austria", continentId: "europe", aliases: [] },
+  { code: "NO", name: "Norway", nameEn: "Norway", continentId: "europe", aliases: [] },
+  { code: "SE", name: "Sweden", nameEn: "Sweden", continentId: "europe", aliases: [] },
+  { code: "GB", name: "United Kingdom", nameEn: "United Kingdom", continentId: "europe", aliases: ["UK", "Great Britain", "England", "Scotland", "Wales"] },
+  { code: "OM", name: "Oman", nameEn: "Oman", continentId: "asia", aliases: [] },
+  { code: "AE", name: "United Arab Emirates", nameEn: "United Arab Emirates", continentId: "asia", aliases: ["UAE"] },
+  { code: "SA", name: "Saudi Arabia", nameEn: "Saudi Arabia", continentId: "asia", aliases: [] },
+  { code: "TR", name: "Turkey", nameEn: "Turkey", continentId: "asia", aliases: ["Turkiye", "Türkiye"] },
+  { code: "US", name: "United States", nameEn: "United States", continentId: "north_america", aliases: ["USA", "United States of America"] },
+  { code: "CA", name: "Canada", nameEn: "Canada", continentId: "north_america", aliases: [] },
+  { code: "MX", name: "Mexico", nameEn: "Mexico", continentId: "north_america", aliases: [] },
+  { code: "CR", name: "Costa Rica", nameEn: "Costa Rica", continentId: "north_america", aliases: [] },
+  { code: "BR", name: "Brazil", nameEn: "Brazil", continentId: "south_america", aliases: [] },
+  { code: "AR", name: "Argentina", nameEn: "Argentina", continentId: "south_america", aliases: [] },
+  { code: "CL", name: "Chile", nameEn: "Chile", continentId: "south_america", aliases: [] },
+  { code: "PE", name: "Peru", nameEn: "Peru", continentId: "south_america", aliases: [] },
+  { code: "CO", name: "Colombia", nameEn: "Colombia", continentId: "south_america", aliases: [] },
+  { code: "ZA", name: "South Africa", nameEn: "South Africa", continentId: "africa", aliases: ["RSA"] },
+  { code: "MA", name: "Morocco", nameEn: "Morocco", continentId: "africa", aliases: [] },
+  { code: "KE", name: "Kenya", nameEn: "Kenya", continentId: "africa", aliases: [] },
+];
+
+function normalizeCountryForm(country = {}) {
+  const code = String(country.id || country.code || "").trim().toUpperCase().slice(0, 2);
+  return {
+    code,
+    name: country.name || country.nameEn || "",
+    nameEn: country.nameEn || country.name || "",
+    continentId: country.continentId || "",
+    aliasesText: Array.isArray(country.aliases) ? country.aliases.join(", ") : "",
+  };
+}
+
+function normalizeAliases(text) {
+  return String(text || "")
+    .split(",")
+    .map(v => v.trim())
+    .filter(Boolean)
+    .filter((value, index, arr) => arr.findIndex(v => v.toLowerCase() === value.toLowerCase()) === index);
+}
+
+function RegistryTab({ canWrite = false }) {
+  const [continents, setContinents] = useState([]);
+  const [countries, setCountries] = useState([]);
+  const [continentForm, setContinentForm] = useState({ id: "", name: "", nameEn: "", order: 1 });
+  const [countryForm, setCountryForm] = useState(normalizeCountryForm());
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
+  const [saved, setSaved] = useState(false);
+  const [search, setSearch] = useState("");
+  const [continentFilter, setContinentFilter] = useState("all");
+  const [editorMode, setEditorMode] = useState("country");
+  const [countrySort, setCountrySort] = useState({ key: "country", dir: "asc" });
+  const [viewportWidth, setViewportWidth] = useState(
+    typeof window === "undefined" ? 1440 : window.innerWidth
+  );
+
+  const loadRegistry = useCallback(async () => {
+    const [nextContinents, nextCountries] = await Promise.all([
+      getContinents(db).catch(() => []),
+      getCountries(db).catch(() => []),
+    ]);
+    setContinents(nextContinents);
+    setCountries(nextCountries);
+  }, []);
+
+  useEffect(() => {
+    loadRegistry();
+  }, [loadRegistry]);
+
+  useEffect(() => {
+    const onResize = () => setViewportWidth(window.innerWidth);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  const countryCountByContinent = countries.reduce((acc, country) => {
+    const id = country.continentId || "unknown";
+    acc[id] = (acc[id] || 0) + 1;
+    return acc;
+  }, {});
+
+  const continentRows = continents
+    .slice()
+    .sort((a, b) => Number(a.order || 99) - Number(b.order || 99) || (a.nameEn || a.name || "").localeCompare(b.nameEn || b.name || ""));
+
+  const countryRows = countries
+    .slice()
+    .filter(country => {
+      if (continentFilter !== "all" && country.continentId !== continentFilter) return false;
+      const q = search.trim().toLowerCase();
+      if (!q) return true;
+      const haystack = [
+        country.id, country.code, country.name, country.nameEn, country.continentId,
+        ...(country.aliases || []),
+      ].filter(Boolean).join(" ").toLowerCase();
+      return haystack.includes(q);
+    })
+    .sort((a, b) => {
+      const dir = countrySort.dir === "desc" ? -1 : 1;
+      if (countrySort.key === "code") {
+        return dir * String(a.id || a.code || "").localeCompare(String(b.id || b.code || ""));
+      }
+      return dir * String(a.nameEn || a.name || "").localeCompare(String(b.nameEn || b.name || ""));
+    });
+
+  const handleSeedBaseline = async () => {
+    if (!canWrite) return;
+    setSaving(true); setError(null); setSaved(false);
+    try {
+      for (const continent of BASELINE_CONTINENTS) {
+        await saveContinentAdmin(db, continent.id, continent);
+      }
+      for (const country of BASELINE_COUNTRIES) {
+        await saveCountryAdmin(db, country.code, country);
+      }
+      await loadRegistry();
+      setSaved(true);
+    } catch (e) { setError(e.message); }
+    setSaving(false);
+  };
+
+  const handleSaveContinent = async () => {
+    if (!canWrite) return;
+    const id = String(continentForm.id || "").trim().toLowerCase();
+    if (!id || !continentForm.nameEn) {
+      setError("Continent id and English name are required.");
+      return;
+    }
+    setSaving(true); setError(null); setSaved(false);
+    try {
+      await saveContinentAdmin(db, id, {
+        id,
+        name: continentForm.name || continentForm.nameEn,
+        nameEn: continentForm.nameEn,
+        order: Number(continentForm.order || 99),
+      });
+      setContinentForm({ id: "", name: "", nameEn: "", order: continents.length + 1 });
+      await loadRegistry();
+      setSaved(true);
+    } catch (e) { setError(e.message); }
+    setSaving(false);
+  };
+
+  const handleSaveCountry = async () => {
+    if (!canWrite) return;
+    const code = String(countryForm.code || "").trim().toUpperCase();
+    if (!/^[A-Z]{2}$/.test(code) || !countryForm.nameEn || !countryForm.continentId) {
+      setError("Country code, English name, and continent are required.");
+      return;
+    }
+    setSaving(true); setError(null); setSaved(false);
+    try {
+      await saveCountryAdmin(db, code, {
+        code,
+        name: countryForm.name || countryForm.nameEn,
+        nameEn: countryForm.nameEn,
+        continentId: countryForm.continentId,
+        aliases: normalizeAliases(countryForm.aliasesText),
+      });
+      setCountryForm(normalizeCountryForm());
+      await loadRegistry();
+      setSaved(true);
+    } catch (e) { setError(e.message); }
+    setSaving(false);
+  };
+
+  const handleDeleteCountry = async (country) => {
+    if (!canWrite) return;
+    const code = country.id || country.code;
+    if (!window.confirm(`Delete country "${country.nameEn || country.name || code}"? Existing events using ${code} will keep their countryCode.`)) return;
+    setSaving(true); setError(null); setSaved(false);
+    try {
+      await deleteCountryAdmin(db, code);
+      await loadRegistry();
+      setSaved(true);
+    } catch (e) { setError(e.message); }
+    setSaving(false);
+  };
+
+  const handleDeleteContinent = async (continent) => {
+    if (!canWrite) return;
+    const linked = countries.filter(c => c.continentId === continent.id).length;
+    if (linked > 0) {
+      setError(`Cannot delete ${continent.nameEn || continent.id}: ${linked} countries still reference it.`);
+      return;
+    }
+    if (!window.confirm(`Delete continent "${continent.nameEn || continent.id}"?`)) return;
+    setSaving(true); setError(null); setSaved(false);
+    try {
+      await deleteContinentAdmin(db, continent.id);
+      await loadRegistry();
+      setSaved(true);
+    } catch (e) { setError(e.message); }
+    setSaving(false);
+  };
+
+  const inputDisabled = !canWrite || saving;
+  const toggleCountrySort = (key) => {
+    setCountrySort(prev => ({
+      key,
+      dir: prev.key === key && prev.dir === "asc" ? "desc" : "asc",
+    }));
+  };
+  const sortMark = (key) => countrySort.key === key ? (countrySort.dir === "asc" ? " ↑" : " ↓") : "";
+
+  const compact = viewportWidth < 1180;
+
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: compact ? "minmax(0, 1fr)" : "minmax(0, 1fr) minmax(280px, 32%)", gap: 14, alignItems: "start" }}>
+      <div style={{ order: compact ? 1 : 2, position: compact ? "static" : "sticky", top: 0, minWidth: 0 }}>
+        <div style={{ ...ADMIN_S.cardInset, marginBottom: 14 }}>
+          <div style={{ ...ADMIN_S.rowBetween, alignItems: "flex-start", gap: 12, marginBottom: 12 }}>
+            <div>
+              <div style={{ ...ADMIN_TYPE.lg, fontWeight: 700, marginBottom: 4 }}>Registry</div>
+              <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textMuted, lineHeight: 1.45 }}>
+                Geography source of truth for Admin Races and Import Mode 1.
+              </div>
+            </div>
+            <span style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle, fontFamily: ADMIN_TYPE.fontMono, whiteSpace: "nowrap" }}>
+              {continents.length} / {countries.length}
+            </span>
+          </div>
+          <button
+            onClick={handleSeedBaseline}
+            disabled={inputDisabled}
+            style={{ ...ADMIN_S.btn, ...ADMIN_S.btnPrimary, opacity: inputDisabled ? 0.55 : 1, width: "100%", justifyContent: "center", marginBottom: 12 }}
+          >
+            {saving ? "Saving..." : "Seed Geography Baseline"}
+          </button>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+            <button
+              onClick={() => setEditorMode("continent")}
+              style={{
+                ...ADMIN_S.btn,
+                justifyContent: "center",
+                background: editorMode === "continent" ? ADMIN_COLORS.accentBlueBg : ADMIN_COLORS.surfaceSunken,
+                border: `1px solid ${editorMode === "continent" ? ADMIN_COLORS.accentBlueBorder : ADMIN_COLORS.surfaceBorder}`,
+                color: editorMode === "continent" ? ADMIN_COLORS.accentBlue : ADMIN_COLORS.textSecondary,
+              }}
+            >
+              Continent
+            </button>
+            <button
+              onClick={() => setEditorMode("country")}
+              style={{
+                ...ADMIN_S.btn,
+                justifyContent: "center",
+                background: editorMode === "country" ? ADMIN_COLORS.accentBlueBg : ADMIN_COLORS.surfaceSunken,
+                border: `1px solid ${editorMode === "country" ? ADMIN_COLORS.accentBlueBorder : ADMIN_COLORS.surfaceBorder}`,
+                color: editorMode === "country" ? ADMIN_COLORS.accentBlue : ADMIN_COLORS.textSecondary,
+              }}
+            >
+              Country
+            </button>
+          </div>
+        </div>
+
+        {editorMode === "continent" && (
+        <div style={{ ...ADMIN_S.cardInset, marginBottom: 14 }}>
+          <FieldLabel>Continent</FieldLabel>
+          <ConfigInput label="ID" value={continentForm.id} onChange={v => setContinentForm(f => ({ ...f, id: String(v).toLowerCase().replace(/[^a-z0-9_]/g, "_") }))} hint="Example: asia, europe, north_america" />
+          <ConfigInput label="Name" value={continentForm.name} onChange={v => setContinentForm(f => ({ ...f, name: v }))} />
+          <ConfigInput label="Name EN" value={continentForm.nameEn} onChange={v => setContinentForm(f => ({ ...f, nameEn: v }))} />
+          <ConfigInput label="Order" type="number" value={continentForm.order} onChange={v => setContinentForm(f => ({ ...f, order: v }))} />
+          <button onClick={handleSaveContinent} disabled={inputDisabled} style={{ ...ADMIN_S.btn, ...ADMIN_S.btnPrimary, opacity: inputDisabled ? 0.55 : 1 }}>
+            Save Continent
+          </button>
+        </div>
+        )}
+
+        {editorMode === "country" && (
+        <div style={{ ...ADMIN_S.cardInset }}>
+          <FieldLabel>Country</FieldLabel>
+          <ConfigInput label="Country Code" value={countryForm.code} onChange={v => setCountryForm(f => ({ ...f, code: String(v).toUpperCase().replace(/[^A-Z]/g, "").slice(0, 2) }))} hint="ISO-3166 alpha-2, e.g. VN, CN, CH" />
+          <ConfigInput label="Name" value={countryForm.name} onChange={v => setCountryForm(f => ({ ...f, name: v }))} />
+          <ConfigInput label="Name EN" value={countryForm.nameEn} onChange={v => setCountryForm(f => ({ ...f, nameEn: v }))} />
+          <div style={{ marginBottom: 14 }}>
+            <FieldLabel>Continent</FieldLabel>
+            <select
+              value={countryForm.continentId}
+              onChange={e => setCountryForm(f => ({ ...f, continentId: e.target.value }))}
+              disabled={inputDisabled}
+              style={{ ...ADMIN_S.input, marginBottom: 0 }}
+            >
+              <option value="">Select continent</option>
+              {continents.map(continent => (
+                <option key={continent.id} value={continent.id}>{continent.nameEn || continent.name || continent.id}</option>
+              ))}
+            </select>
+          </div>
+          <ConfigInput label="Aliases" value={countryForm.aliasesText} onChange={v => setCountryForm(f => ({ ...f, aliasesText: v }))} hint="Comma-separated hints for AI, e.g. Great Wall, Swiss" />
+          <button onClick={handleSaveCountry} disabled={inputDisabled} style={{ ...ADMIN_S.btn, ...ADMIN_S.btnPrimary, opacity: inputDisabled ? 0.55 : 1 }}>
+            Save Country
+          </button>
+        </div>
+        )}
+
+        {error && <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.accentRed, marginTop: 12 }}>{error}</div>}
+        {saved && !error && <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.accentBlue, marginTop: 12 }}>Saved</div>}
+      </div>
+
+      <div style={{ order: compact ? 2 : 1, minWidth: 0 }}>
+        <div style={{ ...ADMIN_S.rowBetween, marginBottom: 10 }}>
+          <div>
+            <div style={{ ...ADMIN_TYPE.md, fontWeight: 700 }}>Geography Database</div>
+            <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle }}>
+              {continents.length} continents / {countries.length} countries
+            </div>
+          </div>
+        </div>
+
+        <div style={{ ...ADMIN_S.cardInset, marginBottom: 14 }}>
+          <FieldLabel>Continents</FieldLabel>
+          <div style={registryContinentHeaderStyle}>
+            <div>Code</div>
+            <div>Full name</div>
+            <div style={{ textAlign: "right" }}>Countries</div>
+            <div />
+          </div>
+          {continentRows.map(continent => {
+            const count = countryCountByContinent[continent.id] || 0;
+            return (
+              <div key={continent.id} style={registryContinentRowStyle}>
+                <button
+                  onClick={() => { setEditorMode("continent"); setContinentForm({ id: continent.id, name: continent.name || "", nameEn: continent.nameEn || "", order: continent.order || 99 }); }}
+                  style={{ ...registryLinkStyle, fontFamily: ADMIN_TYPE.fontMono, color: ADMIN_COLORS.accentBlue }}
+                >
+                  {continent.id}
+                </button>
+                <button
+                  onClick={() => { setEditorMode("continent"); setContinentForm({ id: continent.id, name: continent.name || "", nameEn: continent.nameEn || "", order: continent.order || 99 }); }}
+                  style={{ ...registryLinkStyle, justifyContent: "flex-start" }}
+                >
+                  {continent.nameEn || continent.name}
+                </button>
+                <button
+                  onClick={() => setContinentFilter(continentFilter === continent.id ? "all" : continent.id)}
+                  style={{
+                    ...ADMIN_TYPE.sm,
+                    justifySelf: "end",
+                    border: `1px solid ${continentFilter === continent.id ? ADMIN_COLORS.accentBlueBorder : ADMIN_COLORS.surfaceBorder}`,
+                    background: continentFilter === continent.id ? ADMIN_COLORS.accentBlueBg : ADMIN_COLORS.surfaceSunken,
+                    color: continentFilter === continent.id ? ADMIN_COLORS.accentBlue : ADMIN_COLORS.textSecondary,
+                    borderRadius: ADMIN_RADIUS.pill,
+                    padding: "2px 8px",
+                    cursor: "pointer",
+                    fontFamily: ADMIN_TYPE.fontMono,
+                  }}
+                >
+                  {count}
+                </button>
+                <button onClick={() => handleDeleteContinent(continent)} disabled={inputDisabled} style={registryDeleteStyle}>Delete</button>
+              </div>
+            );
+          })}
+        </div>
+
+        <div style={{ ...ADMIN_S.cardInset }}>
+          <FieldLabel>Countries</FieldLabel>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 12, flexWrap: "wrap" }}>
+            <input
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder="Search code, country, alias..."
+              style={{ ...ADMIN_S.input, marginBottom: 0, minWidth: 170, flex: 1 }}
+            />
+            <select
+              value={continentFilter}
+              onChange={e => setContinentFilter(e.target.value)}
+              style={{ ...ADMIN_S.input, marginBottom: 0, width: 160 }}
+            >
+              <option value="all">All continents</option>
+              {continentRows.map(continent => (
+                <option key={continent.id} value={continent.id}>{continent.nameEn || continent.name || continent.id}</option>
+              ))}
+            </select>
+            <span style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle, whiteSpace: "nowrap" }}>
+              {countryRows.length}/{countries.length}
+            </span>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "58px minmax(96px, 1fr) 96px minmax(86px, 1fr) 54px", gap: 8, padding: "0 0 8px", borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}` }}>
+            <button onClick={() => toggleCountrySort("code")} style={registryHeaderButtonStyle}>Code{sortMark("code")}</button>
+            <button onClick={() => toggleCountrySort("country")} style={registryHeaderButtonStyle}>Country{sortMark("country")}</button>
+            {["Continent", "Aliases", ""].map(label => <div key={label} style={ADMIN_TYPE.label}>{label}</div>)}
+          </div>
+          <div style={{ maxHeight: "calc(100vh - 420px)", minHeight: 320, overflowY: "auto", paddingRight: 4 }}>
+            {countryRows.map(country => {
+              const code = country.id || country.code;
+              const continent = continents.find(c => c.id === country.continentId);
+              return (
+                <div key={code} style={{ display: "grid", gridTemplateColumns: "58px minmax(96px, 1fr) 96px minmax(86px, 1fr) 54px", gap: 8, alignItems: "center", padding: "8px 0", borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}` }}>
+                  <button onClick={() => { setEditorMode("country"); setCountryForm(normalizeCountryForm(country)); }} style={{ ...registryLinkStyle, justifyContent: "flex-start", fontFamily: ADMIN_TYPE.fontMono, color: ADMIN_COLORS.accentBlue }}>{code}</button>
+                  <button onClick={() => { setEditorMode("country"); setCountryForm(normalizeCountryForm(country)); }} style={{ ...registryLinkStyle, justifyContent: "flex-start" }}>{country.nameEn || country.name}</button>
+                  <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.textSecondary }}>{continent?.nameEn || country.continentId || "-"}</div>
+                  <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle }}>{(country.aliases || []).join(", ") || "-"}</div>
+                  <button onClick={() => handleDeleteCountry(country)} disabled={inputDisabled} style={registryDeleteStyle}>Delete</button>
+                </div>
+              );
+            })}
+            {countryRows.length === 0 && (
+              <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.textSubtle, padding: "28px 0", textAlign: "center" }}>
+                No countries match the current filter.
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const registryRowStyle = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "space-between",
+  gap: 8,
+  padding: "7px 0",
+  borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
+};
+
+const registryContinentHeaderStyle = {
+  display: "grid",
+  gridTemplateColumns: "minmax(108px, .8fr) minmax(120px, 1fr) 72px 54px",
+  gap: 10,
+  padding: "0 0 8px",
+  borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
+  ...ADMIN_TYPE.label,
+};
+
+const registryContinentRowStyle = {
+  display: "grid",
+  gridTemplateColumns: "minmax(108px, .8fr) minmax(120px, 1fr) 72px 54px",
+  gap: 10,
+  alignItems: "center",
+  padding: "8px 0",
+  borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
+};
+
+const registryLinkStyle = {
+  display: "flex",
+  alignItems: "center",
+  gap: 10,
+  minWidth: 0,
+  background: "transparent",
+  border: "none",
+  color: ADMIN_COLORS.textPrimary,
+  cursor: "pointer",
+  padding: 0,
+  textAlign: "left",
+  fontFamily: ADMIN_TYPE.fontFamily,
+  fontSize: 13,
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+};
+
+const registryHeaderButtonStyle = {
+  ...ADMIN_TYPE.label,
+  background: "transparent",
+  border: "none",
+  padding: 0,
+  textAlign: "left",
+  cursor: "pointer",
+  color: ADMIN_COLORS.textSubtle,
+  fontFamily: ADMIN_TYPE.fontMono,
+};
+
+const registryDeleteStyle = {
+  ...ADMIN_S.btn,
+  ...ADMIN_S.btnGhost,
+  padding: "3px 4px",
+  fontSize: 10,
+  color: ADMIN_COLORS.textSubtle,
+  opacity: 0.75,
+};
+
 const CONFIG_TABS = [
   { id: "general",    label: "General",         phase: null },
   { id: "milestones", label: "Milestones",       phase: null },
   { id: "dashboard",  label: "Dashboard",        phase: null },
   { id: "permissions",label: "Permissions",      phase: null },
   { id: "datalog",    label: "DataLog",          phase: "D4", locked: true },
-  { id: "registry",   label: "Registry",         phase: "D4", locked: true },
+  { id: "registry",   label: "Registry",         phase: null },
+  { id: "seed",       label: "Data Utilities",   phase: null },
   { id: "import",     label: "Import Profiles",  phase: "D5", locked: true },
 ];
 
@@ -1100,6 +1622,15 @@ export default function AdminConfigTab({ can = () => true }) {
   const [seeded,  setSeeded]  = useState(false);
   const [seedErr, setSeedErr] = useState(null);
   const [dirtyByTab, setDirtyByTab] = useState({});
+  const [viewportWidth, setViewportWidth] = useState(
+    typeof window === "undefined" ? 1440 : window.innerWidth
+  );
+
+  useEffect(() => {
+    const onResize = () => setViewportWidth(window.innerWidth);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
   useEffect(() => {
     setLoading(true);
@@ -1165,7 +1696,7 @@ export default function AdminConfigTab({ can = () => true }) {
 
       {/* Left sub-nav */}
       <div style={{
-        width: 176, flexShrink: 0,
+        width: viewportWidth < 980 ? 122 : 176, flexShrink: 0,
         borderRight: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
         background: ADMIN_COLORS.sidebarBg,
         padding: "16px 0",
@@ -1178,7 +1709,7 @@ export default function AdminConfigTab({ can = () => true }) {
               onClick={() => !tab.locked && handleTabChange(tab.id)}
               style={{
                 display: "flex", alignItems: "center", justifyContent: "space-between",
-                width: "100%", padding: "8px 16px",
+                width: "100%", padding: viewportWidth < 980 ? "8px 10px" : "8px 16px",
                 background: isActive ? ADMIN_COLORS.sidebarActive : "none",
                 border: "none",
                 borderLeft: isActive ? `3px solid ${ADMIN_COLORS.sidebarAccent}` : "3px solid transparent",
@@ -1187,13 +1718,13 @@ export default function AdminConfigTab({ can = () => true }) {
                 color: tab.locked ? ADMIN_COLORS.textSubtle
                   : isActive ? ADMIN_COLORS.sidebarTextActive
                   : ADMIN_COLORS.sidebarText,
-                fontSize: 13,
+                fontSize: viewportWidth < 980 ? 12 : 13,
                 fontFamily: ADMIN_TYPE.fontFamily,
                 fontWeight: isActive ? 600 : 400,
                 transition: "background 0.1s, color 0.1s",
               }}
             >
-              <span>{tab.label}{dirtyByTab[tab.id] ? " *" : ""}</span>
+              <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{tab.label}{dirtyByTab[tab.id] ? " *" : ""}</span>
               {tab.locked && (
                 <span style={{
                   ...ADMIN_TYPE.xs,
@@ -1212,7 +1743,14 @@ export default function AdminConfigTab({ can = () => true }) {
       </div>
 
       {/* Right content */}
-      <div style={{ flex: 1, padding: "22px 26px", overflowY: "auto", background: ADMIN_COLORS.pageBg }}>
+      <div style={{
+        flex: 1,
+        minWidth: 0,
+        padding: viewportWidth < 980 ? "18px 16px 40px" : "22px 26px",
+        overflowY: "auto",
+        overflowX: "hidden",
+        background: ADMIN_COLORS.pageBg,
+      }}>
 
         {/* Seed prompt */}
         {noConfig && (
@@ -1261,7 +1799,12 @@ export default function AdminConfigTab({ can = () => true }) {
             : <LockedTab label="Permissions require config write access" phase="ADMIN" />
         )}
         {active === "datalog"     && <LockedTab label="DataLog Configuration"   phase="D4" />}
-        {active === "registry"    && <LockedTab label="Registry Management"     phase="D4" />}
+        {active === "registry"    && <RegistryTab canWrite={can("config", "write")} />}
+        {active === "seed"        && (
+          can("seed", "read")
+            ? <AdminSeedTab db={db} can={can} />
+            : <LockedTab label="Data Utilities require seed access" phase="ADMIN" />
+        )}
         {active === "import"      && <LockedTab label="Import Profiles"          phase="D5" />}
       </div>
     </div>

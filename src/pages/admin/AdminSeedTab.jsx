@@ -61,10 +61,11 @@ function Btn({ children, onClick, variant = "ghost", disabled, icon }) {
     <button onClick={onClick} disabled={disabled} style={{
       display: "inline-flex", alignItems: "center", gap: 6,
       background: s.bg, color: s.color, border: s.border,
-      borderRadius: 6, padding: "8px 16px",
+      borderRadius: 6, padding: "8px 12px",
       fontFamily: T.fontBody, fontSize: 12, fontWeight: 600,
       cursor: disabled ? "not-allowed" : "pointer", opacity: disabled ? 0.5 : 1,
       transition: "filter 0.12s", whiteSpace: "nowrap",
+      maxWidth: "100%",
     }}
     onMouseEnter={e => !disabled && (e.currentTarget.style.filter = "brightness(1.1)")}
     onMouseLeave={e => (e.currentTarget.style.filter = "brightness(1)")}
@@ -286,7 +287,7 @@ export default function AdminSeedTab({ db, can = () => false }) {
   ];
 
   return (
-    <div style={{ color: T.ink, fontFamily: T.fontBody }}>
+    <div style={{ color: T.ink, fontFamily: T.fontBody, width: "100%", minWidth: 0, overflowX: "hidden" }}>
 
       {/* Header */}
       <div style={{ marginBottom: 20 }}>
@@ -321,12 +322,16 @@ export default function AdminSeedTab({ db, can = () => false }) {
 
       {/* Stat tiles */}
       <div style={{
-        display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: 8, marginBottom: 20,
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit, minmax(104px, 1fr))",
+        gap: 8,
+        marginBottom: 20,
       }}>
         {STAT_TILES.map(({ label, value, color }) => (
           <div key={label} style={{
             background: T.surface, border: `1px solid ${T.border}`,
-            borderTop: `3px solid ${color}`, borderRadius: 8, padding: "14px 16px",
+            borderTop: `3px solid ${color}`, borderRadius: 8, padding: "12px 14px",
+            minWidth: 0,
           }}>
             <div style={{
               fontFamily: T.fontMono, fontSize: 9, fontWeight: 600,
@@ -342,12 +347,18 @@ export default function AdminSeedTab({ db, can = () => false }) {
       </div>
 
       {/* 4-col: Mock seed + Gear + Migration + Backup/export */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 16, marginBottom: 16 }}>
+      <div style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))",
+        gap: 16,
+        marginBottom: 16,
+      }}>
 
         {/* Seed card */}
         <div style={{
           background: T.surface, border: `1px solid ${T.border}`,
-          borderRadius: 12, padding: 20,
+          borderRadius: 12, padding: 18,
+          minWidth: 0,
         }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
             <div style={{
@@ -374,7 +385,7 @@ export default function AdminSeedTab({ db, can = () => false }) {
             This writes mock/test registry data. Existing docs with same IDs will be merged. Run a dry-run first if uncertain.
           </div>
 
-          <div style={{ display: "flex", gap: 8, marginBottom: seedLog.length > 0 ? 14 : 0 }}>
+          <div style={{ display: "flex", gap: 8, marginBottom: seedLog.length > 0 ? 14 : 0, flexWrap: "wrap" }}>
             <Btn variant="primary" onClick={handleSeed} disabled={!!running || !canWrite}
               icon={<DbIcon color="#0A0E12" size={13} />}>
               {running === "seed" ? "Running..." : "Run Mock Seed"}
@@ -417,7 +428,8 @@ export default function AdminSeedTab({ db, can = () => false }) {
         {/* Gear Registry Seed card */}
         <div style={{
           background: T.surface, border: `1px solid ${T.border}`,
-          borderRadius: 12, padding: 20,
+          borderRadius: 12, padding: 18,
+          minWidth: 0,
         }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
             <div style={{
@@ -449,7 +461,7 @@ export default function AdminSeedTab({ db, can = () => false }) {
             {" "}Does not touch race data.
           </div>
 
-          <div style={{ display: "flex", gap: 8, marginBottom: gearLog.length > 0 ? 14 : 0 }}>
+          <div style={{ display: "flex", gap: 8, marginBottom: gearLog.length > 0 ? 14 : 0, flexWrap: "wrap" }}>
             <Btn variant="summit" onClick={handleSeedGear} disabled={!!running || !canWrite}
               icon={<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0A0E12" strokeWidth="2.5" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg>}>
               {running === "gear" ? "Seeding…" : "Seed Gear Items"}
@@ -487,7 +499,8 @@ export default function AdminSeedTab({ db, can = () => false }) {
         {/* Migration card */}
         <div style={{
           background: T.surface, border: `1px solid ${T.border}`,
-          borderRadius: 12, padding: 20,
+          borderRadius: 12, padding: 18,
+          minWidth: 0,
         }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
             <div style={{
@@ -542,7 +555,7 @@ export default function AdminSeedTab({ db, can = () => false }) {
             </div>
           )}
 
-          <div style={{ display: "flex", gap: 8 }}>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <Btn variant="ghost" onClick={handleDryRun} disabled={!!running}>
               {running === "mig-dry" ? "Analyzing…" : "Dry Run"}
             </Btn>
@@ -555,7 +568,8 @@ export default function AdminSeedTab({ db, can = () => false }) {
         {/* Backup / Export planned card */}
         <div style={{
           background: T.surface, border: `1px solid ${T.border}`,
-          borderRadius: 12, padding: 20, opacity: 0.82,
+          borderRadius: 12, padding: 18, opacity: 0.82,
+          minWidth: 0,
         }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
             <div style={{
@@ -586,6 +600,10 @@ export default function AdminSeedTab({ db, can = () => false }) {
             fontSize: 10,
             color: T.inkSubtle,
             lineHeight: 1.7,
+            display: "flex",
+            flexDirection: "column",
+            gap: 6,
+            minWidth: 0,
           }}>
             <Btn variant="ghost" onClick={() => handleExport("race-registry")} disabled={!!running}>
               {running === "export-race-registry" ? "Exporting..." : "Race Registry JSON"}
@@ -612,6 +630,7 @@ export default function AdminSeedTab({ db, can = () => false }) {
       <div style={{
         background: T.surfaceAlt, border: `1px solid ${T.border}`,
         borderRadius: 10, padding: "14px 18px", marginBottom: 16,
+        minWidth: 0,
       }}>
         <div style={{
           fontFamily: T.fontMono, fontSize: 9, fontWeight: 600,
@@ -635,7 +654,9 @@ export default function AdminSeedTab({ db, can = () => false }) {
       <div style={{
         background: T.surface, border: `1px solid ${T.border}`,
         borderRadius: 10, padding: "12px 18px",
-        display: "flex", alignItems: "center", gap: 20,
+        display: "flex", alignItems: "center", gap: 14,
+        flexWrap: "wrap",
+        minWidth: 0,
         fontFamily: T.fontMono, fontSize: 11,
       }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>

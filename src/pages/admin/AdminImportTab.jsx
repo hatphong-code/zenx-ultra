@@ -172,24 +172,16 @@ function normalizeDate(value) {
   return text;
 }
 
-const KNOWN_COUNTRIES = {
-  VN: { code: "VN", name: "Vietnam", nameEn: "Vietnam", continentId: "asia" },
-  TH: { code: "TH", name: "Thailand", nameEn: "Thailand", continentId: "asia" },
-  HK: { code: "HK", name: "Hong Kong", nameEn: "Hong Kong", continentId: "asia" },
-  CN: { code: "CN", name: "China", nameEn: "China", continentId: "asia" },
-  MY: { code: "MY", name: "Malaysia", nameEn: "Malaysia", continentId: "asia" },
-  FR: { code: "FR", name: "France", nameEn: "France", continentId: "europe" },
-  AU: { code: "AU", name: "Australia", nameEn: "Australia", continentId: "oceania" },
-  OM: { code: "OM", name: "Oman", nameEn: "Oman", continentId: "asia" },
-  CH: { code: "CH", name: "Switzerland", nameEn: "Switzerland", continentId: "europe" },
-};
-
 function buildCountryMatcher(countries = []) {
   const byKey = new Map();
+  const byCode = new Map();
   for (const country of countries) {
     const id = String(country.id || country.code || "").trim();
-    if (id) byKey.set(id.toLowerCase(), id);
-    for (const value of [country.nameEn, country.name, country.label]) {
+    if (id) {
+      byCode.set(id.toLowerCase(), id);
+      byKey.set(id.toLowerCase(), id);
+    }
+    for (const value of [country.nameEn, country.name, country.label, ...(country.aliases || [])]) {
       if (value) byKey.set(String(value).trim().toLowerCase(), id || country.code);
     }
   }
@@ -198,22 +190,10 @@ function buildCountryMatcher(countries = []) {
     const haystack = values.filter(Boolean).map(v => String(v)).join(" ").toLowerCase();
     if (!haystack) return "";
 
-    const aliases = [
-      ["great wall", "CN"], ["china", "CN"], ["chinese", "CN"],
-      ["vietnam", "VN"], ["viet nam", "VN"], ["việt nam", "VN"],
-      ["thailand", "TH"], ["thai lan", "TH"], ["thái lan", "TH"],
-      ["hong kong", "HK"], ["hồng kông", "HK"],
-      ["malaysia", "MY"],
-      ["france", "FR"], ["pháp", "FR"],
-      ["australia", "AU"], ["úc", "AU"],
-      ["oman", "OM"],
-    ];
-    const match = aliases.find(([name]) => haystack.includes(name));
-    if (match) return byKey.get(match[1].toLowerCase()) || match[1];
-
     for (const [key, id] of byKey.entries()) {
       if (!key || !id) continue;
-      if (haystack === key || haystack.includes(key)) return id;
+      if (haystack === key) return id;
+      if (key.length > 2 && includesCountryPhrase(haystack, key)) return id;
     }
 
     const explicitCode = values
@@ -221,11 +201,42 @@ function buildCountryMatcher(countries = []) {
       .map(v => String(v).trim())
       .find(v => /^[a-z]{2}$/i.test(v));
     if (explicitCode) {
-      return byKey.get(explicitCode.toLowerCase()) || explicitCode.toUpperCase();
+      return byCode.get(explicitCode.toLowerCase()) || "";
     }
 
     return "";
   };
+}
+
+function escapeRegExp(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function includesCountryPhrase(haystack, phrase) {
+  const key = String(phrase || "").trim().toLowerCase();
+  if (!key) return false;
+  const pattern = key
+    .split(/\s+/)
+    .map(escapeRegExp)
+    .join("[\\s\\-]+");
+  return new RegExp(`(^|[^a-z0-9])${pattern}([^a-z0-9]|$)`, "i").test(haystack);
+}
+
+function buildAiCountryRegistry(countries = []) {
+  return countries
+    .map(country => {
+      const code = String(country.id || country.code || "").trim();
+      if (!code) return null;
+      return {
+        code,
+        name: country.name || country.nameEn || code,
+        nameEn: country.nameEn || country.name || code,
+        continentId: country.continentId || null,
+        aliases: Array.isArray(country.aliases) ? country.aliases.filter(Boolean) : [],
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.code.localeCompare(b.code));
 }
 
 function normalizeMode1Payload(result, countries = []) {
@@ -246,15 +257,13 @@ function normalizeMode1Payload(result, countries = []) {
     raceEvent.country,
     raceEvent.countryName,
     raceEvent.location,
+    raceEvent.characterNotes,
     result?.countryCode,
     result?.country,
-    result?.countryName
+    result?.countryName,
+    result?.confidence?.notes
   );
-  const countryDoc = countryCode
-    ? countries.find(c => String(c.id || c.code || "").toLowerCase() === String(countryCode).toLowerCase()) || KNOWN_COUNTRIES[String(countryCode).toUpperCase()]
-    : null;
-
-  const { country, countryName, continentId, ...eventRest } = raceEvent;
+  const { country, countryName, countryCode: _countryCode, continentId: _continentId, ...eventRest } = raceEvent;
   const { editionId: _editionId, id: _id, currentRaceDate, raceDate, startDate, endDate, ...editionRest } = editionRaw;
 
   return {
@@ -263,9 +272,7 @@ function normalizeMode1Payload(result, countries = []) {
       id: eventId,
       ...(countryCode ? { countryCode } : {}),
       ...(countryName || country ? { countryName: countryName || country } : {}),
-      ...(continentId ? { continentId } : {}),
     },
-    ...(countryDoc ? { country: countryDoc } : {}),
     edition: {
       ...editionRest,
       id: editionId,
@@ -362,6 +369,9 @@ function Mode1Import({ db, canExtract, canCommit }) {
       );
 
       // Call Cloud Function via fetch (onRequest — avoids direct API key exposure)
+      const countries = await getCountries(db).catch(() => []);
+      const countryRegistry = buildAiCountryRegistry(countries);
+
       const fnResponse = await fetch(
         "https://asia-southeast1-zenx-ultra.cloudfunctions.net/extractRaceData",
         {
@@ -371,6 +381,7 @@ function Mode1Import({ db, canExtract, canCommit }) {
             images: base64Images,   // raw base64 strings — function handles both formats
             text: inputText || "",
             mode: "race",
+            knownCountries: countryRegistry,
           }),
         }
       );

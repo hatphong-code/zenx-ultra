@@ -985,7 +985,16 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled }) {
     if (!countryForm.id || !countryForm.nameEn) { flash("⚠ Country code and name required"); return; }
     setSaving(true);
     try {
-      await saveCountryAdmin(db, countryForm.id.toLowerCase(), countryForm);
+      const countryCode = String(countryForm.id || "").trim().toUpperCase();
+      await saveCountryAdmin(db, countryCode, {
+        ...countryForm,
+        id: countryCode,
+        code: countryCode,
+        aliases: String(countryForm.aliasesText || "")
+          .split(",")
+          .map(v => v.trim())
+          .filter(Boolean),
+      });
       const updated = await getCountries(db);
       setCountries(updated);
       setEditingCountry(false);
@@ -1109,7 +1118,7 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled }) {
                     options={countries.map(c => ({ value: c.id, label: `${c.flag || ""} ${c.nameEn} (${c.id})`.trim() }))} />
                   <button
                     type="button"
-                    onClick={() => { setEditingCountry(true); setCountryForm({ id: "", nameEn: "", flag: "", continentId: "" }); }}
+                    onClick={() => { setEditingCountry(true); setCountryForm({ id: "", nameEn: "", flag: "", continentId: "", aliasesText: "" }); }}
                     style={{
                       marginTop: 4, background: "transparent", border: "none",
                       color: T.glacier, fontFamily: T.fontMono, fontSize: 10,
@@ -1565,7 +1574,7 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled }) {
               Add Country
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 16 }}>
-              <FormInput label="Country Code *" value={countryForm.id} onChange={v => setCountryForm(f => ({ ...f, id: v.toLowerCase().slice(0,2) }))} placeholder="vn" />
+              <FormInput label="Country Code *" value={countryForm.id} onChange={v => setCountryForm(f => ({ ...f, id: String(v).toUpperCase().replace(/[^A-Z]/g, "").slice(0,2) }))} placeholder="VN" />
               <FormInput label="Flag Emoji"     value={countryForm.flag} onChange={v => setCountryForm(f => ({ ...f, flag: v }))} placeholder="🇻🇳" />
               <div style={{ gridColumn: "1 / -1" }}>
                 <FormInput label="Country Name *" value={countryForm.nameEn} onChange={v => setCountryForm(f => ({ ...f, nameEn: v }))} placeholder="Vietnam" />
@@ -1573,6 +1582,9 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled }) {
               <div style={{ gridColumn: "1 / -1" }}>
                 <FormSelect label="Continent" value={countryForm.continentId} onChange={v => setCountryForm(f => ({ ...f, continentId: v }))}
                   options={continents.map(c => ({ value: c.id, label: c.nameEn }))} />
+              </div>
+              <div style={{ gridColumn: "1 / -1" }}>
+                <FormInput label="Aliases" value={countryForm.aliasesText} onChange={v => setCountryForm(f => ({ ...f, aliasesText: v }))} placeholder="Great Wall, Swiss" />
               </div>
             </div>
             {/* Existing countries list */}
@@ -1585,12 +1597,12 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled }) {
               <div style={{ display: "flex", flexDirection: "column", gap: 3, maxHeight: 160, overflowY: "auto" }}>
                 {countries.sort((a,b) => a.nameEn.localeCompare(b.nameEn)).map(c => (
                   <div key={c.id}
-                    onClick={() => setCountryForm({ ...c, id: (c.id || "").toLowerCase() })}
+                    onClick={() => setCountryForm({ ...c, id: (c.id || c.code || "").toUpperCase(), aliasesText: (c.aliases || []).join(", ") })}
                     style={{
                       display: "flex", alignItems: "center", justifyContent: "space-between",
                       padding: "6px 10px", borderRadius: 5, cursor: "pointer",
-                      background: countryForm.id === c.id ? T.summitBg : T.surfaceInset,
-                      border: `1px solid ${countryForm.id === c.id ? T.summitBorder : T.border}`,
+                      background: String(countryForm.id || "").toLowerCase() === String(c.id || c.code || "").toLowerCase() ? T.summitBg : T.surfaceInset,
+                      border: `1px solid ${String(countryForm.id || "").toLowerCase() === String(c.id || c.code || "").toLowerCase() ? T.summitBorder : T.border}`,
                     }}>
                     <span style={{ fontFamily: T.fontBody, fontSize: 12, color: T.ink }}>
                       {c.flag} {c.nameEn} <span style={{ color: T.inkSubtle, fontFamily: T.fontMono, fontSize: 10 }}>({c.id})</span>
@@ -1867,14 +1879,42 @@ function DrawerGpxImport({ db, eventId, editionId, raceId, race, onApplied }) {
  * gearItems: gearItems catalog from Firestore (loaded by RaceDrawer)
  */
 const PENALTY_OPTIONS = [
-  { value: "disqualification", label: "DQ" },
-  { value: "time_penalty",     label: "Time" },
-  { value: "warning",          label: "Warn" },
+  { value: "dsq",  label: "DQ",   color: "#E05555" },
+  { value: "time", label: "Time", color: "#EF9F27" },
+  { value: "warn", label: "Warn", color: "#6C7EF0" },
 ];
 
-function GearEditor({ mandatoryGear, recommendedGear, gearItems, gearLoading, onChange }) {
+const CONDITION_OPTIONS = [
+  { value: null,      label: "Always" },
+  { value: "weather", label: "⚡ Weather" },
+];
+
+function GearEditor({ mandatoryGear, recommendedGear, gearItems, gearLoading, onChange,
+                        db, eventId, editionId, raceId }) {
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState("mandatory"); // "mandatory" | "recommended"
+  const [editingNote, setEditingNote] = useState(null); // itemId being edited for officialNote
+  const [gearSaveStatus, setGearSaveStatus] = useState(null);
+  const gearSaveTimer = useRef(null);
+
+  // Auto-save gear to Firestore on every change (debounced 800ms)
+  useEffect(() => {
+    if (!db || !eventId || !editionId || !raceId) return;
+    if (!mandatoryGear?.length && !recommendedGear?.length) return;
+    clearTimeout(gearSaveTimer.current);
+    setGearSaveStatus("saving");
+    gearSaveTimer.current = setTimeout(async () => {
+      try {
+        await updateRaceGear(db, eventId, editionId, raceId, mandatoryGear, recommendedGear);
+        setGearSaveStatus("saved");
+        setTimeout(() => setGearSaveStatus(null), 2000);
+      } catch (e) {
+        console.warn("[GearEditor] auto-save failed:", e.message);
+        setGearSaveStatus("error");
+      }
+    }, 800);
+    return () => clearTimeout(gearSaveTimer.current);
+  }, [mandatoryGear, recommendedGear, db, eventId, editionId, raceId]);
 
   // Index for quick lookup
   const itemIndex = useMemo(() => {
@@ -1888,7 +1928,7 @@ function GearEditor({ mandatoryGear, recommendedGear, gearItems, gearLoading, on
 
   // Filtered catalog — exclude already-added items
   const mandatoryIds  = new Set((mandatoryGear  || []).map(x => x.itemId));
-  const recommendedIds = new Set((recommendedGear || []).map(id => id));
+  const recommendedIds = new Set((recommendedGear || []).map(r => typeof r === "string" ? r : r.itemId));
   const filtered = useMemo(() => {
     if (!gearItems) return [];
     const q = search.toLowerCase();
@@ -1903,7 +1943,13 @@ function GearEditor({ mandatoryGear, recommendedGear, gearItems, gearLoading, on
   // Mandatory handlers
   function addMandatory(itemId) {
     onChange({
-      mandatoryGear: [...(mandatoryGear || []), { itemId, penaltyType: "disqualification" }],
+      mandatoryGear: [...(mandatoryGear || []), {
+        itemId,
+        penaltyType:    "dsq",
+        condition:      null,
+        officialNote:   null,
+        officialNoteVi: null,
+      }],
       recommendedGear: recommendedGear || [],
     });
   }
@@ -1919,18 +1965,41 @@ function GearEditor({ mandatoryGear, recommendedGear, gearItems, gearLoading, on
       recommendedGear: recommendedGear || [],
     });
   }
+  function setCondition(itemId, condition) {
+    onChange({
+      mandatoryGear: (mandatoryGear || []).map(x => x.itemId === itemId ? { ...x, condition } : x),
+      recommendedGear: recommendedGear || [],
+    });
+  }
+  function setOfficialNote(itemId, note, isRecommended = false) {
+    if (isRecommended) {
+      onChange({
+        mandatoryGear: mandatoryGear || [],
+        recommendedGear: (recommendedGear || []).map(r => {
+          const rid = typeof r === "string" ? r : r.itemId;
+          if (rid !== itemId) return r;
+          return { ...(typeof r === "string" ? { itemId: r } : r), officialNote: note || null };
+        }),
+      });
+    } else {
+      onChange({
+        mandatoryGear: (mandatoryGear || []).map(x => x.itemId === itemId ? { ...x, officialNote: note || null } : x),
+        recommendedGear: recommendedGear || [],
+      });
+    }
+  }
 
   // Recommended handlers
   function addRecommended(itemId) {
     onChange({
       mandatoryGear: mandatoryGear || [],
-      recommendedGear: [...(recommendedGear || []), itemId],
+      recommendedGear: [...(recommendedGear || []), { itemId, officialNote: null, officialNoteVi: null }],
     });
   }
   function removeRecommended(itemId) {
     onChange({
       mandatoryGear: mandatoryGear || [],
-      recommendedGear: (recommendedGear || []).filter(id => id !== itemId),
+      recommendedGear: (recommendedGear || []).filter(r => (typeof r === "string" ? r : r.itemId) !== itemId),
     });
   }
 
@@ -1957,6 +2026,20 @@ function GearEditor({ mandatoryGear, recommendedGear, gearItems, gearLoading, on
 
   return (
     <div>
+      {/* Auto-save status indicator */}
+      {(gearSaveStatus === "saving" || gearSaveStatus === "saved" || gearSaveStatus === "error") && (
+        <div style={{ textAlign: "right", marginBottom: 6 }}>
+          {gearSaveStatus === "saving" && (
+            <span style={{ fontSize: 9, color: T.inkSubtle, fontFamily: T.fontMono }}>Saving gear…</span>
+          )}
+          {gearSaveStatus === "saved" && (
+            <span style={{ fontSize: 9, color: "#00C896", fontFamily: T.fontMono }}>✓ Gear saved</span>
+          )}
+          {gearSaveStatus === "error" && (
+            <span style={{ fontSize: 9, color: T.blood, fontFamily: T.fontMono }}>⚠ Gear save failed — check connection</span>
+          )}
+        </div>
+      )}
       {/* Tab switcher */}
       <div style={{ display: "flex", gap: 4, marginBottom: 12 }}>
         <button style={tabSty(activeTab === "mandatory")}    onClick={() => setActiveTab("mandatory")}>
@@ -1985,43 +2068,102 @@ function GearEditor({ mandatoryGear, recommendedGear, gearItems, gearLoading, on
             const displayName = item?.nameEn || item?.name || entry.itemId || "—";
             const displayCat  = item?.category || "";
             return (
-              <div key={entry.itemId} style={{
-                display: "flex", alignItems: "center", gap: 8,
-                padding: "6px 10px", marginBottom: 4,
-                background: T.surfaceInset,
-                border: `1px solid ${T.border}`,
-                borderLeft: `3px solid ${T.blood}`,
-                borderRadius: 6,
-                minWidth: 0,
-              }}>
-                <span style={{ fontSize: 10, color: catColor(displayCat), fontFamily: T.fontMono,
-                  textTransform: "uppercase", letterSpacing: "0.08em", flexShrink: 0, minWidth: 68 }}>{displayCat}</span>
-                <span style={{ flex: 1, fontSize: 12, color: T.ink, fontFamily: T.fontBody,
-                  overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{displayName}</span>
-                {/* Penalty selector */}
-                <div style={{ display: "flex", gap: 2, flexShrink: 0 }}>
-                  {PENALTY_OPTIONS.map(p => {
-                    const active = entry.penaltyType === p.value;
-                    return (
-                      <button key={p.value} onClick={() => setPenalty(entry.itemId, p.value)} style={{
-                        padding: "2px 6px", borderRadius: 4, cursor: "pointer",
-                        fontSize: 9, fontWeight: 700, fontFamily: T.fontMono,
-                        border: `1px solid ${active ? T.blood : T.border}`,
-                        background: active ? `${T.blood}22` : "transparent",
-                        color: active ? T.blood : T.inkSubtle,
-                        transition: "all 0.1s",
-                      }}>{p.label}</button>
-                    );
-                  })}
+              <div key={entry.itemId} style={{ marginBottom: 6 }}>
+                {/* Main row */}
+                <div style={{
+                  display: "flex", alignItems: "center", gap: 8,
+                  padding: "6px 10px",
+                  background: T.surfaceInset,
+                  border: `1px solid ${T.border}`,
+                  borderLeft: `3px solid ${entry.condition ? "#6C7EF0" : T.blood}`,
+                  borderRadius: editingNote === entry.itemId ? "6px 6px 0 0" : 6,
+                  minWidth: 0,
+                }}>
+                  <span style={{ fontSize: 10, color: catColor(displayCat), fontFamily: T.fontMono,
+                    textTransform: "uppercase", letterSpacing: "0.08em", flexShrink: 0, minWidth: 68 }}>{displayCat}</span>
+                  <span style={{ flex: 1, fontSize: 12, color: T.ink, fontFamily: T.fontBody,
+                    overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{displayName}</span>
+                  {/* Condition selector */}
+                  <select
+                    value={entry.condition ?? ""}
+                    onChange={e => setCondition(entry.itemId, e.target.value || null)}
+                    title="When required"
+                    style={{
+                      background: T.surfaceInset, border: `1px solid ${T.border}`,
+                      borderRadius: 4, color: entry.condition ? "#6C7EF0" : T.inkSubtle,
+                      fontSize: 9, fontFamily: T.fontMono, padding: "1px 4px",
+                      cursor: "pointer", flexShrink: 0,
+                    }}
+                  >
+                    {CONDITION_OPTIONS.map(c => (
+                      <option key={c.value ?? ""} value={c.value ?? ""}>{c.label}</option>
+                    ))}
+                  </select>
+                  {/* Penalty selector */}
+                  <div style={{ display: "flex", gap: 2, flexShrink: 0 }}>
+                    {PENALTY_OPTIONS.map(p => {
+                      const active = entry.penaltyType === p.value;
+                      return (
+                        <button key={p.value} onClick={() => setPenalty(entry.itemId, p.value)} style={{
+                          padding: "2px 6px", borderRadius: 4, cursor: "pointer",
+                          fontSize: 9, fontWeight: 700, fontFamily: T.fontMono,
+                          border: `1px solid ${active ? p.color : T.border}`,
+                          background: active ? `${p.color}22` : "transparent",
+                          color: active ? p.color : T.inkSubtle,
+                          transition: "all 0.1s",
+                        }}>{p.label}</button>
+                      );
+                    })}
+                  </div>
+                  {/* Note toggle */}
+                  <button
+                    onClick={() => setEditingNote(editingNote === entry.itemId ? null : entry.itemId)}
+                    title="Add official note from race org"
+                    style={{
+                      background: entry.officialNote ? `${T.summit}22` : "none",
+                      border: `1px solid ${entry.officialNote ? T.summit : T.border}`,
+                      borderRadius: 4, cursor: "pointer",
+                      color: entry.officialNote ? T.summit : T.inkFaint,
+                      fontSize: 10, padding: "1px 5px", fontFamily: T.fontMono, flexShrink: 0,
+                    }}
+                    onMouseEnter={e => e.currentTarget.style.color = T.summit}
+                    onMouseLeave={e => e.currentTarget.style.color = entry.officialNote ? T.summit : T.inkFaint}
+                  >✎</button>
+                  <button onClick={() => removeMandatory(entry.itemId)} style={{
+                    background: "none", border: "none", cursor: "pointer",
+                    color: T.inkFaint, padding: "0 2px", lineHeight: 1,
+                    fontSize: 14, transition: "color 0.1s",
+                  }}
+                    onMouseEnter={e => e.currentTarget.style.color = T.blood}
+                    onMouseLeave={e => e.currentTarget.style.color = T.inkFaint}
+                  >×</button>
                 </div>
-                <button onClick={() => removeMandatory(entry.itemId)} style={{
-                  background: "none", border: "none", cursor: "pointer",
-                  color: T.inkFaint, padding: "0 2px", lineHeight: 1,
-                  fontSize: 14, transition: "color 0.1s",
-                }}
-                  onMouseEnter={e => e.currentTarget.style.color = T.blood}
-                  onMouseLeave={e => e.currentTarget.style.color = T.inkFaint}
-                >×</button>
+                {/* Official Note textarea — inline expand */}
+                {editingNote === entry.itemId && (
+                  <div style={{
+                    background: T.surfaceInset, borderLeft: `3px solid ${T.summit}`,
+                    border: `1px solid ${T.border}`, borderTop: "none",
+                    borderRadius: "0 0 6px 6px", padding: "6px 10px",
+                  }}>
+                    <div style={{ fontSize: 9, color: T.summit, fontFamily: T.fontMono,
+                      letterSpacing: "0.08em", marginBottom: 4 }}>OFFICIAL NOTE (from race org doc)</div>
+                    <textarea
+                      value={entry.officialNote || ""}
+                      onChange={e => setOfficialNote(entry.itemId, e.target.value)}
+                      placeholder="Paste verbatim or accurate summary from official race document…"
+                      rows={3}
+                      style={{
+                        width: "100%", boxSizing: "border-box",
+                        background: "#0D1117", border: `1px solid ${T.summit}44`,
+                        borderRadius: 4, color: "#E8F2EE",
+                        fontFamily: T.fontBody, fontSize: 11, padding: "6px 8px",
+                        resize: "vertical", outline: "none",
+                        lineHeight: 1.5,
+                      }}
+                    />
+
+                  </div>
+                )}
               </div>
             );
           })}
@@ -2030,32 +2172,74 @@ function GearEditor({ mandatoryGear, recommendedGear, gearItems, gearLoading, on
 
       {activeTab === "recommended" && (recommendedGear || []).length > 0 && (
         <div style={{ marginBottom: 10 }}>
-          {(recommendedGear || []).map(itemId => {
-            const item = itemIndex[itemId];
-            const displayName = item?.nameEn || item?.name || itemId || "—";
+          {(recommendedGear || []).map(entry => {
+            const entryId = typeof entry === "string" ? entry : entry.itemId;
+            const entryNote = typeof entry === "object" ? entry.officialNote : null;
+            const item = itemIndex[entryId];
+            const displayName = item?.nameEn || item?.name || entryId || "—";
             const displayCat  = item?.category || "";
+            const noteKey = `rec_${entryId}`;
             return (
-              <div key={itemId} style={{
-                display: "flex", alignItems: "center", gap: 8,
-                padding: "6px 10px", marginBottom: 4,
-                background: T.surfaceInset,
-                border: `1px solid ${T.border}`,
-                borderLeft: `3px solid ${T.glacier}`,
-                borderRadius: 6,
-                minWidth: 0,
-              }}>
-                <span style={{ fontSize: 10, color: catColor(displayCat), fontFamily: T.fontMono,
-                  textTransform: "uppercase", letterSpacing: "0.08em", flexShrink: 0, minWidth: 68 }}>{displayCat}</span>
-                <span style={{ flex: 1, fontSize: 12, color: T.ink, fontFamily: T.fontBody,
-                  overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{displayName}</span>
-                <button onClick={() => removeRecommended(itemId)} style={{
-                  background: "none", border: "none", cursor: "pointer",
-                  color: T.inkFaint, padding: "0 2px", lineHeight: 1,
-                  fontSize: 14, transition: "color 0.1s",
-                }}
-                  onMouseEnter={e => e.currentTarget.style.color = T.blood}
-                  onMouseLeave={e => e.currentTarget.style.color = T.inkFaint}
-                >×</button>
+              <div key={entryId} style={{ marginBottom: 6 }}>
+                <div style={{
+                  display: "flex", alignItems: "center", gap: 8,
+                  padding: "6px 10px",
+                  background: T.surfaceInset,
+                  border: `1px solid ${T.border}`,
+                  borderLeft: `3px solid ${T.glacier}`,
+                  borderRadius: editingNote === noteKey ? "6px 6px 0 0" : 6,
+                  minWidth: 0,
+                }}>
+                  <span style={{ fontSize: 10, color: catColor(displayCat), fontFamily: T.fontMono,
+                    textTransform: "uppercase", letterSpacing: "0.08em", flexShrink: 0, minWidth: 68 }}>{displayCat}</span>
+                  <span style={{ flex: 1, fontSize: 12, color: T.ink, fontFamily: T.fontBody,
+                    overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{displayName}</span>
+                  {/* Note toggle */}
+                  <button
+                    onClick={() => setEditingNote(editingNote === noteKey ? null : noteKey)}
+                    title="Add official note from race org"
+                    style={{
+                      background: entryNote ? `${T.summit}22` : "none",
+                      border: `1px solid ${entryNote ? T.summit : T.border}`,
+                      borderRadius: 4, cursor: "pointer",
+                      color: entryNote ? T.summit : T.inkFaint,
+                      fontSize: 10, padding: "1px 5px", fontFamily: T.fontMono, flexShrink: 0,
+                    }}
+                  >✎</button>
+                  <button onClick={() => removeRecommended(entryId)} style={{
+                    background: "none", border: "none", cursor: "pointer",
+                    color: T.inkFaint, padding: "0 2px", lineHeight: 1,
+                    fontSize: 14, transition: "color 0.1s",
+                  }}
+                    onMouseEnter={e => e.currentTarget.style.color = T.blood}
+                    onMouseLeave={e => e.currentTarget.style.color = T.inkFaint}
+                  >×</button>
+                </div>
+                {editingNote === noteKey && (
+                  <div style={{
+                    background: T.surfaceInset, borderLeft: `3px solid ${T.summit}`,
+                    border: `1px solid ${T.border}`, borderTop: "none",
+                    borderRadius: "0 0 6px 6px", padding: "6px 10px",
+                  }}>
+                    <div style={{ fontSize: 9, color: T.summit, fontFamily: T.fontMono,
+                      letterSpacing: "0.08em", marginBottom: 4 }}>OFFICIAL NOTE (from race org doc)</div>
+                    <textarea
+                      value={entryNote || ""}
+                      onChange={e => setOfficialNote(entryId, e.target.value, true)}
+                      placeholder="Paste verbatim or accurate summary from official race document…"
+                      rows={3}
+                      style={{
+                        width: "100%", boxSizing: "border-box",
+                        background: "#0D1117", border: `1px solid ${T.summit}44`,
+                        borderRadius: 4, color: "#E8F2EE",
+                        fontFamily: T.fontBody, fontSize: 11, padding: "6px 8px",
+                        resize: "vertical", outline: "none",
+                        lineHeight: 1.5,
+                      }}
+                    />
+
+                  </div>
+                )}
               </div>
             );
           })}
@@ -2409,6 +2593,10 @@ function RaceDrawer({ mode, race, edition, onSave, onClose, onDelete, saving, db
               onChange={({ mandatoryGear, recommendedGear }) =>
                 setForm(f => ({ ...f, mandatoryGear, recommendedGear }))
               }
+              db={db}
+              eventId={eventId}
+              editionId={editionId}
+              raceId={form.id}
             />
           </div>
         </div>

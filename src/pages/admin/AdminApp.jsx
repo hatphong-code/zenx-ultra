@@ -15,7 +15,6 @@ import AdminRacesTab  from "./AdminRacesTab";
 import AdminGearTab   from "./AdminGearTab";
 import AdminUsersTab  from "./AdminUsersTab";
 import AdminImportTab from "./AdminImportTab";
-import AdminSeedTab   from "./AdminSeedTab";
 import AdminDashboardTab from "./AdminDashboardTab";
 import AdminConfigTab   from "./AdminConfigTab";
 
@@ -126,10 +125,9 @@ const TAB_ICONS = {
 const TABS = [
   { id: "dashboard", label: "Dashboard" },
   { id: "races",     label: "Races" },
-  { id: "gear",      label: "Gear Registry" },
+  { id: "gear",      label: "Gear" },
   { id: "users",     label: "Users" },
   { id: "import",    label: "Import",  accent: true },
-  { id: "seed",      label: "Seed",    accent: true },
   { id: "config",    label: "Config" },
 ];
 
@@ -142,12 +140,12 @@ function TabButton({ tab, active, onClick }) {
     <button
       onClick={onClick}
       style={{
-        display: "flex", alignItems: "center", gap: 6,
+        display: "flex", alignItems: "center", gap: 4,
         background: active ? `${accentColor}1F` : "transparent",
         border: `1px solid ${active ? `${accentColor}55` : "transparent"}`,
-        borderRadius: 6, padding: "7px 11px",
-        fontFamily: T.fontMono, fontSize: 10, fontWeight: 700,
-        letterSpacing: "0.12em", textTransform: "uppercase",
+        borderRadius: 6, padding: "6px 7px",
+        fontFamily: T.fontMono, fontSize: 9, fontWeight: 700,
+        letterSpacing: "0.06em", textTransform: "uppercase",
         color,
         cursor: "pointer", transition: "all 0.12s",
         whiteSpace: "nowrap",
@@ -230,7 +228,6 @@ export default function AdminApp({ user }) {
     if (tab.id === "gear") return can("gear", "read");
     if (tab.id === "users") return can("users", "read");
     if (tab.id === "import") return can("import", "read");
-    if (tab.id === "seed") return can("seed", "read");
     if (tab.id === "config") return can("config", "read");
     return false;
   });
@@ -250,19 +247,21 @@ export default function AdminApp({ user }) {
         borderBottom: `1px solid ${T.borderAlt}`,
         position: "relative",
         overflow: "hidden",
+        overflowY: "hidden",
       }}>
         <TopoPattern opacity={0.4} />
         <div style={{
           position: "relative",
-          height: 60, padding: "0 20px",
-          display: "flex", alignItems: "center", gap: 16,
+          height: 58, padding: "0 8px",
+          minWidth: 0,
+          display: "flex", alignItems: "center", gap: 8,
         }}>
           {/* Logo + admin badge */}
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 2, flexShrink: 0, minWidth: 68 }}>
             <ZenXLogo />
             <span style={{
               fontFamily: T.fontMono, fontSize: 9, fontWeight: 700,
-              letterSpacing: "0.2em", textTransform: "uppercase",
+              letterSpacing: "0.16em", textTransform: "uppercase",
               color: T.trail,
               border: `1px solid ${T.trailBorder}`,
               background: T.trailBg,
@@ -271,7 +270,7 @@ export default function AdminApp({ user }) {
           </div>
 
           {/* Tabs — right-aligned */}
-          <div style={{ marginLeft: "auto", display: "flex", gap: 2, alignItems: "center" }}>
+          <div style={{ marginLeft: "auto", display: "flex", gap: 1, alignItems: "center", flexShrink: 1, minWidth: 0, overflow: "hidden" }}>
             {visibleTabs.map(tab => (
               <TabButton
                 key={tab.id}
@@ -283,12 +282,12 @@ export default function AdminApp({ user }) {
           </div>
 
           {/* Divider */}
-          <div style={{ width: 1, height: 22, background: "rgba(255,255,255,0.06)" }} />
+          <div style={{ width: 1, height: 22, background: "rgba(255,255,255,0.06)", flexShrink: 0 }} />
 
           {/* User */}
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
             <div style={{
-              width: 30, height: 30, borderRadius: 6,
+              width: 28, height: 28, borderRadius: 6,
               background: `linear-gradient(135deg, ${T.summit}, ${T.trail})`,
               display: "flex", alignItems: "center", justifyContent: "center",
               fontFamily: T.fontDisplay, fontWeight: 800, fontSize: 11,
@@ -299,9 +298,9 @@ export default function AdminApp({ user }) {
               style={{
                 background: "transparent",
                 border: `1px solid ${T.border}`,
-                borderRadius: 6, padding: "5px 10px",
-                fontFamily: T.fontMono, fontSize: 10, fontWeight: 600,
-                letterSpacing: "0.1em", textTransform: "uppercase",
+                borderRadius: 6, padding: "5px 7px",
+                fontFamily: T.fontMono, fontSize: 9, fontWeight: 600,
+                letterSpacing: "0.08em", textTransform: "uppercase",
                 color: T.inkMuted, cursor: "pointer",
               }}
             >← App</button>
@@ -311,12 +310,12 @@ export default function AdminApp({ user }) {
               style={{
                 background: "transparent",
                 border: `1px solid ${T.bloodBorder}`,
-                borderRadius: 6, padding: "5px 10px",
+                borderRadius: 6, padding: "5px 7px",
                 fontFamily: T.fontMono, fontSize: 10, fontWeight: 600,
                 letterSpacing: "0.1em", textTransform: "uppercase",
                 color: T.blood, cursor: "pointer",
               }}
-            >Sign out</button>
+            >⏻</button>
           </div>
         </div>
       </div>
@@ -354,7 +353,6 @@ export default function AdminApp({ user }) {
             {activeTab === "gear"   && can("gear", "read")   && <AdminGearTab   db={db} />}
             {activeTab === "users"  && can("users", "read")  && <AdminUsersTab  db={db} can={can} />}
             {activeTab === "import" && can("import", "read") && <AdminImportTab db={db} can={can} />}
-            {activeTab === "seed"   && can("seed", "read")   && <AdminSeedTab   db={db} can={can} />}
           </div>
         )}
       </div>

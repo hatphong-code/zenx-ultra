@@ -71,6 +71,10 @@ export async function saveContinentAdmin(db, continentId, data) {
   }, { merge: true });
 }
 
+export async function deleteContinentAdmin(db, continentId) {
+  await deleteDoc(doc(db, "continents", continentId));
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // COUNTRIES
 // ─────────────────────────────────────────────────────────────────────────────
@@ -92,6 +96,10 @@ export async function saveCountryAdmin(db, countryCode, data) {
     ...data,
     updatedAt: serverTimestamp(),
   }, { merge: true });
+}
+
+export async function deleteCountryAdmin(db, countryCode) {
+  await deleteDoc(doc(db, "countries", countryCode));
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -331,29 +339,83 @@ export async function getRaceById(db, eventId, editionId, raceId) {
   return snap.exists() ? { id: snap.id, ...snap.data() } : null;
 }
 
-export async function saveRaceAdmin(db, eventId, editionId, raceId, data) {
+const RACE_CREATE_DEFAULTS = {
+  // Nullable computed/import fields should exist on new docs, but must never
+  // be re-applied during updates or AI re-imports.
+  gpxTrackUrl: null,
+  gpxStationsUrl: null,
+  gpxDistanceKm: null,
+  gpxElevationGain: null,
+  gpxElevationLoss: null,
+  gpxMinElevation: null,
+  gpxMaxElevation: null,
+  gpxStartLat: null,
+  gpxStartLon: null,
+  gpxFinishLat: null,
+  gpxFinishLon: null,
+  gpxTrackpointCount: null,
+  gpxProcessedAt: null,
+  elevationProfile: null,
+};
+
+function raceDocRef(db, eventId, editionId, raceId) {
+  return doc(db, "raceEvents", eventId, "editions", editionId, "races", raceId);
+}
+
+export async function createRaceAdmin(db, eventId, editionId, raceId, data) {
+  const ref = raceDocRef(db, eventId, editionId, raceId);
+  const snap = await getDoc(ref);
+  if (snap.exists()) {
+    throw new Error(`Race ${raceId} already exists; use updateRaceAdmin/upsertRaceAdmin`);
+  }
+
   await setDoc(
-    doc(db, "raceEvents", eventId, "editions", editionId, "races", raceId),
+    ref,
     {
-      // Ensure all GPX nullable fields are present
-      gpxTrackUrl: null,
-      gpxStationsUrl: null,
-      gpxDistanceKm: null,
-      gpxElevationGain: null,
-      gpxElevationLoss: null,
-      gpxMinElevation: null,
-      gpxMaxElevation: null,
-      gpxStartLat: null,
-      gpxStartLon: null,
-      gpxFinishLat: null,
-      gpxFinishLon: null,
-      gpxTrackpointCount: null,
-      gpxProcessedAt: null,
+      ...RACE_CREATE_DEFAULTS,
+      mandatoryGear: [],
+      recommendedGear: [],
+      qualifications: [],
+      specialRules: [],
+      dataPhase: "announced",
       ...data,
+      id: raceId,
+      createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
-    },
-    { merge: true }
+    }
   );
+}
+
+export async function updateRaceAdmin(db, eventId, editionId, raceId, patch) {
+  await updateDoc(raceDocRef(db, eventId, editionId, raceId), {
+    ...patch,
+    id: raceId,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function upsertRaceAdmin(db, eventId, editionId, raceId, data) {
+  const ref = raceDocRef(db, eventId, editionId, raceId);
+  const snap = await getDoc(ref);
+  if (snap.exists()) {
+    await updateRaceAdmin(db, eventId, editionId, raceId, data);
+    return { created: false };
+  }
+
+  await createRaceAdmin(db, eventId, editionId, raceId, data);
+  return { created: true };
+}
+
+export async function saveRaceAdmin(db, eventId, editionId, raceId, data) {
+  return upsertRaceAdmin(db, eventId, editionId, raceId, data);
+}
+
+async function touchRaceDataQuality(db, eventId, editionId, raceId, reason = "checkpoint_updated") {
+  await updateRaceAdmin(db, eventId, editionId, raceId, {
+    checkpointUpdatedAt: serverTimestamp(),
+    dataQualityUpdatedAt: serverTimestamp(),
+    dataQualityTouchReason: reason,
+  });
 }
 
 export async function deleteRaceAdmin(db, eventId, editionId, raceId) {
@@ -454,12 +516,14 @@ export async function saveCheckpointAdmin(db, eventId, editionId, raceId, cpId, 
     },
     { merge: true }
   );
+  await touchRaceDataQuality(db, eventId, editionId, raceId, "checkpoint_saved");
 }
 
 export async function deleteCheckpointAdmin(db, eventId, editionId, raceId, cpId) {
   await deleteDoc(
     doc(db, "raceEvents", eventId, "editions", editionId, "races", raceId, "checkpoints", cpId)
   );
+  await touchRaceDataQuality(db, eventId, editionId, raceId, "checkpoint_deleted");
 }
 
 /**
@@ -477,7 +541,8 @@ export async function batchSaveCheckpoints(
   editionId,
   raceId,
   checkpoints,
-  replace = false
+  replace = false,
+  touchParent = true
 ) {
   if (replace) {
     // Delete existing
@@ -507,6 +572,15 @@ export async function batchSaveCheckpoints(
       );
     }
     await batch.commit();
+  }
+  if (touchParent) {
+    await touchRaceDataQuality(
+      db,
+      eventId,
+      editionId,
+      raceId,
+      replace ? "checkpoints_replaced" : "checkpoints_saved"
+    );
   }
 }
 
@@ -540,6 +614,7 @@ export async function enrichCheckpointsWithGpx(
     );
   }
   await batch.commit();
+  await touchRaceDataQuality(db, eventId, editionId, raceId, "checkpoints_gpx_enriched");
 
   // Append dataLog
   try {
@@ -602,7 +677,7 @@ export async function writeAiImport(db, importData) {
   // Write races + log each
   for (const race of races) {
     if (!race.id) continue;
-    await saveRaceAdmin(db, event.id, edition.id, race.id, race);
+    await upsertRaceAdmin(db, event.id, edition.id, race.id, race);
     try {
       // Record provenance for key fields written by AI import
       const sourceMap = {};
@@ -639,7 +714,7 @@ export async function writeAiImport(db, importData) {
  * @param {boolean} replace - Delete existing CPs first
  */
 export async function writeAiCheckpoints(db, eventId, editionId, raceId, checkpoints, replace = true) {
-  await batchSaveCheckpoints(db, eventId, editionId, raceId, checkpoints, replace);
+  await batchSaveCheckpoints(db, eventId, editionId, raceId, checkpoints, replace, false);
 
   // Advance dataPhase to race_book
   await updateDoc(
@@ -647,6 +722,9 @@ export async function writeAiCheckpoints(db, eventId, editionId, raceId, checkpo
     {
       dataPhase: "race_book",
       raceBookUpdatedAt: new Date().toISOString().slice(0, 10),
+      checkpointUpdatedAt: serverTimestamp(),
+      dataQualityUpdatedAt: serverTimestamp(),
+      dataQualityTouchReason: replace ? "checkpoints_replaced" : "checkpoints_saved",
       updatedAt: serverTimestamp(),
     }
   );
@@ -848,15 +926,47 @@ export async function seedGearItemsAdmin(db, items) {
 
 /**
  * Update mandatoryGear and recommendedGear arrays on a race doc.
- * mandatoryGear: [{ itemId, penaltyType }]  — penaltyType: "disqualification"|"time_penalty"|"warning"
- * recommendedGear: [itemId, ...]
+ *
+ * mandatoryGear: [{
+ *   itemId:         string,                              — ref to gearItems/{itemId}
+ *   penaltyType:    "dsq"|"time"|"warn",                 — consequence if missing
+ *   condition:      null|"weather_hot"|"weather_cold",   — null = always required
+ *   officialNote:   string|null,  — verbatim/accurate note from race org official doc
+ *   officialNoteVi: string|null,  — Vietnamese translation if available
+ * }]
+ *
+ * recommendedGear: [{
+ *   itemId:         string,
+ *   officialNote:   string|null,  — BTC recommend note (NOT ZenX engine suggestions)
+ *   officialNoteVi: string|null,
+ * }]
+ * NOTE: ZenX engine recommendations are computed at runtime, NOT stored here.
  */
 export async function updateRaceGear(db, eventId, editionId, raceId, mandatoryGear, recommendedGear) {
+  // Normalize mandatory: ensure schema consistency
+  const normalizedMandatory = (mandatoryGear ?? []).map(item => ({
+    itemId:          item.itemId,
+    penaltyType:     item.penaltyType    ?? "dsq",
+    condition:       item.condition      ?? null,
+    officialNote:    item.officialNote   ?? null,
+    officialNoteVi:  item.officialNoteVi ?? null,
+  }));
+
+  // Normalize recommended: support legacy [itemId] strings + new [{itemId, officialNote}]
+  const normalizedRecommended = (recommendedGear ?? []).map(item => {
+    if (typeof item === "string") return { itemId: item, officialNote: null, officialNoteVi: null };
+    return {
+      itemId:          item.itemId,
+      officialNote:    item.officialNote   ?? null,
+      officialNoteVi:  item.officialNoteVi ?? null,
+    };
+  });
+
   await updateDoc(
     doc(db, "raceEvents", eventId, "editions", editionId, "races", raceId),
     {
-      mandatoryGear:    mandatoryGear    ?? [],
-      recommendedGear:  recommendedGear  ?? [],
+      mandatoryGear:    normalizedMandatory,
+      recommendedGear:  normalizedRecommended,
       updatedAt:        serverTimestamp(),
     }
   );
@@ -866,7 +976,7 @@ export async function updateRaceGear(db, eventId, editionId, raceId, mandatoryGe
     await appendDataLog(db, eventId, editionId, raceId, {
       action: "gear_updated",
       source: "manual",
-      note:   `${(mandatoryGear ?? []).length}M · ${(recommendedGear ?? []).length}R gear items`,
+      note:   `${normalizedMandatory.length}M · ${normalizedRecommended.length}R gear items`,
     });
   } catch (e) {
     console.warn("[dataLog] updateRaceGear log failed (non-fatal):", e.message);

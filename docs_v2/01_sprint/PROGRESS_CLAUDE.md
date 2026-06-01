@@ -27,6 +27,24 @@
 ## [D2 - RaceForm UX Reorder] — DONE 2026-05-25
 ## [D2 - Weather Intelligence Fix] — DONE 2026-05-25
 ## [UI Polish — Full Review — 5 components] — DONE 2026-05-25
+## [D3-S3 · Engine Migration] — DONE 2026-05-29
+## [D3-S4 · User UI Migration] — DONE 2026-05-30
+## [Race Data Quality Panel] — DONE 2026-05-30
+## [Admin Dashboard MVP + Config System MVP] — DONE 2026-05-30
+## [Admin Dashboard v2 Full Redesign] — DONE 2026-05-31
+## [Admin Dashboard v2.1 Security + Aggregates] — DONE 2026-05-31
+## [Config Tab UX Safety + Validation] — DONE 2026-05-31
+## [Config Permissions Role Schema] — DONE 2026-05-31
+## [Admin Dashboard Activity Stream] — DONE 2026-05-31
+## [Admin Import Hardening] — DONE 2026-05-31
+## [Admin Import Mode 1 Country + Edition Schema] — DONE 2026-06-01
+## [Admin Import/Seed Permissions] — DONE 2026-05-31
+## [Admin Seed Tab Data Utilities + Export] — DONE 2026-06-01
+## [D4 - Checkpoint Writes Refresh Race Health] — DONE 2026-06-01
+## [D4 - Race Upsert Preserves GPX] — DONE 2026-06-01
+## [D4 - Admin Responsive Overflow Fix v2 + v3] — DONE 2026-06-01
+## [D4 - Config Registry Geography Source of Truth] — DONE 2026-06-01
+## [D4 - Config Registry UX Polish] — DONE 2026-06-01
 
 ---
 
@@ -569,3 +587,297 @@
 ### Notes
 - Continent remains derived through `countries/{countryCode}.continentId`; Mode 1 does not directly write continent docs.
 - Unknown countries should be handled later by the dedicated Registry/country management flow.
+
+---
+
+## [D4 - Admin Import Mode 1: Country Registry Source] - DONE 2026-06-01
+
+### What was done
+- `AdminImportTab.jsx`: removed the hardcoded `KNOWN_COUNTRIES` fallback from Mode 1 import normalization.
+- `AdminImportTab.jsx`: removed the hardcoded country alias list from `buildCountryMatcher()`.
+- Country resolution now uses the Firestore `countries` registry only, including optional `aliases` from country docs for future Registry-managed matching.
+- AI-returned `countryCode` and `continentId` are stripped from the raw event payload unless `countryCode` is resolved against the registry, so Mode 1 cannot silently create unregistered country metadata.
+
+### Bugs encountered and fixed
+- Bug: 2-letter country codes could be substring-matched inside country names after removing aliases, e.g. `CH` inside `China`.
+- Fix: 2-letter keys now require exact match; fuzzy contains matching applies only to keys longer than 2 characters.
+
+### Decisions made during implementation
+- Decision: countries collection is the only source of truth for Mode 1 country metadata.
+- Decision: unknown countries should not be auto-created by Import Mode 1; they belong in the dedicated Registry flow.
+
+### Notes for next sprint
+- Registry tab should support country aliases, e.g. event-specific hints such as "Great Wall" -> `CN`, without reintroducing Import-tab hardcode.
+- If an imported event lacks a country after this change, add or update the country/alias in Registry first, then re-import or edit the event.
+
+### Verification
+- `npm.cmd run build`: pass.
+- `npm.cmd test`: pass - 6 files / 128 tests.
+
+---
+
+## [D4 - Import Country Matcher + Registry Sort] - DONE 2026-06-01
+
+### What was done
+- `AdminImportTab.jsx`: country matcher now uses phrase-boundary matching instead of raw substring matching.
+- `AdminConfigTab.jsx`: Countries table headers `Code` and `Country` are sortable ascending/descending.
+
+### Bugs encountered and fixed
+- Bug: MUT text matched `India` because `Indian Ocean` contains the substring `india`.
+- Fix: country names and aliases must match as full phrases/word boundaries, so `South Africa` matches but `India` does not match `Indian`.
+
+### Verification
+- `npm.cmd run build`: pass.
+- `npm.cmd test`: pass - 6 files / 128 tests.
+
+---
+
+## [D4 - Admin Responsive Overflow Fix] - DONE 2026-06-01
+
+### What was done
+- `AdminApp.jsx`: topbar now scrolls horizontally instead of clipping nav/actions on narrow browser widths.
+- `AdminDashboardTab.jsx`: dynamic widget rows now use `minmax(0, 1fr)` so cards can shrink inside the grid.
+- `AdminDashboardTab.jsx`: Milestone Alerts card now has `minWidth: 0` and hidden overflow to prevent row overflow.
+- `AdminConfigTab.jsx`: Registry layout and table columns were tightened for narrower browser widths.
+- `AdminConfigTab.jsx`: Registry search/filter controls can wrap instead of forcing the editor panel to overlap.
+
+### Bugs encountered and fixed
+- Bug: Config -> Registry Geography Database overlapped the editor panel when the browser width was narrowed.
+- Bug: Dashboard Milestone Alerts card could push outside the row.
+- Bug: Admin top menu clipped Sign Out / App actions at narrower widths.
+
+### Verification
+- `npm.cmd run build`: pass.
+- `npm.cmd test`: pass - 6 files / 128 tests.
+
+---
+
+## [D4 - Checkpoint Writes Refresh Race Health] - DONE 2026-06-01
+
+### What was done
+- `adminDb.js`: added `touchRaceDataQuality()` to update parent race metadata after checkpoint changes.
+- `saveCheckpointAdmin()` now touches the parent race after a checkpoint save.
+- `deleteCheckpointAdmin()` now touches the parent race after a checkpoint delete.
+- `batchSaveCheckpoints()` now touches the parent race after batch checkpoint writes/replacements.
+- `enrichCheckpointsWithGpx()` now touches the parent race after GPX station enrichment.
+- `writeAiCheckpoints()` now includes checkpoint/data-quality touch fields in its existing parent race update, avoiding a duplicate raceHealth trigger.
+
+### Bug fixed
+- Bug: `adminSummary/raceHealth` rebuilds from race doc writes, but checkpoint count/cutoff completeness depends on checkpoint subcollections. Checkpoint-only writes could leave Dashboard Missing Data and Milestone issue counts stale.
+- Fix: every checkpoint write path now updates parent race metadata (`checkpointUpdatedAt`, `dataQualityUpdatedAt`, `dataQualityTouchReason`) so the existing `rebuildRaceHealth` race-doc trigger runs.
+
+### Verification
+- `npm.cmd run build`: pass.
+- `npm.cmd test`: pass - 6 files / 128 tests.
+
+---
+
+## [D4 - Race Upsert Preserves GPX] - DONE 2026-06-01
+
+### What was done
+- `adminDb.js`: split race writes into `createRaceAdmin()`, `updateRaceAdmin()`, and `upsertRaceAdmin()`.
+- `createRaceAdmin()` is now the only path that applies nullable GPX/default computed fields to a new race doc.
+- `updateRaceAdmin()` only writes the provided patch and never re-applies GPX defaults.
+- `saveRaceAdmin()` remains backward-compatible but now delegates to `upsertRaceAdmin()`.
+- `writeAiImport()` now uses `upsertRaceAdmin()` for imported races, so Mode 1 re-imports do not wipe existing GPX data.
+
+### Bug fixed
+- Bug: `saveRaceAdmin()` always merged GPX nullable defaults before data, so updating or re-importing an existing race could reset `gpxDistanceKm`, `gpxElevationGain`, `elevationProfile`, and related GPX metadata to `null`.
+- Fix: defaults are create-only; existing race updates preserve computed/imported GPX fields unless the caller explicitly patches those fields.
+
+### Verification
+- `npm.cmd run build`: pass.
+- `npm.cmd test`: pass - 6 files / 128 tests.
+
+---
+
+## [D4 - Admin Responsive Overflow Fix v3] - DONE 2026-06-01
+
+### What was done
+- `AdminApp.jsx`: tightened topbar spacing further for smartphone landscape widths.
+- `AdminApp.jsx`: shortened the top navigation label from `Gear Registry` to `Gear`.
+- `AdminConfigTab.jsx`: narrowed the Config side nav below 980px and constrained the right content with `minWidth: 0` plus hidden horizontal overflow.
+- `AdminSeedTab.jsx`: changed Data Utilities stat tiles and utility cards from fixed column counts to responsive `auto-fit/minmax` grids.
+- `AdminSeedTab.jsx`: allowed action button rows to wrap and constrained export buttons inside their card.
+
+### Bugs encountered and fixed
+- Bug: Data Utilities still forced a four-column card grid and six-column stat row, creating horizontal overflow inside Config on narrow browser widths.
+- Bug: Admin topbar still spent too much width on label spacing and the `Gear Registry` label.
+
+### Verification
+- `npm.cmd run build`: pass.
+- `npm.cmd test`: pass - 6 files / 128 tests.
+
+---
+
+## [D4 - Admin Responsive Overflow Fix v2] - DONE 2026-06-01
+
+### What was done
+- `AdminApp.jsx`: moved Admin role badge below the ZenX logo to reduce topbar width.
+- `AdminApp.jsx`: removed Seed from top navigation; Seed/Data Utilities now lives under Config.
+- `AdminApp.jsx`: changed Sign Out to an icon-only action and tightened nav spacing.
+- `AdminConfigTab.jsx`: added Config -> Data Utilities tab that renders the existing Seed/Data Utilities screen.
+- `AdminConfigTab.jsx`: Registry now switches to a single-column stacked layout below 1180px viewport width, preventing editor/database overlap.
+- `AdminConfigTab.jsx`: Config side nav narrows below 980px.
+
+### Bugs encountered and fixed
+- Bug: topbar horizontal scrollbar still appeared on narrowed browser widths.
+- Bug: Config -> Registry right editor could still overlap Geography Database at tablet/phone landscape widths.
+
+### Verification
+- `npm.cmd run build`: pass.
+- `npm.cmd test`: pass - 6 files / 128 tests.
+- `npm.cmd test`: pass - 6 files / 128 tests.
+
+---
+
+## [D4 - Config Registry: Geography Source of Truth] - DONE 2026-06-01
+
+### What was done
+- `AdminConfigTab.jsx`: unlocked Config -> Registry and added Geography Database management.
+- Added CRUD UI for continents with `id`, `name`, `nameEn`, and display `order`.
+- Added CRUD UI for countries with ISO alpha-2 `code`, `name`, `nameEn`, `continentId`, and comma-separated `aliases`.
+- Added "Seed Geography Baseline" to merge-write baseline continents and current race-market countries, including `CN` aliases for Great Wall and `CH` for Switzerland.
+- `adminDb.js`: added `deleteContinentAdmin()` and `deleteCountryAdmin()`.
+- `AdminImportTab.jsx`: Mode 1 now sends the Firestore country registry to `extractRaceData` as `knownCountries`.
+- `functions/index.js`: race extraction prompt now uses `knownCountries` as the country source of truth and instructs AI to return only registry codes or `null`.
+- `AdminRacesTab.jsx`: quick country add/edit now writes uppercase ISO country codes and supports aliases, keeping it compatible with Registry data.
+
+### Bugs encountered and fixed
+- Bug: Import Mode 1 previously depended on hardcoded country hints in the prompt and in client normalization.
+- Fix: Country extraction now uses the editable Firestore registry as bounded context, then client-side normalization validates the AI result against the same registry before writing.
+- Bug: Races tab quick country modal saved lowercase country document IDs.
+- Fix: quick country save now normalizes to uppercase ISO alpha-2 codes.
+
+### Decisions made during implementation
+- Decision: Config -> Registry is the correct home for Continent/Country/Country Code because it is global, finite, and shared by Admin Races and Import.
+- Decision: Races tab remains a consumer with a quick add path, but the main management surface is Config -> Registry.
+- Decision: `aliases` belong on country docs so event-specific hints like "Great Wall" can guide AI without reintroducing Import-tab hardcode.
+
+### Notes for next sprint
+- Registry can later expand to Series management and Import Profiles in the same Config area.
+- If country data changes, update Registry first; Mode 1 import will automatically use the updated bounded country list.
+- MUT test showed country did not resolve because `ZA` was not in the baseline registry; baseline now includes South Africa and broader trail-market countries.
+- Mode 1 client normalization now also checks `raceEvent.characterNotes` and confidence notes, so country names extracted into event descriptions can still resolve against Registry.
+
+### Verification
+- `node --check functions/index.js`: pass.
+- `npm.cmd run build`: pass.
+- `npm.cmd test`: pass - 6 files / 128 tests.
+
+---
+
+## [D4 - Config Registry: UX Polish] - DONE 2026-06-01
+
+### What was done
+- `AdminConfigTab.jsx`: moved Registry database view to the primary left area and made editors a sticky right-side panel.
+- Added country search by code, country name, continent, and aliases.
+- Added continent filter and visible result count for the country table.
+- Country table now has bounded scroll so long registry lists do not push the entire page.
+- Delete actions were toned down visually to reduce accidental-destructive emphasis.
+- Registry baseline now uses `north_america` and `south_america` instead of adding a duplicate `americas` continent.
+- Continents list is now a clear table with Code, Full name, and Countries columns.
+- Registry sidebar is more compact: intro, baseline seed, and a Continent/Country editor switch; only the active editor is shown.
+
+### Bugs encountered and fixed
+- Bug: baseline geography could create `americas` while existing seed data already had `north_america` and `south_america`.
+- Fix: baseline now aligns to the existing continent taxonomy and maps Americas countries to North/South America.
+
+### Decisions made during implementation
+- Registry is a data-management screen, so the searchable dataset should be primary; edit forms should support the selected row instead of dominating the layout.
+
+### Verification
+- `npm.cmd run build`: pass.
+
+
+---
+
+## [D3 — Checklist Tab Audit & Fix] — DONE 2026-06-01
+### Vấn đề gặp phải
+- BTC badge không hiện do `_source === "template"` ≠ `"registry"`
+- `+TIME` badge hardcoded tiếng Anh, không i18n
+- `useEffect` checklist thiếu `lang` trong deps
+- Dead import `SectionLabel`
+- `_penalty` normalize không handle underscore separator
+### Giải pháp
+- Surgical str_replace, 1 file duy nhất
+### Implementation Notes
+- Files bị ảnh hưởng: `ChecklistPage.jsx`
+- Bug critical: `"template"` là tàn dư D3-F1b, chưa update khi migrate sang registry pattern
+
+---
+
+## [D3 — Checklist Gear Pipeline Fix] — DONE 2026-06-01
+### Vấn đề gặp phải
+- `mandatoryGear/recommendedGear` từ `_snapshot` chỉ là raw refs `{itemId, penaltyType}`
+- `checklistEngine.normalizeRegistryGearItems()` cần enriched objects có `nameEn/category/priority`
+- Bước join với `gearItems` catalog hoàn toàn thiếu → 0 registry items hiện trong checklist
+- `_snapshot` không bao giờ chứa `mandatoryGear` — chỉ lưu scalar fields
+### Giải pháp
+- `raceRegistryDb.js`: thêm `loadEnrichedGearItems()` — 1 Firestore read, join in-memory
+- `RacePage.jsx`: `loadCheckpointsForRace()` gọi enrich + đọc gear từ `regRace` (không phải `_snapshot`)
+### Implementation Notes
+- Files: `raceRegistryDb.js`, `RacePage.jsx`
+- `loadEnrichedGearItems` là DB-layer function — đúng kiến trúc
+- Fallback graceful nếu enrich fail → engine-only mode
+
+---
+
+## [D3 — Checklist 3-Tab Model + nameEn Fix] — DONE 2026-06-01
+### Vấn đề gặp phải
+- Item labels vẫn hiện `itemId` thô: `gearItemRegistry.js` dùng `name:` nhưng engine đọc `nameEn:`
+- Tab model 2-tab (Gear/Nutrition) không phản ánh mental model runner
+- `normalizeRegistryGearItems()` bị skip hoàn toàn trong pipeline
+### Giải pháp
+- `gearItemRegistry.js` v3.0: rename tất cả `name:` → `nameEn:` (48 items), re-seed
+- `ChecklistPage.jsx`: 3-tab model MANDATORY | RACE PACK | NUTRITION
+- Default tab → MANDATORY; RACE PACK tab màu cam; NUTRITION tab màu teal
+- `normalizeRegistryGearItems()` được gọi đúng trước `computeChecklist()`
+### Implementation Notes
+- Files: `gearItemRegistry.js`, `ChecklistPage.jsx`
+- `CATEGORY_HEADER_COLOR` map: DSQ=đỏ, Time=cam, Weather=indigo
+
+---
+
+## [D3 — Checklist 2-Source Architecture] — DONE 2026-06-01
+### Vấn đề gặp phải
+- BTC mandatory và BTC recommended không được phân biệt với ZenX engine items
+- `recommendedGear: [itemId]` flat array, không có `officialNote`, không có source clarity
+- Admin không thể paste official note từ race org document
+- Drawer đóng khi click ngoài → mất gear changes chưa save
+### Giải pháp — Mental model 2 sources, 4 buckets
+- **Source 1 BTC**: mandatory (DSQ/Time/Weather) + recommended — tất cả từ race org
+- **Source 2 ZenX**: engine-computed items — không lưu Firestore, compute at runtime
+### Implementation Notes
+- Files: `adminDb.js`, `AdminRacesTab.jsx`, `ChecklistPage.jsx`, `checklistEngine.js`
+- **Schema upgrade**: `mandatoryGear [{itemId, penaltyType, condition, officialNote, officialNoteVi}]`
+  `recommendedGear [{itemId, officialNote, officialNoteVi}]` — backward compatible với legacy strings
+- **4 buckets MANDATORY tab**: `btc_dsq` | `btc_time` | `btc_weather` | `btc_rec`
+- **officialNote** hiện dưới item label với border teal — trực tiếp từ tài liệu BTC
+- **condition**: `null` = always | `"weather"` = BTC kích hoạt khi thời tiết xấu
+- **Auto-save gear**: `useEffect` debounce 800ms → `updateRaceGear()` Firestore mỗi khi gear thay đổi
+  Status indicator: "Saving gear…" → "✓ Gear saved" (tự ẩn 2s) → "⚠ Gear save failed"
+- **GearEditor**: condition selector (Always/⚡ Weather), `✎` note button expand inline
+- **OfficialNote textarea**: background `#0D1117`, text `#E8F2EE` — readable dark theme
+- **Engine dedup**: `registryCoversFn()` — function-based check (survival, headlamp, whistle, first_aid, phone, rain, running_pack). Nếu registry có `survival_blanket` → engine không generate `emergency_blanket`
+
+---
+
+## [D3 — gearItemRegistry v4.0 — 58 items] — DONE 2026-06-01
+### Vấn đề gặp phải
+- 10 items missing từ UTMB/MUT/Kosci mandatory lists
+- Condition `"weather_hot"/"weather_cold"` nên là unified `"weather"`
+- Sunglasses/protective_eyewear là 2 items tách biệt (UTMB Additional List items 4 và 5)
+### Implementation Notes
+- Files: `gearItemRegistry.js` v4.0 (58 items, was 48)
+- 10 items mới: `long_leg_trousers`, `warm_layer_2nd`, `warm_layer_3rd`, `spare_warm_clothing`,
+  `saharan_cap`, `neck_gaiter_extra`, `cap_running`, `protective_eyewear`, `knife_scissors`, `repair_kit`
+- Condition unified: `"weather_hot"/"weather_cold"` → `"weather"` toàn bộ
+- Cần re-seed Gear Registry sau deploy
+### Lưu ý
+- Sau re-seed: Admin update UTMB mandatory list — đổi `gloves` → `warm_gloves`,
+  thêm `long_leg_trousers` + `cap_running`, set condition "⚡ Weather" cho weather-conditional items
+- Điền officialNote từ MUT Runner Guide và UTMB official docs cho items quan trọng
+
+
+---

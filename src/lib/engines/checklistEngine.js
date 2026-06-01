@@ -81,7 +81,7 @@ export function mergeChecklistItems(registryItems = [], engineItems = []) {
  * Input (from gearItems/{itemId} collection + race mandatoryGear[]/recommendedGear[]):
  * {
  *   itemId,         ← from mandatoryGear[] ref
- *   penaltyType,    ← from mandatoryGear[] ("disqualification"|"time_penalty"|null)
+ *   penaltyType,    ← normalized: "dsq"|"time"|"warn"|"weather"|"weather"|null
  *   nameEn, nameVi,
  *   category,
  *   weightG,
@@ -94,7 +94,7 @@ export function mergeChecklistItems(registryItems = [], engineItems = []) {
  * Output (checklist item format):
  * {
  *   id, category, label, quantity, unit, priority, note,
- *   isMandatory, penaltyType, weightG, source: "registry"
+ *   isMandatory, penaltyType, condition, officialNote, weightG, source: "registry"
  * }
  *
  * @param {Array} mandatoryGear   — from race doc mandatoryGear[] (populated from gearItems)
@@ -103,20 +103,33 @@ export function mergeChecklistItems(registryItems = [], engineItems = []) {
  * @returns {{ mandatory: Array, recommended: Array }}
  */
 export function normalizeRegistryGearItems(mandatoryGear = [], recommendedGear = [], lang = "vi") {
+  // Normalize penaltyType: support both legacy ("disqualification"|"time_penalty") and new ("dsq"|"time"|"warn")
+  const normalizePenalty = (p) => {
+    if (!p) return null;
+    if (p === "disqualification") return "dsq";
+    if (p === "time_penalty")     return "time";
+    if (p === "warning")          return "warn";
+    return p; // already normalized ("dsq"|"time"|"warn"|"weather"|"weather")
+  };
+
   const normalize = (items, isMandatory) => items
     .filter(item => item && item.itemId)
     .map(item => ({
-      id:          item.itemId,
-      category:    _mapGearCategory(item.category),
-      label:       lang === "vi" ? (item.nameVi || item.nameEn || item.itemId) : (item.nameEn || item.itemId),
-      quantity:    1,
-      unit:        "pcs",
-      priority:    item.checklistPriority ?? (isMandatory ? PRIORITY.CRITICAL : PRIORITY.MEDIUM),
-      note:        lang === "vi" ? (item.descriptionVi || item.description || "") : (item.description || ""),
+      id:           item.itemId,
+      category:     _mapGearCategory(item.category),
+      label:        lang === "vi" ? (item.nameVi || item.nameEn || item.itemId) : (item.nameEn || item.itemId),
+      quantity:     1,
+      unit:         "pcs",
+      priority:     item.checklistPriority ?? (isMandatory ? PRIORITY.CRITICAL : PRIORITY.MEDIUM),
+      note:         lang === "vi" ? (item.descriptionVi || item.description || "") : (item.description || ""),
       isMandatory,
-      penaltyType: item.penaltyType ?? null,
-      weightG:     item.weightG    ?? null,
-      source:      "registry",
+      penaltyType:  normalizePenalty(item.penaltyType),
+      condition:    item.condition    ?? null,   // null | "weather" | "weather"
+      officialNote: lang === "vi"
+        ? (item.officialNoteVi || item.officialNote || null)
+        : (item.officialNote   || null),
+      weightG:      item.weightG      ?? null,
+      source:       "registry",
     }));
 
   return {
@@ -410,10 +423,29 @@ export function computeGearChecklist(raceData, athleteFeatures, envFeatures, reg
 
   const hasRegistry = registryMandatory.length > 0 || registryRecommended.length > 0;
 
+  // Category-level dedup: if registry already has items in a safety function,
+  // don't generate engine fallback for the same function.
+  // Maps "safety function" → set of itemIds that cover it.
+  const SAFETY_FUNCTION_COVERS = {
+    survival:   new Set(["survival_blanket", "emergency_blanket"]),
+    headlamp:   new Set(["headlamp", "headlamp_primary", "headlamp_backup"]),
+    whistle:    new Set(["whistle"]),
+    first_aid:  new Set(["first_aid_kit", "first_aid"]),
+    phone:      new Set(["phone_charged", "phone"]),
+    rain:       new Set(["rain_jacket", "waterproof_jacket"]),
+    running_pack: new Set(["running_pack", "hydration_vest", "race_vest"]),
+  };
+  // Check if any registry item covers a given safety function
+  const registryCoversFn = (fn) => {
+    const covers = SAFETY_FUNCTION_COVERS[fn];
+    if (!covers) return false;
+    return [...registryIds].some(id => covers.has(id));
+  };
+
   const engineItems = [];
 
-  // Race vest — skip if template covers it
-  if (!registryIds.has("race_vest")) {
+  // Race vest — skip if registry covers running_pack function
+  if (!registryCoversFn("running_pack")) {
     engineItems.push({
       id: "race_vest",
       category: GEAR_CATEGORIES.MANDATORY,
@@ -436,8 +468,8 @@ export function computeGearChecklist(raceData, athleteFeatures, envFeatures, reg
     note: "500ml mỗi cái. Total 1L carry minimum",
   });
 
-  // Headlamp — skip if template covers
-  if (!registryIds.has("headlamp")) {
+  // Headlamp — skip if registry covers headlamp function
+  if (!registryCoversFn("headlamp")) {
     engineItems.push({
       id: "headlamp",
       category: GEAR_CATEGORIES.MANDATORY,
@@ -451,8 +483,8 @@ export function computeGearChecklist(raceData, athleteFeatures, envFeatures, reg
     });
   }
 
-  // Emergency blanket — skip if template covers
-  if (!registryIds.has("emergency_blanket")) {
+  // Emergency blanket — skip if registry covers survival function (survival_blanket OR emergency_blanket)
+  if (!registryCoversFn("survival")) {
     engineItems.push({
       id: "emergency_blanket",
       category: GEAR_CATEGORIES.SAFETY,
@@ -464,8 +496,8 @@ export function computeGearChecklist(raceData, athleteFeatures, envFeatures, reg
     });
   }
 
-  // Whistle — skip if template covers
-  if (!registryIds.has("whistle")) {
+  // Whistle — skip if registry covers whistle function
+  if (!registryCoversFn("whistle")) {
     engineItems.push({
       id: "whistle",
       category: GEAR_CATEGORIES.SAFETY,
@@ -477,8 +509,8 @@ export function computeGearChecklist(raceData, athleteFeatures, envFeatures, reg
     });
   }
 
-  // First aid — skip if template covers
-  if (!registryIds.has("first_aid")) {
+  // First aid — skip if registry covers first_aid function
+  if (!registryCoversFn("first_aid")) {
     engineItems.push({
       id: "first_aid",
       category: GEAR_CATEGORIES.SAFETY,
@@ -490,8 +522,8 @@ export function computeGearChecklist(raceData, athleteFeatures, envFeatures, reg
     });
   }
 
-  // Phone — skip if template covers
-  if (!registryIds.has("phone")) {
+  // Phone — skip if registry covers phone function
+  if (!registryCoversFn("phone")) {
     engineItems.push({
       id: "phone",
       category: GEAR_CATEGORIES.MANDATORY,
@@ -503,8 +535,8 @@ export function computeGearChecklist(raceData, athleteFeatures, envFeatures, reg
     });
   }
 
-  // Rain jacket — skip if template covers
-  if (!registryIds.has("rain_jacket")) {
+  // Rain jacket — skip if registry covers rain function
+  if (!registryCoversFn("rain")) {
     if (rain !== "none" || temp < 15) {
       engineItems.push({
         id: "rain_jacket",

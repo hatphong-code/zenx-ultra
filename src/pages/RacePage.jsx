@@ -1551,14 +1551,16 @@ function RacePickerForm({ onPicked, onCustom, t, S }) {
     setLoading(true);
     try {
       const eds = await getRaceEditions(evt.id);
-      // Filter: hide completed, cancelled, past editions — only show upcoming/active/announced
+      // Filter: only show upcoming editions — hide anything whose actual end date has passed.
+      // eventEndDate is the race's actual finish date (set by admin for multi-day races).
+      // If not set, fall back to eventStartDate (single-day race ends on start day).
+      // No date info at all → show (don't hide by mistake).
       const HIDDEN_STATUSES = ["completed", "cancelled"];
-      const today = new Date().toISOString().split("T")[0]; // "YYYY-MM-DD"
+      const today = new Date().toISOString().split("T")[0];
       const filtered = eds.filter(ed => {
         if (HIDDEN_STATUSES.includes(ed.status)) return false;
-        // Also hide if eventEndDate is in the past
-        if (ed.eventEndDate && ed.eventEndDate < today) return false;
-        if (!ed.eventEndDate && ed.eventStartDate && ed.eventStartDate < today) return false;
+        const endDate = ed.eventEndDate ?? ed.eventStartDate ?? null;
+        if (endDate) return endDate >= today;
         return true;
       });
       // Sort newest first

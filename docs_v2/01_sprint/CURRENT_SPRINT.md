@@ -76,6 +76,39 @@ D3-S3: Engine Migration + Test Suite | ✅ DONE 05-29 |
 
 ---
 
+## PHASE D3 — Checklist 2-Source Architecture ✅ DONE 2026-06-01
+
+### Đã hoàn thành
+| Item | Status |
+|------|--------|
+| Gear pipeline fix (loadEnrichedGearItems) | ✅ DONE |
+| gearItemRegistry v4.0 — 58 items | ✅ DONE |
+| 3-tab model: MANDATORY / RACE PACK / NUTRITION | ✅ DONE |
+| 4-bucket MANDATORY: DSQ / Time / Weather / BTC-Rec | ✅ DONE |
+| officialNote field — schema + admin UI + display | ✅ DONE |
+| condition: "weather" unified | ✅ DONE |
+| Engine function-based dedup | ✅ DONE |
+| GearEditor auto-save (debounce 800ms) | ✅ DONE |
+
+### Còn lại (Admin work, không cần code)
+- Re-seed Gear Registry (58 items) sau deploy
+
+
+## FILES TO DEPLOY — 2026-06-01 (Checklist session)
+
+| File | Version | Action |
+|------|---------|--------|
+| `gearItemRegistry.js` | v4.0 — 58 items | Deploy + **re-seed** |
+| `checklistEngine.js` | function-based dedup + condition fix | Deploy |
+| `AdminRacesTab.jsx` | auto-save + condition + officialNote UI | Deploy |
+| `adminDb.js` | schema upgrade mandatoryGear/recommendedGear | Deploy |
+| `ChecklistPage.jsx` | 3-tab, 4-bucket, officialNote display | Deploy |
+| `raceRegistryDb.js` | loadEnrichedGearItems() | Deploy |
+| `RacePage.jsx` | read gear from regRace not _snapshot | Deploy |
+
+
+---
+
 ## PHASE D3 — Còn lại (next chats)
 
 | Module | Status | Notes |
@@ -129,3 +162,9 @@ D3-S3: Engine Migration + Test Suite | ✅ DONE 05-29 |
 | seedRaces.js | ✅ v3.0 — 7 events, 32 races |
 | gearItems (Firestore) | ✅ 36 items seeded |
 | Git | ✅ main synced |
+| gearItems (Firestore) | ⚠ 48 items — cần re-seed 58 |
+| checklistEngine.js | ✅ v4.0 — 2-source, function dedup |
+| gearItemRegistry.js | ✅ v4.0 — 58 items |
+| AdminRacesTab.jsx | ✅ auto-save gear, officialNote, condition |
+| ChecklistPage.jsx | ✅ 3-tab, 4-bucket, BTC/ZENX source split |
+| Checklist tab — audit & fix → ✅ DONE 06-01

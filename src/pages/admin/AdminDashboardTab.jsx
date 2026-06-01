@@ -1181,7 +1181,7 @@ export default function AdminDashboardTab({ onNavigateToRace }) {
           widgets.userStats   && <UserStatsPanel key="us" stats={dashboardState?.userStats} />,
         ].filter(Boolean);
         return (
-          <div style={{ display:"grid", gridTemplateColumns:`repeat(${cols2.length}, 1fr)`, gap:12, marginBottom:12, alignItems:"stretch" }}>
+          <div style={{ display:"grid", gridTemplateColumns:`repeat(${cols2.length}, minmax(0, 1fr))`, gap:12, marginBottom:12, alignItems:"stretch" }}>
             {cols2}
           </div>
         );
@@ -1204,7 +1204,7 @@ export default function AdminDashboardTab({ onNavigateToRace }) {
             const overdue   = milestoneAlerts.filter(r => r.nextMilestone?.overdue).length;
             const upcoming7 = milestoneAlerts.filter(r => !r.nextMilestone?.overdue && r.nextMilestone?.daysRemaining <= 7).length;
             return (
-              <div key="ml" style={{ background:T.card, border:`1px solid ${T.border}`, borderRadius:10, padding:"16px 20px", display:"flex", flexDirection:"column" }}>
+              <div key="ml" style={{ background:T.card, border:`1px solid ${T.border}`, borderRadius:10, padding:"16px 20px", display:"flex", flexDirection:"column", minWidth:0, overflow:"hidden" }}>
                 {/* Flat header â€” same style as Gear Registry, Missing Data */}
                 <div style={{ fontSize:10, letterSpacing:"0.12em", textTransform:"uppercase", color:T.inkMute, fontFamily:"'Space Grotesk',sans-serif", marginBottom:4, display:"flex", justifyContent:"space-between" }}>
                   <span>Milestone Alerts</span>
@@ -1240,7 +1240,7 @@ export default function AdminDashboardTab({ onNavigateToRace }) {
         ].filter(Boolean);
         if (!cols.length) return null;
         return (
-          <div style={{ display:"grid", gridTemplateColumns:`repeat(${cols.length}, 1fr)`, gap:12, marginBottom:12, alignItems:"stretch" }}>
+          <div style={{ display:"grid", gridTemplateColumns:`repeat(${cols.length}, minmax(0, 1fr))`, gap:12, marginBottom:12, alignItems:"stretch" }}>
             {cols}
           </div>
         );

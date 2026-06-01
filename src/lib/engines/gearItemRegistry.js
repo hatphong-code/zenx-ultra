@@ -1,6 +1,6 @@
 /**
  * ZenX Ultra — Gear Item Registry
- * Version: v3.0 (D3 — Checklist Audit)
+ * Version: v4.0 (D3 — 2-Source Architecture + Weather Condition)
  *
  * Source of truth cho tất cả gear items.
  * JS file, không phải Firestore — stable vocabulary, referenced by itemId.
@@ -20,6 +20,13 @@
  *   - phone_charged: updated with LiveTrail note
  *   - gloves: clarified as lightweight only
  * Total: 48 items (was 36)
+ *
+ * v4.0 changes:
+ *   - condition: "weather_hot"/"weather_cold" → unified "weather"
+ *   - 10 new items: long_leg_trousers, warm_layer_2nd, warm_layer_3rd,
+ *     spare_warm_clothing, saharan_cap, neck_gaiter_extra, cap_running,
+ *     protective_eyewear, knife_scissors, repair_kit
+ * Total: 58 items (was 48)
  */
 
 export const GEAR_ITEMS = {
@@ -28,7 +35,7 @@ export const GEAR_ITEMS = {
 
   emergency_blanket: {
     id: "emergency_blanket",
-    name: "Emergency Foil Blanket",
+    nameEn: "Emergency Foil Blanket",
     nameVi: "Chăn cứu hộ phản nhiệt",
     category: "safety",
     defaultPenalty: "dsq",
@@ -41,7 +48,7 @@ export const GEAR_ITEMS = {
 
   survival_blanket: {
     id: "survival_blanket",
-    name: "Survival Blanket / Bivy Sack",
+    nameEn: "Survival Blanket / Bivy Sack",
     nameVi: "Túi sinh tồn / Bivy sack",
     category: "safety",
     defaultPenalty: "dsq",
@@ -54,7 +61,7 @@ export const GEAR_ITEMS = {
 
   reflective_vest: {
     id: "reflective_vest",
-    name: "Reflective Vest / Safety Band",
+    nameEn: "Reflective Vest / Safety Band",
     nameVi: "Áo phản quang / Băng phản quang",
     category: "safety",
     defaultPenalty: "dsq",
@@ -67,7 +74,7 @@ export const GEAR_ITEMS = {
 
   whistle: {
     id: "whistle",
-    name: "Whistle",
+    nameEn: "Whistle",
     nameVi: "Còi cứu hộ",
     category: "safety",
     defaultPenalty: "dsq",
@@ -80,7 +87,7 @@ export const GEAR_ITEMS = {
 
   headlamp: {
     id: "headlamp",
-    name: "Headlamp (primary)",
+    nameEn: "Headlamp (primary)",
     nameVi: "Đèn đầu (chính)",
     category: "gear",
     defaultPenalty: "dsq",
@@ -93,7 +100,7 @@ export const GEAR_ITEMS = {
 
   headlamp_backup: {
     id: "headlamp_backup",
-    name: "Headlamp (backup)",
+    nameEn: "Headlamp (backup)",
     nameVi: "Đèn đầu (dự phòng)",
     category: "gear",
     defaultPenalty: "dsq",
@@ -106,7 +113,7 @@ export const GEAR_ITEMS = {
 
   first_aid_kit: {
     id: "first_aid_kit",
-    name: "First Aid Kit",
+    nameEn: "First Aid Kit",
     nameVi: "Túi sơ cứu",
     category: "medical",
     defaultPenalty: "dsq",
@@ -119,7 +126,7 @@ export const GEAR_ITEMS = {
 
   elastic_bandage: {
     id: "elastic_bandage",
-    name: "Elastic Bandage (minimum 100cm²)",
+    nameEn: "Elastic Bandage (minimum 100cm²)",
     nameVi: "Băng thun co giãn (tối thiểu 100cm²)",
     category: "medical",
     defaultPenalty: "dsq",
@@ -132,7 +139,7 @@ export const GEAR_ITEMS = {
 
   rain_jacket: {
     id: "rain_jacket",
-    name: "Waterproof Rain Jacket",
+    nameEn: "Waterproof Rain Jacket",
     nameVi: "Áo mưa chống nước",
     category: "clothing",
     defaultPenalty: "dsq",
@@ -145,7 +152,7 @@ export const GEAR_ITEMS = {
 
   rain_pants: {
     id: "rain_pants",
-    name: "Waterproof Pants",
+    nameEn: "Waterproof Pants",
     nameVi: "Quần mưa chống nước",
     category: "clothing",
     defaultPenalty: "dsq",
@@ -158,7 +165,7 @@ export const GEAR_ITEMS = {
 
   warm_layer: {
     id: "warm_layer",
-    name: "Warm Layer (fleece/insulated jacket)",
+    nameEn: "Warm Layer (fleece/insulated jacket)",
     nameVi: "Áo giữ nhiệt (fleece/bông)",
     category: "clothing",
     defaultPenalty: "dsq",
@@ -171,7 +178,7 @@ export const GEAR_ITEMS = {
 
   phone_charged: {
     id: "phone_charged",
-    name: "Mobile Phone (charged, with emergency numbers)",
+    nameEn: "Mobile Phone (charged, with emergency numbers)",
     nameVi: "Điện thoại di động (đã sạc, có số khẩn cấp)",
     category: "safety",
     defaultPenalty: "dsq",
@@ -184,7 +191,7 @@ export const GEAR_ITEMS = {
 
   id_document: {
     id: "id_document",
-    name: "ID / Passport",
+    nameEn: "ID / Passport",
     nameVi: "CMND / Hộ chiếu",
     category: "safety",
     defaultPenalty: "dsq",
@@ -199,7 +206,7 @@ export const GEAR_ITEMS = {
 
   compass: {
     id: "compass",
-    name: "Compass",
+    nameEn: "Compass",
     nameVi: "La bàn",
     category: "navigation",
     defaultPenalty: null,
@@ -212,7 +219,7 @@ export const GEAR_ITEMS = {
 
   gps_watch: {
     id: "gps_watch",
-    name: "GPS Watch / Device",
+    nameEn: "GPS Watch / Device",
     nameVi: "Đồng hồ GPS",
     category: "navigation",
     defaultPenalty: null,
@@ -227,7 +234,7 @@ export const GEAR_ITEMS = {
 
   running_pack: {
     id: "running_pack",
-    name: "Running Pack / Hydration Vest",
+    nameEn: "Running Pack / Hydration Vest",
     nameVi: "Ba lô chạy trail / Hydration vest",
     category: "gear",
     defaultPenalty: "dsq",
@@ -240,7 +247,7 @@ export const GEAR_ITEMS = {
 
   water_container: {
     id: "water_container",
-    name: "Sealed Water Container ≥1L",
+    nameEn: "Sealed Water Container ≥1L",
     nameVi: "Bình nước kín ≥1L",
     category: "hydration",
     defaultPenalty: "dsq",
@@ -253,7 +260,7 @@ export const GEAR_ITEMS = {
 
   hydration_vest: {
     id: "hydration_vest",
-    name: "Hydration Vest / Pack",
+    nameEn: "Hydration Vest / Pack",
     nameVi: "Vest / Ba lô chạy trail",
     category: "hydration",
     defaultPenalty: null,
@@ -266,7 +273,7 @@ export const GEAR_ITEMS = {
 
   water_bottle: {
     id: "water_bottle",
-    name: "Soft Flask / Running Bottle",
+    nameEn: "Soft Flask / Running Bottle",
     nameVi: "Soft flask / Bình chạy trail",
     category: "hydration",
     defaultPenalty: null,
@@ -279,7 +286,7 @@ export const GEAR_ITEMS = {
 
   water_purification: {
     id: "water_purification",
-    name: "Water Purification Tablet / Filter",
+    nameEn: "Water Purification Tablet / Filter",
     nameVi: "Viên lọc nước / Bộ lọc nước",
     category: "hydration",
     defaultPenalty: null,
@@ -292,7 +299,7 @@ export const GEAR_ITEMS = {
 
   reusable_cup: {
     id: "reusable_cup",
-    name: "Reusable Cup",
+    nameEn: "Reusable Cup",
     nameVi: "Cốc tái sử dụng",
     category: "hydration",
     defaultPenalty: "dsq",
@@ -307,7 +314,7 @@ export const GEAR_ITEMS = {
 
   food_reserve: {
     id: "food_reserve",
-    name: "Food Reserve (minimum 800kcal)",
+    nameEn: "Food Reserve (minimum 800kcal)",
     nameVi: "Lương thực dự phòng (tối thiểu 800kcal)",
     category: "nutrition",
     defaultPenalty: "dsq",
@@ -320,7 +327,7 @@ export const GEAR_ITEMS = {
 
   energy_gel: {
     id: "energy_gel",
-    name: "Energy Gels",
+    nameEn: "Energy Gels",
     nameVi: "Gel năng lượng",
     category: "nutrition",
     defaultPenalty: null,
@@ -333,7 +340,7 @@ export const GEAR_ITEMS = {
 
   real_food: {
     id: "real_food",
-    name: "Real Food (rice balls, sandwiches, bars)",
+    nameEn: "Real Food (rice balls, sandwiches, bars)",
     nameVi: "Đồ ăn thật (cơm nắm, bánh mì, thanh năng lượng)",
     category: "nutrition",
     defaultPenalty: null,
@@ -346,7 +353,7 @@ export const GEAR_ITEMS = {
 
   electrolytes: {
     id: "electrolytes",
-    name: "Electrolyte Tablets / Powder",
+    nameEn: "Electrolyte Tablets / Powder",
     nameVi: "Viên / bột điện giải",
     category: "nutrition",
     defaultPenalty: null,
@@ -359,7 +366,7 @@ export const GEAR_ITEMS = {
 
   caffeine: {
     id: "caffeine",
-    name: "Caffeine (gels / tablets)",
+    nameEn: "Caffeine (gels / tablets)",
     nameVi: "Cafeine (gel / viên)",
     category: "nutrition",
     defaultPenalty: null,
@@ -372,7 +379,7 @@ export const GEAR_ITEMS = {
 
   anti_nausea: {
     id: "anti_nausea",
-    name: "Anti-Nausea Medication",
+    nameEn: "Anti-Nausea Medication",
     nameVi: "Thuốc chống buồn nôn",
     category: "medical",
     defaultPenalty: null,
@@ -387,7 +394,7 @@ export const GEAR_ITEMS = {
 
   trail_poles: {
     id: "trail_poles",
-    name: "Trail Running Poles",
+    nameEn: "Trail Running Poles",
     nameVi: "Cây gậy trail",
     category: "gear",
     defaultPenalty: null,
@@ -400,7 +407,7 @@ export const GEAR_ITEMS = {
 
   trekking_poles_full: {
     id: "trekking_poles_full",
-    name: "Trekking Poles (full size)",
+    nameEn: "Trekking Poles (full size)",
     nameVi: "Gậy trekking (cỡ lớn)",
     category: "gear",
     defaultPenalty: null,
@@ -413,7 +420,7 @@ export const GEAR_ITEMS = {
 
   dry_sack: {
     id: "dry_sack",
-    name: "Lightweight Dry Sack",
+    nameEn: "Lightweight Dry Sack",
     nameVi: "Túi chống nước nhẹ",
     category: "gear",
     defaultPenalty: "dsq",
@@ -426,7 +433,7 @@ export const GEAR_ITEMS = {
 
   spoon_bowl: {
     id: "spoon_bowl",
-    name: "Spoon + Bowl / Reusable Bowl",
+    nameEn: "Spoon + Bowl / Reusable Bowl",
     nameVi: "Muỗng + Tô / Tô tái sử dụng",
     category: "gear",
     defaultPenalty: "dsq",
@@ -439,7 +446,7 @@ export const GEAR_ITEMS = {
 
   ziplock_bag: {
     id: "ziplock_bag",
-    name: "Ziplock Bag (personal trash)",
+    nameEn: "Ziplock Bag (personal trash)",
     nameVi: "Túi ziplock (đựng rác cá nhân)",
     category: "accessory",
     defaultPenalty: null,
@@ -452,7 +459,7 @@ export const GEAR_ITEMS = {
 
   drop_bag: {
     id: "drop_bag",
-    name: "Drop Bag",
+    nameEn: "Drop Bag",
     nameVi: "Túi drop bag",
     category: "gear",
     defaultPenalty: null,
@@ -465,7 +472,7 @@ export const GEAR_ITEMS = {
 
   beanie: {
     id: "beanie",
-    name: "Beanie / Balaclava",
+    nameEn: "Beanie / Balaclava",
     nameVi: "Mũ len / Balaclava",
     category: "clothing",
     defaultPenalty: "dsq",
@@ -478,7 +485,7 @@ export const GEAR_ITEMS = {
 
   warm_gloves: {
     id: "warm_gloves",
-    name: "Warm Waterproof Gloves",
+    nameEn: "Warm Waterproof Gloves",
     nameVi: "Găng tay ấm chống nước",
     category: "clothing",
     defaultPenalty: "dsq",
@@ -489,9 +496,100 @@ export const GEAR_ITEMS = {
     products: [],
   },
 
+  long_leg_trousers: {
+    id: "long_leg_trousers",
+    nameEn: "Long-Leg Trousers / Race Leggings",
+    nameVi: "Quần dài / Tights chạy trail",
+    category: "clothing",
+    defaultPenalty: "dsq",
+    checklistPriority: "critical",
+    weightG: 180,
+    isConsumable: false,
+    notes: "Long-legged trousers or race leggings OR a combination of leggings and socks covering the legs completely. Tights do not replace waterproof trousers. UTMB Miler/100K mandatory. MUT Miler/100K mandatory.",
+    products: [],
+  },
+
+  warm_layer_2nd: {
+    id: "warm_layer_2nd",
+    nameEn: "Additional Warm Second Layer (≥180g)",
+    nameVi: "Lớp ấm thứ hai (≥180g)",
+    category: "clothing",
+    defaultPenalty: "dsq",
+    checklistPriority: "critical",
+    weightG: 200,
+    isConsumable: false,
+    notes: "Warm second layer top with long sleeves (excluding cotton) weighing ≥180g. OR: combo of long-sleeved undergarment ≥110g + windproof jacket with DWR protection. Windproof jacket does NOT replace mandatory waterproof jacket. UTMB weather-conditional.",
+    products: [],
+  },
+
+  warm_layer_3rd: {
+    id: "warm_layer_3rd",
+    nameEn: "Third Warm Layer (Softshell / Down / Fleece)",
+    nameVi: "Lớp ấm thứ ba (softshell / áo phao / fleece)",
+    category: "clothing",
+    defaultPenalty: null,
+    checklistPriority: "high",
+    weightG: 300,
+    isConsumable: false,
+    notes: "Third warm layer e.g. softshell jacket, down jacket, or thick fleece. UTMB weather-conditional. MUT Miler/100K weather-conditional. Distinct from warm_layer_2nd.",
+    products: [],
+  },
+
+  spare_warm_clothing: {
+    id: "spare_warm_clothing",
+    nameEn: "Spare Warm Clothing",
+    nameVi: "Quần áo ấm dự phòng",
+    category: "clothing",
+    defaultPenalty: null,
+    checklistPriority: "high",
+    weightG: 250,
+    isConsumable: false,
+    notes: "Spare warm clothing for emergency use or clothing change at checkpoints. UTMB Miler weather-conditional. MUT Miler weather-conditional.",
+    products: [],
+  },
+
+  saharan_cap: {
+    id: "saharan_cap",
+    nameEn: "Saharan Cap / Full Head & Neck Cover",
+    nameVi: "Mũ Saharan / Che đầu và gáy",
+    category: "clothing",
+    defaultPenalty: "dsq",
+    checklistPriority: "critical",
+    weightG: 60,
+    isConsumable: false,
+    notes: "Saharan cap or any combination which completely covers the head and nape of the neck. Hot weather mandatory for UTMB series and MUT. Different from standard running cap (cap_running).",
+    products: [],
+  },
+
+  neck_gaiter_extra: {
+    id: "neck_gaiter_extra",
+    nameEn: "Extra Neck Gaiter / Buff (Additional)",
+    nameVi: "Buff / Khăn cổ thêm (ngoài bộ cơ bản)",
+    category: "clothing",
+    defaultPenalty: "dsq",
+    checklistPriority: "high",
+    weightG: 40,
+    isConsumable: false,
+    notes: "Additional multifunctional neck gaiter IN ADDITION to the one already in the basic mandatory kit. UTMB weather-conditional item 8. Not a replacement for the basic kit buff.",
+    products: [],
+  },
+
+  cap_running: {
+    id: "cap_running",
+    nameEn: "Running Cap / Bandana / Buff (Sun Protection)",
+    nameVi: "Mũ chạy / Bandana / Buff (chống nắng)",
+    category: "clothing",
+    defaultPenalty: "dsq",
+    checklistPriority: "critical",
+    weightG: 60,
+    isConsumable: false,
+    notes: "Cap or bandana or Buff multifunctional neck gear designed to protect the head from the sun. Standard mandatory item across most trail races. Different from beanie (cold) and saharan_cap (full head+nape cover).",
+    products: [],
+  },
+
   trekking_shoes: {
     id: "trekking_shoes",
-    name: "Trail Running Shoes",
+    nameEn: "Trail Running Shoes",
     nameVi: "Giày trail running",
     category: "clothing",
     defaultPenalty: null,
@@ -504,7 +602,7 @@ export const GEAR_ITEMS = {
 
   gaiters: {
     id: "gaiters",
-    name: "Gaiters",
+    nameEn: "Gaiters",
     nameVi: "Ghệt chân",
     category: "clothing",
     defaultPenalty: null,
@@ -517,7 +615,7 @@ export const GEAR_ITEMS = {
 
   gloves: {
     id: "gloves",
-    name: "Running Gloves (lightweight)",
+    nameEn: "Running Gloves (lightweight)",
     nameVi: "Găng tay chạy (nhẹ)",
     category: "clothing",
     defaultPenalty: null,
@@ -530,7 +628,7 @@ export const GEAR_ITEMS = {
 
   buff: {
     id: "buff",
-    name: "Buff / Neck Gaiter",
+    nameEn: "Buff / Neck Gaiter",
     nameVi: "Khăn đa năng / Buff",
     category: "clothing",
     defaultPenalty: null,
@@ -543,7 +641,7 @@ export const GEAR_ITEMS = {
 
   blister_kit: {
     id: "blister_kit",
-    name: "Blister Prevention Kit",
+    nameEn: "Blister Prevention Kit",
     nameVi: "Bộ phòng tránh phồng rộp",
     category: "medical",
     defaultPenalty: null,
@@ -556,7 +654,7 @@ export const GEAR_ITEMS = {
 
   muscle_rub: {
     id: "muscle_rub",
-    name: "Muscle Rub / Liniment",
+    nameEn: "Muscle Rub / Liniment",
     nameVi: "Dầu/Gel xoa bóp cơ bắp",
     category: "medical",
     defaultPenalty: null,
@@ -569,7 +667,7 @@ export const GEAR_ITEMS = {
 
   trekking_poles_repair: {
     id: "trekking_poles_repair",
-    name: "Poles Repair Kit / Spare Tips",
+    nameEn: "Poles Repair Kit / Spare Tips",
     nameVi: "Bộ sửa gậy / đầu gậy dự phòng",
     category: "gear",
     defaultPenalty: null,
@@ -582,7 +680,7 @@ export const GEAR_ITEMS = {
 
   powerbank: {
     id: "powerbank",
-    name: "Powerbank",
+    nameEn: "Powerbank",
     nameVi: "Pin sạc dự phòng",
     category: "gear",
     defaultPenalty: null,
@@ -595,7 +693,7 @@ export const GEAR_ITEMS = {
 
   sunglasses: {
     id: "sunglasses",
-    name: "Sunglasses",
+    nameEn: "Sunglasses",
     nameVi: "Kính râm",
     category: "accessory",
     defaultPenalty: null,
@@ -606,9 +704,48 @@ export const GEAR_ITEMS = {
     products: [],
   },
 
+  protective_eyewear: {
+    id: "protective_eyewear",
+    nameEn: "Protective Eyewear (Bad Weather / Cold)",
+    nameVi: "Kính bảo hộ (thời tiết xấu / lạnh)",
+    category: "accessory",
+    defaultPenalty: "dsq",
+    checklistPriority: "high",
+    weightG: 30,
+    isConsumable: false,
+    notes: "Protective eyewear for bad weather. Photo-chromatic lenses acceptable for both sun and bad weather. UTMB Additional List item 5 — distinct from sunglasses (item 4). MUT Miler/100K cold weather kit.",
+    products: [],
+  },
+
+  knife_scissors: {
+    id: "knife_scissors",
+    nameEn: "Knife / Scissors (for elastic bandage)",
+    nameVi: "Dao / Kéo (cắt băng thun)",
+    category: "accessory",
+    defaultPenalty: null,
+    checklistPriority: "normal",
+    weightG: 20,
+    isConsumable: false,
+    notes: "Small knife or scissors for cutting elastic bandage and tape. Recommended by Kosciuszko, MUT, Chiang Dao. Lightweight folding option recommended.",
+    products: [],
+  },
+
+  repair_kit: {
+    id: "repair_kit",
+    nameEn: "Repair Kit (Sewing Kit / Spare Laces / Cables)",
+    nameVi: "Bộ sửa chữa (kim chỉ / dây giày / cáp)",
+    category: "accessory",
+    defaultPenalty: null,
+    checklistPriority: "normal",
+    weightG: 30,
+    isConsumable: false,
+    notes: "Sewing kit, spare laces, tightening cables, or repair kits. Recommended by Kosciuszko and MUT for longer distances. Essential for self-sufficiency on remote trails.",
+    products: [],
+  },
+
   cash: {
     id: "cash",
-    name: "Cash (local currency)",
+    nameEn: "Cash (local currency)",
     nameVi: "Tiền mặt (nội địa)",
     category: "accessory",
     defaultPenalty: null,
@@ -621,7 +758,7 @@ export const GEAR_ITEMS = {
 
   sunscreen: {
     id: "sunscreen",
-    name: "Sunscreen SPF50+",
+    nameEn: "Sunscreen SPF50+",
     nameVi: "Kem chống nắng SPF50+",
     category: "accessory",
     defaultPenalty: null,
@@ -634,7 +771,7 @@ export const GEAR_ITEMS = {
 
   anti_chafe: {
     id: "anti_chafe",
-    name: "Anti-Chafe Cream",
+    nameEn: "Anti-Chafe Cream",
     nameVi: "Kem chống cọ xát",
     category: "accessory",
     defaultPenalty: null,
@@ -647,7 +784,7 @@ export const GEAR_ITEMS = {
 
   trekking_socks: {
     id: "trekking_socks",
-    name: "Technical Running Socks (extra pairs)",
+    nameEn: "Technical Running Socks (extra pairs)",
     nameVi: "Tất chạy trail (bộ dự phòng)",
     category: "clothing",
     defaultPenalty: null,

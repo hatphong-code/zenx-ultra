@@ -240,6 +240,289 @@ function Pill({ children, color, outlined }) {
 }
 
 // ─── INLINE FORM COMPONENTS ───────────────────────────────────────────────────
+function fmtAuditNum(value, unit = "", digits = 0) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "-";
+  const text = digits > 0 ? n.toFixed(digits) : Math.round(n).toLocaleString("en-US");
+  return unit ? `${text}${unit}` : text;
+}
+
+function fmtAuditCoord(lat, lon) {
+  if (lat == null || lon == null || lat === "" || lon === "") return "-";
+  const la = Number(lat);
+  const lo = Number(lon);
+  if (!Number.isFinite(la) || !Number.isFinite(lo)) return "-";
+  return `${la.toFixed(5)}, ${lo.toFixed(5)}`;
+}
+
+function parseLocalDateParts(value) {
+  if (!value) return null;
+  const m = String(value).match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/);
+  if (!m) return null;
+  return {
+    y: Number(m[1]),
+    mo: Number(m[2]),
+    d: Number(m[3]),
+    h: Number(m[4] ?? 0),
+    mi: Number(m[5] ?? 0),
+  };
+}
+
+function localSerialMinutes(parts) {
+  if (!parts) return null;
+  return Date.UTC(parts.y, parts.mo - 1, parts.d, parts.h, parts.mi) / 60000;
+}
+
+function calcCotHoursLocal(cutoffIso, startDate, startTime) {
+  const cut = parseLocalDateParts(cutoffIso);
+  const start = parseLocalDateParts(`${startDate || ""}T${startTime || "00:00"}`);
+  const cutMins = localSerialMinutes(cut);
+  const startMins = localSerialMinutes(start);
+  if (cutMins == null || startMins == null) return null;
+  return Math.round(((cutMins - startMins) / 60) * 100) / 100;
+}
+
+function fmtCotHours(hrs) {
+  if (hrs == null || hrs === "") return "-";
+  const n = Number(hrs);
+  if (!Number.isFinite(n)) return "-";
+  const sign = n < 0 ? "-" : "";
+  const abs = Math.abs(n);
+  const h = Math.floor(abs);
+  const m = Math.round((abs - h) * 60);
+  return `${sign}${h}h${m ? String(m).padStart(2, "0") : ""}`;
+}
+
+function fmtAuditDateTime(value) {
+  if (!value) return "-";
+  return String(value).replace("T", " ").replace(/:00(?:\.\d+)?(?:Z)?$/, "");
+}
+
+function AuditStat({ label, value, color = T.ink }) {
+  return (
+    <div style={{
+      background: T.surfaceInset,
+      border: `1px solid ${T.border}`,
+      borderRadius: 6,
+      padding: "7px 9px",
+      minWidth: 0,
+    }}>
+      <div style={{
+        fontFamily: T.fontMono,
+        fontSize: 8,
+        color: T.inkSubtle,
+        letterSpacing: "0.12em",
+        textTransform: "uppercase",
+        marginBottom: 3,
+      }}>{label}</div>
+      <div style={{
+        fontFamily: T.fontMono,
+        fontSize: 11,
+        color,
+        fontWeight: 700,
+        whiteSpace: "nowrap",
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+      }}>{value ?? "-"}</div>
+    </div>
+  );
+}
+
+function GpxAuditPanel({ race, cps }) {
+  const profile = Array.isArray(race.elevationProfile)
+    ? race.elevationProfile.map(Number).filter(Number.isFinite)
+    : [];
+  const cpCount = Array.isArray(cps) ? cps.length : 0;
+  const coordCount = Array.isArray(cps)
+    ? cps.filter(cp => cp.lat != null && cp.lon != null).length
+    : 0;
+  const minElev = profile.length ? Math.min(...profile) : race.gpxMinElevation;
+  const maxElev = profile.length ? Math.max(...profile) : race.gpxMaxElevation;
+  const hasGpx = race.gpxDistanceKm != null || profile.length > 1;
+
+  return (
+    <div style={{ marginTop: 12 }}>
+      <div style={{
+        fontFamily: T.fontMono,
+        fontSize: 9,
+        fontWeight: 700,
+        letterSpacing: "0.16em",
+        textTransform: "uppercase",
+        color: T.inkSubtle,
+        marginBottom: 8,
+      }}>GPX Source Audit</div>
+      <div style={{
+        background: T.surfaceInset,
+        border: `1px solid ${T.border}`,
+        borderRadius: 7,
+        padding: 12,
+      }}>
+        {hasGpx ? (
+          <>
+            <div style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+              gap: 6,
+              marginBottom: 10,
+            }}>
+              <AuditStat label="GPX distance" value={fmtAuditNum(race.gpxDistanceKm, " km", 1)} color={T.glacier} />
+              <AuditStat label="GPX D+" value={fmtAuditNum(race.gpxElevationGain, " m")} color={T.glacier} />
+              <AuditStat label="Official D+" value={fmtAuditNum(race.elevationGain, " m")} color={T.summit} />
+              <AuditStat label="Trackpoints" value={race.gpxTrackpointCount?.toLocaleString?.("en-US") ?? "-"} color={T.ink} />
+              <AuditStat label="Elevation range" value={`${fmtAuditNum(minElev, " m")} - ${fmtAuditNum(maxElev, " m")}`} color={T.purple} />
+              <AuditStat label="CP coords" value={`${coordCount}/${cpCount || "-"}`} color={coordCount === cpCount && cpCount > 0 ? T.glacier : T.trail} />
+              <AuditStat label="Start coord" value={fmtAuditCoord(race.gpxStartLat, race.gpxStartLon)} color={T.inkMuted} />
+              <AuditStat label="Finish coord" value={fmtAuditCoord(race.gpxFinishLat, race.gpxFinishLon)} color={T.inkMuted} />
+            </div>
+            <ElevSparkline
+              profile={profile}
+              distanceKm={race.gpxDistanceKm ?? race.distanceKm}
+              elevationGain={race.gpxElevationGain ?? race.elevationGain}
+              color={T.glacier}
+              height={74}
+            />
+            <div style={{
+              display: "flex",
+              justifyContent: "space-between",
+              marginTop: 5,
+              fontFamily: T.fontMono,
+              fontSize: 9,
+              color: T.inkFaint,
+            }}>
+              <span>0 km</span>
+              <span>{profile.length ? `${profile.length} profile samples` : "synthetic preview"}</span>
+              <span>{fmtAuditNum(race.gpxDistanceKm ?? race.distanceKm, " km", 1)}</span>
+            </div>
+          </>
+        ) : (
+          <div style={{ fontFamily: T.fontBody, fontSize: 12, color: T.inkMuted }}>
+            No GPX track data on this race yet.
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function CheckpointAuditTable({ race, cps }) {
+  if (!Array.isArray(cps) || cps.length === 0) return null;
+  const sorted = [...cps].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const explicitOfficialCutoffs = sorted.filter(cp => cp.hasOfficialCutoff === true).length;
+  const resolvedCutoffs = sorted.filter(cp => cp.cutoffArrivalDatetime).length;
+  const totals = {
+    officialCutoffs: explicitOfficialCutoffs || resolvedCutoffs,
+    resolvedCutoffs,
+    coords: sorted.filter(cp => cp.lat != null && cp.lon != null).length,
+    services: sorted.filter(cp => cp.hasServices || (cp.services || []).length > 0).length,
+  };
+
+  const thStyle = {
+    position: "sticky",
+    top: 0,
+    background: T.surface,
+    color: T.inkSubtle,
+    fontFamily: T.fontMono,
+    fontSize: 8,
+    letterSpacing: "0.12em",
+    textTransform: "uppercase",
+    textAlign: "left",
+    padding: "7px 8px",
+    borderBottom: `1px solid ${T.borderStrong}`,
+    zIndex: 1,
+  };
+  const tdStyle = {
+    padding: "7px 8px",
+    borderBottom: `1px solid ${T.border}`,
+    color: T.inkMuted,
+    fontFamily: T.fontMono,
+    fontSize: 10,
+    verticalAlign: "top",
+    whiteSpace: "nowrap",
+  };
+
+  return (
+    <div style={{ marginTop: 12 }}>
+      <div style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        marginBottom: 8,
+      }}>
+        <div style={{
+          fontFamily: T.fontMono,
+          fontSize: 9,
+          fontWeight: 700,
+          letterSpacing: "0.16em",
+          textTransform: "uppercase",
+          color: T.inkSubtle,
+        }}>Checkpoint Source Audit</div>
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
+          <Pill color={T.summit}>{totals.resolvedCutoffs}/{totals.officialCutoffs || "-"} cutoffs</Pill>
+          <Pill color={totals.coords === sorted.length ? T.glacier : T.trail}>{totals.coords}/{sorted.length} coords</Pill>
+          <Pill color={T.sky}>{totals.services}/{sorted.length} services</Pill>
+        </div>
+      </div>
+      <div style={{
+        maxHeight: 360,
+        overflow: "auto",
+        border: `1px solid ${T.border}`,
+        borderRadius: 7,
+        background: T.surfaceInset,
+      }}>
+        <table style={{ borderCollapse: "collapse", width: "100%", minWidth: 980 }}>
+          <thead>
+            <tr>
+              {["CP", "Name", "KM", "Seg", "D+", "D-", "Official cutoff", "COT", "Services", "Coords", "Source"].map(h => (
+                <th key={h} style={thStyle}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {sorted.map(cp => {
+              const cot = calcCotHoursLocal(cp.cutoffArrivalDatetime, race.startDate, race.startTime);
+              const cotBad = Number.isFinite(cot) && cot < 0;
+              const services = Array.isArray(cp.services) && cp.services.length
+                ? cp.services.join(", ")
+                : cp.hasServices ? "yes" : "-";
+              return (
+                <tr key={cp.id || `${cp.order}-${cp.code}`}>
+                  <td style={{ ...tdStyle, color: T.ink, fontWeight: 700 }}>{cp.code || cp.id || "-"}</td>
+                  <td style={{ ...tdStyle, maxWidth: 190, overflow: "hidden", textOverflow: "ellipsis" }} title={cp.name || ""}>{cp.name || "-"}</td>
+                  <td style={{ ...tdStyle, color: T.ink }}>{fmtAuditNum(cp.distanceFromStartKm, "", 1)}</td>
+                  <td style={tdStyle}>{fmtAuditNum(cp.segmentDistanceKm, "", 1)}</td>
+                  <td style={{ ...tdStyle, color: cp.segmentElevGain != null || cp.cumulativeElevGain != null ? T.summit : T.inkFaint }}>
+                    {cp.segmentElevGain != null ? `+${fmtAuditNum(cp.segmentElevGain)}` : cp.cumulativeElevGain != null ? fmtAuditNum(cp.cumulativeElevGain) : "-"}
+                  </td>
+                  <td style={tdStyle}>{cp.segmentElevLoss != null ? fmtAuditNum(cp.segmentElevLoss) : cp.cumulativeElevLoss != null ? fmtAuditNum(cp.cumulativeElevLoss) : "-"}</td>
+                  <td style={{ ...tdStyle, color: cp.cutoffArrivalDatetime ? T.inkMuted : T.inkFaint }}>
+                    {fmtAuditDateTime(cp.cutoffArrivalDatetime)}
+                    {cp.hasOfficialCutoff === true && !cp.cutoffArrivalDatetime && (
+                      <span style={{ color: T.trail, marginLeft: 5 }}>missing</span>
+                    )}
+                  </td>
+                  <td style={{ ...tdStyle, color: cotBad ? T.blood : cot != null ? T.summit : T.inkFaint, fontWeight: cotBad ? 700 : 600 }}>
+                    {fmtCotHours(cot)}
+                  </td>
+                  <td style={{ ...tdStyle, maxWidth: 180, overflow: "hidden", textOverflow: "ellipsis" }} title={services}>{services}</td>
+                  <td style={{ ...tdStyle, color: cp.lat != null && cp.lon != null ? T.glacier : T.trail }}>
+                    {fmtAuditCoord(cp.lat, cp.lon)}
+                  </td>
+                  <td style={tdStyle}>
+                    <span style={{ color: cp.dataSource?.includes?.("gpx") ? T.glacier : T.sky }}>{cp.dataSource || "manual"}</span>
+                    {cp.gpxWaypointIndex != null && (
+                      <span style={{ color: T.inkFaint, marginLeft: 6 }}>#{cp.gpxWaypointIndex}</span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 function FormInput({ label, value, onChange, placeholder, type = "text" }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
@@ -2908,11 +3191,12 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
     if (total === 0) {
       cpMissing.push({ key: "checkpoints", label: "No checkpoints", impact: "per-CP engine features disabled" });
     } else {
-      const missingCutoff = cps.filter(cp => !cp.cutoffArrivalDatetime && cp.order !== 0).length;
+      const officialCutoffCps = cps.filter(cp => cp.hasOfficialCutoff === true);
+      const missingCutoff = officialCutoffCps.filter(cp => !cp.cutoffArrivalDatetime && cp.order !== 0).length;
       const missingKm     = cps.filter(cp => cp.distanceFromStartKm == null).length;
       const missingCoords = cps.filter(cp => cp.lat == null).length;
       if (missingCutoff > 0)
-        cpMissing.push({ key: "cp_cutoff",  label: `${missingCutoff}/${total} CPs missing cutoff datetime`, impact: "per-CP cutoff status = null" });
+        cpMissing.push({ key: "cp_cutoff",  label: `${missingCutoff}/${officialCutoffCps.length} official cutoff CPs missing datetime`, impact: "per-CP cutoff status = null" });
       if (missingKm > 0)
         cpMissing.push({ key: "cp_km",      label: `${missingKm}/${total} CPs missing km mark`, impact: "fueling split incorrect" });
       if (missingCoords > 0)
@@ -3242,6 +3526,9 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
           />
 
           {/* ── CP-level missing ── */}
+          <GpxAuditPanel race={race} cps={cps || []} />
+          <CheckpointAuditTable race={race} cps={cps || []} />
+
           {cps === null ? (
             <div style={{ marginTop: 10, fontFamily: T.fontMono, fontSize: 10, color: T.inkFaint }}>Loading checkpoint data…</div>
           ) : cpMissing.length > 0 ? (

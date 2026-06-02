@@ -417,7 +417,8 @@ Mode 1: AI Vision      image → Claude extractRaceData → structured race doc
 Mode 2: Deterministic  CSV/TSV/HTML/text → client-side parser ($0, instant)
                        + UTMB service decoder: +2..+6 tier system
                        + cutoff resolve: monotonic integer arithmetic, timezone-safe
-Mode 3: GPX import     elevation profile + CP elevation fallback
+Mode 3: GPX import     elevation profile + CP elevation/coordinate enrichment
+                       + track-distance CP coordinate fallback for track-only GPX
                        + Apply to Race Doc flow
                        + Inline import in Race Drawer
 ```
@@ -433,10 +434,23 @@ announced → race_book → gpx_track → gpx_complete
 ```
 distanceKm:    gpx > ai_parsed > manual
 elevationGain: gpx > ai_parsed > manual
-cpName:        manual > ai_parsed   (GPX không có tên)
-cutoffTime:    manual > ai_parsed   (GPX không có cutoff)
+cpName:        manual > ai_parsed   (GPX does not provide reliable names)
+cutoffTime:    manual > ai_parsed   (GPX does not provide cutoff)
+services:      manual > ai_parsed   (GPX does not provide services)
 elevM at CP:   gpx > ai_parsed
+lat/lon at CP: gpx_track > gpx_waypoint > ai_parsed/manual
 ```
+
+### User RacePage Course Data Display
+
+RacePage Course Detail must show source-backed race data, not inferred placeholders:
+
+- GPX/elevation profile: visual course shape.
+- Mode 2 checkpoint fields: CP name, km, segment D+, COT, official cutoff, services.
+- Mode 3 checkpoint fields: CP coordinates/elevation when available.
+- Upper CP matrix D+ uses `segmentElevGain` from Mode 2.
+- Cutoff display is compact: `Fri 22:00` or `Fri 02:30 PM`; seconds are not shown.
+- My Races primary card must load CP/GPX data for the same race selected by primary-card sorting.
 
 ---
 

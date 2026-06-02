@@ -64,6 +64,32 @@ function deriveIsMultiDay(startTime, totalCutoffHrs) {
 // Terminal statuses — no further action needed
 const TERMINAL_STATUSES = ["completed", "cancelled", "dnf", "dns"];
 
+function raceCardStatusPriority(status) {
+  return status === "registered" ? 0 : status === "target" ? 1 : 2;
+}
+
+function raceCardDateValue(race) {
+  try {
+    const d = race.raceDate?.toDate ? race.raceDate.toDate() : new Date(race.raceDate ?? 0);
+    const ms = d.getTime();
+    return Number.isFinite(ms) ? ms : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function sortRaceCards(races) {
+  return [...races].sort((a, b) => {
+    const sp = raceCardStatusPriority(a.status) - raceCardStatusPriority(b.status);
+    if (sp !== 0) return sp;
+    return raceCardDateValue(a) - raceCardDateValue(b);
+  });
+}
+
+function getPrimaryRace(races) {
+  return sortRaceCards(races).find(r => !TERMINAL_STATUSES.includes(r.status));
+}
+
 // ── RSI Gauge ──────────────────────────────────────────────────────────────────
 function RSIGauge({ rsi }) {
   const score = rsi?.raceSeverityIndex ?? 0;
@@ -2064,23 +2090,16 @@ function CourseProfile({ profile, cps, totalKm, showDetail, onToggleDetail, grad
     ? (km - (cpPos[cpPos.length-1]?._km ?? 0)).toFixed(1)
     : null;
 
-  // Elevation gain per segment from _elevM (if available)
-  const hasElevM = cpPos.some(cp => cp._elevM != null);
-  const segGains = hasElevM ? cpPos.map((cp, i) => {
-    const prevE = i === 0 ? (profile?.[0] ?? null) : cpPos[i-1]._elevM;
-    const curE  = cp._elevM;
-    if (prevE == null || curE == null) return null;
-    const gain = Math.round(Math.max(0, curE - prevE));
-    return gain > 0 ? `+${gain}` : `≈​0`;
+  // Official per-segment gain from Mode 2 is the source of truth for CP tables.
+  // GPX elevation profile is used only for the visual shape.
+  const hasSegmentGain = cpPos.some(cp => cp.segmentElevGain != null);
+  const segGains = hasSegmentGain ? cpPos.map(cp => {
+    const gain = Number(cp.segmentElevGain);
+    if (!Number.isFinite(gain)) return null;
+    const rounded = Math.round(gain);
+    return rounded > 0 ? `+${rounded}` : "0";
   }) : [];
-  // Last segment gain: last CP -> finish (use profile end)
-  const lastSegGain = hasElevM && cpPos.length > 0 ? (() => {
-    const lastE  = cpPos[cpPos.length-1]._elevM;
-    const finE   = profile?.length > 0 ? profile[profile.length-1] : null;
-    if (lastE == null || finE == null) return null;
-    const gain = Math.round(Math.max(0, finE - lastE));
-    return gain > 0 ? `+${gain}` : `≈​0`;
-  })() : null;
+  const lastSegGain = null;
 
   // COT display from cotHrsFromStart (hours)
   function cotDisplay(hrs) {
@@ -2089,6 +2108,37 @@ function CourseProfile({ profile, cps, totalKm, showDetail, onToggleDetail, grad
     const m = Math.round((hrs - h) * 60);
     return `${h}h${m > 0 ? String(m).padStart(2,"0") : ""}`;
   }
+
+  function officialCutoffDisplay(value) {
+    if (!value) return null;
+    const text = String(value);
+    const iso = text.match(/^(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})/);
+    if (iso) {
+      const [, y, mo, d, h, mi] = iso;
+      const day = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(Number(y), Number(mo) - 1, Number(d)).getDay()];
+      return `${day} ${h}:${mi}`;
+    }
+    const match = text.match(/(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s+(\d{1,2}:\d{2})\s*(AM|PM)?/i);
+    if (match) {
+      const day = text.match(/(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)/i)?.[0] ?? "";
+      return `${day.slice(0,3)} ${match[1]}${match[2] ? ` ${match[2].toUpperCase()}` : ""}`;
+    }
+    return text.replace(/:\d{2}(?:\.\d+)?(?:Z)?$/, "");
+  }
+
+  function serviceLabel(cp) {
+    if (cp.hasFood || cp.services?.includes?.("aid_station") || cp.services?.includes?.("aid_station_warm_meal")) return "aid";
+    if (cp.isWaterOnly || cp.services?.includes?.("drink_supply")) return "water";
+    return "-";
+  }
+
+  const hasStartRow = cps.some(cp => String(cp.cpLabel ?? "").toUpperCase() === "START" || Number(cp.kmMark) === 0);
+  const hasFinishRow = cps.some(cp => String(cp.cpLabel ?? "").toUpperCase() === "FINISH" || Number(cp.kmMark) === Number(km));
+  const checkpointTableRows = [
+    ...(hasStartRow ? [] : [{ cpLabel:"START", cpName:"Start", kmMark:0, segmentElevGain:null, cotHrsFromStart:null, cutoffArrivalDatetime:null, hasFood:true }]),
+    ...cps,
+    ...(hasFinishRow ? [] : [{ cpLabel:"FINISH", cpName:"Finish", kmMark:km, segmentElevGain:lastSegGain, cotHrsFromStart:totalCutoffHrs, cutoffArrivalDatetime:null, hasFood:true }]),
+  ];
 
   // Detail panel state (inline expand)
 
@@ -2139,7 +2189,7 @@ function CourseProfile({ profile, cps, totalKm, showDetail, onToggleDetail, grad
             width:9, height:9, borderRadius:"50%", background:"#00C896" }}/>
           {/* CP dots */}
           {cpPos.map((cp, i) => (
-            <div key={i} title={`${cp.cpLabel} · ${cp._km}km`}
+            <div key={i} title={`${cp.cpLabel} - ${cp._km}km`}
               style={{ position:"absolute", top:2,
                 left:`calc(${cp.pct}% - 4px)`,
                 width:10, height:10, borderRadius:"50%",
@@ -2168,20 +2218,19 @@ function CourseProfile({ profile, cps, totalKm, showDetail, onToggleDetail, grad
             cursor:"pointer", display:"flex", alignItems:"center",
             justifyContent:"center", gap:5 }}>
           <span style={{ color: showDetail ? "#00C896" : "#4A5E72" }}>
-            {showDetail ? "▲" : "▼"}
+            {showDetail ? "^" : "v"}
           </span>
-          {showDetail ? "HIDE" : "COURSE DETAIL"} · {cps.length} CPs
+          {showDetail ? "HIDE" : "COURSE DETAIL"} - {cps.length} CPs
         </button>
       )}
 
       {/* ── Layer 2: Full CP detail table ── */}
       {hasCps && showDetail && (
-        <div style={{ marginTop:6, borderTop:"1px solid #1E2D42",
-          paddingTop:6, overflowX:"auto",
-          WebkitOverflowScrolling:"touch" }}>
-          <table style={{ borderCollapse:"collapse", fontSize:9,
-            fontFamily:"monospace",
-            minWidth: cpPos.length * 48 + 52 }}>
+        <div style={{ marginTop:6, borderTop:"1px solid #1E2D42", paddingTop:6 }}>
+          <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}>
+            <table style={{ borderCollapse:"collapse", fontSize:9,
+              fontFamily:"monospace",
+              minWidth: cpPos.length * 48 + 52 }}>
             <thead>
               <tr>
                 <td style={{ width:44, color:"#4A5E72",
@@ -2218,20 +2267,20 @@ function CourseProfile({ profile, cps, totalKm, showDetail, onToggleDetail, grad
                   fin: `+${lastSeg}`,
                   color:"#7FA898",
                 },
-                ...(hasElevM ? [{
+                ...(hasSegmentGain ? [{
                   label:"D+",
-                  vals: segGains.map(g => g ?? "—"),
-                  fin: lastSegGain ?? "—",
+                  vals: segGains.map(g => g ?? "-"),
+                  fin: lastSegGain ?? "-",
                   color:"#EF9F27",
-                  dimFn: v => v === "—",
+                  dimFn: v => v === "-",
                 }] : []),
                 {
                   label:"COT",
-                  vals: cpPos.map(cp => cotDisplay(cp.cotHrsFromStart) ?? "—"),
-                  fin: totalCutoffHrs ? fmtCutoff(totalCutoffHrs) : "—",
+                  vals: cpPos.map(cp => cotDisplay(cp.cotHrsFromStart) ?? "-"),
+                  fin: totalCutoffHrs ? fmtCutoff(totalCutoffHrs) : "-",
                   color:"#EF9F27",
                   finColor:"#EF9F27",
-                  dimFn: v => v === "—",
+                  dimFn: v => v === "-",
                 },
               ].map(({ label, vals, fin, color, finColor, dimFn }) => (
                 <tr key={label}>
@@ -2252,7 +2301,65 @@ function CourseProfile({ profile, cps, totalKm, showDetail, onToggleDetail, grad
                 </tr>
               ))}
             </tbody>
-          </table>
+            </table>
+          </div>
+
+          <div style={{ marginTop:8, fontSize:9, color:"#4A5E72",
+            fontFamily:"monospace", letterSpacing:"0.08em" }}>
+            CHECKPOINT TABLE
+          </div>
+          <div style={{ maxHeight:220, overflowY:"auto", overflowX:"hidden",
+            border:"1px solid #1E2D42", borderRadius:5, marginTop:5 }}>
+            <table style={{ width:"100%", tableLayout:"fixed", borderCollapse:"collapse",
+              fontSize:8.5, fontFamily:"monospace" }}>
+              <colgroup>
+                <col style={{ width:"9%" }} />
+                <col style={{ width:"23%" }} />
+                <col style={{ width:"11%" }} />
+                <col style={{ width:"11%" }} />
+                <col style={{ width:"12%" }} />
+                <col style={{ width:"18%" }} />
+                <col style={{ width:"16%" }} />
+              </colgroup>
+              <thead>
+                <tr style={{ color:"#4A5E72", letterSpacing:"0.08em" }}>
+                  {["CP", "NAME", "KM", "D+", "COT", "CUT-OFF", "SERVICE"].map(h => (
+                    <th key={h} style={{ padding:"5px 4px", textAlign:h === "NAME" ? "left" : "center",
+                      borderBottom:"1px solid #1E2D42", fontWeight:700 }}>
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {checkpointTableRows.map((cp, i) => {
+                  const dPlus = typeof cp.segmentElevGain === "number"
+                    ? `+${Math.round(cp.segmentElevGain)}`
+                    : (typeof cp.segmentElevGain === "string" ? cp.segmentElevGain : "-");
+                  return (
+                    <tr key={`${cp.cpLabel}-${i}`} style={{ borderBottom:"1px solid rgba(30,45,66,0.75)" }}>
+                      <td style={{ padding:"5px 4px", color:"#E8F2EE", fontWeight:700, textAlign:"left",
+                        whiteSpace:"nowrap" }}>{cp.cpLabel}</td>
+                      <td title={cp.cpName ?? cp.cpLabel} style={{ padding:"5px 4px", color:"#7FA898",
+                        whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>
+                        {cp.cpName ?? cp.cpLabel}
+                      </td>
+                      <td style={{ padding:"5px 4px", color:"#C8DED8", fontWeight:700, textAlign:"center",
+                        whiteSpace:"nowrap" }}>{Number(cp.kmMark ?? 0).toFixed(Number(cp.kmMark ?? 0) % 1 ? 1 : 0)}</td>
+                      <td style={{ padding:"5px 4px", color:dPlus === "-" ? "#4A5E72" : "#EF9F27", fontWeight:700,
+                        textAlign:"center", whiteSpace:"nowrap" }}>{dPlus}</td>
+                      <td style={{ padding:"5px 4px", color:cp.cotHrsFromStart ? "#EF9F27" : "#4A5E72", fontWeight:700,
+                        textAlign:"center", whiteSpace:"nowrap" }}>{cotDisplay(cp.cotHrsFromStart) ?? "-"}</td>
+                      <td style={{ padding:"5px 4px", color:cp.cutoffArrivalDatetime ? "#E8F2EE" : "#4A5E72",
+                        textAlign:"center", whiteSpace:"nowrap" }}>{officialCutoffDisplay(cp.cutoffArrivalDatetime) ?? "-"}</td>
+                      <td style={{ padding:"5px 4px", color:serviceLabel(cp) === "-" ? "#4A5E72" : "#00C896",
+                        fontWeight:700, textAlign:"center", whiteSpace:"nowrap" }}>{serviceLabel(cp)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
 
           {/* Legend */}
           <div style={{ display:"flex", gap:10, marginTop:6,
@@ -2497,8 +2604,8 @@ export default function RacePage({ uid }) {
     if (!uid) return;
     getRaces(uid).then(r => {
       setRaces(r);
-      // Active race = first non-terminal
-      const upcoming = r.find(x => !TERMINAL_STATUSES.includes(x.status));
+      // Active race must match the primary card sort, otherwise GPX/CP detail loads for a different race.
+      const upcoming = getPrimaryRace(r);
       if (upcoming) setActiveRaceId(upcoming.id);
     }).catch(console.error);
     getAthleteProfile(uid).then(p => {
@@ -2536,10 +2643,11 @@ export default function RacePage({ uid }) {
 
   // Auto-populate form on initial load (activeRaceId set by getRaces but form still empty)
   useEffect(() => {
-    if (!activeRaceId || form.distanceKm || races.length === 0) return;
+    if (!activeRaceId || races.length === 0) return;
+    if (editingRaceId === activeRaceId && form.distanceKm) return;
     const r = races.find(x => x.id === activeRaceId);
     if (r) loadRaceToForm(r);
-  }, [activeRaceId, races]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [activeRaceId, races, editingRaceId, form.distanceKm]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!form.distanceKm) { setLiveRSI(null); setLivePred(null); return; }
@@ -3134,14 +3242,7 @@ export default function RacePage({ uid }) {
 
           {races.length === 0 ? <p style={S.empty}>{t.race.noRaces}</p> : (() => {
             // Sort: registered first, then by date ascending, then target
-            const sorted = [...races].sort((a, b) => {
-              const statusPriority = s => s === "registered" ? 0 : s === "target" ? 1 : 2;
-              const sp = statusPriority(a.status) - statusPriority(b.status);
-              if (sp !== 0) return sp;
-              const da = a.raceDate?.toDate ? a.raceDate.toDate() : new Date(a.raceDate ?? 0);
-              const db_ = b.raceDate?.toDate ? b.raceDate.toDate() : new Date(b.raceDate ?? 0);
-              return da - db_;
-            });
+            const sorted = sortRaceCards(races);
 
             // Primary race = first non-terminal (registered or target, soonest)
             const primaryIdx = sorted.findIndex(r => !TERMINAL_STATUSES.includes(r.status));

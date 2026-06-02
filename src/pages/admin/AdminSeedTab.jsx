@@ -5,7 +5,7 @@
  */
 
 import React, { useState } from "react";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc, updateDoc } from "firebase/firestore";
 import { runSeedV3, getSeedSummary } from "../../lib/engines/seedRaces";
 import { runRaceMigration, dryRunRaceMigration } from "../../../scripts/migrateRaceSchema";
 import {
@@ -147,6 +147,8 @@ export default function AdminSeedTab({ db, can = () => false }) {
   const [gearLog,  setGearLog]      = useState([]);
   const [gearResult, setGearResult] = useState(null);
   const [exportLog, setExportLog] = useState([]);
+  const [nedLog,    setNedLog]    = useState([]);
+  const [nedResult, setNedResult] = useState(null);
 
   const summary = getSeedSummary();
   const canWrite = can("seed", "write");
@@ -274,6 +276,39 @@ export default function AdminSeedTab({ db, can = () => false }) {
       setMigResult(result);
     } catch (e) {
       setMigLog(p => [...p, `FATAL: ${e.message}`]);
+    } finally { setRunning(null); }
+  }
+
+  async function handleMigrateNextEditionDate() {
+    if (!canWrite) { alert("seed:write permission required."); return; }
+    if (!window.confirm("Backfill nextEditionDate on all raceEvent docs?\n\nThis reads all editions and writes the nearest upcoming startDate to each event doc. Safe to re-run.")) return;
+    setRunning("ned"); setNedLog([]); setNedResult(null);
+    const today = new Date().toISOString().split("T")[0];
+    const HIDDEN = ["completed", "cancelled"];
+    let ok = 0, fail = 0;
+    try {
+      const events = await getRaceEvents(db);
+      for (const ev of events) {
+        try {
+          const eds = await getEditions(db, ev.id);
+          const upcoming = eds.filter(ed => {
+            if (HIDDEN.includes(ed.status)) return false;
+            const endDate = ed.eventEndDate ?? ed.eventStartDate ?? null;
+            return endDate ? endDate >= today : true;
+          });
+          upcoming.sort((a, b) => (a.eventStartDate ?? "").localeCompare(b.eventStartDate ?? ""));
+          const nextEditionDate = upcoming[0]?.eventStartDate ?? null;
+          await updateDoc(doc(db, "raceEvents", ev.id), { nextEditionDate });
+          setNedLog(p => [...p, `✓ ${ev.id} → ${nextEditionDate ?? "null"}`]);
+          ok++;
+        } catch (e) {
+          setNedLog(p => [...p, `✗ ${ev.id}: ${e.message}`]);
+          fail++;
+        }
+      }
+      setNedResult({ ok, fail, total: events.length });
+    } catch (e) {
+      setNedLog(p => [...p, `FATAL: ${e.message}`]);
     } finally { setRunning(null); }
   }
 
@@ -563,6 +598,77 @@ export default function AdminSeedTab({ db, can = () => false }) {
               {running === "mig" ? "Migrating…" : "Run Migration"}
             </Btn>
           </div>
+        </div>
+
+        {/* nextEditionDate Backfill card */}
+        <div style={{
+          background: T.surface, border: `1px solid ${T.border}`,
+          borderRadius: 12, padding: 18,
+          minWidth: 0,
+        }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
+            <div style={{
+              width: 36, height: 36, borderRadius: 8,
+              background: T.glacierBg, border: `1px solid ${T.glacierBorder}`,
+              display: "flex", alignItems: "center", justifyContent: "center",
+            }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={T.glacier} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+              </svg>
+            </div>
+            <div>
+              <div style={{ fontFamily: T.fontDisplay, fontSize: 16, fontWeight: 700, color: T.ink }}>
+                Backfill Next Edition
+              </div>
+              <div style={{ fontFamily: T.fontBody, fontSize: 12, color: T.inkMuted, marginTop: 1 }}>
+                Writes <code style={{ fontFamily: T.fontMono, fontSize: 11, color: T.glacier }}>nextEditionDate</code> to all event docs.
+              </div>
+            </div>
+          </div>
+
+          <div style={{
+            background: T.glacierBg, border: `1px solid ${T.glacierBorder}`,
+            borderRadius: 6, padding: "9px 12px", marginBottom: 14,
+            fontFamily: T.fontBody, fontSize: 12, color: T.glacier, lineHeight: 1.5,
+          }}>
+            Safe to re-run. Enables New Race picker to hide events with no upcoming editions.
+            After this, <code style={{ fontFamily: T.fontMono, fontSize: 11 }}>adminDb</code> maintains the field automatically.
+          </div>
+
+          {nedResult && (
+            <div style={{
+              padding: "8px 12px", borderRadius: 6, marginBottom: 12,
+              background: T.surfaceInset, border: `1px solid ${T.border}`,
+              fontFamily: T.fontMono, fontSize: 12, color: T.ink,
+            }}>
+              {nedResult.fail === 0
+                ? <span style={{ color: T.glacier }}>✓ {nedResult.ok}/{nedResult.total} events updated</span>
+                : <span style={{ color: T.summit }}>⚠ {nedResult.ok} ok · {nedResult.fail} failed</span>
+              }
+            </div>
+          )}
+
+          {nedLog.length > 0 && (
+            <div style={{
+              background: T.surfaceInset, border: `1px solid ${T.border}`,
+              borderRadius: 8, padding: "10px 12px", marginBottom: 12,
+              fontFamily: T.fontMono, fontSize: 11, lineHeight: 1.7,
+              maxHeight: 160, overflowY: "auto",
+            }}>
+              {nedLog.map((line, i) => (
+                <div key={i} style={{
+                  color: line.startsWith("✓") ? T.glacier
+                       : line.startsWith("✗") || line.startsWith("FATAL") ? T.blood
+                       : T.inkMuted,
+                }}>{line}</div>
+              ))}
+              {running === "ned" && <div style={{ color: T.glacier }}>▌</div>}
+            </div>
+          )}
+
+          <Btn variant="primary" onClick={handleMigrateNextEditionDate} disabled={!!running || !canWrite}>
+            {running === "ned" ? "Running…" : "Run Backfill"}
+          </Btn>
         </div>
 
         {/* Backup / Export planned card */}

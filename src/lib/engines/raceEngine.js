@@ -219,6 +219,33 @@ export function classifyCutoffStructure(cutoffPressureIndex) {
   return "relaxed";
 }
 
+function parseLocalDateTimeParts(value) {
+  if (!value) return null;
+  const m = String(value).match(/^(\d{4})-(\d{2})-(\d{2})(?:T|\s)?(\d{2})?:?(\d{2})?/);
+  if (!m) return null;
+  return {
+    y: Number(m[1]),
+    mo: Number(m[2]),
+    d: Number(m[3]),
+    h: Number(m[4] ?? 0),
+    mi: Number(m[5] ?? 0),
+  };
+}
+
+function localSerialMinutes(parts) {
+  if (!parts) return null;
+  return Date.UTC(parts.y, parts.mo - 1, parts.d, parts.h, parts.mi) / 60000;
+}
+
+export function deriveCotHrsFromLocalCutoff(cutoffArrivalDatetime, startDate, startTime) {
+  const cutoffParts = parseLocalDateTimeParts(cutoffArrivalDatetime);
+  const startParts = parseLocalDateTimeParts(`${startDate || ""}T${startTime || "00:00"}`);
+  const cutoffMins = localSerialMinutes(cutoffParts);
+  const startMins = localSerialMinutes(startParts);
+  if (cutoffMins == null || startMins == null) return null;
+  return parseFloat(((cutoffMins - startMins) / 60).toFixed(2));
+}
+
 /**
  * normalizeFirestoreCheckpoints — D3-S3 adapter
  *
@@ -254,28 +281,24 @@ export function classifyCutoffStructure(cutoffPressureIndex) {
 export function normalizeFirestoreCheckpoints(checkpoints = [], startDate, startTime) {
   if (!Array.isArray(checkpoints) || checkpoints.length === 0) return [];
 
-  const startMs = (startDate && startTime)
-    ? (() => {
-        try { return new Date(`${startDate}T${startTime}:00Z`).getTime(); }
-        catch { return null; }
-      })()
-    : null;
-
   return checkpoints
     .filter(cp => cp.distanceFromStartKm != null)
     .map(cp => {
-      // Derive cotHrsFromStart from absolute cutoff datetime
-      let cotHrsFromStart = null;
-      if (cp.cutoffArrivalDatetime && startMs) {
-        try {
-          const cutoffMs = new Date(cp.cutoffArrivalDatetime).getTime();
-          cotHrsFromStart = parseFloat(((cutoffMs - startMs) / 3600000).toFixed(2));
-        } catch { /* leave null — engine handles gracefully */ }
-      }
+      const cotHrsFromStart = deriveCotHrsFromLocalCutoff(
+        cp.cutoffArrivalDatetime,
+        startDate,
+        startTime
+      );
 
       return {
         cpLabel:          cp.code ?? cp.name ?? `CP${cp.order}`,
+        cpName:           cp.name ?? null,
         kmMark:           cp.distanceFromStartKm,
+        segmentDistanceKm: cp.segmentDistanceKm ?? null,
+        segmentElevGain:  cp.segmentElevGain ?? null,
+        segmentElevLoss:  cp.segmentElevLoss ?? null,
+        services:         cp.services ?? [],
+        cutoffArrivalDatetime: cp.cutoffArrivalDatetime ?? null,
         cotHrsFromStart,
         hasFood:          cp.hasServices    ?? true,
         isWaterOnly:      cp.hasServices === false,

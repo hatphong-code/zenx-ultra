@@ -26,6 +26,7 @@ import {
   parseTrackFile,
   parseStationsFile,
   matchWaypointsToCps,
+  enrichCpsFromTrack,
   detectGpxType,
   readFileAsText,
   formatFileSize,
@@ -644,6 +645,12 @@ function parseTimeStr(s) {
 }
 
 // ── Parse services — conservative: only set hasServices, no guessing ──────────
+function toNumberOrNull(value) {
+  if (value == null || value === "") return null;
+  const n = parseFloat(String(value).replace(/,/g, "").trim());
+  return Number.isFinite(n) ? n : null;
+}
+
 function parseServicesField(val) {
   const s = (val || "").trim();
   if (!s || s === "—") return { hasServices: false, services: [], hasRealFood: false, hasDroppingBag: false };
@@ -698,6 +705,19 @@ function parseCheckpointTableDeterministic(rows) {
     const { headers, rows: dataRows } = detectTableStructure(lines, delim);
     if (!headers.length) return null;
     parsedRows = [headers, ...dataRows];
+  } else {
+    let bestIdx = 0, bestScore = -1;
+    for (let i = 0; i < Math.min(5, rows.length); i++) {
+      const s = scoreHeaderLine(rows[i], i, rows);
+      if (s > bestScore) { bestScore = s; bestIdx = i; }
+    }
+    if (bestScore >= 20) {
+      const headers = rows[bestIdx];
+      const dataRows = rows.slice(bestIdx + 1).filter(r =>
+        Array.isArray(r) && r.some(c => String(c || "").trim()) && Math.abs(r.length - headers.length) <= 2
+      );
+      parsedRows = [headers, ...dataRows];
+    }
   }
 
   const headers = parsedRows[0];
@@ -790,8 +810,143 @@ function parseCheckpointTableDeterministic(rows) {
 }
 
 // ── Parse raw text/file → rows[][] ────────────────────────────────────────────
+function parseVerticalCheckpointText(raw) {
+  const cells = String(raw || "")
+    .split(/\r?\n/)
+    .map(v => v.trim())
+    .filter(Boolean);
+  const headerIdx = cells.findIndex(v => /^point$/i.test(v));
+  if (headerIdx === -1) return null;
+
+  const expectedHeaders = [
+    /^point$/i,
+    /^altitude/i,
+    /^dist\s*\(km\)/i,
+    /^dist\.\s*inter/i,
+    /^elevation\s+gain/i,
+    /^elevation\s+loss/i,
+    /^fastest$/i,
+    /^slowest$/i,
+    /^cut\s*off$/i,
+    /^services$/i,
+  ];
+  const headers = cells.slice(headerIdx, headerIdx + expectedHeaders.length);
+  if (!expectedHeaders.every((pattern, i) => pattern.test(headers[i] || ""))) return null;
+
+  const values = cells.slice(headerIdx + expectedHeaders.length);
+  const rows = [];
+  let i = 0;
+  const isNumber = v => /^-?\d+(\.\d+)?$/.test(String(v || ""));
+  const isTime = v => /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s+\d{1,2}:\d{2}\s*(AM|PM)$/i.test(String(v || ""));
+  const isService = v => /^\+\d+$/.test(String(v || ""));
+
+  while (i < values.length) {
+    const name = values[i++];
+    if (!name) break;
+    const numeric = values.slice(i, i + 5);
+    if (numeric.length < 5 || !numeric.every(isNumber)) break;
+    i += 5;
+    const fastest = values[i++];
+    const slowest = values[i++];
+    if (!isTime(fastest) || !isTime(slowest)) break;
+
+    let cutoff = "";
+    let services = "";
+    if (i < values.length && isTime(values[i])) cutoff = values[i++];
+    if (i < values.length && isService(values[i])) services = values[i++];
+
+    rows.push([
+      name,
+      numeric[0],
+      numeric[1],
+      numeric[2],
+      numeric[3],
+      numeric[4],
+      fastest,
+      slowest,
+      cutoff,
+      services,
+    ]);
+  }
+
+  return rows.length ? [headers, ...rows] : null;
+}
+
+function normalizeCheckpointList(cps, source = "ai_parsed") {
+  const rows = Array.isArray(cps) ? cps : [];
+  return rows.map((cp, i) => {
+    const distanceFromStartKm = toNumberOrNull(cp.distanceFromStartKm) ?? (i === 0 ? 0 : null);
+    const code = String(cp.code || assignCode(cp.name, i, rows.length)).trim();
+    return {
+      ...cp,
+      id: cp.id || `cp_${String(i).padStart(3, "0")}`,
+      code,
+      name: cp.name || code,
+      order: Number.isFinite(Number(cp.order)) ? Number(cp.order) : i,
+      distanceFromStartKm,
+      segmentDistanceKm: toNumberOrNull(cp.segmentDistanceKm),
+      segmentElevGain: toNumberOrNull(cp.segmentElevGain),
+      segmentElevLoss: toNumberOrNull(cp.segmentElevLoss),
+      cumulativeElevGain: toNumberOrNull(cp.cumulativeElevGain),
+      cumulativeElevLoss: toNumberOrNull(cp.cumulativeElevLoss),
+      elevationM: toNumberOrNull(cp.elevationM),
+      cutoffArrivalDatetime: cp.cutoffArrivalDatetime || null,
+      cutoffDepartureDatetime: cp.cutoffDepartureDatetime || null,
+      hasOfficialCutoff: Boolean(cp.hasOfficialCutoff || cp.cutoffArrivalDatetime),
+      hasDroppingBag: Boolean(cp.hasDroppingBag),
+      hasRealFood: Boolean(cp.hasRealFood),
+      hasServices: Boolean(cp.hasServices || cp.hasRealFood || cp.hasDroppingBag || cp.services?.length),
+      services: Array.isArray(cp.services) ? cp.services : [],
+      assistanceAllowed: cp.assistanceAllowed !== false,
+      lat: toNumberOrNull(cp.lat),
+      lon: toNumberOrNull(cp.lon),
+      dataSource: cp.dataSource || source,
+    };
+  }).sort((a, b) => a.order - b.order);
+}
+
+function validateCheckpointImport(cps, race) {
+  const warnings = [];
+  const errors = [];
+  if (!cps.length) errors.push("No checkpoints parsed.");
+
+  for (let i = 0; i < cps.length; i++) {
+    const cp = cps[i];
+    if (!cp.name) warnings.push(`CP ${i + 1}: missing name.`);
+    if (cp.distanceFromStartKm == null) warnings.push(`${cp.code || cp.id}: missing cumulative distance.`);
+    if (i > 0 && cp.distanceFromStartKm != null && cps[i - 1].distanceFromStartKm != null && cp.distanceFromStartKm < cps[i - 1].distanceFromStartKm) {
+      errors.push(`${cp.code || cp.id}: distance decreases from previous checkpoint.`);
+    }
+  }
+
+  const lastDistance = cps[cps.length - 1]?.distanceFromStartKm;
+  if (race?.distanceKm && lastDistance != null) {
+    const diff = Math.abs(Number(race.distanceKm) - Number(lastDistance));
+    if (diff > Math.max(1, Number(race.distanceKm) * 0.03)) {
+      warnings.push(`Finish distance ${lastDistance}km differs from race distance ${race.distanceKm}km.`);
+    }
+  }
+
+  const cutoffCount = cps.filter(cp => cp.cutoffArrivalDatetime).length;
+  if (cps.length > 2 && cutoffCount === 0) warnings.push("No cutoff times found.");
+  const serviceCount = cps.filter(cp => cp.hasServices).length;
+
+  return {
+    errors,
+    warnings,
+    stats: {
+      checkpoints: cps.length,
+      cutoffCount,
+      serviceCount,
+      lastDistance: lastDistance ?? null,
+    },
+  };
+}
+
 function parseRawToRows(raw, filename) {
   const fname = (filename || "").toLowerCase();
+  const verticalRows = parseVerticalCheckpointText(raw);
+  if (verticalRows) return verticalRows;
 
   if (fname.endsWith(".html") || fname.endsWith(".htm")) {
     const div = document.createElement("div");
@@ -1027,7 +1182,7 @@ function Mode2Import({ db, canExtract, canCommit }) {
             segmentElevLoss: cumLoss != null && prevCumLoss != null ? Math.round(cumLoss - prevCumLoss) : null,
           };
         });
-        setCheckpoints(processed);
+        setCheckpoints(normalizeCheckpointList(processed, "ai_parsed"));
         setParseMethod("ai");
         setCutoffsResolved(false);
         setStep("review");
@@ -1068,7 +1223,7 @@ function Mode2Import({ db, canExtract, canCommit }) {
         setLoading(false); return;
       }
 
-      setCheckpoints(result);
+      setCheckpoints(normalizeCheckpointList(result, "deterministic_parse"));
       setParseMethod("deterministic");
       setCutoffsResolved(false);
       setStep("review");
@@ -1098,6 +1253,7 @@ function Mode2Import({ db, canExtract, canCommit }) {
   }
 
   const selectedRace = races.find(r => r.id === raceId);
+  const checkpointValidation = validateCheckpointImport(checkpoints, selectedRace);
 
   return (
     <div style={S.root}>
@@ -1282,6 +1438,47 @@ function Mode2Import({ db, canExtract, canCommit }) {
             )}
           </div>
 
+          <div style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+            gap: 8,
+            marginBottom: 12,
+          }}>
+            {[
+              ["CPs", checkpointValidation.stats.checkpoints],
+              ["Finish km", checkpointValidation.stats.lastDistance ?? "-"],
+              ["Cutoffs", checkpointValidation.stats.cutoffCount],
+              ["Services", checkpointValidation.stats.serviceCount],
+            ].map(([label, value]) => (
+              <div key={label} style={{
+                background: T.surfaceInset,
+                border: `1px solid ${T.border}`,
+                borderRadius: 6,
+                padding: "8px 10px",
+              }}>
+                <div style={{ fontFamily: T.fontMono, fontSize: 9, color: T.inkFaint, letterSpacing: "0.12em", textTransform: "uppercase" }}>{label}</div>
+                <div style={{ fontFamily: T.fontDisplay, fontSize: 18, fontWeight: 700, color: T.ink }}>{value}</div>
+              </div>
+            ))}
+          </div>
+
+          {(checkpointValidation.errors.length > 0 || checkpointValidation.warnings.length > 0) && (
+            <div style={{
+              background: checkpointValidation.errors.length ? T.bloodBg : T.summitBg,
+              border: `1px solid ${checkpointValidation.errors.length ? T.bloodBorder : T.summitBorder}`,
+              borderRadius: 8,
+              padding: "10px 12px",
+              marginBottom: 12,
+              fontSize: 12,
+              color: checkpointValidation.errors.length ? T.blood : T.summit,
+              lineHeight: 1.5,
+            }}>
+              {[...checkpointValidation.errors, ...checkpointValidation.warnings].slice(0, 5).map((msg, i) => (
+                <div key={i}>{checkpointValidation.errors.includes(msg) ? "ERROR" : "WARN"} - {msg}</div>
+              ))}
+            </div>
+          )}
+
           {/* Resolve cutoff datetimes */}
           {hasResolvableCutoffs(checkpoints) && !cutoffsResolved && (
             <div style={{
@@ -1360,7 +1557,7 @@ function Mode2Import({ db, canExtract, canCommit }) {
           {error && <div style={{ color: T.blood, fontSize: 12, margin: "8px 0" }}>⚠ {error}</div>}
           <div style={{ display: "flex", gap: 8 }}>
             <button style={{ ...S.btn, ...S.btnSecondary }} onClick={() => setStep("select")}>← Back</button>
-            <button style={{ ...S.btn, ...S.btnPrimary }} onClick={handleImport} disabled={loading || !canCommit}>
+            <button style={{ ...S.btn, ...S.btnPrimary }} onClick={handleImport} disabled={loading || !canCommit || checkpointValidation.errors.length > 0}>
               {loading ? "Importing..." : `Import ${checkpoints.length} Checkpoints`}
             </button>
           </div>
@@ -1394,6 +1591,7 @@ function Mode3Import({ db, canCommit }) {
   const [editionId, setEditionId] = useState("");
   const [raceId, setRaceId] = useState("");
   const [gpxFile, setGpxFile] = useState(null);
+  const [gpxText, setGpxText] = useState("");
   const [gpxType, setGpxType] = useState(null);
   const [parseResult, setParseResult] = useState(null);
   const [matchResult, setMatchResult] = useState(null);
@@ -1443,6 +1641,7 @@ function Mode3Import({ db, canCommit }) {
 
     try {
       const text = await readFileAsText(file);
+      setGpxText(text);
       const type = detectGpxType(text);
       setGpxType(type);
 
@@ -1487,6 +1686,7 @@ function Mode3Import({ db, canCommit }) {
     setLoading(true);
     setError(null);
     try {
+      setProgress("Applying GPX track to race...");
       await updateRaceGpxData(db, eventId, editionId, raceId, {
         distanceKm: parseResult.distanceKm,
         elevationGain: parseResult.elevationGain,
@@ -1501,6 +1701,14 @@ function Mode3Import({ db, canCommit }) {
         elevationProfile: parseResult.elevationProfile || null,
         trackUrl: null, // Storage upload is outside the D3 GPX import scope.
       });
+      const cpsWithKm = existingCps.filter(cp => cp.distanceFromStartKm != null);
+      if (gpxText && cpsWithKm.length > 0) {
+        setProgress("Enriching checkpoint coordinates from track distance...");
+        const enrichments = enrichCpsFromTrack(gpxText, cpsWithKm);
+        if (enrichments.length > 0) {
+          await enrichCheckpointsWithGpx(db, eventId, editionId, raceId, enrichments);
+        }
+      }
       setStep("done");
     } catch (e) {
       setError(`Apply failed: ${e.message}`);
@@ -1643,8 +1851,21 @@ function Mode3Import({ db, canCommit }) {
                 ))}
               </div>
             </div>
+            {existingCps.length > 0 && (
+              <div style={{
+                padding: "8px 10px",
+                borderRadius: 6,
+                background: "rgba(79,179,169,0.10)",
+                border: "1px solid rgba(79,179,169,0.30)",
+                color: "#A0BEB6",
+                fontSize: 11,
+                marginBottom: 10,
+              }}>
+                Track-distance fallback ready: will enrich {existingCps.filter(cp => cp.distanceFromStartKm != null).length}/{existingCps.length} checkpoints by nearest cumulative GPX distance.
+              </div>
+            )}
             <button style={{ ...S.btn, ...S.btnPrimary }} onClick={handleApplyTrack} disabled={loading || !canCommit}>
-              Apply to Race Doc
+              Apply Track + CP Coordinates
             </button>
           </div>
         )}
@@ -1695,7 +1916,7 @@ function Mode3Import({ db, canCommit }) {
           <div style={{ color: "#00C896", fontSize: 13 }}>
             ✓ GPX data applied. Race doc updated.
             <div style={{ marginTop: 8 }}>
-              <button style={{ ...S.btn, ...S.btnSecondary }} onClick={() => { setStep("select"); setGpxFile(null); setParseResult(null); setMatchResult(null); }}>
+              <button style={{ ...S.btn, ...S.btnSecondary }} onClick={() => { setStep("select"); setGpxFile(null); setGpxText(""); setParseResult(null); setMatchResult(null); }}>
                 Import Another
               </button>
             </div>

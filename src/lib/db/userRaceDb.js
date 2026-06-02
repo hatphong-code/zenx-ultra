@@ -12,7 +12,7 @@ import {
   query, orderBy, where, serverTimestamp,
 } from "firebase/firestore";
 import { db } from "../../firebase";
-import { computeRSI }        from "../engines/raceEngine";
+import { computeRSI, deriveCotHrsFromLocalCutoff } from "../engines/raceEngine";
 import { computePrediction } from "../engines/predictionEngine";
 
 const raceCol = (uid) => collection(db, `users/${uid}/races`);
@@ -362,19 +362,21 @@ export function buildRaceEngineInput(raceWithCps) {
   const perCpCutoffs = _checkpoints
     .filter(cp => cp.distanceFromStartKm != null)
     .map(cp => {
-      // Parse cutoffArrivalDatetime → cotHrsFromStart
-      let cotHrsFromStart = null;
-      if (cp.cutoffArrivalDatetime && raceStartDate && raceStartTime) {
-        try {
-          const startMs  = new Date(`${raceStartDate}T${raceStartTime}:00Z`).getTime();
-          const cutoffMs = new Date(cp.cutoffArrivalDatetime).getTime();
-          cotHrsFromStart = parseFloat(((cutoffMs - startMs) / 3600000).toFixed(2));
-        } catch { /* leave null */ }
-      }
+      const cotHrsFromStart = deriveCotHrsFromLocalCutoff(
+        cp.cutoffArrivalDatetime,
+        raceStartDate,
+        raceStartTime
+      );
 
       return {
         cpLabel:          cp.code ?? cp.name ?? `CP${cp.order}`,
+        cpName:           cp.name ?? null,
         kmMark:           cp.distanceFromStartKm,
+        segmentDistanceKm: cp.segmentDistanceKm ?? null,
+        segmentElevGain:  cp.segmentElevGain ?? null,
+        segmentElevLoss:  cp.segmentElevLoss ?? null,
+        services:         cp.services ?? [],
+        cutoffArrivalDatetime: cp.cutoffArrivalDatetime ?? null,
         cotHrsFromStart,
         hasFood:          cp.hasServices ?? true,
         isWaterOnly:      cp.hasServices === false,

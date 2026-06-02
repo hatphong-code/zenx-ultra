@@ -1,5 +1,5 @@
 # ZENX ULTRA — CURRENT SPRINT
-## Last updated: 2026-06-01
+## Last updated: 2026-06-02
 
 ---
 
@@ -45,7 +45,7 @@
 | Mục 1: Edit/Delete Event, Edition, Series | ✅ DONE 05-28 | handleDeleteEvent cascade, Series modal |
 | Mục 2: Gear Registry CRUD | ✅ DONE 05-29 | AdminGearTab v3.0, adminDb gear functions, firestore.rules, AdminSeedTab seed card |
 | Mục 3: Import Mode 1 | ✅ DONE 05-28 | schema transform raceEvent→event |
-| Mục 3: Import Mode 2 — Deterministic parser | 🔄 IN PROGRESS | Phase 1 done, more testing needed |
+| Mục 3: Import Mode 2 — Deterministic parser | ✅ DONE 06-01 | Header auto-detect, checkpoint normalization, review validation |
 | Mục 3: Import Mode 2 — UTMB service decoder | ✅ DONE 05-28 | +2..+6 tier system |
 | Mục 3: Import Mode 2 — Cutoff resolve | ✅ DONE 05-28 | monotonic, timezone-safe |
 | Mục 3: Import Mode 3 GPX | ✅ DONE (basic) | Apply to Race Doc, verify flow |
@@ -124,6 +124,9 @@ D3-S3: Engine Migration + Test Suite | ✅ DONE 05-29 |
 | Admin Import Mode 1 — Country + Edition Schema | ✅ DONE 06-01 | AI prompt returns countryCode + eventStartDate; client normalizes country/edition, creates known country docs, guards China→CN vs Switzerland→CH |
 | Admin Import/Seed Permissions — UI Gate + Dry Run | ✅ DONE 05-31 | Import write actions gated; fake Recent imports removed; Seed dry-run wired; seed writes require seed:write |
 | Admin Seed Tab — Data Utilities + Export/Backup v1 | ✅ DONE 06-01 | Reframed as mock/test seed + registry tools + migration; added JSON export and pre-migration backup downloads |
+| Admin Import Mode 3 — Track-distance CP coordinates | ✅ DONE 06-02 | Track-only GPX enriches checkpoint coordinates by order + distance; admin GPX audit shows CP coord coverage |
+| RacePage Course Detail — CP audit table | ✅ DONE 06-02 | User race card shows GPX profile, compact checkpoint table, COT, official cutoff, services, and vertical split data |
+| RacePage My Races — Primary GPX autoload | ✅ DONE 06-02 | activeRaceId now follows primary race sort so first My Races render loads correct GPX/CP data |
 | Race Card UX — drop bag, interaction | 🔲 PLANNED | |
 | RSI tab — audit & fix | 🔲 PLANNED | |
 | Prediction tab — audit & fix | 🔲 PLANNED | |

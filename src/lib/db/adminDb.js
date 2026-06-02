@@ -192,12 +192,36 @@ export async function getEditionById(db, eventId, editionId) {
   return snap.exists() ? { id: snap.id, ...snap.data() } : null;
 }
 
+/**
+ * Recomputes and writes `nextEditionDate` on the parent event doc.
+ * Called after any edition save or delete so the event list stays filterable
+ * without scanning sub-collections at read time.
+ *
+ * nextEditionDate = earliest eventStartDate among non-completed/cancelled editions
+ * whose actual end date (eventEndDate ?? eventStartDate) >= today.
+ * Set to null if no upcoming editions exist.
+ */
+async function refreshEventNextEditionDate(db, eventId) {
+  const today = new Date().toISOString().split("T")[0];
+  const eds = await getEditions(db, eventId);
+  const HIDDEN = ["completed", "cancelled"];
+  const upcoming = eds.filter(ed => {
+    if (HIDDEN.includes(ed.status)) return false;
+    const endDate = ed.eventEndDate ?? ed.eventStartDate ?? null;
+    return endDate ? endDate >= today : true;
+  });
+  upcoming.sort((a, b) => (a.eventStartDate ?? "").localeCompare(b.eventStartDate ?? ""));
+  const nextEditionDate = upcoming[0]?.eventStartDate ?? null;
+  await updateDoc(doc(db, "raceEvents", eventId), { nextEditionDate });
+}
+
 export async function saveEditionAdmin(db, eventId, editionId, data) {
   await setDoc(
     doc(db, "raceEvents", eventId, "editions", editionId),
     { ...data, updatedAt: serverTimestamp() },
     { merge: true }
   );
+  await refreshEventNextEditionDate(db, eventId);
 }
 
 export async function deleteEditionAdmin(db, eventId, editionId) {
@@ -216,6 +240,7 @@ export async function deleteEditionAdmin(db, eventId, editionId) {
   }
   batch.delete(doc(db, "raceEvents", eventId, "editions", editionId));
   await batch.commit();
+  await refreshEventNextEditionDate(db, eventId);
 }
 
 export async function updateRaceQualifications(db, eventId, editionId, raceId, qualifications) {

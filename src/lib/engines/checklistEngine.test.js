@@ -158,7 +158,7 @@ describe("normalizeRegistryGearItems", () => {
     expect(headlamp.label).toBe("Đèn đầu");
     expect(headlamp.priority).toBe("critical");
     expect(headlamp.isMandatory).toBe(true);
-    expect(headlamp.penaltyType).toBe("disqualification");
+    expect(headlamp.penaltyType).toBe("dsq");
     expect(headlamp.source).toBe("registry");
   });
 
@@ -265,7 +265,7 @@ describe("computeGearChecklist — with registryGear", () => {
     const headlamp = result.items.find(i => i.id === "headlamp");
     expect(headlamp).toBeDefined();
     expect(headlamp.source).toBe("registry");
-    expect(headlamp.penaltyType).toBe("disqualification");
+    expect(headlamp.penaltyType).toBe("dsq");
   });
 
   it("engine does NOT duplicate registry-covered items", () => {

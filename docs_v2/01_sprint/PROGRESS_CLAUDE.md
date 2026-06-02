@@ -590,6 +590,125 @@
 
 ---
 
+## [D3 - RacePage GPX / Checkpoint Detail UX] - DONE 2026-06-02
+
+### What was done
+- `RacePage.jsx`: added compact checkpoint detail table inside Course Detail.
+- Cutoff display now uses a short readable format:
+  - ISO datetime like `2026-08-28T22:00:00` -> `Fri 22:00`
+  - UTMB text time like `Fri 02:30 PM` -> `Fri 02:30 PM`
+  - seconds are not shown.
+- Checkpoint table now shows CP, name, km, D+, COT, official cutoff, and service.
+- Table layout was tightened for mobile:
+  - narrower name column
+  - fixed table layout
+  - vertical scroll only for checkpoint table
+  - upper CP matrix keeps its own horizontal scroll.
+- Duplicate START row was removed by only injecting START/FINISH when source data does not already include them.
+- D+ row now uses official `segmentElevGain` from Mode 2, not GPX/elevation-profile inference.
+
+### Bugs encountered and fixed
+- Bug: `RacePage.jsx` was accidentally written in UTF-16 / bad encoding during a previous edit, causing visible mojibake on the user app.
+- Fix: restored the file to clean UTF-8 and re-applied the Course Detail changes.
+- Bug: D+ in the upper CP matrix was derived from elevation-profile deltas, which could differ from official timechart split gain.
+- Fix: D+ now uses Mode 2 `segmentElevGain` as the source of truth.
+
+### Implementation Notes
+- Files affected:
+  - `src/pages/RacePage.jsx`
+- Design decision:
+  - GPX elevation remains the visual source for the chart shape.
+  - Official Mode 2 data remains the source for checkpoint split values, cutoff, and service display.
+
+### Verification
+- `npm.cmd test`: pass - 6 files / 128 tests.
+- `npm.cmd run build`: pass.
+
+---
+
+## [D3 - Mode 3 GPX Track-Distance CP Coordinate Enrichment] - DONE 2026-06-02
+
+### What was done
+- `AdminImportTab.jsx`: Mode 3 now enriches checkpoint coordinates from track-only GPX files.
+- `gpxParser.js`: added track-distance fallback logic for GPX files without `wpt` or `rtept`.
+- `AdminRacesTab.jsx`: GPX Source Audit and Checkpoint Source Audit show:
+  - GPX distance
+  - GPX elevation
+  - official elevation
+  - trackpoint count
+  - CP coordinate coverage
+  - start/finish coordinates
+  - checkpoint source labels such as `gpx_track #index`.
+
+### Bugs encountered and fixed
+- Bug: UTMB GPX source can be track-only, with no waypoints/routes.
+- Fix: checkpoint coordinates are matched by checkpoint order + cumulative distance instead of only by name/code.
+
+### Implementation Notes
+- Files affected:
+  - `src/pages/admin/AdminImportTab.jsx`
+  - `src/lib/engines/gpxParser.js`
+  - `src/pages/admin/AdminRacesTab.jsx`
+- User result after import:
+  - CP coordinates improved to `31/31`.
+  - Race details no longer report missing checkpoint coordinates after Mode 3 import.
+
+### Verification
+- `npm.cmd test`: pass - 6 files / 128 tests.
+- `npm.cmd run build`: pass.
+
+---
+
+## [D3 - RacePage My Races Primary GPX Autoload] - DONE 2026-06-02
+
+### Problem
+- My Races primary card is sorted by race priority: registered first, then nearest race date.
+- Initial `activeRaceId` used the first non-terminal race from the raw Firestore list.
+- Result: the top race card could render race A, while GPX/checkpoint state loaded for race B.
+- Clicking RSI or Prediction called `loadRaceToForm(race A)`, so returning to My Races made GPX appear.
+
+### Fix
+- Added shared race-card sorting helpers:
+  - `raceCardStatusPriority()`
+  - `raceCardDateValue()`
+  - `sortRaceCards()`
+  - `getPrimaryRace()`
+- Initial `activeRaceId` now uses the same primary race sort as the visible My Races card.
+- Auto-populate effect now reloads form/CP/GPX when `activeRaceId` changes and the form is not already loaded for that race.
+
+### Implementation Notes
+- Files affected:
+  - `src/pages/RacePage.jsx`
+- Expected behavior:
+  - First entry into My Races now loads GPX and checkpoint detail for the top primary race immediately.
+
+### Verification
+- `npm.cmd test`: pass - 6 files / 128 tests.
+- `npm.cmd run build`: pass.
+
+---
+
+## [D4 — Admin Import Mode 2: Checkpoint Accuracy Guard] — DONE 2026-06-01
+
+### What was done
+- Mode 2 text/file parser now detects the real header row even when exported/pasted tables contain title lines before the checkpoint header.
+- Mode 2 now supports vertical copied checkpoint tables where every cell is pasted on its own line, as seen in UTMB race pages copied to plain text.
+- AI image and deterministic parser outputs are normalized before review/import:
+  - stable checkpoint IDs,
+  - numeric distance/elevation fields,
+  - ordered `order` field,
+  - service booleans and service arrays normalized.
+- Review step now shows an accuracy summary: checkpoint count, finish km, cutoff count, and service count.
+- Review step warns on missing cutoffs, finish-distance mismatch, missing distances, and distance-order errors.
+- Import is blocked when checkpoint distance order is invalid.
+
+### Verification
+- `node --check functions/index.js`: pass.
+- `npm.cmd run build`: pass.
+- `npm.cmd test`: pass — 6 files / 128 tests.
+
+---
+
 ## [D4 - Admin Import Mode 1: Country Registry Source] - DONE 2026-06-01
 
 ### What was done

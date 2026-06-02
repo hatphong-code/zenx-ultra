@@ -367,6 +367,50 @@ function isCodeLike(str) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+function parseWaypointHints(wpt) {
+  const raw = `${wpt.rawName || ""} ${wpt.code || ""} ${wpt.name || ""}`;
+  const orderMatch = raw.match(/(?:^|[^0-9])(?:\d{2,3})[-_\s]?(\d{1,3})(?:[^0-9]|$)/);
+  const slashDistance = raw.match(/(\d+(?:\.\d+)?)\s*(?:\/|$)/);
+  const trailingDistance = raw.match(/(\d+(?:\.\d+)?)\s*$/);
+  const distanceKm = slashDistance ? parseFloat(slashDistance[1])
+    : trailingDistance ? parseFloat(trailingDistance[1])
+    : null;
+
+  return {
+    order: orderMatch ? parseInt(orderMatch[1], 10) : null,
+    distanceKm: Number.isFinite(distanceKm) ? distanceKm : null,
+  };
+}
+
+function findByDistanceOrOrder(wpt, existingCps, usedCpIds) {
+  const hints = parseWaypointHints(wpt);
+  const candidates = existingCps.filter(cp => !usedCpIds.has(cp.id));
+
+  if (hints.distanceKm != null) {
+    let best = null;
+    let bestDelta = Infinity;
+    for (const cp of candidates) {
+      if (cp.distanceFromStartKm == null) continue;
+      const delta = Math.abs(Number(cp.distanceFromStartKm) - hints.distanceKm);
+      if (delta < bestDelta) {
+        best = cp;
+        bestDelta = delta;
+      }
+    }
+    if (best && bestDelta <= 1.5) return { cp: best, type: "distance" };
+  }
+
+  if (hints.order != null) {
+    const byOrder = candidates.find(cp => Number(cp.order) === hints.order);
+    if (byOrder) return { cp: byOrder, type: "order" };
+  }
+
+  const byIndex = candidates.find(cp => Number(cp.order) === Number(wpt.index));
+  if (byIndex) return { cp: byIndex, type: "order" };
+
+  return { cp: null, type: null };
+}
+
 // CP MATCHING
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -381,7 +425,7 @@ function isCodeLike(str) {
  * @typedef {Object} CpMatchResult
  * @property {string} waypointCode    - From GPX
  * @property {string|null} matchedCpId - Firestore doc ID if matched
- * @property {string} matchType       - "exact"|"fuzzy"|"unmatched"
+ * @property {string} matchType       - "exact"|"fuzzy"|"distance"|"order"|"unmatched"
  * @property {WaypointData} waypoint
  * @property {Object|null} existingCp
  */
@@ -405,6 +449,12 @@ export function matchWaypointsToCps(waypoints, existingCps) {
           cp.code?.replace(/\s+/g, "").toLowerCase() === normalCode
       );
       if (matched) matchType = "fuzzy";
+    }
+
+    if (!matched) {
+      const fallback = findByDistanceOrOrder(wpt, existingCps, usedCpIds);
+      matched = fallback.cp;
+      if (matched) matchType = fallback.type;
     }
 
     if (matched) {

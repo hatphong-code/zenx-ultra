@@ -200,7 +200,7 @@ describe("D3-S3 Full Pipeline — VMM 100K", () => {
     const headlamp = checklist.gear.items.find(i => i.id === "headlamp");
     expect(headlamp).toBeDefined();
     expect(headlamp.source).toBe("registry");
-    expect(headlamp.penaltyType).toBe("disqualification");
+    expect(headlamp.penaltyType).toBe("dsq");
     // Engine-added items should also appear (e.g. hydration_flask)
     expect(checklist.gear.items.find(i => i.id === "hydration_flask")).toBeDefined();
     // Nutrition should have gel and water

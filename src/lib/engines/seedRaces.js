@@ -12,6 +12,12 @@ function ts(dateStr) {
   return new Date(dateStr);
 }
 
+function normalizeDifficultyTier(tier) {
+  if (tier == null || tier === "") return null;
+  const key = String(tier).trim().toUpperCase();
+  return ({ 1: "B", 2: "A", 3: "S", 4: "SS", 5: "SS", B: "B", A: "A", S: "S", SS: "SS" }[key]) || key;
+}
+
 // ─── CONTINENTS ─────────────────────────────────────────────────────────────
 
 export const SEED_CONTINENTS = [
@@ -1193,11 +1199,15 @@ export async function runSeedV3(db, logCallback, options = {}) {
 
         for (const race of races) {
           const { raceId, ...raceData } = race;
+          const normalizedRaceData = {
+            ...raceData,
+            difficultyTier: normalizeDifficultyTier(raceData.difficultyTier),
+          };
           if (!dryRun) {
             await setDoc(
               doc(db, "raceEvents", eventId, "editions", editionId, "races", raceId),
               {
-                ...raceData,
+                ...normalizedRaceData,
                 updatedAt: serverTimestamp(),
                 createdAt: serverTimestamp(),
               }

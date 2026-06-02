@@ -15,13 +15,16 @@ import {
   getRaces,
   getCheckpoints,
   getCountries,
+  listGearItemsAdmin,
   writeAiImport,
   writeAiCheckpoints,
   batchSaveCheckpoints,
   updateRaceGpxData,
+  updateRaceGear,
   enrichCheckpointsWithGpx,
   saveRaceAdmin,
 } from "../../lib/db/adminDb";
+import { loadImportProfilesConfig } from "../../lib/db/adminSummaryDb";
 import {
   parseTrackFile,
   parseStationsFile,
@@ -342,6 +345,14 @@ function Dropzone({ accept, onFile, label }) {
   );
 }
 
+function fileToBase64(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(String(r.result).split(",")[1]);
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+}
 
 function Mode1Import({ db, canExtract, canCommit }) {
   const [step, setStep] = useState("input"); // input | review | done
@@ -683,6 +694,41 @@ function parseServicesField(val) {
 }
 
 // ── Assign CP codes ───────────────────────────────────────────────────────────
+function parseServicesFieldV2(val) {
+  const s = (val || "").trim();
+  if (!s || s === "—" || s === "â€”" || s === "-") {
+    return { hasServices: false, services: [], serviceCount: null, serviceRaw: "", hasRealFood: false, hasDroppingBag: false };
+  }
+  if (/^\+?\d+$/.test(s)) {
+    const n = parseInt(s.replace("+", ""));
+    return { hasServices: n > 0, services: [], serviceCount: n, serviceRaw: s, hasRealFood: false, hasDroppingBag: false };
+  }
+
+  const raw = s.split(/[,/; ]+/).map(x => x.trim()).filter(Boolean);
+  const canonical = [];
+  for (const r of raw) {
+    const token = r.toUpperCase();
+    if (/WARM|MEAL|REPAS|FOOD|SOUP|HOT|SANDWICH|BANH|BÁNH|CHA|CHẢ|COM|CƠM|MI|MÌ|THIT|THỊT|CANH|TRUNG|TRỨNG|CHAO|CHÁO|XUC|XÚC|KHOAI/.test(token)) canonical.push("aid_station_warm_meal");
+    else if (/AID|RAVIT|STATION/.test(token)) canonical.push("aid_station");
+    else if (/BAG|DROP|SAC/.test(token)) canonical.push("drop_bag");
+    else if (/REST|REPOS/.test(token)) canonical.push("rest_area");
+    else if (/MED|EMERG|DOCTOR/.test(token)) canonical.push("medical");
+    else if (/NAAK|GEL|BAR|NUTRI/.test(token)) canonical.push("naak_products");
+    else if (/BUS|TRANSPORT/.test(token)) canonical.push("organisation_bus");
+    else if (/WC|TOILET/.test(token)) canonical.push("wc");
+    else if (/DRINK|WATER|EAU|NUOC|NƯỚC/.test(token)) canonical.push("drink_supply");
+  }
+  const unique = [...new Set(canonical)];
+  return {
+    hasServices: true,
+    services: unique,
+    serviceCount: null,
+    serviceRaw: s,
+    hasRealFood: unique.includes("aid_station_warm_meal"),
+    hasDroppingBag: unique.includes("drop_bag"),
+  };
+}
+
 function assignCode(name, order, total) {
   if (order === 0) return "START";
   if (order === total - 1) return "FINISH";
@@ -749,7 +795,7 @@ function parseCheckpointTableDeterministic(rows) {
   const get = (row, field) => colMap[field] !== undefined ? (row[colMap[field]] || "").trim() : "";
 
   const raw = dataRows.map((row, i) => {
-    const svc = parseServicesField(get(row, "services"));
+    const svc = parseServicesFieldV2(get(row, "services"));
     return {
       _i: i,
       name:               get(row, "name"),
@@ -802,6 +848,8 @@ function parseCheckpointTableDeterministic(rows) {
       hasRealFood:            cp.hasRealFood,
       hasServices:            cp.hasServices,
       services:               cp.services,
+      serviceCount:           cp.serviceCount ?? null,
+      serviceRaw:             cp.serviceRaw || null,
       assistanceAllowed:      true,
       lat: null, lon: null,
       dataSource:             "deterministic_parse",
@@ -1003,6 +1051,23 @@ function resolveCutoffDatetimes(checkpoints, raceStartIso) {
       String(dt.mi).padStart(2,"0") + ":00";
   }
 
+  function parseDurationHours(raw) {
+    const text = String(raw || "").trim().toLowerCase();
+    const match = text.match(/^(\d+(?:[.,]\d+)?)\s*(?:h|hr|hrs|hour|hours)$/i);
+    return match ? Number(match[1].replace(",", ".")) : null;
+  }
+
+  function normalizeCutoffRaw(raw) {
+    return String(raw || "")
+      .replace(/\u00a0/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function absoluteMinutes(dt) {
+    return new Date(dt.y, dt.mo - 1, dt.d, dt.h, dt.mi).getTime() / 60000;
+  }
+
   // Get day-of-week (0=Mon...6=Sun) for a local datetime
   function getDow(dt) {
     const jsDay = new Date(dt.y, dt.mo - 1, dt.d).getDay(); // 0=Sun,1=Mon...
@@ -1014,16 +1079,23 @@ function resolveCutoffDatetimes(checkpoints, raceStartIso) {
   let last = { ...raceStart };
 
   return checkpoints.map(cp => {
-    const raw = cp.cutoffArrivalDatetime;
+    const raw = normalizeCutoffRaw(cp.cutoffArrivalDatetime);
     if (!raw) return cp;
     // START row: cutoff = race start time = DNS announcement, not a barrier
     if (cp.code === "START" || cp.order === 0) return { ...cp, cutoffArrivalDatetime: null };
-    if (raw.includes("T") || /^\d{4}/.test(raw)) return cp;
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(raw)) return cp;
+
+    const durationHours = parseDurationHours(raw);
+    if (durationHours != null) {
+      const candidate = addMins(raceStart, Math.round(durationHours * 60));
+      last = { ...candidate };
+      return { ...cp, cutoffArrivalDatetime: toIso(candidate), cutoffTimeStr: raw };
+    }
 
     // Parse "HH:MM" or "Fri 10:00 PM" etc.
     let targetH, targetMi, targetDow = null;
 
-    const mDow = raw.match(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s+(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+    const mDow = raw.match(/^(Mon(?:day)?|Tue(?:sday)?|Wed(?:nesday)?|Thu(?:rsday)?|Fri(?:day)?|Sat(?:urday)?|Sun(?:day)?)\s+(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
     const mTime = raw.match(/^(\d{1,2}):(\d{2})$/);
 
     if (mDow) {
@@ -1056,11 +1128,12 @@ function resolveCutoffDatetimes(checkpoints, raceStartIso) {
     }
 
     // Ensure candidate >= last (monotonic)
-    const lastMins = last.y * 525600 + last.mo * 43800 + last.d * 1440 + last.h * 60 + last.mi;
-    const candMins = candidate.y * 525600 + candidate.mo * 43800 + candidate.d * 1440 + candidate.h * 60 + candidate.mi;
+    const lastMins = absoluteMinutes(last);
+    const candMins = absoluteMinutes(candidate);
     if (candMins < lastMins) {
-      // Advance by 1 day
-      const base = new Date(candidate.y, candidate.mo - 1, candidate.d + 1);
+      // Advance to the next valid occurrence.
+      const advanceDays = targetDow !== null ? 7 : 1;
+      const base = new Date(candidate.y, candidate.mo - 1, candidate.d + advanceDays);
       candidate = { y: base.getFullYear(), mo: base.getMonth()+1, d: base.getDate(), h: targetH, mi: targetMi };
     }
 
@@ -1073,9 +1146,89 @@ function resolveCutoffDatetimes(checkpoints, raceStartIso) {
 function hasResolvableCutoffs(cps) {
   return cps.some(cp =>
     cp.cutoffArrivalDatetime &&
-    (/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/i.test(cp.cutoffArrivalDatetime) ||
-     /^\d{2}:\d{2}$/.test(cp.cutoffArrivalDatetime))
+    (/^(Mon(?:day)?|Tue(?:sday)?|Wed(?:nesday)?|Thu(?:rsday)?|Fri(?:day)?|Sat(?:urday)?|Sun(?:day)?)/i.test(cp.cutoffArrivalDatetime) ||
+     /^\d{1,2}:\d{2}$/.test(cp.cutoffArrivalDatetime) ||
+     /^\d+(?:[.,]\d+)?\s*(?:h|hr|hrs|hour|hours)$/i.test(cp.cutoffArrivalDatetime))
   );
+}
+
+function formatCheckpointCutoffPreview(value) {
+  if (!value) return "—";
+  const text = String(value);
+  const match = text.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  if (!match) return text;
+  return `${match[2]}-${match[3]} ${match[4]}:${match[5]}`;
+}
+
+function formatCheckpointServicesPreview(cp) {
+  if (cp.serviceProfileId && Array.isArray(cp.services) && cp.services.length) return cp.services.join(", ");
+  if (cp.serviceCount != null) return `+${cp.serviceCount}`;
+  if (cp.serviceRaw) return cp.serviceRaw;
+  if (cp.hasRealFood) return "FOOD";
+  if (cp.hasDroppingBag) return "BAG";
+  if (Array.isArray(cp.services) && cp.services.length) return cp.services.join(", ");
+  if (cp.hasServices) return "svc";
+  return "—";
+}
+
+function asProfileList(importProfiles) {
+  const profiles = importProfiles?.profiles;
+  if (Array.isArray(profiles)) return profiles.filter(Boolean);
+  if (profiles && typeof profiles === "object") return Object.values(profiles).filter(Boolean);
+  return [];
+}
+
+function findCheckpointServiceProfile(importProfiles, { event, edition, race, checkpoints } = {}) {
+  const profiles = asProfileList(importProfiles);
+  if (!profiles.length) return null;
+
+  const seriesId = String(event?.seriesId || event?.series || race?.seriesId || "").trim().toLowerCase();
+  const haystack = [
+    event?.id, event?.nameShort, event?.nameLong, event?.fullName, event?.seriesId,
+    edition?.id, edition?.displayName,
+    race?.id, race?.name, race?.shortName,
+  ].filter(Boolean).join(" ").toLowerCase();
+
+  return profiles.find(profile => {
+    const match = profile.match || {};
+    const seriesIds = Array.isArray(match.seriesIds) ? match.seriesIds : [];
+    if (seriesId && seriesIds.some(id => String(id).toLowerCase() === seriesId)) return true;
+
+    const keywords = Array.isArray(match.keywords) ? match.keywords : [];
+    if (keywords.some(keyword => {
+      const key = String(keyword || "").trim().toLowerCase();
+      return key && haystack.includes(key);
+    })) return true;
+
+    return match.serviceCountOnly === true &&
+      Array.isArray(checkpoints) &&
+      checkpoints.some(cp => cp.serviceCount != null);
+  }) || null;
+}
+
+function applyCheckpointServiceProfile(cps, profile) {
+  if (!profile?.serviceCounts) return cps;
+  return cps.map(cp => {
+    if (cp.serviceCount == null) return cp;
+    const key = `+${Number(cp.serviceCount)}`;
+    const rule = profile.serviceCounts[key] || profile.serviceCounts[String(cp.serviceCount)];
+    if (!rule) return cp;
+
+    const services = Array.isArray(rule.services) ? rule.services.filter(Boolean) : [];
+    const hasDroppingBag = rule.hasDroppingBag ?? services.includes("drop_bag");
+    const hasRealFood = rule.hasRealFood ?? services.some(s => String(s).includes("meal") || String(s).includes("food"));
+    const hasServices = rule.hasServices ?? services.length > 0;
+    return {
+      ...cp,
+      services,
+      hasServices: Boolean(hasServices),
+      hasRealFood: Boolean(hasRealFood),
+      hasDroppingBag: Boolean(hasDroppingBag),
+      serviceProfileId: profile.id || null,
+      serviceProfileKey: key,
+      serviceProfileLabel: rule.label || profile.label || null,
+    };
+  });
 }
 
 function Mode2Import({ db, canExtract, canCommit }) {
@@ -1096,10 +1249,17 @@ function Mode2Import({ db, canExtract, canCommit }) {
   const [parseMethod, setParseMethod] = useState(null); // "deterministic" | "ai"
   const [raceStartIso, setRaceStartIso] = useState("");
   const [cutoffsResolved, setCutoffsResolved] = useState(false);
+  const [importProfiles, setImportProfiles] = useState(null);
 
   React.useEffect(() => {
     import("../../lib/db/adminDb").then(m => m.getRaceEvents(db)).then(setEvents).catch(() => {});
   }, [db]);
+
+  React.useEffect(() => {
+    loadImportProfilesConfig()
+      .then(config => setImportProfiles(config || null))
+      .catch(() => setImportProfiles(null));
+  }, []);
 
   async function loadEditions(eid) {
     setEventId(eid); setEditionId(""); setRaceId("");
@@ -1182,7 +1342,14 @@ function Mode2Import({ db, canExtract, canCommit }) {
             segmentElevLoss: cumLoss != null && prevCumLoss != null ? Math.round(cumLoss - prevCumLoss) : null,
           };
         });
-        setCheckpoints(normalizeCheckpointList(processed, "ai_parsed"));
+        const normalized = normalizeCheckpointList(processed, "ai_parsed");
+        const serviceProfile = findCheckpointServiceProfile(importProfiles, {
+          event: selectedEvent,
+          edition: selectedEdition,
+          race: selectedRace,
+          checkpoints: normalized,
+        });
+        setCheckpoints(applyCheckpointServiceProfile(normalized, serviceProfile));
         setParseMethod("ai");
         setCutoffsResolved(false);
         setStep("review");
@@ -1223,7 +1390,14 @@ function Mode2Import({ db, canExtract, canCommit }) {
         setLoading(false); return;
       }
 
-      setCheckpoints(normalizeCheckpointList(result, "deterministic_parse"));
+      const normalized = normalizeCheckpointList(result, "deterministic_parse");
+      const serviceProfile = findCheckpointServiceProfile(importProfiles, {
+        event: selectedEvent,
+        edition: selectedEdition,
+        race: selectedRace,
+        checkpoints: normalized,
+      });
+      setCheckpoints(applyCheckpointServiceProfile(normalized, serviceProfile));
       setParseMethod("deterministic");
       setCutoffsResolved(false);
       setStep("review");
@@ -1253,6 +1427,13 @@ function Mode2Import({ db, canExtract, canCommit }) {
   }
 
   const selectedRace = races.find(r => r.id === raceId);
+  const selectedEvent = events.find(e => e.id === eventId);
+  const selectedEdition = editions.find(e => e.id === editionId);
+  const activeServiceProfile = findCheckpointServiceProfile(importProfiles, {
+    event: selectedEvent,
+    edition: selectedEdition,
+    race: selectedRace,
+  });
   const checkpointValidation = validateCheckpointImport(checkpoints, selectedRace);
 
   return (
@@ -1299,6 +1480,16 @@ function Mode2Import({ db, canExtract, canCommit }) {
                   color: selectedRace.dataPhase === "announced" ? T.sky : T.summit,
                   border: `1px solid ${selectedRace.dataPhase === "announced" ? T.skyBorder : T.summitBorder}`,
                 }}>{selectedRace.dataPhase.replace("_", " ")}</span>
+              )}
+              {activeServiceProfile && (
+                <span style={{
+                  marginLeft: 8, padding: "1px 7px", borderRadius: 3, fontSize: 10,
+                  fontFamily: T.fontMono, fontWeight: 700, letterSpacing: "0.1em",
+                  textTransform: "uppercase",
+                  background: T.glacierBg,
+                  color: T.glacier,
+                  border: `1px solid ${T.glacierBorder}`,
+                }}>{activeServiceProfile.label || activeServiceProfile.id}</span>
               )}
             </div>
           )}
@@ -1489,7 +1680,7 @@ function Mode2Import({ db, canExtract, canCommit }) {
                 Resolve cutoff dates
               </div>
               <div style={{ fontSize: 11, color: T.inkMuted, marginBottom: 10 }}>
-                Cutoffs show day-of-week (Fri/Sat/Sun). Enter race start to convert to full ISO datetime:
+                Cutoffs show elapsed hours (16hrs/61.5hrs), clock time, or day-of-week. Enter race start to convert to full ISO datetime:
               </div>
               <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                 <input
@@ -1541,13 +1732,16 @@ function Mode2Import({ db, canExtract, canCommit }) {
                 <span style={{ fontSize: 11, fontFamily: T.fontMono, color: cp.segmentElevGain ? T.summit : T.inkFaint }}>
                   {cp.segmentElevGain != null ? `+${cp.segmentElevGain}m` : "—"}
                 </span>
-                <span style={{ fontSize: 11, fontFamily: T.fontMono, fontWeight: cp.cutoffArrivalDatetime ? 600 : 400, color: cp.cutoffArrivalDatetime ? T.ink : T.inkFaint }}>
-                  {cp.cutoffArrivalDatetime || "—"}
+                <span
+                  title={cp.cutoffArrivalDatetime || ""}
+                  style={{ fontSize: 11, fontFamily: T.fontMono, fontWeight: cp.cutoffArrivalDatetime ? 600 : 400, color: cp.cutoffArrivalDatetime ? T.ink : T.inkFaint, whiteSpace: "nowrap" }}
+                >
+                  {formatCheckpointCutoffPreview(cp.cutoffArrivalDatetime)}
                 </span>
                 <span style={{ fontSize: 10, display: "flex", gap: 3, alignItems: "center" }}>
                   {cp.hasRealFood && <span style={{ background: T.glacierBg, color: T.glacier, padding: "1px 5px", borderRadius: 3, fontWeight: 700 }}>FOOD</span>}
                   {cp.hasDroppingBag && <span style={{ background: T.skyBg, color: T.sky, padding: "1px 5px", borderRadius: 3, fontWeight: 700 }}>BAG</span>}
-                  {cp.hasServices && !cp.hasRealFood && !cp.hasDroppingBag && <span style={{ color: T.inkMuted }}>svc</span>}
+                  {cp.hasServices && !cp.hasRealFood && !cp.hasDroppingBag && <span title={formatCheckpointServicesPreview(cp)} style={{ color: T.inkMuted }}>{cp.serviceProfileKey || "svc"}</span>}
                   {!cp.hasServices && <span style={{ color: T.inkFaint }}>—</span>}
                 </span>
               </div>
@@ -1691,6 +1885,9 @@ function Mode3Import({ db, canCommit }) {
         distanceKm: parseResult.distanceKm,
         elevationGain: parseResult.elevationGain,
         elevationLoss: parseResult.elevationLoss,
+        elevationGainMethod: parseResult.elevationGainMethod,
+        elevationGainCandidates: parseResult.elevationGainCandidates,
+        elevationGainConfidence: parseResult.elevationGainConfidence,
         minElevation: parseResult.minElevation,
         maxElevation: parseResult.maxElevation,
         startLat: parseResult.startLat,
@@ -1701,7 +1898,9 @@ function Mode3Import({ db, canCommit }) {
         elevationProfile: parseResult.elevationProfile || null,
         trackUrl: null, // Storage upload is outside the D3 GPX import scope.
       });
-      const cpsWithKm = existingCps.filter(cp => cp.distanceFromStartKm != null);
+      const latestCps = await getCheckpoints(db, eventId, editionId, raceId);
+      setExistingCps(latestCps);
+      const cpsWithKm = latestCps.filter(cp => cp.distanceFromStartKm != null);
       if (gpxText && cpsWithKm.length > 0) {
         setProgress("Enriching checkpoint coordinates from track distance...");
         const enrichments = enrichCpsFromTrack(gpxText, cpsWithKm);
@@ -1932,16 +2131,494 @@ function Mode3Import({ db, canCommit }) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 // ─── ICONS ────────────────────────────────────────────────────────────────────
+// MODE 4: Gear Matrix Import
+const DEFAULT_GEAR_ALIASES = {
+  race_bib: ["race bib", "your own race bib", "so chay", "số chạy"],
+  running_pack: ["means of carrying all kit", "race pack", "vest", "hydration vest", "balo", "ba lo"],
+  water_container: ["liquid capacity", "water capacity", "1.0l liquid", "0.5l", "1 litre", "1 liter", "túi bình", "binh nuoc"],
+  headlamp: ["headlamp", "head torch", "đèn đầu", "den dau"],
+  headlamp_backup: ["backup headlamp", "second back up headlamp", "spare headlamp", "đèn đầu dự phòng"],
+  headlamp_battery: ["spare batteries", "spare batteries for headlamp", "pin dự phòng", "spare battery"],
+  rain_jacket: ["waterproof jacket", "waterproof jacket with hood", "áo khoác không thấm nước"],
+  phone_charged: ["mobile phone", "phone with power", "điện thoại di động"],
+  emergency_blanket: ["emergency blanket", "foil blanket", "chăn bạc"],
+  survival_blanket: ["survival blanket", "bivy sack", "bivvy"],
+  food_reserve: ["food", "nutrition", "dinh dưỡng", "dinh duong", "calories"],
+  cap_running: ["hat / buff", "cap bandana buff", "hat", "buff", "mũ khăn"],
+  whistle: ["whistle", "còi", "coi"],
+  first_aid_kit: ["basic first aid kit", "first aid", "sơ cứu", "so cuu"],
+  long_leg_trousers: ["long trousers", "leggings", "quần dài", "quan dai"],
+  gloves: ["gloves", "găng tay", "gang tay"],
+  warm_gloves: ["warm gloves", "waterproof gloves", "thermal gloves"],
+  sunscreen: ["sunblock", "sunscreen", "kem chống nắng"],
+  sunglasses: ["sunglasses", "kính râm", "kinh ram"],
+  gps_watch: ["gps watch", "gpx track loaded", "đồng hồ gps"],
+  trail_poles: ["poles", "gậy chạy trail", "gay chay trail"],
+  cash: ["cash", "tiền mặt", "tien mat"],
+  anti_chafe: ["anti chafing", "anti-chafe", "kem chống trầy"],
+  blister_kit: ["tape", "blister", "plasters", "băng dán", "bang dan"],
+  powerbank: ["battery pack", "power bank", "sạc dự phòng", "sac du phong"],
+  warm_layer_2nd: ["additional top layer", "long sleeve", "áo dài tay dự phòng"],
+  rain_pants: ["waterproof pants", "rain pants"],
+  beanie: ["beanie", "balaclava", "warm head"],
+  saharan_cap: ["saharan cap", "head and neck cover"],
+  protective_eyewear: ["protective eyewear", "bad weather eyewear"],
+  knife_scissors: ["knife", "scissors"],
+  repair_kit: ["repair kit", "sewing kit", "spare laces"],
+  dry_sack: ["dry sack", "waterproof bag"],
+};
+
+const GEAR_MATRIX_EXAMPLE = `{
+  "sourceLabel": "VMM 2025 mandatory kit",
+  "rows": [
+    {
+      "section": "mandatory",
+      "item": "Trail running shoes",
+      "penaltyType": "dsq",
+      "races": { "70km": true, "50km": true, "21km": true, "10km": true }
+    },
+    {
+      "section": "recommended",
+      "item": "GPS watch with GPX track loaded",
+      "races": { "70km": true, "50km": true, "21km": true, "10km": true }
+    },
+    {
+      "section": "mandatory",
+      "item": "1.0L liquid capacity",
+      "penaltyType": "dsq",
+      "races": { "70km": "1.0L", "50km": "1.0L", "21km": "1.0L", "10km": "0.5L" }
+    }
+  ],
+  "footnotes": {
+    "1": "Necessary to pass CP M3 from 12:00.",
+    "2": "Sufficient to keep you dry in heavy rain."
+  }
+}`;
+
+function normalizeGearText(value) {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function cellApplies(value) {
+  if (value === true) return true;
+  if (value === false || value == null) return false;
+  const text = String(value).trim().toLowerCase();
+  if (!text || ["-", "no", "n", "false", "0", "x"].includes(text)) return false;
+  return true;
+}
+
+function cellQuantity(value) {
+  if (value === true || value == null) return null;
+  const text = String(value).trim();
+  if (!text || ["✓", "✔", "yes", "true"].includes(text.toLowerCase())) return null;
+  return text;
+}
+
+function sectionKind(section = "") {
+  return normalizeGearText(section).includes("recommend") ? "recommended" : "mandatory";
+}
+
+function sectionCondition(section = "", row = {}) {
+  const text = normalizeGearText(`${section} ${row.conditionTag || ""}`);
+  if (text.includes("hot")) return { condition: "weather", conditionTag: "hot" };
+  if (text.includes("cold")) return { condition: "weather", conditionTag: "cold" };
+  if (text.includes("weather")) return { condition: "weather", conditionTag: "weather" };
+  return { condition: row.condition || null, conditionTag: row.conditionTag || null };
+}
+
+function resolveGearItemId(row, gearItems) {
+  if (row.itemId && gearItems.some(item => item.id === row.itemId)) {
+    return { itemId: row.itemId, confidence: 1, reason: "explicit itemId" };
+  }
+  const haystack = normalizeGearText([row.item, row.name, row.sourceText].filter(Boolean).join(" "));
+  if (!haystack) return { itemId: "", confidence: 0, reason: "empty row" };
+  for (const item of gearItems) {
+    if (normalizeGearText(item.id) === haystack || normalizeGearText(item.nameEn) === haystack || normalizeGearText(item.nameVi) === haystack) {
+      return { itemId: item.id, confidence: 0.98, reason: "catalog exact" };
+    }
+  }
+  for (const [itemId, aliases] of Object.entries(DEFAULT_GEAR_ALIASES)) {
+    if (!gearItems.some(item => item.id === itemId)) continue;
+    if (aliases.some(alias => haystack.includes(normalizeGearText(alias)))) {
+      return { itemId, confidence: 0.9, reason: "alias" };
+    }
+  }
+  for (const item of gearItems) {
+    const itemText = normalizeGearText(`${item.nameEn || ""} ${item.nameVi || ""} ${item.id || ""}`);
+    const words = itemText.split(/\s+/).filter(w => w.length > 3);
+    if (words.length && words.some(word => haystack.includes(word))) {
+      return { itemId: item.id, confidence: 0.55, reason: "weak catalog token" };
+    }
+  }
+  return { itemId: "", confidence: 0, reason: "unmapped" };
+}
+
+function raceLabels(race) {
+  return [
+    race.id, race.name, race.displayName, race.shortName, race.raceCategory,
+    race.distanceKm != null ? `${race.distanceKm}km` : "",
+    race.distanceKm != null ? `${Number(race.distanceKm).toFixed(0)}km` : "",
+    race.distanceKm != null ? `${Number(race.distanceKm).toFixed(0)}k` : "",
+  ].filter(Boolean).map(normalizeGearText);
+}
+
+function resolveRaceColumn(columnLabel, races) {
+  const key = normalizeGearText(columnLabel);
+  return races.find(race => raceLabels(race).some(label => label === key || label.includes(key) || key.includes(label))) || null;
+}
+
+function normalizeGearMatrixPayload(payload) {
+  const rows = Array.isArray(payload?.rows) ? payload.rows : [];
+  return {
+    sourceLabel: payload?.sourceLabel || payload?.label || "Gear Matrix Import",
+    sourceUrl: payload?.sourceUrl || null,
+    footnotes: payload?.footnotes || {},
+    rows: rows.map((row, index) => ({
+      sourceRowId: row.sourceRowId || row.id || `gear_row_${String(index + 1).padStart(3, "0")}`,
+      section: row.section || row.type || "mandatory",
+      item: row.item || row.name || row.sourceText || "",
+      itemId: row.itemId || "",
+      penaltyType: String(row.penaltyType || row.penalty || "dsq").toLowerCase().includes("time") ? "time"
+        : String(row.penaltyType || row.penalty || "dsq").toLowerCase().includes("warn") ? "warn" : "dsq",
+      condition: row.condition || null,
+      conditionTag: row.conditionTag || null,
+      officialNote: row.officialNote || row.note || null,
+      officialNoteVi: row.officialNoteVi || row.noteVi || null,
+      sourceText: row.sourceText || row.item || row.name || "",
+      races: row.races || row.values || row.raceValues || {},
+    })),
+  };
+}
+
+function buildGearMatrixPreview(matrix, races, gearItems) {
+  const importId = `${slugPart(matrix.sourceLabel, "gear_matrix")}_${Date.now()}`;
+  const racePlans = new Map(races.map(race => [race.id, {
+    race,
+    mandatoryGear: [],
+    recommendedGear: [],
+    changes: [],
+  }]));
+  const unmappedRows = [];
+
+  for (const row of matrix.rows) {
+    const mapping = resolveGearItemId(row, gearItems);
+    if (!mapping.itemId) {
+      unmappedRows.push({ row, mapping });
+      continue;
+    }
+    const kind = sectionKind(row.section);
+    const conditionInfo = sectionCondition(row.section, row);
+    for (const [column, cell] of Object.entries(row.races || {})) {
+      if (!cellApplies(cell)) continue;
+      const race = resolveRaceColumn(column, races);
+      if (!race) {
+        unmappedRows.push({ row, mapping, raceColumn: column, reason: "race column not matched" });
+        continue;
+      }
+      const entry = {
+        itemId: mapping.itemId,
+        sourceImportId: importId,
+        sourceRowId: row.sourceRowId,
+        sourceText: row.sourceText || row.item,
+        quantityText: cellQuantity(cell),
+        officialNote: row.officialNote || null,
+        officialNoteVi: row.officialNoteVi || null,
+      };
+      const plan = racePlans.get(race.id);
+      if (kind === "recommended") {
+        plan.recommendedGear.push(entry);
+      } else {
+        plan.mandatoryGear.push({
+          ...entry,
+          penaltyType: row.penaltyType || "dsq",
+          condition: conditionInfo.condition,
+          conditionTag: conditionInfo.conditionTag,
+        });
+      }
+    }
+  }
+
+  for (const plan of racePlans.values()) {
+    const existingMandatory = new Map((plan.race.mandatoryGear || []).map(item => [item.itemId, item]));
+    const existingRecommended = new Map((plan.race.recommendedGear || []).map(item => [typeof item === "string" ? item : item.itemId, item]));
+    plan.changes = [
+      ...plan.mandatoryGear.map(item => ({ type: existingMandatory.has(item.itemId) ? "update" : "add", list: "mandatory", itemId: item.itemId })),
+      ...plan.recommendedGear.map(item => ({ type: existingRecommended.has(item.itemId) ? "update" : "add", list: "recommended", itemId: item.itemId })),
+    ];
+  }
+
+  return {
+    importId,
+    racePlans: [...racePlans.values()],
+    unmappedRows,
+    stats: {
+      rows: matrix.rows.length,
+      races: races.length,
+      affectedRaces: [...racePlans.values()].filter(p => p.changes.length).length,
+      unmapped: unmappedRows.length,
+    },
+  };
+}
+
+async function applyGearMatrix(db, eventId, editionId, preview, replaceExisting = true) {
+  const results = [];
+  for (const plan of preview.racePlans) {
+    if (!plan.mandatoryGear.length && !plan.recommendedGear.length) continue;
+    let mandatory = plan.mandatoryGear;
+    let recommended = plan.recommendedGear;
+    if (!replaceExisting) {
+      const importedMandatory = new Set(mandatory.map(item => item.itemId));
+      const importedRecommended = new Set(recommended.map(item => item.itemId));
+      mandatory = [
+        ...(plan.race.mandatoryGear || []).filter(item => !importedMandatory.has(item.itemId)),
+        ...mandatory,
+      ];
+      recommended = [
+        ...(plan.race.recommendedGear || []).filter(item => !importedRecommended.has(typeof item === "string" ? item : item.itemId)),
+        ...recommended,
+      ];
+    }
+    await updateRaceGear(db, eventId, editionId, plan.race.id, mandatory, recommended);
+    results.push({ raceId: plan.race.id, mandatory: mandatory.length, recommended: recommended.length });
+  }
+  return results;
+}
+
+function Mode4Import({ db, canExtract, canCommit }) {
+  const [eventId, setEventId] = useState("");
+  const [editionId, setEditionId] = useState("");
+  const [event, setEvent] = useState(null);
+  const [edition, setEdition] = useState(null);
+  const [races, setRaces] = useState([]);
+  const [gearItems, setGearItems] = useState([]);
+  const [matrixText, setMatrixText] = useState(GEAR_MATRIX_EXAMPLE);
+  const [sourceText, setSourceText] = useState("");
+  const [images, setImages] = useState([]);
+  const [matrix, setMatrix] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const [replaceExisting, setReplaceExisting] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [importResult, setImportResult] = useState(null);
+
+  async function handleExtractGearMatrix() {
+    if (!canExtract) {
+      setError("import:write permission required to run AI extraction.");
+      return;
+    }
+    if (!sourceText.trim() && images.length === 0) {
+      setError("Upload at least one gear matrix image or paste source text.");
+      return;
+    }
+    setLoading(true); setError(""); setPreview(null); setImportResult(null);
+    try {
+      const base64Images = await Promise.all(images.map(fileToBase64));
+      const fnResponse = await fetch(
+        "https://asia-southeast1-zenx-6b4b1.cloudfunctions.net/extractRaceData",
+        {
+          method: "POST",
+          headers: await authHeaders(),
+          body: JSON.stringify({
+            images: base64Images,
+            text: sourceText,
+            mode: "gear_matrix",
+            knownItemIds: gearItems.map(item => item.id).join(", "),
+          }),
+        }
+      );
+      const data = await fnResponse.json();
+      if (!fnResponse.ok) throw new Error(data.error || "AI extraction failed");
+      const resultText = typeof data.result === "string" ? data.result : JSON.stringify(data.result, null, 2);
+      const pretty = JSON.stringify(JSON.parse(resultText), null, 2);
+      setMatrixText(pretty);
+      const normalized = normalizeGearMatrixPayload(JSON.parse(pretty));
+      const built = buildGearMatrixPreview(normalized, races, gearItems);
+      setMatrix(normalized);
+      setPreview(built);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function loadContext() {
+    if (!eventId || !editionId) return;
+    setLoading(true); setError(""); setPreview(null); setImportResult(null);
+    try {
+      const [eventDoc, editionDoc, raceRows, gearRows] = await Promise.all([
+        getRaceEventById(db, eventId),
+        getEditionById(db, eventId, editionId),
+        getRaces(db, eventId, editionId),
+        listGearItemsAdmin(db),
+      ]);
+      setEvent(eventDoc);
+      setEdition(editionDoc);
+      setRaces(raceRows);
+      setGearItems(gearRows);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function parseMatrix() {
+    setError(""); setImportResult(null);
+    try {
+      const payload = JSON.parse(matrixText);
+      const normalized = normalizeGearMatrixPayload(payload);
+      const built = buildGearMatrixPreview(normalized, races, gearItems);
+      setMatrix(normalized);
+      setPreview(built);
+    } catch (e) {
+      setError(`Invalid gear matrix JSON: ${e.message}`);
+    }
+  }
+
+  async function handleApply() {
+    if (!preview || !eventId || !editionId) return;
+    if (!canCommit) {
+      setError("import:write and races:write permissions required to apply gear matrix.");
+      return;
+    }
+    if (preview.unmappedRows.length > 0) {
+      setError("Resolve unmapped gear rows / race columns before applying.");
+      return;
+    }
+    setLoading(true); setError("");
+    try {
+      const results = await applyGearMatrix(db, eventId, editionId, preview, replaceExisting);
+      setImportResult(results);
+      setRaces(await getRaces(db, eventId, editionId));
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div>
+      <ReadOnlyNotice canExtract={true} canCommit={canCommit} />
+      <div style={{ ...S.card }}>
+        <div style={{ fontSize: 13, color: T.ink, fontWeight: 700, marginBottom: 4 }}>Mode 4 - Gear Matrix Import</div>
+        <div style={{ fontSize: 12, color: T.inkMuted, lineHeight: 1.5 }}>
+          Imports official mandatory/recommended gear matrices into race-level gear requirements. Gear items still resolve from Gear Registry.
+        </div>
+      </div>
+      <div style={{ ...S.card }}>
+        <label style={S.label}>AI Extract Source</label>
+        <Dropzone
+          accept="image/*"
+          label="Drop mandatory gear matrix image"
+          onFile={f => setImages(prev => [...prev.slice(0, 3), f])}
+        />
+        {images.length > 0 && (
+          <div style={{ fontSize: 11, color: T.glacier, marginTop: 8 }}>{images.length} image(s) queued</div>
+        )}
+        <textarea
+          style={{ ...S.textarea, minHeight: 90, marginTop: 10 }}
+          placeholder="Optional: paste source text/OCR from PDF or official page..."
+          value={sourceText}
+          onChange={e => setSourceText(e.target.value)}
+        />
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 10 }}>
+          <button style={{ ...S.btn, ...S.btnSecondary }} onClick={() => { setImages([]); setSourceText(""); }}>Clear Source</button>
+          <button style={{ ...S.btn, ...S.btnPrimary }} onClick={handleExtractGearMatrix} disabled={loading || !canExtract || !gearItems.length || (!sourceText.trim() && images.length === 0)}>
+            {loading ? "Extracting..." : "Extract Gear Matrix with AI"}
+          </button>
+        </div>
+      </div>
+      <div style={{ ...S.card }}>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: 10, alignItems: "end" }}>
+          <div><label style={S.label}>Event ID</label><input style={S.input} value={eventId} onChange={e => setEventId(e.target.value)} placeholder="mut_utmb" /></div>
+          <div><label style={S.label}>Edition ID</label><input style={S.input} value={editionId} onChange={e => setEditionId(e.target.value)} placeholder="mut_utmb_2026" /></div>
+          <button style={{ ...S.btn, ...S.btnPrimary }} onClick={loadContext} disabled={loading || !eventId || !editionId}>Load</button>
+        </div>
+        {(event || edition || races.length || gearItems.length) && (
+          <div style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <Badge label={event?.nameShort || eventId} color={T.summit} />
+            <Badge label={edition?.id || editionId} color={T.sky} />
+            <Badge label={`${races.length} races`} color={T.glacier} />
+            <Badge label={`${gearItems.length} gear items`} color={T.trail} />
+          </div>
+        )}
+      </div>
+      <div style={{ ...S.card }}>
+        <label style={S.label}>Gear Matrix JSON</label>
+        <textarea style={{ ...S.textarea, minHeight: 260, fontFamily: T.fontMono, fontSize: 11 }} value={matrixText} onChange={e => setMatrixText(e.target.value)} />
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginTop: 12, alignItems: "center" }}>
+          <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 12, color: T.inkMuted }}>
+            <input type="checkbox" checked={replaceExisting} onChange={e => setReplaceExisting(e.target.checked)} />
+            Replace existing gear lists for affected races
+          </label>
+          <button style={{ ...S.btn, ...S.btnPrimary }} onClick={parseMatrix} disabled={loading || !races.length || !gearItems.length}>Preview Gear Matrix</button>
+        </div>
+      </div>
+      {error && <div style={{ ...S.card, borderColor: T.bloodBorder, background: T.bloodBg, color: T.blood, fontSize: 12 }}>{error}</div>}
+      {preview && (
+        <div style={{ ...S.card }}>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginBottom: 12 }}>
+            <div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: T.ink }}>{matrix?.sourceLabel}</div>
+              <div style={{ fontSize: 11, color: T.inkMuted, marginTop: 3 }}>
+                {preview.stats.rows} rows - {preview.stats.affectedRaces} affected races - {preview.unmappedRows.length} issues
+              </div>
+            </div>
+            <button style={{ ...S.btn, ...S.btnPrimary }} onClick={handleApply} disabled={loading || !canCommit || preview.unmappedRows.length > 0}>
+              {loading ? "Applying..." : "Apply Gear Lists"}
+            </button>
+          </div>
+          {preview.unmappedRows.length > 0 && (
+            <div style={{ background: T.summitBg, border: `1px solid ${T.summitBorder}`, borderRadius: 8, padding: 10, marginBottom: 12 }}>
+              <div style={{ fontFamily: T.fontMono, fontSize: 9, color: T.summit, textTransform: "uppercase", letterSpacing: "0.12em", marginBottom: 6 }}>Needs mapping</div>
+              {preview.unmappedRows.slice(0, 8).map((item, i) => (
+                <div key={i} style={{ fontSize: 11, color: T.inkMuted, marginBottom: 4 }}>
+                  {item.raceColumn ? `Race column "${item.raceColumn}"` : `Gear "${item.row.item}"`} - {item.reason || item.mapping.reason}
+                </div>
+              ))}
+            </div>
+          )}
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {preview.racePlans.filter(plan => plan.changes.length > 0).map(plan => (
+              <div key={plan.race.id} style={{ background: T.surfaceInset, border: `1px solid ${T.border}`, borderRadius: 8, padding: 10 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                  <div style={{ fontWeight: 700, color: T.ink }}>{plan.race.name || plan.race.id}</div>
+                  <div style={{ display: "flex", gap: 6 }}><Badge label={`${plan.mandatoryGear.length}M`} color={T.blood} /><Badge label={`${plan.recommendedGear.length}R`} color={T.glacier} /></div>
+                </div>
+                <div style={{ marginTop: 8, display: "flex", gap: 5, flexWrap: "wrap" }}>
+                  {[...plan.mandatoryGear, ...plan.recommendedGear].slice(0, 20).map((item, i) => (
+                    <Badge key={`${item.itemId}-${i}`} label={`${item.itemId}${item.quantityText ? ` ${item.quantityText}` : ""}`} color={i < plan.mandatoryGear.length ? T.blood : T.glacier} />
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {importResult && <div style={{ ...S.card, borderColor: T.glacierBorder, background: T.glacierBg, color: T.glacier, fontSize: 12 }}>Applied gear lists to {importResult.length} races.</div>}
+    </div>
+  );
+}
+
 const ICONS = {
   flag:     (c, s=16) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 21V4l8 3 8-3v13l-8 3-8-3z"/><path d="M4 4v17"/></svg>,
   clock:    (c, s=16) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>,
   mountain: (c, s=16) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 20l5-9 4 7 3-5 6 7H3z"/></svg>,
+  kit:      (c, s=16) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 7h12l1 14H5L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/><path d="M9 12h6"/><path d="M9 16h6"/></svg>,
 };
 
 const MODES = [
   { id: 1, kicker: "Mode 01", name: "Race Import",          desc: "Posters, race sheets → event + edition + races",     icon: ICONS.flag,     color: "#F4B860" },
   { id: 2, kicker: "Mode 02", name: "Checkpoint Table",     desc: "Cut-off table images → checkpoints with cutoffs",    icon: ICONS.clock,    color: "#E27D60" },
   { id: 3, kicker: "Mode 03", name: "GPX Track / Stations", desc: "Track file → distance & D+ · Stations → CP coords",  icon: ICONS.mountain, color: "#4FB3A9" },
+  { id: 4, kicker: "Mode 04", name: "Gear Matrix",          desc: "Mandatory/recommended kit matrix → race gear lists", icon: ICONS.kit,      color: "#9A7AE8" },
 ];
 
 export default function AdminImportTab({ db, can = () => false }) {
@@ -1968,7 +2645,7 @@ export default function AdminImportTab({ db, can = () => false }) {
       </div>
 
       {/* Mode cards */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, marginBottom: 20 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 10, marginBottom: 20 }}>
         {MODES.map(m => {
           const active = mode === m.id;
           return (
@@ -2008,6 +2685,7 @@ export default function AdminImportTab({ db, can = () => false }) {
           {mode === 1 && <Mode1Import key="m1" db={db} canExtract={canExtract} canCommit={canCommit} />}
           {mode === 2 && <Mode2Import key="m2" db={db} canExtract={canExtract} canCommit={canCommit} />}
           {mode === 3 && <Mode3Import key="m3" db={db} canCommit={canCommit} />}
+          {mode === 4 && <Mode4Import key="m4" db={db} canExtract={canExtract} canCommit={canCommit} />}
         </div>
 
         {/* Right: import audit */}

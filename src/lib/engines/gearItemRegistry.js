@@ -72,6 +72,19 @@ export const GEAR_ITEMS = {
     products: [],
   },
 
+  race_bib: {
+    id: "race_bib",
+    nameEn: "Race Bib",
+    nameVi: "Số chạy",
+    category: "safety",
+    defaultPenalty: "dsq",
+    checklistPriority: "critical",
+    weightG: 10,
+    isConsumable: false,
+    notes: "Official race bib assigned by the organizer. Must be visible and carried/worn according to race rules.",
+    products: [],
+  },
+
   whistle: {
     id: "whistle",
     nameEn: "Whistle",
@@ -108,6 +121,19 @@ export const GEAR_ITEMS = {
     weightG: 60,
     isConsumable: false,
     notes: "Required for races with significant night sections.",
+    products: [],
+  },
+
+  headlamp_battery: {
+    id: "headlamp_battery",
+    nameEn: "Spare Batteries for Headlamp",
+    nameVi: "Pin dự phòng cho đèn đầu",
+    category: "gear",
+    defaultPenalty: "dsq",
+    checklistPriority: "critical",
+    weightG: 50,
+    isConsumable: true,
+    notes: "Spare batteries or compatible battery pack for the primary headlamp. Some races exempt rechargeable headlamps.",
     products: [],
   },
 

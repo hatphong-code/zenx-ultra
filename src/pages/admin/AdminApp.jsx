@@ -172,6 +172,7 @@ export default function AdminApp({ user }) {
   const { isAdmin, loading, denied, role, can } = useAdminGuard(user);
   const [activeTab,  setActiveTab]  = useState("dashboard");
   const [jumpToRace, setJumpToRace] = useState(null);
+  const [configJump, setConfigJump] = useState({ tab: "general", registryMode: "country" });
 
   async function handleSignOut() {
     await signOut(auth);
@@ -234,7 +235,17 @@ export default function AdminApp({ user }) {
 
   function selectTab(tabId) {
     const allowed = visibleTabs.some(tab => tab.id === tabId);
-    if (allowed) setActiveTab(tabId);
+    if (!allowed) return;
+    if (tabId === "config") {
+      setConfigJump({ tab: "general", registryMode: "country" });
+    }
+    setActiveTab(tabId);
+  }
+
+  function openConfigRegistry(registryMode = "country") {
+    if (!can("config", "read")) return;
+    setConfigJump({ tab: "registry", registryMode });
+    setActiveTab("config");
   }
 
   return (
@@ -329,6 +340,8 @@ export default function AdminApp({ user }) {
             db={db}
             jumpToRace={jumpToRace}
             onJumpHandled={() => setJumpToRace(null)}
+            can={can}
+            onOpenConfigRegistry={openConfigRegistry}
           />
         </div>
         {/* AdminDashboardTab always mounted — same pattern as AdminRacesTab */}
@@ -340,7 +353,13 @@ export default function AdminApp({ user }) {
             }}
           />
         </div>
-        {activeTab === "config" && <AdminConfigTab can={can} />}
+        {activeTab === "config" && (
+          <AdminConfigTab
+            can={can}
+            initialTab={configJump.tab}
+            registryMode={configJump.registryMode}
+          />
+        )}
 
         {/* Other tabs: constrained + padded */}
         {!["races", "dashboard", "config"].includes(activeTab) && (

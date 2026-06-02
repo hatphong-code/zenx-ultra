@@ -318,7 +318,7 @@ export async function duplicateEditionAdmin(
     });
     try {
       await appendDataLog(db, eventId, newEditionId, newRaceId, {
-        action: "field_updated", source: "manual",
+        action: "field_updated", featureKey: "edition.duplicated", source: "manual",
         note:   `Duplicated from ${sourceEditionId}/${race.id}`,
       });
     } catch (e) {
@@ -383,6 +383,88 @@ const RACE_CREATE_DEFAULTS = {
   elevationProfile: null,
 };
 
+const DIFFICULTY_TIER_MAP = {
+  1: "B",
+  2: "A",
+  3: "S",
+  4: "SS",
+  5: "SS",
+  B: "B",
+  A: "A",
+  S: "S",
+  SS: "SS",
+};
+
+function normalizeRaceWriteData(data = {}) {
+  if (data.difficultyTier == null || data.difficultyTier === "") return data;
+  const key = String(data.difficultyTier).trim().toUpperCase();
+  return {
+    ...data,
+    difficultyTier: DIFFICULTY_TIER_MAP[key] || data.difficultyTier,
+  };
+}
+
+const DEFAULT_DATA_LOG_CONFIG = {
+  features: {
+    "race.field_updated":       { enabled: true, level: "full" },
+    "race.field_resolved":      { enabled: true, level: "full" },
+    "race.fields_imported":     { enabled: true, level: "summary" },
+    "race.gpx_imported":        { enabled: true, level: "summary" },
+    "race.checkpoints_written": { enabled: true, level: "summary" },
+    "race.gear_updated":        { enabled: true, level: "summary" },
+    "race.note_added":          { enabled: true, level: "full" },
+    "edition.duplicated":       { enabled: true, level: "minimal" },
+  },
+  levels: {
+    full:    { logFrom: true,  logTo: true,  logNote: true,  logBy: true },
+    summary: { logFrom: false, logTo: true,  logNote: true,  logBy: true },
+    minimal: { logFrom: false, logTo: false, logNote: false, logBy: true },
+  },
+  overrides: {},
+};
+
+function normalizeLogCompareValue(value) {
+  if (value == null) return "";
+  if (Array.isArray(value) || typeof value === "object") return JSON.stringify(value);
+  return String(value);
+}
+
+function getDataLogFeatureKey(entry = {}) {
+  if (entry.featureKey) return entry.featureKey;
+  const scope = entry.scope || "race";
+  return `${scope}.${entry.action || "note_added"}`;
+}
+
+async function getDataLogPolicy(db, entry) {
+  let config = DEFAULT_DATA_LOG_CONFIG;
+  try {
+    const snap = await getDoc(doc(db, "adminConfig", "dataLogConfig"));
+    if (snap.exists()) {
+      const data = snap.data();
+      config = {
+        ...DEFAULT_DATA_LOG_CONFIG,
+        ...data,
+        features: { ...DEFAULT_DATA_LOG_CONFIG.features, ...(data.features || {}) },
+        levels: { ...DEFAULT_DATA_LOG_CONFIG.levels, ...(data.levels || {}) },
+        overrides: data.overrides || {},
+      };
+    }
+  } catch (_) {
+    // Missing config should not block admin writes or audit logging.
+  }
+
+  const featureKey = getDataLogFeatureKey(entry);
+  const feature = config.features?.[featureKey] || { enabled: true, level: "full" };
+  const override = entry.overrideKey ? config.overrides?.[entry.overrideKey] : null;
+  const levelName = override?.level || feature.level || "full";
+  return {
+    enabled: feature.enabled !== false,
+    featureKey,
+    levelName,
+    level: config.levels?.[levelName] || DEFAULT_DATA_LOG_CONFIG.levels.full,
+  };
+}
+
 function raceDocRef(db, eventId, editionId, raceId) {
   return doc(db, "raceEvents", eventId, "editions", editionId, "races", raceId);
 }
@@ -403,7 +485,7 @@ export async function createRaceAdmin(db, eventId, editionId, raceId, data) {
       qualifications: [],
       specialRules: [],
       dataPhase: "announced",
-      ...data,
+      ...normalizeRaceWriteData(data),
       id: raceId,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -413,10 +495,53 @@ export async function createRaceAdmin(db, eventId, editionId, raceId, data) {
 
 export async function updateRaceAdmin(db, eventId, editionId, raceId, patch) {
   await updateDoc(raceDocRef(db, eventId, editionId, raceId), {
-    ...patch,
+    ...normalizeRaceWriteData(patch),
     id: raceId,
     updatedAt: serverTimestamp(),
   });
+}
+
+export async function updateRaceFieldsWithLog(
+  db,
+  eventId,
+  editionId,
+  raceId,
+  patch,
+  {
+    prev = null,
+    source = "manual",
+    note = "",
+    displayName = null,
+    trackedFields = null,
+  } = {}
+) {
+  const ref = raceDocRef(db, eventId, editionId, raceId);
+  const before = prev || (await getDoc(ref)).data() || {};
+  const normalizedPatch = normalizeRaceWriteData(patch);
+
+  await updateRaceAdmin(db, eventId, editionId, raceId, normalizedPatch);
+
+  const fields = trackedFields || Object.keys(normalizedPatch);
+  for (const field of fields) {
+    if (field === "id" || field === "updatedAt") continue;
+    const fromVal = before[field];
+    const toVal = normalizedPatch[field];
+    if (normalizeLogCompareValue(fromVal) === normalizeLogCompareValue(toVal)) continue;
+
+    try {
+      await appendDataLog(db, eventId, editionId, raceId, {
+        action: "field_updated",
+        field,
+        from: fromVal ?? null,
+        to: toVal ?? null,
+        source,
+        note,
+        displayName,
+      });
+    } catch (e) {
+      console.warn("[dataLog] updateRaceFieldsWithLog append failed (non-fatal):", e.message);
+    }
+  }
 }
 
 export async function upsertRaceAdmin(db, eventId, editionId, raceId, data) {
@@ -443,6 +568,88 @@ async function touchRaceDataQuality(db, eventId, editionId, raceId, reason = "ch
   });
 }
 
+function hasFiniteNumber(value) {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function hasCheckpointCoordinates(cp) {
+  return hasFiniteNumber(cp.lat) && hasFiniteNumber(cp.lon);
+}
+
+function hasRaceBookCheckpointData(cp) {
+  return (
+    hasFiniteNumber(cp.distanceFromStartKm) ||
+    hasFiniteNumber(cp.segmentDistanceKm) ||
+    hasFiniteNumber(cp.elevationGainM) ||
+    hasFiniteNumber(cp.elevationLossM) ||
+    !!cp.cutoffArrivalDatetime ||
+    !!cp.cutoffElapsed ||
+    !!cp.cutoffRaw ||
+    !!cp.serviceRaw ||
+    !!cp.serviceCount ||
+    (Array.isArray(cp.services) && cp.services.length > 0) ||
+    cp.hasDropbag === true ||
+    cp.hasDroppingBag === true
+  );
+}
+
+function hasRaceGpxTrack(race) {
+  return (
+    hasFiniteNumber(race.gpxDistanceKm) ||
+    hasFiniteNumber(race.gpxTrackpointCount) ||
+    (Array.isArray(race.elevationProfile) && race.elevationProfile.length > 1) ||
+    (
+      hasFiniteNumber(race.gpxStartLat) &&
+      hasFiniteNumber(race.gpxStartLon) &&
+      hasFiniteNumber(race.gpxFinishLat) &&
+      hasFiniteNumber(race.gpxFinishLon)
+    )
+  );
+}
+
+function checkpointCoordsAreGpxDerived(cps) {
+  return cps.some(cp => String(cp.dataSource || "").startsWith("gpx"));
+}
+
+export function deriveRaceDataPhaseFromState(race = {}, checkpoints = []) {
+  const cps = Array.isArray(checkpoints) ? checkpoints : [];
+  const hasGpxTrack = hasRaceGpxTrack(race);
+  const hasRaceBook = cps.some(hasRaceBookCheckpointData);
+  const coordCount = cps.filter(hasCheckpointCoordinates).length;
+  const coordsComplete = cps.length > 0 && coordCount === cps.length;
+  const gpxDerivedCoords = checkpointCoordsAreGpxDerived(cps);
+
+  if (coordsComplete && (hasGpxTrack || gpxDerivedCoords)) return "gpx_complete";
+  if (hasGpxTrack) return "gpx_track";
+  if (hasRaceBook) return "race_book";
+  return "announced";
+}
+
+export async function deriveRaceDataPhase(db, eventId, editionId, raceId, options = {}) {
+  const race = options.race || await getRaceById(db, eventId, editionId, raceId) || {};
+  const checkpoints = options.checkpoints || await getCheckpoints(db, eventId, editionId, raceId);
+  const phase = deriveRaceDataPhaseFromState(race, checkpoints);
+  const previousPhase = race.dataPhase || "announced";
+  const coordCount = checkpoints.filter(hasCheckpointCoordinates).length;
+
+  if (phase !== previousPhase) {
+    await updateDoc(raceDocRef(db, eventId, editionId, raceId), {
+      dataPhase: phase,
+      dataPhaseDerivedAt: serverTimestamp(),
+      dataPhaseUpdatedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  return {
+    phase,
+    previousPhase,
+    changed: phase !== previousPhase,
+    checkpointCount: checkpoints.length,
+    coordCount,
+  };
+}
+
 export async function deleteRaceAdmin(db, eventId, editionId, raceId) {
   // Delete checkpoints first
   const cps = await getCheckpoints(db, eventId, editionId, raceId);
@@ -460,7 +667,6 @@ export async function deleteRaceAdmin(db, eventId, editionId, raceId) {
  * Update GPX computed fields on a race doc after parsing.
  */
 export async function updateRaceGpxData(db, eventId, editionId, raceId, gpxData) {
-  const newPhase = gpxData.stationsUrl ? "gpx_complete" : "gpx_track";
   const ts = new Date().toISOString();
 
   // Write race fields + mark gpx fields as source="gpx"
@@ -472,6 +678,9 @@ export async function updateRaceGpxData(db, eventId, editionId, raceId, gpxData)
       gpxDistanceKm: gpxData.distanceKm ?? null,
       gpxElevationGain: gpxData.elevationGain ?? null,
       gpxElevationLoss: gpxData.elevationLoss ?? null,
+      gpxElevationGainMethod: gpxData.elevationGainMethod ?? null,
+      gpxElevationGainCandidates: gpxData.elevationGainCandidates ?? null,
+      gpxElevationGainConfidence: gpxData.elevationGainConfidence ?? null,
       gpxMinElevation: gpxData.minElevation ?? null,
       gpxMaxElevation: gpxData.maxElevation ?? null,
       gpxStartLat: gpxData.startLat ?? null,
@@ -481,13 +690,13 @@ export async function updateRaceGpxData(db, eventId, editionId, raceId, gpxData)
       gpxTrackpointCount: gpxData.trackpointCount ?? null,
       gpxProcessedAt: serverTimestamp(),
       elevationProfile: gpxData.elevationProfile ?? null,
-      dataPhase: newPhase,
       // Record gpx as source for conflict-detectable fields
       "_fieldSources.gpxDistanceKm":    { source: "gpx", resolvedAt: ts, resolvedBy: "import" },
       "_fieldSources.gpxElevationGain": { source: "gpx", resolvedAt: ts, resolvedBy: "import" },
       updatedAt: serverTimestamp(),
     }
   );
+  const phaseResult = await deriveRaceDataPhase(db, eventId, editionId, raceId);
 
   // Append dataLog
   try {
@@ -495,7 +704,7 @@ export async function updateRaceGpxData(db, eventId, editionId, raceId, gpxData)
       action:  "gpx_imported",
       source:  "gpx",
       fields:  ["gpxDistanceKm", "gpxElevationGain", "elevationProfile", "dataPhase"],
-      to:      newPhase,
+      to:      phaseResult.phase,
       note:    `GPX imported — ${gpxData.distanceKm ?? "?"}km · ${gpxData.elevationGain ?? "?"}m D+ · ${gpxData.trackpointCount ?? "?"} pts`,
     });
   } catch (e) {
@@ -527,6 +736,7 @@ export async function getCheckpointById(db, eventId, editionId, raceId, cpId) {
 }
 
 export async function saveCheckpointAdmin(db, eventId, editionId, raceId, cpId, data) {
+  const existing = await getCheckpointById(db, eventId, editionId, raceId, cpId);
   await setDoc(
     doc(db, "raceEvents", eventId, "editions", editionId, "races", raceId, "checkpoints", cpId),
     {
@@ -542,13 +752,34 @@ export async function saveCheckpointAdmin(db, eventId, editionId, raceId, cpId, 
     { merge: true }
   );
   await touchRaceDataQuality(db, eventId, editionId, raceId, "checkpoint_saved");
+  await deriveRaceDataPhase(db, eventId, editionId, raceId);
+  try {
+    await appendDataLog(db, eventId, editionId, raceId, {
+      action: "checkpoints_written",
+      source: "manual",
+      note: `${existing ? "Updated" : "Created"} checkpoint ${data.code || cpId}`,
+    });
+  } catch (e) {
+    console.warn("[dataLog] saveCheckpointAdmin log failed (non-fatal):", e.message);
+  }
 }
 
 export async function deleteCheckpointAdmin(db, eventId, editionId, raceId, cpId) {
+  const existing = await getCheckpointById(db, eventId, editionId, raceId, cpId);
   await deleteDoc(
     doc(db, "raceEvents", eventId, "editions", editionId, "races", raceId, "checkpoints", cpId)
   );
   await touchRaceDataQuality(db, eventId, editionId, raceId, "checkpoint_deleted");
+  await deriveRaceDataPhase(db, eventId, editionId, raceId);
+  try {
+    await appendDataLog(db, eventId, editionId, raceId, {
+      action: "checkpoints_written",
+      source: "manual",
+      note: `Deleted checkpoint ${existing?.code || cpId}`,
+    });
+  } catch (e) {
+    console.warn("[dataLog] deleteCheckpointAdmin log failed (non-fatal):", e.message);
+  }
 }
 
 /**
@@ -606,6 +837,7 @@ export async function batchSaveCheckpoints(
       raceId,
       replace ? "checkpoints_replaced" : "checkpoints_saved"
     );
+    await deriveRaceDataPhase(db, eventId, editionId, raceId);
   }
 }
 
@@ -633,6 +865,7 @@ export async function enrichCheckpointsWithGpx(
         lon: e.lon,
         elevationM: e.elevationM,
         gpxWaypointIndex: e.gpxWaypointIndex ?? null,
+        gpxDistanceDeltaKm: e.deltaKm ?? null,
         dataSource: e.dataSource || "gpx_stations",
         updatedAt: serverTimestamp(),
       }
@@ -640,13 +873,17 @@ export async function enrichCheckpointsWithGpx(
   }
   await batch.commit();
   await touchRaceDataQuality(db, eventId, editionId, raceId, "checkpoints_gpx_enriched");
+  await deriveRaceDataPhase(db, eventId, editionId, raceId);
+  const sourceLabel = enrichments.some(e => e.dataSource === "gpx_track")
+    ? "track distance"
+    : "stations match";
 
   // Append dataLog
   try {
     await appendDataLog(db, eventId, editionId, raceId, {
       action:  "checkpoints_written",
       source:  "gpx",
-      note:    `${enrichments.length} CPs enriched with GPX coordinates (stations match)`,
+      note:    `${enrichments.length} CPs enriched with GPX coordinates (${sourceLabel})`,
     });
   } catch (e) {
     console.warn("[dataLog] enrichCheckpointsWithGpx log failed (non-fatal):", e.message);
@@ -741,11 +978,9 @@ export async function writeAiImport(db, importData) {
 export async function writeAiCheckpoints(db, eventId, editionId, raceId, checkpoints, replace = true) {
   await batchSaveCheckpoints(db, eventId, editionId, raceId, checkpoints, replace, false);
 
-  // Advance dataPhase to race_book
   await updateDoc(
     doc(db, "raceEvents", eventId, "editions", editionId, "races", raceId),
     {
-      dataPhase: "race_book",
       raceBookUpdatedAt: new Date().toISOString().slice(0, 10),
       checkpointUpdatedAt: serverTimestamp(),
       dataQualityUpdatedAt: serverTimestamp(),
@@ -753,14 +988,15 @@ export async function writeAiCheckpoints(db, eventId, editionId, raceId, checkpo
       updatedAt: serverTimestamp(),
     }
   );
+  const phaseResult = await deriveRaceDataPhase(db, eventId, editionId, raceId);
 
   // Append dataLog
   try {
     await appendDataLog(db, eventId, editionId, raceId, {
       action:  "checkpoints_written",
       source:  "ai_parsed",
-      to:      "race_book",
-      note:    `${checkpoints.length} CPs written via AI Import Mode 2${replace ? " (replace)" : " (merge)"}`,
+      to:      phaseResult.phase,
+      note:    `${checkpoints.length} CPs written via AI Import Mode 2${replace ? " (replace)" : " (merge)"} - phase ${phaseResult.phase}`,
     });
   } catch (e) {
     console.warn("[dataLog] writeAiCheckpoints log failed (non-fatal):", e.message);
@@ -956,12 +1192,21 @@ export async function seedGearItemsAdmin(db, items) {
  *   itemId:         string,                              — ref to gearItems/{itemId}
  *   penaltyType:    "dsq"|"time"|"warn",                 — consequence if missing
  *   condition:      null|"weather_hot"|"weather_cold",   — null = always required
+ *   conditionTag:   null|"hot"|"cold"|"bad_weather",     — source-specific condition detail
+ *   quantityText:   string|null,                          — e.g. "1.0L", "0.5L"
+ *   sourceText:     string|null,                          — source row text from race org document
+ *   sourceImportId: string|null,                          — import batch / matrix id
+ *   sourceRowId:    string|null,                          — source row id in matrix
  *   officialNote:   string|null,  — verbatim/accurate note from race org official doc
  *   officialNoteVi: string|null,  — Vietnamese translation if available
  * }]
  *
  * recommendedGear: [{
  *   itemId:         string,
+ *   quantityText:   string|null,
+ *   sourceText:     string|null,
+ *   sourceImportId: string|null,
+ *   sourceRowId:    string|null,
  *   officialNote:   string|null,  — BTC recommend note (NOT ZenX engine suggestions)
  *   officialNoteVi: string|null,
  * }]
@@ -973,6 +1218,11 @@ export async function updateRaceGear(db, eventId, editionId, raceId, mandatoryGe
     itemId:          item.itemId,
     penaltyType:     item.penaltyType    ?? "dsq",
     condition:       item.condition      ?? null,
+    conditionTag:    item.conditionTag   ?? null,
+    quantityText:    item.quantityText   ?? null,
+    sourceText:      item.sourceText     ?? null,
+    sourceImportId:  item.sourceImportId ?? null,
+    sourceRowId:     item.sourceRowId    ?? null,
     officialNote:    item.officialNote   ?? null,
     officialNoteVi:  item.officialNoteVi ?? null,
   }));
@@ -982,6 +1232,10 @@ export async function updateRaceGear(db, eventId, editionId, raceId, mandatoryGe
     if (typeof item === "string") return { itemId: item, officialNote: null, officialNoteVi: null };
     return {
       itemId:          item.itemId,
+      quantityText:    item.quantityText   ?? null,
+      sourceText:      item.sourceText     ?? null,
+      sourceImportId:  item.sourceImportId ?? null,
+      sourceRowId:     item.sourceRowId    ?? null,
       officialNote:    item.officialNote   ?? null,
       officialNoteVi:  item.officialNoteVi ?? null,
     };
@@ -1143,6 +1397,9 @@ export async function recordFieldSources(db, eventId, editionId, raceId, sourceM
  */
 export async function appendDataLog(db, eventId, editionId, raceId, entry) {
   const ts = new Date().toISOString();
+  const policy = await getDataLogPolicy(db, entry);
+  if (!policy.enabled) return null;
+
   const actor = entry.by && entry.by !== "admin"
     ? {
       label: entry.by,
@@ -1151,6 +1408,25 @@ export async function appendDataLog(db, eventId, editionId, raceId, entry) {
       role: entry.byRole || "system",
     }
     : await getCurrentActor(db);
+
+  const note = entry.note != null ? String(entry.note).trim() : "";
+  const logDoc = {
+    ts,
+    by:     actor.label,
+    ...(actor.email ? { byEmail: actor.email } : {}),
+    ...(actor.name ? { byName: actor.name } : {}),
+    ...(actor.role ? { byRole: actor.role } : {}),
+    action: entry.action || "note_added",
+    featureKey: policy.featureKey,
+    logLevel: policy.levelName,
+    ...(entry.field   != null ? { field:   entry.field   } : {}),
+    ...(entry.fields  != null ? { fields:  entry.fields  } : {}),
+    ...(entry.source  != null ? { source:  entry.source  } : {}),
+  };
+  if (policy.level.logFrom && entry.from != null) logDoc.from = entry.from;
+  if (policy.level.logTo && entry.to != null) logDoc.to = entry.to;
+  if (policy.level.logNote && note) logDoc.note = note;
+
   const ref = await addDoc(
     collection(
       db,
@@ -1159,20 +1435,7 @@ export async function appendDataLog(db, eventId, editionId, raceId, entry) {
       "races",      raceId,
       "dataLog"
     ),
-    {
-      ts,
-      by:     actor.label,
-      ...(actor.email ? { byEmail: actor.email } : {}),
-      ...(actor.name ? { byName: actor.name } : {}),
-      ...(actor.role ? { byRole: actor.role } : {}),
-      action: entry.action || "note_added",
-      ...(entry.field   != null ? { field:   entry.field   } : {}),
-      ...(entry.fields  != null ? { fields:  entry.fields  } : {}),
-      ...(entry.from    != null ? { from:    entry.from    } : {}),
-      ...(entry.to      != null ? { to:      entry.to      } : {}),
-      ...(entry.source  != null ? { source:  entry.source  } : {}),
-      ...(entry.note    && entry.note.trim() ? { note: entry.note.trim() } : {}),
-    }
+    logDoc
   );
 
   // Non-blocking: feed ring buffer for Dashboard Recent Activity
@@ -1185,7 +1448,7 @@ export async function appendDataLog(db, eventId, editionId, raceId, entry) {
     byEmail:     actor.email,
     byName:      actor.name,
     byRole:      actor.role,
-    note:        entry.note   ?? null,
+    note:        policy.level.logNote ? (note || null) : null,
   });
 
   return ref.id;

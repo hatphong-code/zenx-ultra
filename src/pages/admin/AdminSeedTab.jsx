@@ -176,7 +176,7 @@ export default function AdminSeedTab({ db, can = () => false }) {
   }
 
   async function buildAdminConfigExport() {
-    const ids = ["system", "permissions", "dataLogConfig", "milestones", "dashboardWidgets"];
+    const ids = ["system", "permissions", "dataLogConfig", "milestones", "dashboardWidgets", "importProfiles"];
     const snaps = await Promise.all(ids.map(id => getDoc(doc(db, "adminConfig", id))));
     const adminConfig = Object.fromEntries(snaps.map((snap, i) => [
       ids[i],

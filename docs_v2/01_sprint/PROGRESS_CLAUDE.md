@@ -45,6 +45,106 @@
 ## [D4 - Admin Responsive Overflow Fix v2 + v3] — DONE 2026-06-01
 ## [D4 - Config Registry Geography Source of Truth] — DONE 2026-06-01
 ## [D4 - Config Registry UX Polish] — DONE 2026-06-01
+## [D4 - Registry Ownership: Country/Series] - DONE 2026-06-02
+- Config -> Registry now owns Country and Series CRUD.
+- Race tab quick-add modals removed; event form links to Registry country/series editors.
+- Preserved canonical difficulty tier B/A/S/SS after file recovery.
+## [D4 - Race Gear Auto-save Guard] - DONE 2026-06-02
+- Race Drawer GearEditor no longer writes `gear_updated` DataLog entries just by opening a race with existing gear.
+- GearEditor now tracks a per-race baseline signature and only auto-saves after actual user edits.
+- Clearing all mandatory/recommended gear now persists empty arrays instead of being skipped.
+## [D4 - Race Quick Edit No-op Guard] - DONE 2026-06-02
+- Race Quality Panel quick edit now skips writes when the submitted value equals the current race value.
+- Prevents false `field_updated` DataLog/provenance entries from unchanged quick-edit saves.
+## [D4 - Race Tab Responsive Layout] - DONE 2026-06-02
+- Admin Races root layout now uses breakpoints instead of fixed `20% 38% 1fr` columns.
+- Desktop keeps 3 panes; tablet uses Browse left with Event/Races stacked right; mobile stacks Browse/Event/Races vertically.
+- Race Drawer width now adapts by viewport: full-width mobile, wider tablet drawer, existing desktop drawer.
+- Event/edition/drawer helper grids now collapse or auto-fit to prevent horizontal overflow.
+## [D4 - Race Tab Mobile BrowseRail Fix] - DONE 2026-06-02
+- Race BrowseRail now lists only continents/countries that currently have events.
+- Mobile/low-height BrowseRail scrolls as a whole so country filters cannot hide the event list.
+## [D4 - DataLog System-Level Policy] - DONE 2026-06-02
+- `appendDataLog()` now applies `adminConfig/dataLogConfig` feature policy with full/summary/minimal log levels.
+- Admin config seed now creates a default `dataLogConfig` document when missing.
+- Race Drawer save now uses DB-layer `updateRaceFieldsWithLog()` for tracked field diffs instead of UI-local log loops.
+## [D4 - Race Quality Panel Lazy Load] - DONE 2026-06-02
+- Race Quality Panel now loads checkpoints and DataLog only when the panel is expanded.
+- Closed panel summary uses race-level fields plus existing checkpoint count to avoid subcollection reads per race card.
+## [D4 - Checkpoint Editor MVP] - DONE 2026-06-02
+- Added compact Checkpoint Editor inside expanded Race Quality Panel.
+- Supports manual create/update/delete for order, code, name, km, cutoff, services, coordinates, and elevation.
+- Single checkpoint writes now refresh race health and append DataLog entries.
+## [D4 - Import Mode 2 Cutoff Duration Resolve Fix] - DONE 2026-06-02
+- Mode 2 Resolve cutoff now supports elapsed-hour values such as `16hrs`, `61.5hrs`, and `73hrs`.
+- Resolve prompt now appears for duration cutoffs and converts them from race start to local ISO datetime.
+- Checkpoint Editor `+ CP` fixed and edit row is compact by default, with id/coords/elevation behind `More`.
+## [D4 - Import Mode 2 Weekday Cutoff Resolve Polish] - DONE 2026-06-02
+- Weekday cutoff parsing now normalizes whitespace and supports short/full day names without AM/PM.
+- Weekday monotonic resolution now advances to the next valid weekday occurrence instead of blindly adding one day.
+- Mode 2 preview formats resolved ISO cutoffs as compact `MM-DD HH:mm` while preserving full ISO for commit.
+## [D4 - Import Mode 2 Services Parsing] - DONE 2026-06-02
+- Mode 2 now preserves UTMB-style service counts (`+2`, `+3`, `+7`) as `serviceCount` and marks the CP as having services.
+- Text service cells are preserved as `serviceRaw`; common Vietnamese/English food terms mark `hasRealFood`.
+- Race CP audit/editor now displays `serviceCount` or raw services instead of reducing everything to `yes`.
+## [D4 - Import Profiles Service Mapping] - DONE 2026-06-02
+- Added `adminConfig/importProfiles` as the source-of-truth for import-specific service package mapping.
+- Default profile maps UTMB `+2..+7` checkpoint service counts to canonical service arrays, food flags, and dropbag flags.
+- Config -> Import Profiles now exposes the profile JSON for controlled edits; Import Mode 2 applies a matching profile before checkpoint import.
+- Import Mode 2 creates the default `importProfiles` config doc if it is missing after deploy.
+## [D4 - Import Mode 2 Thu Cutoff Resolve Bug] - DONE 2026-06-02
+- Fixed false ISO detection where `Thu 5:00 AM` was skipped because the raw string contained uppercase `T`.
+- Existing ISO detection now requires a full `YYYY-MM-DDTHH:mm` pattern.
+## [D4 - Checkpoint Dropbag Field UI] - DONE 2026-06-02
+- Checkpoint Source Audit now shows Dropbag as a separate column and summary count.
+- Checkpoint Editor now supports manual `hasDroppingBag` edits with a compact `bag` checkbox.
+- Dropbag remains separate from Services so race fueling/checklist engines can consume it directly.
+## [D4 - GPX Elevation Gain Confidence] - DONE 2026-06-02
+- GPX parser now stores D+ candidates across multiple elevation thresholds plus method/confidence metadata.
+- Admin writes `gpxElevationGainMethod`, `gpxElevationGainCandidates`, and `gpxElevationGainConfidence` with GPX imports.
+- Race Quality Panel treats organizer/registry D+ as canonical when GPX D+ is low-confidence, disables GPX override, and explains the threshold sensitivity.
+## [D4 - GPX Track-Distance CP Coordinate Enrichment] - DONE 2026-06-02
+- Track GPX imports now enrich checkpoint coordinates by interpolating along cumulative GPX distance when stations/waypoints are unavailable.
+- Mode 3 reloads latest checkpoints before enrichment, so Mode 2 checkpoints can be enriched immediately after import.
+- Race Drawer GPX import also applies track-distance CP enrichment and stores `gpxDistanceDeltaKm` for audit.
+
+---
+
+## [D4 - Import Mode 4 Gear Matrix] - DONE 2026-06-02
+### Scope
+- Added Import Mode 4 for official mandatory/recommended gear matrices.
+- Gear Registry remains the item catalog source of truth; Mode 4 maps source text to existing `gearItems/{itemId}`.
+- Race docs store only per-race requirements in `mandatoryGear[]` and `recommendedGear[]`.
+### Implementation Notes
+- `AdminImportTab.jsx`: Mode 4 image/text AI extraction, JSON matrix preview, race-column matching, Gear Registry alias mapping, unmapped issue blocking, apply-to-races flow.
+- `functions/index.js`: `extractRaceData` now supports `mode: "gear_matrix"` with a dedicated matrix extraction prompt.
+- `adminDb.js`: `updateRaceGear()` now preserves non-breaking race-specific metadata: `quantityText`, `sourceText`, `sourceImportId`, `sourceRowId`, `conditionTag`.
+- `gearItemRegistry.js`: added `race_bib` and `headlamp_battery` catalog items for common official mandatory rows.
+### Follow-up
+- Re-seed Gear Registry after deploy so `race_bib` and `headlamp_battery` exist in Firestore.
+- OCR/vision prompt can output the Mode 4 JSON schema directly.
+
+---
+
+## [D4 - Admin Race Data Phase Auto-Derive] - DONE 2026-06-02
+### Problem
+- `dataPhase` was being used like a manual checklist/status flag.
+- GPX import forced `gpx_track` or `gpx_complete` from `stationsUrl`, so track-distance CP coordinate enrichment could remain stuck at `gpx_track`.
+- Mode 2 checkpoint import forced `race_book`, which could downgrade races that already had GPX geometry/complete CP coordinates.
+### Solution
+- Added DB-layer `deriveRaceDataPhaseFromState()` / `deriveRaceDataPhase()`.
+- Phase is now derived from actual state:
+  - `announced`: official race summary only.
+  - `race_book`: checkpoint/race-book data exists.
+  - `gpx_track`: GPX track/profile geometry exists.
+  - `gpx_complete`: all checkpoint coordinates are ready from GPX/station/track-distance enrichment.
+- Checkpoint writes/deletes/batches/GPX enrichment and GPX import now refresh derived phase.
+- UI labels changed from `GPX Complete` to `Geo Complete` while keeping enum value `gpx_complete`.
+### Files
+- `src/lib/db/adminDb.js`
+- `src/pages/admin/AdminRacesTab.jsx`
+- `src/pages/admin/AdminDashboardTab.jsx`
+- `src/pages/admin/AdminConfigTab.jsx`
 
 ---
 
@@ -764,6 +864,25 @@
 - Bug: Config -> Registry Geography Database overlapped the editor panel when the browser width was narrowed.
 - Bug: Dashboard Milestone Alerts card could push outside the row.
 - Bug: Admin top menu clipped Sign Out / App actions at narrower widths.
+
+### Verification
+- `npm.cmd run build`: pass.
+- `npm.cmd test`: pass - 6 files / 128 tests.
+
+---
+
+## [D4 - Canonical Difficulty Tier Schema] - DONE 2026-06-02
+
+### What was done
+- `AdminRacesTab.jsx`: locked race `difficultyTier` UI options to canonical `B/A/S/SS`.
+- `AdminRacesTab.jsx`: fixed Quality Panel quick edit choices, removing the mistaken size-like `S/M/L/XL/XXL` vocabulary.
+- `AdminRacesTab.jsx`: normalizes legacy numeric tiers before save and display, so old `1..5` data renders as `B/A/S/SS`.
+- `adminDb.js`: race create/update/upsert now normalizes `difficultyTier` before writing.
+- `seedRaces.js`: mock seed writes now map legacy numeric difficulty tiers to canonical `B/A/S/SS`.
+
+### Bug fixed
+- Bug: Race Drawer used `B/A/S/SS`, while Quality Panel quick edit used apparel-like `S/M/L/XL/XXL`.
+- Fix: `difficultyTier` is now one canonical race-difficulty vocabulary everywhere in the admin write path.
 
 ### Verification
 - `npm.cmd run build`: pass.

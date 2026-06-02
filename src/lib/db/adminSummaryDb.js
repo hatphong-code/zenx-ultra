@@ -27,6 +27,66 @@ const RING_BUFFER_SIZE   = 50;
 const REBUILD_DASHBOARD_AGGREGATES_URL =
   "https://asia-southeast1-zenx-ultra.cloudfunctions.net/rebuildDashboardAggregates";
 
+export const DEFAULT_IMPORT_PROFILES = {
+  profiles: {
+    utmb_service_counts: {
+      id: "utmb_service_counts",
+      label: "UTMB service count packages",
+      description: "Maps UTMB-style +2..+7 checkpoint service codes to canonical service flags.",
+      match: {
+        seriesIds: ["utmb_world_series"],
+        keywords: ["utmb", "ccc", "occ", "mcc", "tds", "ptl", "sur"],
+        serviceCountOnly: true,
+      },
+      serviceCounts: {
+        "+2": {
+          label: "+2 Drink / WC / organisation bus",
+          services: ["drink_supply", "wc", "organisation_bus"],
+          hasServices: true,
+          hasRealFood: false,
+          hasDroppingBag: false,
+        },
+        "+3": {
+          label: "+3 Aid station / Naak / medical / WC",
+          services: ["aid_station", "naak_products", "medical", "wc"],
+          hasServices: true,
+          hasRealFood: false,
+          hasDroppingBag: false,
+        },
+        "+4": {
+          label: "+4 Aid station / Naak / medical / WC / organisation bus",
+          services: ["aid_station", "naak_products", "medical", "wc", "organisation_bus"],
+          hasServices: true,
+          hasRealFood: false,
+          hasDroppingBag: false,
+        },
+        "+5": {
+          label: "+5 Warm meal / Naak / medical / rest / WC / organisation bus",
+          services: ["aid_station_warm_meal", "naak_products", "medical", "rest_area", "wc", "organisation_bus"],
+          hasServices: true,
+          hasRealFood: true,
+          hasDroppingBag: false,
+        },
+        "+6": {
+          label: "+6 Warm meal / rest / organisation bus / drop bag",
+          services: ["aid_station_warm_meal", "naak_products", "medical", "rest_area", "wc", "organisation_bus", "drop_bag"],
+          hasServices: true,
+          hasRealFood: true,
+          hasDroppingBag: true,
+        },
+        "+7": {
+          label: "+7 Full service / drop bag",
+          services: ["aid_station_warm_meal", "naak_products", "medical", "rest_area", "wc", "organisation_bus", "drop_bag"],
+          hasServices: true,
+          hasRealFood: true,
+          hasDroppingBag: true,
+        },
+      },
+    },
+  },
+  seededAt: new Date().toISOString(),
+};
+
 // ─── Read helpers ────────────────────────────────────────────────────────────
 
 /**
@@ -250,6 +310,26 @@ export async function seedAdminConfig() {
     seededAt: new Date().toISOString(),
   };
 
+  const defaultDataLogConfig = {
+    features: {
+      "race.field_updated":       { enabled: true, level: "full" },
+      "race.field_resolved":      { enabled: true, level: "full" },
+      "race.fields_imported":     { enabled: true, level: "summary" },
+      "race.gpx_imported":        { enabled: true, level: "summary" },
+      "race.checkpoints_written": { enabled: true, level: "summary" },
+      "race.gear_updated":        { enabled: true, level: "summary" },
+      "race.note_added":          { enabled: true, level: "full" },
+      "edition.duplicated":       { enabled: true, level: "minimal" },
+    },
+    levels: {
+      full:    { logFrom: true,  logTo: true,  logNote: true,  logBy: true },
+      summary: { logFrom: false, logTo: true,  logNote: true,  logBy: true },
+      minimal: { logFrom: false, logTo: false, logNote: false, logBy: true },
+    },
+    overrides: {},
+    seededAt: new Date().toISOString(),
+  };
+
   const defaultPermissions = {
     roles: {
       admin: {
@@ -298,17 +378,23 @@ export async function seedAdminConfig() {
   const milestonesRef = doc(db, "adminConfig", "milestones");
   const dashboardWidgetsRef = doc(db, "adminConfig", "dashboardWidgets");
   const permissionsRef = doc(db, "adminConfig", "permissions");
-  const [systemSnap, milestonesSnap, dashboardWidgetsSnap, permissionsSnap] = await Promise.all([
+  const dataLogConfigRef = doc(db, "adminConfig", "dataLogConfig");
+  const importProfilesRef = doc(db, "adminConfig", "importProfiles");
+  const [systemSnap, milestonesSnap, dashboardWidgetsSnap, permissionsSnap, dataLogConfigSnap, importProfilesSnap] = await Promise.all([
     getDoc(systemRef),
     getDoc(milestonesRef),
     getDoc(dashboardWidgetsRef),
     getDoc(permissionsRef),
+    getDoc(dataLogConfigRef),
+    getDoc(importProfilesRef),
   ]);
 
   if (!systemSnap.exists()) await setDoc(systemRef, defaultSystem);
   if (!milestonesSnap.exists()) await setDoc(milestonesRef, defaultMilestones);
   if (!dashboardWidgetsSnap.exists()) await setDoc(dashboardWidgetsRef, defaultDashboardWidgets);
   if (!permissionsSnap.exists()) await setDoc(permissionsRef, defaultPermissions);
+  if (!dataLogConfigSnap.exists()) await setDoc(dataLogConfigRef, defaultDataLogConfig);
+  if (!importProfilesSnap.exists()) await setDoc(importProfilesRef, DEFAULT_IMPORT_PROFILES);
 
   const dashboardWidgets = dashboardWidgetsSnap.exists()
     ? dashboardWidgetsSnap.data()
@@ -323,6 +409,8 @@ export async function seedAdminConfig() {
     milestones: milestonesSnap.exists() ? milestonesSnap.data() : defaultMilestones,
     dashboardWidgets,
     permissions: permissionsSnap.exists() ? permissionsSnap.data() : defaultPermissions,
+    dataLogConfig: dataLogConfigSnap.exists() ? dataLogConfigSnap.data() : defaultDataLogConfig,
+    importProfiles: importProfilesSnap.exists() ? importProfilesSnap.data() : DEFAULT_IMPORT_PROFILES,
   };
 }
 
@@ -332,7 +420,7 @@ export async function seedAdminConfig() {
  * Missing docs return null (not yet seeded)
  */
 export async function loadAllAdminConfig() {
-  const docIds = ["system", "permissions", "dataLogConfig", "milestones", "dashboardWidgets"];
+  const docIds = ["system", "permissions", "dataLogConfig", "milestones", "dashboardWidgets", "importProfiles"];
   try {
     const snaps = await Promise.all(
       docIds.map(id => getDoc(doc(db, "adminConfig", id)))
@@ -344,7 +432,51 @@ export async function loadAllAdminConfig() {
     return result;
   } catch (e) {
     console.error("[adminSummaryDb] loadAllAdminConfig error:", e);
-    return { system: null, permissions: null, dataLogConfig: null, milestones: null };
+    return { system: null, permissions: null, dataLogConfig: null, milestones: null, importProfiles: null };
+  }
+}
+
+function mergeImportProfilesWithDefaults(config) {
+  const incoming = config && typeof config === "object" ? config : {};
+  const defaultProfiles = DEFAULT_IMPORT_PROFILES.profiles || {};
+  const incomingProfiles = incoming.profiles || {};
+  const profiles = { ...incomingProfiles };
+
+  Object.entries(defaultProfiles).forEach(([profileId, defaultProfile]) => {
+    const current = profiles[profileId] || {};
+    profiles[profileId] = {
+      ...defaultProfile,
+      ...current,
+      match: {
+        ...(defaultProfile.match || {}),
+        ...(current.match || {}),
+      },
+      serviceCounts: {
+        ...(defaultProfile.serviceCounts || {}),
+        ...(current.serviceCounts || {}),
+      },
+    };
+  });
+
+  return {
+    ...DEFAULT_IMPORT_PROFILES,
+    ...incoming,
+    profiles,
+  };
+}
+
+export async function loadImportProfilesConfig() {
+  try {
+    const ref = doc(db, "adminConfig", "importProfiles");
+    const snap = await getDoc(ref);
+    const merged = mergeImportProfilesWithDefaults(snap.exists() ? snap.data() : null);
+    if (!snap.exists() || JSON.stringify(snap.data()) !== JSON.stringify(merged)) {
+      await setDoc(ref, merged);
+    }
+    return merged;
+  } catch (e) {
+    console.error("[adminSummaryDb] loadImportProfilesConfig error:", e);
+    return null;
   }
 }
 

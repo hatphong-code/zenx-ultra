@@ -695,7 +695,13 @@ exports.extractRaceData = onRequest(
 
       const racePrompt = "You are a race data extraction AI for ZenX Ultra.\n\nExtract race information and return ONLY valid JSON. No preamble, no markdown, no explanation.\n\nSchema: { \"raceEvent\": { \"id\": \"slug\", \"nameShort\": \"VMM\", \"nameLong\": \"Full name\", \"countryCode\": \"" + countryCodeOptions + "\", \"countryName\": \"Vietnam\", \"regionId\": \"tay_bac|bac_trung_bo|dong_bac|tay_nguyen|duyen_hai|other\", \"location\": \"City, Province\", \"organizer\": \"Name\", \"orgCode\": \"slug\", \"website\": null, \"typicalMonth\": null, \"difficultyTier\": \"B|A|S|SS\", \"tags\": [], \"characterNotes\": \"\" }, \"edition\": { \"editionId\": \"vmm_2026\", \"displayName\": \"VMM 2026\", \"announcedDate\": null, \"eventStartDate\": \"YYYY-MM-DD\", \"eventEndDate\": \"YYYY-MM-DD\", \"status\": \"announced\", \"postponedFrom\": null, \"notes\": null, \"raceBookVersion\": \"v1\" }, \"distances\": [{ \"key\": \"100k\", \"distanceKm\": 100, \"elevationGain\": 5000, \"totalCutoffHrs\": 28, \"terrainType\": \"technical\", \"isMultiDay\": false, \"mandatoryGear\": [], \"recommendedGear\": [] }], \"confidence\": { \"overall\": 75, \"notes\": \"\" } }\n\nCountry registry source of truth:\n" + countryRegistryText + "\n\nRules:\n- countryCode MUST be one of the codes in Country registry source of truth, or null if the country cannot be confidently matched.\n- Use country name, English name, aliases, location text, and event title to match against the registry. Do not invent country codes.\n- Never infer a country from a 2-letter substring inside a word. Example: CH is Switzerland only, never China.\n- countryName should be copied from the matched registry entry when countryCode is matched.\n- Always include edition.eventStartDate when a race date is present. Use edition.eventEndDate only when the source has an end date; otherwise repeat eventStartDate.\n\nKnown gear itemIds: " + (knownItemIds || "headlamp, backup_headlamp, emergency_blanket, whistle, first_aid_kit, phone, gps_watch, jacket, hydration_vest, trekking_pole");
 
-      const systemPrompt = mode === "checkpoints" ? cpPrompt : racePrompt;
+      const gearPrompt = "You are a JSON extraction API for race mandatory/recommended gear matrices. Output ONLY a raw JSON object. No markdown, no explanation.\n\nExtract the official gear list from the provided image/text/PDF-rendered image. Preserve the matrix shape across all race distances.\n\nSchema: { \"sourceLabel\": \"official document label\", \"rows\": [{ \"section\": \"mandatory|recommended|mandatory_hot|mandatory_cold|recommended_hot|recommended_cold\", \"item\": \"source item text in English if present\", \"sourceText\": \"full original row text\", \"penaltyType\": \"dsq|time|warn\", \"conditionTag\": null, \"officialNote\": null, \"officialNoteVi\": null, \"races\": { \"70km\": true, \"50km\": \"1.0L\", \"21km\": true, \"10km\": false } }], \"footnotes\": { \"1\": \"note text\" }, \"confidence\": { \"overall\": 0, \"notes\": \"\" } }\n\nRules:\n- Return one row per gear requirement, not one row per race.\n- `races` keys MUST copy the distance/column labels from the source table, e.g. \"100M\", \"100KM\", \"70km\", \"50km\", \"21km\", \"10km\".\n- Cell values: true for checkmark/required, false for blank/not required, or exact text for quantities/variants such as \"0.5L\", \"1.0L\", \"200 kcal/hour\".\n- section: use recommended for Recommended Kit. Use mandatory_hot / mandatory_cold when the document is explicitly hot/cold/bad-weather kit.\n- penaltyType: DSQ/Huy ket qua/disqualification => \"dsq\". Time penalty => \"time\". Warning => \"warn\". If blank but section is mandatory, use \"dsq\".\n- Do NOT invent product/brand recommendations. This is official requirement extraction only.\n- item text should be normalized enough for Gear Registry matching, but sourceText must preserve the official row wording.\n- Copy footnotes and row notes into officialNote/officialNoteVi when clearly attached to a row. Otherwise keep them in footnotes.\n- Known Gear Registry itemIds for reference only. Prefer source item text over guessing itemId. Known itemIds: " + (knownItemIds || "[]");
+
+      const systemPrompt = mode === "checkpoints"
+        ? cpPrompt
+        : mode === "gear_matrix"
+          ? gearPrompt
+          : racePrompt;
 
       function detectMediaType(b64) {
         if (!b64) return "image/jpeg";
@@ -716,8 +722,8 @@ exports.extractRaceData = onRequest(
         }
       }
       const textContent = text && text.trim()
-        ? (mode === "checkpoints" ? ("Context: " + text) : ("Extract race data from:\n\n" + text))
-        : (mode === "checkpoints" ? "Extract all checkpoint data from the image(s)." : "Extract all race data from the image(s).");
+        ? (mode === "checkpoints" ? ("Context: " + text) : mode === "gear_matrix" ? ("Extract gear matrix from:\n\n" + text) : ("Extract race data from:\n\n" + text))
+        : (mode === "checkpoints" ? "Extract all checkpoint data from the image(s)." : mode === "gear_matrix" ? "Extract the mandatory/recommended gear matrix from the image(s)." : "Extract all race data from the image(s).");
       userContent.push({ type: "text", text: textContent });
 
       const response = await fetch("https://api.anthropic.com/v1/messages", {
@@ -725,7 +731,7 @@ exports.extractRaceData = onRequest(
         headers: { "Content-Type": "application/json", "x-api-key": anthropicKey.value(), "anthropic-version": "2023-06-01" },
         body: JSON.stringify({
           model: "claude-sonnet-4-5",
-          max_tokens: mode === "checkpoints" ? 8000 : 2000,
+          max_tokens: mode === "checkpoints" ? 8000 : mode === "gear_matrix" ? 6000 : 2000,
           system: systemPrompt,
           messages: [{ role: "user", content: userContent }],
         }),

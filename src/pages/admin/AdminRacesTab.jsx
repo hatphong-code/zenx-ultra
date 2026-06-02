@@ -19,21 +19,22 @@ import {
   saveRaceEventAdmin,
   saveEditionAdmin,
   saveRaceAdmin,
-  saveCountryAdmin,
+  updateRaceFieldsWithLog,
   deleteRaceAdmin,
   deleteEditionAdmin,
   deleteRaceEventAdmin,
   duplicateEditionAdmin,
   getRaceEventsByCountry,
-  saveSeriesAdmin,
-  deleteSeriesAdmin,
   listGearItemsAdmin,
   updateRaceGear,
   updateRaceGpxData,
+  enrichCheckpointsWithGpx,
   resolveFieldConflict,
   getDataLog,
   appendDataLog,
   getCheckpoints as getCheckpointsAdmin,
+  saveCheckpointAdmin,
+  deleteCheckpointAdmin,
 } from "../../lib/db/adminDb";
 import { getCheckpoints } from "../../lib/db/raceRegistryDb";
 import QualificationEditor from "./QualificationEditor";
@@ -44,6 +45,7 @@ import {
 import {
   parseTrackFile,
   detectGpxType,
+  enrichCpsFromTrack,
   readFileAsText,
 } from "../../lib/engines/gpxParser";
 
@@ -61,7 +63,7 @@ const T = {
 
   ink:          "#EAEFE9",
   inkMuted:     "#9FAEA7",
-  inkSubtle:    "#5C6E73",
+  inkSubtle:    "#7E9298",
   inkFaint:     "#3C4853",
 
   summit:       "#F4B860",
@@ -95,8 +97,16 @@ const T = {
 };
 
 // ─── COLOR HELPERS ─────────────────────────────────────────────────────────────
+const DIFFICULTY_TIERS = ["B", "A", "S", "SS"];
+
+function normalizeDifficultyTier(tier) {
+  if (tier == null || tier === "") return "";
+  const key = String(tier).trim().toUpperCase();
+  return ({ 1: "B", 2: "A", 3: "S", 4: "SS", 5: "SS", B: "B", A: "A", S: "S", SS: "SS" }[key]) || key;
+}
+
 function getDiffColor(tier) {
-  return { B: T.glacier, A: T.sky, S: T.summit, SS: T.trail }[tier] || T.sky;
+  return { B: T.glacier, A: T.sky, S: T.summit, SS: T.trail }[normalizeDifficultyTier(tier)] || T.sky;
 }
 function getStatusColor(status) {
   return { announced: T.sky, active: T.glacier, completed: T.inkSubtle, cancelled: T.blood }[status] || T.inkSubtle;
@@ -106,6 +116,10 @@ function getPhaseColor(phase) {
 }
 function getQualColor(body) {
   return { utmb: T.sky, itra: T.glacier, vts: T.blood, urs: T.purple, aim: T.summit }[body] || T.inkMuted;
+}
+function normalizeTrackedRaceValue(field, value) {
+  if (field === "difficultyTier") return normalizeDifficultyTier(value) || "";
+  return value ?? "";
 }
 
 // ─── TOPO PATTERN ─────────────────────────────────────────────────────────────
@@ -214,9 +228,11 @@ function ElevSparkline({ profile, distanceKm, elevationGain, color, height = 52 
 function Kicker({ children, color }) {
   return (
     <span style={{
-      fontFamily: T.fontMono, fontSize: 9, fontWeight: 600,
-      letterSpacing: "0.18em", textTransform: "uppercase",
-      color: color || T.inkSubtle,
+      display: "inline-block",
+      fontFamily: T.fontMono, fontSize: 9, fontWeight: 700,
+      letterSpacing: "0.10em", textTransform: "uppercase",
+      color: color || T.inkMuted,
+      whiteSpace: "nowrap",
     }}>{children}</span>
   );
 }
@@ -298,6 +314,30 @@ function fmtAuditDateTime(value) {
   return String(value).replace("T", " ").replace(/:00(?:\.\d+)?(?:Z)?$/, "");
 }
 
+function getGpxElevationGainConfidence(race = {}, pct = 0) {
+  if (race.gpxElevationGainConfidence) return race.gpxElevationGainConfidence;
+  if (pct > 0.2) return "low";
+  return "unknown";
+}
+
+function fmtElevationGainCandidates(candidates) {
+  if (!candidates || typeof candidates !== "object") return "";
+  return ["threshold2m", "threshold3m", "threshold5m"]
+    .map(key => candidates[key]?.gain != null ? `${key.replace("threshold", ">").replace("m", "m")}: ${Math.round(candidates[key].gain)}m` : null)
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function fmtCheckpointServices(cp = {}) {
+  if (Array.isArray(cp.services) && cp.services.length) return cp.services.join(", ");
+  if (cp.hasRealFood && cp.hasDroppingBag) return "food, drop_bag";
+  if (cp.hasRealFood) return "food";
+  if (cp.hasDroppingBag) return "drop_bag";
+  if (cp.serviceCount != null) return `+${cp.serviceCount}`;
+  if (cp.serviceRaw) return cp.serviceRaw;
+  return cp.hasServices ? "yes" : "-";
+}
+
 function AuditStat({ label, value, color = T.ink }) {
   return (
     <div style={{
@@ -309,11 +349,14 @@ function AuditStat({ label, value, color = T.ink }) {
     }}>
       <div style={{
         fontFamily: T.fontMono,
-        fontSize: 8,
-        color: T.inkSubtle,
-        letterSpacing: "0.12em",
+        fontSize: 9,
+        color: T.inkMuted,
+        letterSpacing: "0.06em",
         textTransform: "uppercase",
         marginBottom: 3,
+        whiteSpace: "nowrap",
+        overflow: "hidden",
+        textOverflow: "ellipsis",
       }}>{label}</div>
       <div style={{
         fontFamily: T.fontMono,
@@ -361,19 +404,35 @@ function GpxAuditPanel({ race, cps }) {
           <>
             <div style={{
               display: "grid",
-              gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+              gridTemplateColumns: "repeat(auto-fit, minmax(135px, 1fr))",
               gap: 6,
               marginBottom: 10,
             }}>
               <AuditStat label="GPX distance" value={fmtAuditNum(race.gpxDistanceKm, " km", 1)} color={T.glacier} />
               <AuditStat label="GPX D+" value={fmtAuditNum(race.gpxElevationGain, " m")} color={T.glacier} />
               <AuditStat label="Official D+" value={fmtAuditNum(race.elevationGain, " m")} color={T.summit} />
+              <AuditStat label="D+ confidence" value={race.gpxElevationGainConfidence || "-"} color={race.gpxElevationGainConfidence === "low" ? T.trail : T.glacier} />
+              <AuditStat label="D+ method" value={race.gpxElevationGainMethod || "-"} color={T.inkMuted} />
               <AuditStat label="Trackpoints" value={race.gpxTrackpointCount?.toLocaleString?.("en-US") ?? "-"} color={T.ink} />
               <AuditStat label="Elevation range" value={`${fmtAuditNum(minElev, " m")} - ${fmtAuditNum(maxElev, " m")}`} color={T.purple} />
               <AuditStat label="CP coords" value={`${coordCount}/${cpCount || "-"}`} color={coordCount === cpCount && cpCount > 0 ? T.glacier : T.trail} />
               <AuditStat label="Start coord" value={fmtAuditCoord(race.gpxStartLat, race.gpxStartLon)} color={T.inkMuted} />
               <AuditStat label="Finish coord" value={fmtAuditCoord(race.gpxFinishLat, race.gpxFinishLon)} color={T.inkMuted} />
             </div>
+            {race.gpxElevationGainCandidates && (
+              <div style={{
+                fontFamily: T.fontMono,
+                fontSize: 10,
+                color: T.inkSubtle,
+                background: T.surface,
+                border: `1px solid ${T.border}`,
+                borderRadius: 5,
+                padding: "6px 8px",
+                marginBottom: 8,
+              }}>
+                D+ candidates: {fmtElevationGainCandidates(race.gpxElevationGainCandidates) || "-"}
+              </div>
+            )}
             <ElevSparkline
               profile={profile}
               distanceKm={race.gpxDistanceKm ?? race.distanceKm}
@@ -414,6 +473,7 @@ function CheckpointAuditTable({ race, cps }) {
     resolvedCutoffs,
     coords: sorted.filter(cp => cp.lat != null && cp.lon != null).length,
     services: sorted.filter(cp => cp.hasServices || (cp.services || []).length > 0).length,
+    dropbags: sorted.filter(cp => cp.hasDroppingBag === true).length,
   };
 
   const thStyle = {
@@ -460,6 +520,7 @@ function CheckpointAuditTable({ race, cps }) {
           <Pill color={T.summit}>{totals.resolvedCutoffs}/{totals.officialCutoffs || "-"} cutoffs</Pill>
           <Pill color={totals.coords === sorted.length ? T.glacier : T.trail}>{totals.coords}/{sorted.length} coords</Pill>
           <Pill color={T.sky}>{totals.services}/{sorted.length} services</Pill>
+          <Pill color={T.purple}>{totals.dropbags} dropbags</Pill>
         </div>
       </div>
       <div style={{
@@ -469,10 +530,10 @@ function CheckpointAuditTable({ race, cps }) {
         borderRadius: 7,
         background: T.surfaceInset,
       }}>
-        <table style={{ borderCollapse: "collapse", width: "100%", minWidth: 980 }}>
+        <table style={{ borderCollapse: "collapse", width: "100%", minWidth: 1060 }}>
           <thead>
             <tr>
-              {["CP", "Name", "KM", "Seg", "D+", "D-", "Official cutoff", "COT", "Services", "Coords", "Source"].map(h => (
+              {["CP", "Name", "KM", "Seg", "D+", "D-", "Official cutoff", "COT", "Services", "Dropbag", "Coords", "Source"].map(h => (
                 <th key={h} style={thStyle}>{h}</th>
               ))}
             </tr>
@@ -481,9 +542,7 @@ function CheckpointAuditTable({ race, cps }) {
             {sorted.map(cp => {
               const cot = calcCotHoursLocal(cp.cutoffArrivalDatetime, race.startDate, race.startTime);
               const cotBad = Number.isFinite(cot) && cot < 0;
-              const services = Array.isArray(cp.services) && cp.services.length
-                ? cp.services.join(", ")
-                : cp.hasServices ? "yes" : "-";
+              const services = fmtCheckpointServices(cp);
               return (
                 <tr key={cp.id || `${cp.order}-${cp.code}`}>
                   <td style={{ ...tdStyle, color: T.ink, fontWeight: 700 }}>{cp.code || cp.id || "-"}</td>
@@ -504,6 +563,9 @@ function CheckpointAuditTable({ race, cps }) {
                     {fmtCotHours(cot)}
                   </td>
                   <td style={{ ...tdStyle, maxWidth: 180, overflow: "hidden", textOverflow: "ellipsis" }} title={services}>{services}</td>
+                  <td style={{ ...tdStyle, color: cp.hasDroppingBag ? T.purple : T.inkFaint, fontWeight: cp.hasDroppingBag ? 700 : 500 }}>
+                    {cp.hasDroppingBag ? "yes" : "-"}
+                  </td>
                   <td style={{ ...tdStyle, color: cp.lat != null && cp.lon != null ? T.glacier : T.trail }}>
                     {fmtAuditCoord(cp.lat, cp.lon)}
                   </td>
@@ -528,9 +590,12 @@ function FormInput({ label, value, onChange, placeholder, type = "text" }) {
     <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
       {label && (
         <label style={{
-          fontSize: 10, fontWeight: 600, letterSpacing: "0.14em",
-          textTransform: "uppercase", color: T.inkSubtle,
+          fontSize: 10, fontWeight: 700, letterSpacing: "0.08em",
+          textTransform: "uppercase", color: T.inkMuted,
           fontFamily: T.fontMono,
+          whiteSpace: "nowrap",
+          overflow: "hidden",
+          textOverflow: "ellipsis",
         }}>{label}</label>
       )}
       <input
@@ -557,9 +622,12 @@ function FormSelect({ label, value, onChange, options }) {
     <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
       {label && (
         <label style={{
-          fontSize: 10, fontWeight: 600, letterSpacing: "0.14em",
-          textTransform: "uppercase", color: T.inkSubtle,
+          fontSize: 10, fontWeight: 700, letterSpacing: "0.08em",
+          textTransform: "uppercase", color: T.inkMuted,
           fontFamily: T.fontMono,
+          whiteSpace: "nowrap",
+          overflow: "hidden",
+          textOverflow: "ellipsis",
         }}>{label}</label>
       )}
       <select
@@ -632,7 +700,7 @@ function RaceFormInline({ race, onSave, onCancel }) {
       background: T.surfaceInset, border: `1px solid ${T.border}`,
       borderRadius: 10, padding: 16, marginBottom: 8,
     }}>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10 }}>
         <FormInput label="Race Name"         value={form.name}          onChange={v => set("name", v)}               placeholder="VMM 100K" />
         <FormInput label="Distance (km)"     type="number" value={form.distanceKm}    onChange={v => set("distanceKm", parseFloat(v))} />
         <FormInput label="Elevation Gain (m)" type="number" value={form.elevationGain} onChange={v => set("elevationGain", parseFloat(v))} />
@@ -644,8 +712,8 @@ function RaceFormInline({ race, onSave, onCancel }) {
         <div>
           <label style={{ fontSize: 10, fontWeight: 600, letterSpacing: "0.14em", textTransform: "uppercase", color: T.inkSubtle, fontFamily: T.fontMono, display: "block", marginBottom: 6 }}>Difficulty</label>
           <div style={{ display: "flex", gap: 4 }}>
-            {["B","A","S","SS"].map(tier => {
-              const active = form.difficultyTier === tier;
+            {DIFFICULTY_TIERS.map(tier => {
+              const active = normalizeDifficultyTier(form.difficultyTier) === tier;
               const c = getDiffColor(tier);
               return (
                 <button key={tier} onClick={() => set("difficultyTier", tier)} style={{
@@ -689,21 +757,25 @@ function RaceFormInline({ race, onSave, onCancel }) {
       {/* Data phase selector */}
       <div style={{ marginTop: 14 }}>
         <Kicker>Data phase</Kicker>
+        <div style={{ fontFamily: T.fontBody, fontSize: 10, color: T.inkFaint, marginTop: 4 }}>
+          Auto-derived from race book, GPX track, and checkpoint coordinates.
+        </div>
         <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
           {[
-            { id: "announced",    label: "Announced",  desc: "Date + distances" },
-            { id: "race_book",    label: "Race book",  desc: "+ checkpoints" },
-            { id: "gpx_track",    label: "GPX track",  desc: "+ track & coords" },
-            { id: "gpx_complete", label: "Complete",   desc: "Stations to CPs" },
+            { id: "announced",    label: "Announced",    desc: "Official summary" },
+            { id: "race_book",    label: "Race book",    desc: "CPs + cutoffs" },
+            { id: "gpx_track",    label: "GPX track",    desc: "Track geometry" },
+            { id: "gpx_complete", label: "Geo complete", desc: "CP coords ready" },
           ].map(p => {
             const active = form.dataPhase === p.id;
             const color = getPhaseColor(p.id);
             return (
-              <button key={p.id} onClick={() => set("dataPhase", p.id)} style={{
+              <button key={p.id} type="button" disabled style={{
                 flex: 1, padding: "8px",
                 background: active ? `${color}1F` : T.surfaceInset,
                 border: `1px solid ${active ? color : T.border}`,
-                borderRadius: 6, cursor: "pointer", textAlign: "left",
+                borderRadius: 6, cursor: "default", textAlign: "left",
+                opacity: active ? 1 : 0.62,
               }}>
                 <div style={{ fontFamily: T.fontDisplay, fontSize: 11, fontWeight: 700, color: active ? color : T.ink }}>{p.label}</div>
                 <div style={{ fontSize: 10, color: T.inkSubtle, marginTop: 2, fontFamily: T.fontBody }}>{p.desc}</div>
@@ -787,8 +859,42 @@ function BrowseRail({
   selectedEvent, setSelectedEvent,
   filteredEvents, filteredCountries,
   setEditingEvent, setEventForm,
+  compact = false,
 }) {
   const [search, setSearch] = useState("");
+
+  const countryById = useMemo(() => {
+    return new Map(countries.map(c => [c.id, c]));
+  }, [countries]);
+
+  const eventCountByCountry = useMemo(() => {
+    const counts = new Map();
+    for (const event of events) {
+      const code = typeof event.countryCode === "string" ? event.countryCode : "";
+      if (!code) continue;
+      counts.set(code, (counts.get(code) || 0) + 1);
+    }
+    return counts;
+  }, [events]);
+
+  const eventCountByContinent = useMemo(() => {
+    const counts = new Map();
+    for (const event of events) {
+      const code = typeof event.countryCode === "string" ? event.countryCode : "";
+      const country = countryById.get(code);
+      if (!country?.continentId) continue;
+      counts.set(country.continentId, (counts.get(country.continentId) || 0) + 1);
+    }
+    return counts;
+  }, [countryById, events]);
+
+  const displayContinents = useMemo(() => {
+    return continents.filter(c => (eventCountByContinent.get(c.id) || 0) > 0);
+  }, [continents, eventCountByContinent]);
+
+  const displayCountries = useMemo(() => {
+    return filteredCountries.filter(c => (eventCountByCountry.get(c.id) || 0) > 0);
+  }, [filteredCountries, eventCountByCountry]);
 
   const displayEvents = useMemo(() => {
     let evs = filteredEvents;
@@ -809,11 +915,20 @@ function BrowseRail({
       width: "100%", flexShrink: 0,
       background: T.sidebarBg,
       borderRight: `1px solid ${T.borderStrong}`,
-      display: "flex", flexDirection: "column", overflow: "hidden",
+      display: "flex", flexDirection: "column",
+      overflowY: compact ? "auto" : "hidden",
+      overflowX: "hidden",
+      minHeight: 0,
       position: "relative",
     }}>
       <TopoPattern opacity={0.5} />
-      <div style={{ position: "relative", display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
+      <div style={{
+        position: "relative",
+        display: "flex",
+        flexDirection: "column",
+        height: compact ? "auto" : "100%",
+        minHeight: compact ? "100%" : 0,
+      }}>
 
         {/* Header */}
         <div style={{ padding: "14px 16px 10px", borderBottom: `1px solid ${T.borderAlt}`, display: "flex", alignItems: "flex-end", justifyContent: "space-between" }}>
@@ -843,23 +958,20 @@ function BrowseRail({
 
         {/* Continent grid */}
         <div style={{ padding: "12px 12px 8px", display: "flex", flexWrap: "wrap", gap: 4, flexShrink: 0 }}>
-          {continents.map(c => {
-            const eventCount = events.filter(e => countries.find(co => co.id === e.countryCode)?.continentId === c.id).length;
+          {displayContinents.map(c => {
+            const eventCount = eventCountByContinent.get(c.id) || 0;
             const active = selectedContinent?.id === c.id;
-            const disabled = eventCount === 0;
             return (
               <button
                 key={c.id}
-                onClick={() => !disabled && (active ? setSelectedContinent(null) : (setSelectedContinent(c), setSelectedCountry(null), setSelectedEvent(null)))}
-                disabled={disabled}
+                onClick={() => active ? setSelectedContinent(null) : (setSelectedContinent(c), setSelectedCountry(null), setSelectedEvent(null))}
                 style={{
                   flex: "1 1 calc(50% - 4px)",
                   background: active ? T.summitBg : "transparent",
                   border: `1px solid ${active ? T.summitBorder : T.borderAlt}`,
                   borderRadius: 6, padding: "8px 10px",
                   display: "flex", alignItems: "center", justifyContent: "space-between",
-                  cursor: disabled ? "not-allowed" : "pointer",
-                  opacity: disabled ? 0.3 : 1,
+                  cursor: "pointer",
                   transition: "all 0.15s", textAlign: "left",
                 }}
               >
@@ -877,10 +989,10 @@ function BrowseRail({
         </div>
 
         {/* Country filter (if continent selected) */}
-        {selectedContinent && filteredCountries.length > 1 && (
+        {selectedContinent && displayCountries.length > 0 && (
           <div style={{ padding: "0 12px 8px", display: "flex", flexWrap: "wrap", gap: 4, flexShrink: 0 }}>
-            {filteredCountries.map(c => {
-              const cnt = events.filter(e => e.countryCode === c.id).length;
+            {displayCountries.map(c => {
+              const cnt = eventCountByCountry.get(c.id) || 0;
               const active = selectedCountry?.id === c.id;
               return (
                 <button key={c.id}
@@ -932,9 +1044,13 @@ function BrowseRail({
         </div>
 
         {/* Events list */}
-        <div style={{ flex: 1, overflowY: "auto", padding: "0 8px 12px" }}>
+        <div style={{
+          flex: compact ? "0 0 auto" : 1,
+          overflowY: compact ? "visible" : "auto",
+          padding: "0 8px 12px",
+        }}>
           {displayEvents.map(e => {
-            const country = countries.find(c => c.id === e.countryCode);
+            const country = countryById.get(e.countryCode);
             const active = selectedEvent?.id === e.id;
             return (
               <button
@@ -999,7 +1115,7 @@ function BrowseRail({
 // ─────────────────────────────────────────────────────────────────────────────
 // MAIN COMPONENT
 // ─────────────────────────────────────────────────────────────────────────────
-export default function AdminRacesTab({ db, jumpToRace, onJumpHandled }) {
+export default function AdminRacesTab({ db, jumpToRace, onJumpHandled, can = () => false, onOpenConfigRegistry }) {
   // ── Data state
   const [continents,       setContinents]       = useState([]);
   const [countries,        setCountries]        = useState([]);
@@ -1022,10 +1138,6 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled }) {
   const [addingRace,         setAddingRace]     = useState(false);
   const [editingRace,        setEditingRace]    = useState(null);
   const [duplicatingEdition, setDuplicatingEdition] = useState(null);
-  const [editingSeries,      setEditingSeries]      = useState(false);
-  const [seriesForm,         setSeriesForm]         = useState({});
-  const [editingCountry,     setEditingCountry]     = useState(false);
-  const [countryForm,        setCountryForm]        = useState({});
 
   const [eventForm,   setEventForm]   = useState({});
   const [editionForm, setEditionForm] = useState({});
@@ -1033,6 +1145,30 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled }) {
   const [msg,         setMsg]         = useState(null);
   const [pendingJump, setPendingJump] = useState(null); // { editionId, raceId } — set by jumpToRace flow
   const [panelLogVer, setPanelLogVer] = useState({});   // { raceId: number } — notify panels to reload log
+  const [viewport, setViewport] = useState(() => {
+    if (typeof window === "undefined") return { width: 1440, height: 900 };
+    const vv = window.visualViewport;
+    return {
+      width: vv?.width || window.innerWidth,
+      height: vv?.height || window.innerHeight,
+    };
+  });
+
+  useEffect(() => {
+    const onResize = () => {
+      const vv = window.visualViewport;
+      setViewport({
+        width: vv?.width || window.innerWidth,
+        height: vv?.height || window.innerHeight,
+      });
+    };
+    window.addEventListener("resize", onResize);
+    window.visualViewport?.addEventListener("resize", onResize);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      window.visualViewport?.removeEventListener("resize", onResize);
+    };
+  }, []);
 
   // ── Jump from Dashboard → auto-select event/edition/race ──────────────────
   // Runs when jumpToRace changes OR when events finish loading.
@@ -1118,6 +1254,8 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled }) {
     ? countries.filter(c => c.continentId === selectedContinent.id)
     : countries;
 
+  const canOpenRegistry = can("config", "read") && typeof onOpenConfigRegistry === "function";
+
   function flash(m) { setMsg(m); setTimeout(() => setMsg(null), 3000); }
 
   function normalizeTags(tags) {
@@ -1162,52 +1300,53 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled }) {
     setSaving(true);
     try {
       const raceId = form.id || `${selectedEdition.id}_${String(form.distanceKm).replace(".", "")}k`;
+      const normalizedForm = {
+        ...form,
+        difficultyTier: normalizeDifficultyTier(form.difficultyTier) || form.difficultyTier,
+      };
       const isNew  = !form.id;
       // Use editingRace as prev snapshot — it is the original race obj before edits,
       // races.find() may be stale if races state hasn't refreshed
       const prev   = isNew ? null : (editingRace || races.find(r => r.id === raceId));
 
-      await saveRaceAdmin(db, selectedEvent.id, selectedEdition.id, raceId, { ...form, id: raceId });
-
-      // Append dataLog — diff tracked fields
+      const TRACKED = [
+        "name", "distanceKm", "elevationGain", "totalCutoffHrs",
+        "terrainType", "difficultyTier", "raceCategory", "startDate",
+        "startTime", "isMultiDay",
+      ];
       try {
-        const TRACKED = [
-          "name", "distanceKm", "elevationGain", "totalCutoffHrs",
-          "terrainType", "difficultyTier", "raceCategory", "startDate",
-          "startTime", "isMultiDay", "dataPhase",
-        ];
         if (isNew) {
+          await saveRaceAdmin(db, selectedEvent.id, selectedEdition.id, raceId, { ...normalizedForm, id: raceId });
           await appendDataLog(db, selectedEvent.id, selectedEdition.id, raceId, {
             action: "field_updated", source: "manual",
             note: "race created",
             displayName: `${selectedEvent?.nameShort ?? selectedEvent?.id} · ${form.name ?? raceId}`,
           });
-        } else if (prev) {
-          for (const field of TRACKED) {
-            const fromVal = prev[field];
-            const toVal   = form[field];
-            if (String(fromVal ?? "") !== String(toVal ?? "")) {
-              await appendDataLog(db, selectedEvent.id, selectedEdition.id, raceId, {
-                action: "field_updated",
-                field,
-                from:   fromVal ?? null,
-                to:     toVal   ?? null,
-                source: "manual",
-                displayName: `${selectedEvent?.nameShort ?? selectedEvent?.id} · ${form.name ?? raceId}`,
-              });
-            }
-          }
+        } else {
+          const { dataPhase, ...racePatch } = normalizedForm;
+          await updateRaceFieldsWithLog(db, selectedEvent.id, selectedEdition.id, raceId, { ...racePatch, id: raceId }, {
+            prev,
+            source: "manual",
+            trackedFields: TRACKED,
+            displayName: `${selectedEvent?.nameShort ?? selectedEvent?.id} · ${form.name ?? raceId}`,
+          });
         }
-      } catch (logErr) {
-        console.warn("[dataLog] drawer save log failed (non-fatal):", logErr.message);
+      } catch (writeErr) {
+        console.warn("[race] drawer save failed:", writeErr.message);
+        throw writeErr;
       }
 
       const updated = await getRaces(db, selectedEvent.id, selectedEdition.id);
       setRaces(updated);
+      const updatedRace = updated.find(r => r.id === raceId);
       // Notify quality panel to reload data log
       setPanelLogVer(v => ({ ...v, [raceId]: (v[raceId] || 0) + 1 }));
-      setAddingRace(false);
-      setEditingRace(null);
+      if (isNew) {
+        setAddingRace(false);
+        setEditingRace(null);
+      } else {
+        setEditingRace(updatedRace || { ...normalizedForm, id: raceId });
+      }
       flash("✓ Race saved");
     } catch (e) { flash(`⚠ ${e.message}`); }
     finally { setSaving(false); }
@@ -1242,53 +1381,8 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled }) {
     } catch (e) { flash(`⚠ ${e.message}`); }
   }
 
-  async function handleSaveSeries() {
-    setSaving(true);
-    try {
-      await saveSeriesAdmin(db, seriesForm.id, seriesForm);
-      const updated = await getSeries(db);
-      setSeries(updated);
-      setEditingSeries(false);
-      flash("✓ Series saved");
-    } catch (e) { flash(`⚠ ${e.message}`); }
-    finally { setSaving(false); }
-  }
-
-  async function handleDeleteSeries(s) {
-    if (!window.confirm(`Delete series "${s.name}"?`)) return;
-    try {
-      await deleteSeriesAdmin(db, s.id);
-      const updated = await getSeries(db);
-      setSeries(updated);
-      flash("✓ Series deleted");
-    } catch (e) { flash(`⚠ ${e.message}`); }
-  }
-
-  async function handleSaveCountry() {
-    if (!countryForm.id || !countryForm.nameEn) { flash("⚠ Country code and name required"); return; }
-    setSaving(true);
-    try {
-      const countryCode = String(countryForm.id || "").trim().toUpperCase();
-      await saveCountryAdmin(db, countryCode, {
-        ...countryForm,
-        id: countryCode,
-        code: countryCode,
-        aliases: String(countryForm.aliasesText || "")
-          .split(",")
-          .map(v => v.trim())
-          .filter(Boolean),
-      });
-      const updated = await getCountries(db);
-      setCountries(updated);
-      setEditingCountry(false);
-      setCountryForm({});
-      flash("✓ Country saved");
-    } catch (e) { flash(`⚠ ${e.message}`); }
-    finally { setSaving(false); }
-  }
-
   async function handleDeleteRace(race) {
-    if (!window.confirm(`Delete race "${race.name}"? This also deletes all checkpoints.`)) return;
+    if (!window.confirm(`Delete race "${race.name}"? This also deletes all checkpoints.`)) return false;
     try {
       await deleteRaceAdmin(db, selectedEvent.id, selectedEdition.id, race.id);
       setRaces(r => r.filter(x => x.id !== race.id));
@@ -1296,33 +1390,136 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled }) {
     } catch (e) { flash(`⚠ ${e.message}`); }
   }
 
+  const viewportWidth = viewport.width;
+  const viewportHeight = viewport.height;
+  const isMobilePortrait = viewportWidth < 760;
+  const isPhoneLandscape = viewportHeight < 620;
+  const isTablet = !isMobilePortrait && (isPhoneLandscape || viewportWidth < 1180);
+  const mainGridStyle = isMobilePortrait
+    ? {
+        display: "grid",
+        gridTemplateColumns: "minmax(0, 1fr)",
+        gridTemplateRows: "minmax(190px, 30%) minmax(230px, 32%) minmax(0, 1fr)",
+      }
+    : isTablet
+      ? {
+          display: "grid",
+          gridTemplateColumns: isPhoneLandscape ? "minmax(260px, 34%) minmax(0, 1fr)" : "minmax(220px, 32%) minmax(0, 1fr)",
+          gridTemplateRows: isPhoneLandscape ? "minmax(180px, 36%) minmax(0, 1fr)" : "minmax(260px, 42%) minmax(0, 1fr)",
+        }
+      : {
+          display: "grid",
+          gridTemplateColumns: "minmax(220px, 20%) minmax(340px, 38%) minmax(360px, 1fr)",
+        };
+  const browsePaneStyle = isMobilePortrait
+    ? { gridColumn: "1", gridRow: "1", minWidth: 0, minHeight: 0, overflow: "hidden", display: "flex" }
+    : isTablet
+      ? { gridColumn: "1", gridRow: "1 / span 2", minWidth: 0, minHeight: 0, overflow: "hidden", display: "flex" }
+      : { minWidth: 0, minHeight: 0, overflow: "hidden", display: "flex" };
+  const eventPaneStyle = isMobilePortrait
+    ? { gridColumn: "1", gridRow: "2" }
+    : isTablet
+      ? { gridColumn: "2", gridRow: "1" }
+      : {};
+  const racesPaneStyle = isMobilePortrait
+    ? { gridColumn: "1", gridRow: "3" }
+    : isTablet
+      ? { gridColumn: "2", gridRow: "2" }
+      : {};
+  const formGridColumns = isMobilePortrait || isPhoneLandscape ? "1fr" : "1fr 1fr";
+
+  if (editingRace && selectedEvent && selectedEdition) {
+    return (
+      <div style={{
+        height: "100%",
+        minHeight: 0,
+        background: T.bg,
+        overflow: "hidden",
+        position: "relative",
+      }}>
+        <RaceDrawer
+          presentation="workspace"
+          mode="edit"
+          race={editingRace}
+          edition={selectedEdition}
+          event={selectedEvent}
+          onSave={handleSaveRace}
+          onClose={() => setEditingRace(null)}
+          onDelete={async () => {
+            const result = await handleDeleteRace(editingRace);
+            if (result !== false) setEditingRace(null);
+          }}
+          saving={saving}
+          db={db}
+          eventId={selectedEvent.id}
+          editionId={selectedEdition.id}
+          viewportWidth={viewportWidth}
+          viewportHeight={viewportHeight}
+          qualityPanel={(
+            <RaceQualityPanel
+              db={db}
+              eventId={selectedEvent.id}
+              editionId={selectedEdition.id}
+              race={editingRace}
+              checkpointCount={checkpointCounts[editingRace.id]}
+              externalLogVersion={panelLogVer[editingRace.id] || 0}
+              onResolved={async () => {
+                const updated = await getRaces(db, selectedEvent.id, selectedEdition.id);
+                setRaces(updated);
+                const updatedRace = updated.find(r => r.id === editingRace.id);
+                if (updatedRace) setEditingRace(updatedRace);
+              }}
+            />
+          )}
+        />
+
+        {msg && (
+          <div style={{
+            position: "fixed", bottom: 24, right: 24,
+            background: T.surfaceRaised, border: `1px solid ${T.borderStrong}`,
+            borderRadius: 8, padding: "10px 16px",
+            fontSize: 13, fontWeight: 500, color: T.ink,
+            boxShadow: "0 4px 16px rgba(0,0,0,0.50)",
+            zIndex: 9999, fontFamily: T.fontBody,
+          }}>
+            {msg}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   // ─── RENDER ─────────────────────────────────────────────────────────────────
   return (
     <div style={{
-      display: "grid",
-      gridTemplateColumns: "20% 38% 1fr",
+      ...mainGridStyle,
       height: "100%",
       minHeight: 0,
       position: "relative",
       background: T.bg,
+      overflow: "hidden",
     }}>
 
       {/* ── LEFT: BROWSE RAIL ── */}
-      <BrowseRail
-        continents={continents}
-        countries={countries}
-        events={events}
-        selectedContinent={selectedContinent} setSelectedContinent={setSelectedContinent}
-        selectedCountry={selectedCountry}     setSelectedCountry={setSelectedCountry}
-        selectedEvent={selectedEvent}         setSelectedEvent={setSelectedEvent}
-        filteredEvents={filteredEvents}
-        filteredCountries={filteredCountries}
-        setEditingEvent={setEditingEvent}
-        setEventForm={setEventForm}
-      />
+      <div style={browsePaneStyle}>
+        <BrowseRail
+          continents={continents}
+          countries={countries}
+          events={events}
+          selectedContinent={selectedContinent} setSelectedContinent={setSelectedContinent}
+          selectedCountry={selectedCountry}     setSelectedCountry={setSelectedCountry}
+          selectedEvent={selectedEvent}         setSelectedEvent={setSelectedEvent}
+          filteredEvents={filteredEvents}
+          filteredCountries={filteredCountries}
+          setEditingEvent={setEditingEvent}
+          setEventForm={setEventForm}
+          compact={isMobilePortrait || isPhoneLandscape}
+        />
+      </div>
 
       {/* ── CENTER: EVENT + EDITIONS ── */}
       <div style={{
+        ...eventPaneStyle,
         background: T.surface, borderRight: `1px solid ${T.border}`,
         display: "flex", flexDirection: "column", overflow: "hidden", minWidth: 0,
       }}>
@@ -1378,7 +1575,7 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled }) {
           {editingEvent && (
             <div style={{ padding: "16px 20px" }}>
               <Kicker>{selectedEvent ? "Edit Event" : "New Event"}</Kicker>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 10 }}>
+              <div style={{ display: "grid", gridTemplateColumns: formGridColumns, gap: 10, marginTop: 10 }}>
                 {selectedEvent ? (
                   <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                     <label style={{
@@ -1401,13 +1598,14 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled }) {
                     options={countries.map(c => ({ value: c.id, label: `${c.flag || ""} ${c.nameEn} (${c.id})`.trim() }))} />
                   <button
                     type="button"
-                    onClick={() => { setEditingCountry(true); setCountryForm({ id: "", nameEn: "", flag: "", continentId: "", aliasesText: "" }); }}
+                    onClick={() => canOpenRegistry && onOpenConfigRegistry("country")}
+                    disabled={!canOpenRegistry}
                     style={{
                       marginTop: 4, background: "transparent", border: "none",
-                      color: T.glacier, fontFamily: T.fontMono, fontSize: 10,
-                      cursor: "pointer", padding: "2px 0", letterSpacing: "0.08em",
+                      color: canOpenRegistry ? T.glacier : T.inkFaint, fontFamily: T.fontMono, fontSize: 10,
+                      cursor: canOpenRegistry ? "pointer" : "not-allowed", padding: "2px 0", letterSpacing: "0.08em",
                     }}
-                  >+ Add country</button>
+                  >Registry countries</button>
                 </div>
                 <FormInput label="Location"    value={eventForm.location}    onChange={v => setEventForm(f => ({ ...f, location: v }))}     placeholder="Sa Pa, Lào Cai" />
                 <div>
@@ -1416,13 +1614,14 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled }) {
                     options={series.map(s => ({ value: s.id, label: s.name }))} />
                   <button
                     type="button"
-                    onClick={() => { setEditingSeries(true); setSeriesForm({ id: "", name: "", shortName: "", organizer: "", website: "" }); }}
+                    onClick={() => canOpenRegistry && onOpenConfigRegistry("series")}
+                    disabled={!canOpenRegistry}
                     style={{
                       marginTop: 4, background: "transparent", border: "none",
-                      color: T.glacier, fontFamily: T.fontMono, fontSize: 10,
-                      cursor: "pointer", padding: "2px 0", letterSpacing: "0.08em",
+                      color: canOpenRegistry ? T.glacier : T.inkFaint, fontFamily: T.fontMono, fontSize: 10,
+                      cursor: canOpenRegistry ? "pointer" : "not-allowed", padding: "2px 0", letterSpacing: "0.08em",
                     }}
-                  >+ Manage series</button>
+                  >Registry series</button>
                 </div>
               </div>
               <div style={{ marginTop: 10 }}>
@@ -1563,7 +1762,7 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled }) {
               {/* Edition form */}
               {editingEdition && (
                 <div style={{ padding: "10px 16px", background: T.surfaceInset, margin: "0 12px 10px", borderRadius: 8, border: `1px solid ${T.border}` }}>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 10 }}>
+                  <div style={{ display: "grid", gridTemplateColumns: formGridColumns, gap: 8, marginBottom: 10 }}>
                     {isNewEdition ? (
                       <FormInput label="Edition ID *" value={editionForm.id} onChange={v => setEditionForm(f => ({ ...f, id: v }))} placeholder="vmm_2026" />
                     ) : (
@@ -1680,6 +1879,7 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled }) {
 
       {/* ── RIGHT: RACES ── */}
       <div style={{
+        ...racesPaneStyle,
         background: T.bg, display: "flex", flexDirection: "column",
         overflow: "hidden", minWidth: 0,
       }}>
@@ -1746,162 +1946,17 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled }) {
           edition={selectedEdition}
           onSave={handleSaveRace}
           onClose={() => { setAddingRace(false); setEditingRace(null); }}
-          onDelete={editingRace ? () => { handleDeleteRace(editingRace); setEditingRace(null); } : undefined}
+          onDelete={editingRace ? async () => {
+            const result = await handleDeleteRace(editingRace);
+            if (result !== false) setEditingRace(null);
+          } : undefined}
           saving={saving}
           db={db}
           eventId={selectedEvent?.id}
           editionId={selectedEdition?.id}
+          viewportWidth={viewportWidth}
+          viewportHeight={viewportHeight}
         />
-      )}
-
-      {/* ── SERIES MANAGEMENT PANEL ── */}
-      {editingSeries && (
-        <>
-          <div onClick={() => setEditingSeries(false)} style={{
-            position: "fixed", inset: 0, background: "rgba(7,10,13,0.65)",
-            backdropFilter: "blur(2px)", zIndex: 50,
-          }}/>
-          <div style={{
-            position: "fixed", top: "50%", left: "50%",
-            transform: "translate(-50%, -50%)",
-            background: T.surface, border: `1px solid ${T.borderStrong}`,
-            borderRadius: 12, padding: 24, width: 440,
-            boxShadow: "0 20px 60px rgba(0,0,0,0.60)",
-            zIndex: 60,
-          }}>
-            <div style={{ fontFamily: T.fontDisplay, fontSize: 16, fontWeight: 700, color: T.ink, marginBottom: 16 }}>
-              {seriesForm.id ? "Edit Series" : "New Series"}
-            </div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 12 }}>
-              <FormInput label="Series ID *"  value={seriesForm.id}          onChange={v => setSeriesForm(f => ({ ...f, id: v }))}       placeholder="vts" />
-              <FormInput label="Short Name"   value={seriesForm.shortName}   onChange={v => setSeriesForm(f => ({ ...f, shortName: v }))} placeholder="VTS" />
-              <div style={{ gridColumn: "1 / -1" }}>
-                <FormInput label="Full Name *" value={seriesForm.name}       onChange={v => setSeriesForm(f => ({ ...f, name: v }))}      placeholder="Vietnam Trail Series" />
-              </div>
-              <FormInput label="Organizer"    value={seriesForm.organizer}   onChange={v => setSeriesForm(f => ({ ...f, organizer: v }))} placeholder="Topas Travel" />
-              <FormInput label="Website"      value={seriesForm.website}     onChange={v => setSeriesForm(f => ({ ...f, website: v }))}   placeholder="vietnamtrailseries.com" />
-            </div>
-
-            {/* Existing series list */}
-            {series.length > 0 && (
-              <div style={{ marginBottom: 16 }}>
-                <div style={{
-                  fontFamily: T.fontMono, fontSize: 9, fontWeight: 600,
-                  letterSpacing: "0.16em", textTransform: "uppercase",
-                  color: T.inkFaint, marginBottom: 8,
-                }}>Existing Series</div>
-                <div style={{ display: "flex", flexDirection: "column", gap: 4, maxHeight: 180, overflowY: "auto" }}>
-                  {series.map(s => (
-                    <div key={s.id} style={{
-                      display: "flex", alignItems: "center", justifyContent: "space-between",
-                      padding: "8px 10px",
-                      background: seriesForm.id === s.id ? T.summitBg : T.surfaceInset,
-                      border: `1px solid ${seriesForm.id === s.id ? T.summitBorder : T.border}`,
-                      borderRadius: 6, cursor: "pointer",
-                    }}
-                      onClick={() => setSeriesForm({ ...s })}
-                    >
-                      <div>
-                        <span style={{ fontFamily: T.fontBody, fontSize: 12, fontWeight: 600, color: T.ink }}>{s.name}</span>
-                        {s.organizer && <span style={{ fontSize: 11, color: T.inkSubtle, marginLeft: 8 }}>{s.organizer}</span>}
-                      </div>
-                      <button
-                        onClick={ev => { ev.stopPropagation(); handleDeleteSeries(s); }}
-                        style={{ background: "transparent", border: "none", padding: "3px 5px", color: T.inkFaint, cursor: "pointer", borderRadius: 4 }}
-                        onMouseEnter={ev => ev.currentTarget.style.color = T.blood}
-                        onMouseLeave={ev => ev.currentTarget.style.color = T.inkFaint}
-                      >
-                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13a2 2 0 002 2h6a2 2 0 002-2l1-13"/></svg>
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <button
-                onClick={() => setSeriesForm({ id: "", name: "", shortName: "", organizer: "", website: "" })}
-                style={{
-                  background: "transparent", border: `1px solid ${T.border}`,
-                  borderRadius: 6, padding: "6px 12px", color: T.inkMuted,
-                  fontFamily: T.fontBody, fontSize: 11, cursor: "pointer",
-                }}>+ New Series</button>
-              <div style={{ display: "flex", gap: 8 }}>
-                <Btn variant="ghost" onClick={() => setEditingSeries(false)}>Cancel</Btn>
-                <Btn variant="primary" onClick={handleSaveSeries} disabled={saving || !seriesForm.id || !seriesForm.name}>
-                  {saving ? "Saving…" : "Save Series"}
-                </Btn>
-              </div>
-            </div>
-          </div>
-        </>
-      )}
-
-      {/* Country Modal */}
-      {editingCountry && (
-        <>
-          <div onClick={() => { setEditingCountry(false); setCountryForm({}); }} style={{
-            position: "fixed", inset: 0, background: "rgba(7,10,13,0.65)",
-            backdropFilter: "blur(2px)", zIndex: 50,
-          }}/>
-          <div style={{
-            position: "fixed", top: "50%", left: "50%",
-            transform: "translate(-50%, -50%)",
-            background: T.surface, border: `1px solid ${T.borderStrong}`,
-            borderRadius: 12, padding: 24, width: 400,
-            boxShadow: "0 20px 60px rgba(0,0,0,0.60)",
-            zIndex: 60,
-          }}>
-            <div style={{ fontFamily: T.fontDisplay, fontSize: 16, fontWeight: 700, color: T.ink, marginBottom: 16 }}>
-              Add Country
-            </div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 16 }}>
-              <FormInput label="Country Code *" value={countryForm.id} onChange={v => setCountryForm(f => ({ ...f, id: String(v).toUpperCase().replace(/[^A-Z]/g, "").slice(0,2) }))} placeholder="VN" />
-              <FormInput label="Flag Emoji"     value={countryForm.flag} onChange={v => setCountryForm(f => ({ ...f, flag: v }))} placeholder="🇻🇳" />
-              <div style={{ gridColumn: "1 / -1" }}>
-                <FormInput label="Country Name *" value={countryForm.nameEn} onChange={v => setCountryForm(f => ({ ...f, nameEn: v }))} placeholder="Vietnam" />
-              </div>
-              <div style={{ gridColumn: "1 / -1" }}>
-                <FormSelect label="Continent" value={countryForm.continentId} onChange={v => setCountryForm(f => ({ ...f, continentId: v }))}
-                  options={continents.map(c => ({ value: c.id, label: c.nameEn }))} />
-              </div>
-              <div style={{ gridColumn: "1 / -1" }}>
-                <FormInput label="Aliases" value={countryForm.aliasesText} onChange={v => setCountryForm(f => ({ ...f, aliasesText: v }))} placeholder="Great Wall, Swiss" />
-              </div>
-            </div>
-            {/* Existing countries list */}
-            <div style={{ marginBottom: 16 }}>
-              <div style={{
-                fontFamily: T.fontMono, fontSize: 9, fontWeight: 600,
-                letterSpacing: "0.16em", textTransform: "uppercase",
-                color: T.inkFaint, marginBottom: 8,
-              }}>Existing Countries ({countries.length})</div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 3, maxHeight: 160, overflowY: "auto" }}>
-                {countries.sort((a,b) => a.nameEn.localeCompare(b.nameEn)).map(c => (
-                  <div key={c.id}
-                    onClick={() => setCountryForm({ ...c, id: (c.id || c.code || "").toUpperCase(), aliasesText: (c.aliases || []).join(", ") })}
-                    style={{
-                      display: "flex", alignItems: "center", justifyContent: "space-between",
-                      padding: "6px 10px", borderRadius: 5, cursor: "pointer",
-                      background: String(countryForm.id || "").toLowerCase() === String(c.id || c.code || "").toLowerCase() ? T.summitBg : T.surfaceInset,
-                      border: `1px solid ${String(countryForm.id || "").toLowerCase() === String(c.id || c.code || "").toLowerCase() ? T.summitBorder : T.border}`,
-                    }}>
-                    <span style={{ fontFamily: T.fontBody, fontSize: 12, color: T.ink }}>
-                      {c.flag} {c.nameEn} <span style={{ color: T.inkSubtle, fontFamily: T.fontMono, fontSize: 10 }}>({c.id})</span>
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-              <Btn variant="ghost" onClick={() => { setEditingCountry(false); setCountryForm({}); }}>Cancel</Btn>
-              <Btn variant="primary" onClick={handleSaveCountry} disabled={saving || !countryForm.id || !countryForm.nameEn}>
-                {saving ? "Saving…" : "Save Country"}
-              </Btn>
-            </div>
-          </div>
-        </>
       )}
 
       {/* Flash message */}
@@ -1946,6 +2001,7 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled }) {
 function DrawerGpxImport({ db, eventId, editionId, raceId, race, onApplied }) {
   const [step, setStep]           = useState("idle"); // idle | parsing | parsed | applying | done | error
   const [parseResult, setParseResult] = useState(null);
+  const [gpxText, setGpxText]       = useState("");
   const [dragOver, setDragOver]   = useState(false);
   const [errorMsg, setErrorMsg]   = useState(null);
   const fileRef = useRef(null);
@@ -1954,6 +2010,7 @@ function DrawerGpxImport({ db, eventId, editionId, raceId, race, onApplied }) {
     if (!file) return;
     setErrorMsg(null);
     setParseResult(null);
+    setGpxText("");
 
     if (!file.name.toLowerCase().endsWith(".gpx")) {
       setErrorMsg("Only .gpx files supported.");
@@ -1963,6 +2020,7 @@ function DrawerGpxImport({ db, eventId, editionId, raceId, race, onApplied }) {
     setStep("parsing");
     try {
       const text = await readFileAsText(file);
+      setGpxText(text);
       const type = detectGpxType(text);
       if (type === "stations") {
         setErrorMsg("This looks like a Stations file (waypoints). Use Import tab → Mode 3 for stations matching.");
@@ -1992,6 +2050,9 @@ function DrawerGpxImport({ db, eventId, editionId, raceId, race, onApplied }) {
         distanceKm:       parseResult.distanceKm,
         elevationGain:    parseResult.elevationGain,
         elevationLoss:    parseResult.elevationLoss,
+        elevationGainMethod: parseResult.elevationGainMethod,
+        elevationGainCandidates: parseResult.elevationGainCandidates,
+        elevationGainConfidence: parseResult.elevationGainConfidence,
         minElevation:     parseResult.minElevation,
         maxElevation:     parseResult.maxElevation,
         startLat:         parseResult.startLat,
@@ -2002,10 +2063,21 @@ function DrawerGpxImport({ db, eventId, editionId, raceId, race, onApplied }) {
         elevationProfile: parseResult.elevationProfile || null,
         trackUrl:         null,
       });
+      const existingCps = await getCheckpointsAdmin(db, eventId, editionId, raceId);
+      const cpsWithKm = existingCps.filter(cp => cp.distanceFromStartKm != null);
+      if (gpxText && cpsWithKm.length > 0) {
+        const enrichments = enrichCpsFromTrack(gpxText, cpsWithKm);
+        if (enrichments.length > 0) {
+          await enrichCheckpointsWithGpx(db, eventId, editionId, raceId, enrichments);
+        }
+      }
       setStep("done");
       onApplied?.({
         gpxDistanceKm:    parseResult.distanceKm,
         gpxElevationGain: parseResult.elevationGain,
+        gpxElevationGainMethod: parseResult.elevationGainMethod,
+        gpxElevationGainCandidates: parseResult.elevationGainCandidates,
+        gpxElevationGainConfidence: parseResult.elevationGainConfidence,
         elevationProfile: parseResult.elevationProfile || null,
       });
     } catch (e) {
@@ -2015,7 +2087,7 @@ function DrawerGpxImport({ db, eventId, editionId, raceId, race, onApplied }) {
   }
 
   function reset() {
-    setStep("idle"); setParseResult(null); setErrorMsg(null);
+    setStep("idle"); setParseResult(null); setGpxText(""); setErrorMsg(null);
     if (fileRef.current) fileRef.current.value = "";
   }
 
@@ -2115,7 +2187,7 @@ function DrawerGpxImport({ db, eventId, editionId, raceId, race, onApplied }) {
               </div>
             )}
             {/* Stats grid */}
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "4px 16px" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "4px 16px" }}>
               {[
                 ["Distance",   `${parseResult.distanceKm} km`],
                 ["D+",         `${parseResult.elevationGain} m`],
@@ -2179,16 +2251,34 @@ function GearEditor({ mandatoryGear, recommendedGear, gearItems, gearLoading, on
   const [editingNote, setEditingNote] = useState(null); // itemId being edited for officialNote
   const [gearSaveStatus, setGearSaveStatus] = useState(null);
   const gearSaveTimer = useRef(null);
+  const gearBaselineRef = useRef("");
+  const gearRaceKeyRef = useRef("");
 
-  // Auto-save gear to Firestore on every change (debounced 800ms)
+  // Auto-save gear to Firestore only after user edits, not on drawer mount.
   useEffect(() => {
     if (!db || !eventId || !editionId || !raceId) return;
-    if (!mandatoryGear?.length && !recommendedGear?.length) return;
+    const raceKey = `${eventId}/${editionId}/${raceId}`;
+    const signature = JSON.stringify({
+      mandatoryGear: mandatoryGear ?? [],
+      recommendedGear: recommendedGear ?? [],
+    });
+
+    if (gearRaceKeyRef.current !== raceKey) {
+      gearRaceKeyRef.current = raceKey;
+      gearBaselineRef.current = signature;
+      clearTimeout(gearSaveTimer.current);
+      setGearSaveStatus(null);
+      return;
+    }
+
+    if (signature === gearBaselineRef.current) return;
+
     clearTimeout(gearSaveTimer.current);
     setGearSaveStatus("saving");
     gearSaveTimer.current = setTimeout(async () => {
       try {
         await updateRaceGear(db, eventId, editionId, raceId, mandatoryGear, recommendedGear);
+        gearBaselineRef.current = signature;
         setGearSaveStatus("saved");
         setTimeout(() => setGearSaveStatus(null), 2000);
       } catch (e) {
@@ -2589,7 +2679,23 @@ function GearEditor({ mandatoryGear, recommendedGear, gearItems, gearLoading, on
   );
 }
 
-function RaceDrawer({ mode, race, edition, onSave, onClose, onDelete, saving, db, eventId, editionId }) {
+function RaceDrawer({
+  mode,
+  race,
+  edition,
+  event,
+  onSave,
+  onClose,
+  onDelete,
+  saving,
+  db,
+  eventId,
+  editionId,
+  viewportWidth = 1440,
+  viewportHeight = 900,
+  presentation = "drawer",
+  qualityPanel = null,
+}) {
   const [form, setForm] = useState(race || {
     name: "", distanceKm: "", elevationGain: "", totalCutoffHrs: "",
     startDate: edition?.eventStartDate || "", startTime: "05:00",
@@ -2618,44 +2724,75 @@ function RaceDrawer({ mode, race, edition, onSave, onClose, onDelete, saving, db
     setForm(f => ({ ...f, qualifications: quals, runningStones: utmb?.value ?? null }));
   }
 
-  return (
-    <>
-      {/* Backdrop */}
-      <div
-        onClick={onClose}
-        style={{
-          position: "fixed", inset: 0,
-          background: "rgba(7,10,13,0.65)",
-          backdropFilter: "blur(2px)",
-          zIndex: 50,
-          animation: "zenx-fade-in 0.2s ease both",
-        }}
-      />
-
-      {/* Drawer panel */}
-      <div style={{
-        position: "fixed", top: 0, right: 0, bottom: 0,
-        width: "min(600px, 65vw)",
+  const drawerIsMobile = viewportWidth < 760;
+  const drawerIsPhoneLandscape = viewportHeight < 620;
+  const drawerIsTablet = !drawerIsMobile && (drawerIsPhoneLandscape || viewportWidth < 1180);
+  const isWorkspace = presentation === "workspace";
+  const drawerGridColumns = drawerIsMobile || drawerIsPhoneLandscape ? "1fr" : "1fr 1fr";
+  const workspaceGridColumns = isWorkspace && !drawerIsMobile && !drawerIsPhoneLandscape
+    ? "minmax(360px, 0.45fr) minmax(520px, 0.55fr)"
+    : "1fr";
+  const workspaceSplitScroll = isWorkspace && !drawerIsMobile && !drawerIsPhoneLandscape;
+  const drawerWidth = drawerIsMobile ? "100vw" : drawerIsTablet ? "min(760px, 92vw)" : "min(600px, 65vw)";
+  const drawerPadding = isWorkspace
+    ? (drawerIsMobile || drawerIsPhoneLandscape ? "14px 16px" : "20px 28px")
+    : (drawerIsMobile || drawerIsPhoneLandscape ? "14px 16px" : "20px 24px");
+  const panelStyle = isWorkspace
+    ? {
+        position: "relative",
+        width: "100%",
+        height: "100%",
+        background: T.surface,
+        display: "flex",
+        flexDirection: "column",
+        overflow: "hidden",
+      }
+    : {
+        position: "fixed",
+        top: 0,
+        right: 0,
+        bottom: 0,
+        width: drawerWidth,
         background: T.surface,
         borderLeft: `1px solid ${T.borderStrong}`,
         boxShadow: "-24px 0 60px rgba(0,0,0,0.55)",
         zIndex: 60,
-        display: "flex", flexDirection: "column",
+        display: "flex",
+        flexDirection: "column",
         animation: "zenx-slide-in 0.25s cubic-bezier(0.2,0.7,0.2,1) both",
         overflow: "hidden",
-      }}>
+      };
+
+  return (
+    <>
+      {/* Backdrop */}
+      {!isWorkspace && (
+        <div
+          onClick={onClose}
+          style={{
+            position: "fixed", inset: 0,
+            background: "rgba(7,10,13,0.65)",
+            backdropFilter: "blur(2px)",
+            zIndex: 50,
+            animation: "zenx-fade-in 0.2s ease both",
+          }}
+        />
+      )}
+
+      {/* Drawer panel */}
+      <div style={panelStyle}>
 
         {/* Drawer header */}
         <div style={{
-          padding: "18px 24px 16px",
+          padding: isWorkspace ? "12px 20px" : "18px 24px 16px",
           borderBottom: `1px solid ${T.border}`,
           display: "flex", alignItems: "center", justifyContent: "space-between",
           background: T.surfaceAlt, flexShrink: 0,
         }}>
           <div>
-            <Kicker>{mode === "new" ? "New Race" : "Edit Race"}</Kicker>
+            <Kicker>{isWorkspace ? `${event?.nameShort || eventId || "Race"} · ${edition?.displayName || editionId || "Edition"}` : (mode === "new" ? "New Race" : "Edit Race")}</Kicker>
             <div style={{
-              fontFamily: T.fontDisplay, fontSize: 22, fontWeight: 700,
+              fontFamily: T.fontDisplay, fontSize: isWorkspace ? 24 : 22, fontWeight: 700,
               color: T.ink, marginTop: 4, letterSpacing: "-0.01em", lineHeight: 1,
             }}>{form.name || (mode === "new" ? "Untitled race" : "—")}</div>
           </div>
@@ -2664,16 +2801,42 @@ function RaceDrawer({ mode, race, edition, onSave, onClose, onDelete, saving, db
             borderRadius: 6, padding: 8, color: T.inkMuted, cursor: "pointer",
             display: "flex", alignItems: "center", justifyContent: "center",
           }}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>
+            {isWorkspace ? (
+              <span style={{ fontFamily: T.fontMono, fontSize: 11, fontWeight: 700, letterSpacing: "0.08em" }}>← Races</span>
+            ) : (
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>
+            )}
           </button>
         </div>
 
         {/* Drawer body */}
-        <div style={{ flex: 1, overflowY: "auto", padding: "20px 24px" }}>
+        <div style={{
+          flex: 1,
+          overflowY: workspaceSplitScroll ? "hidden" : "auto",
+          padding: drawerPadding,
+          minHeight: 0,
+        }}>
+          <div style={{
+            display: "grid",
+            gridTemplateColumns: workspaceGridColumns,
+            gap: isWorkspace ? 20 : 0,
+            alignItems: "start",
+            maxWidth: isWorkspace ? 1480 : "none",
+            margin: isWorkspace ? "0 auto" : 0,
+            height: workspaceSplitScroll ? "100%" : "auto",
+            minHeight: 0,
+          }}>
+            <div style={{
+              minWidth: 0,
+              minHeight: 0,
+              height: workspaceSplitScroll ? "100%" : "auto",
+              overflowY: workspaceSplitScroll ? "auto" : "visible",
+              paddingRight: workspaceSplitScroll ? 8 : 0,
+            }}>
 
           {/* BASICS */}
-          <Kicker>Basics</Kicker>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginTop: 10, marginBottom: 20 }}>
+          <SectionTitle>Basics</SectionTitle>
+          <div style={{ display: "grid", gridTemplateColumns: drawerGridColumns, gap: 12, marginBottom: 18 }}>
             <div style={{ gridColumn: "1 / -1" }}>
               <FormInput label="Race name" value={form.name} onChange={v => set("name", v)} placeholder="100K Langbiang" />
             </div>
@@ -2681,8 +2844,9 @@ function RaceDrawer({ mode, race, edition, onSave, onClose, onDelete, saving, db
             <FormInput label="Elevation gain (m)" type="number" value={form.elevationGain} onChange={v => set("elevationGain", parseFloat(v) || "")} placeholder="5500" />
             <div>
               <label style={{
-                fontSize: 10, fontWeight: 600, letterSpacing: "0.14em", textTransform: "uppercase",
-                color: T.inkSubtle, fontFamily: T.fontMono, display: "block", marginBottom: 6,
+                fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase",
+                color: T.inkMuted, fontFamily: T.fontMono, display: "block", marginBottom: 6,
+                whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
               }}>Cutoff</label>
               <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
                 <div style={{ position: "relative", flex: 1 }}>
@@ -2730,8 +2894,8 @@ function RaceDrawer({ mode, race, edition, onSave, onClose, onDelete, saving, db
           </div>
 
           {/* SCHEDULE */}
-          <Kicker>Schedule</Kicker>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginTop: 10, marginBottom: 20 }}>
+          <SectionTitle>Schedule</SectionTitle>
+          <div style={{ display: "grid", gridTemplateColumns: drawerGridColumns, gap: 12, marginBottom: 18 }}>
             <FormInput label="Start date" type="date" value={form.startDate} onChange={v => set("startDate", v)} />
             <FormInput label="Start time" type="time" value={form.startTime} onChange={v => set("startTime", v)} />
             <div style={{ gridColumn: "1 / -1" }}>
@@ -2746,16 +2910,17 @@ function RaceDrawer({ mode, race, edition, onSave, onClose, onDelete, saving, db
           </div>
 
           {/* CLASSIFICATION */}
-          <Kicker>Classification</Kicker>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginTop: 10, marginBottom: 20 }}>
+          <SectionTitle>Classification</SectionTitle>
+          <div style={{ display: "grid", gridTemplateColumns: drawerGridColumns, gap: 12, marginBottom: 18 }}>
             <div>
               <label style={{
-                fontSize: 10, fontWeight: 600, letterSpacing: "0.14em", textTransform: "uppercase",
-                color: T.inkSubtle, fontFamily: T.fontMono, display: "block", marginBottom: 6,
+                fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase",
+                color: T.inkMuted, fontFamily: T.fontMono, display: "block", marginBottom: 6,
+                whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
               }}>Difficulty</label>
               <div style={{ display: "flex", gap: 4 }}>
-                {["B","A","S","SS"].map(tier => {
-                  const active = form.difficultyTier === tier;
+                {DIFFICULTY_TIERS.map(tier => {
+                  const active = normalizeDifficultyTier(form.difficultyTier) === tier;
                   const c = getDiffColor(tier);
                   return (
                     <button key={tier} onClick={() => set("difficultyTier", tier)} style={{
@@ -2780,9 +2945,9 @@ function RaceDrawer({ mode, race, edition, onSave, onClose, onDelete, saving, db
           </div>
 
           {/* QUALIFICATIONS */}
-          <Kicker>Qualifications</Kicker>
+          <SectionTitle>Qualifications</SectionTitle>
           <div style={{
-            marginTop: 10, marginBottom: 20,
+            marginBottom: 18,
             background: T.surfaceInset, border: `1px solid ${T.border}`,
             borderRadius: 8, padding: 14,
           }}>
@@ -2807,22 +2972,26 @@ function RaceDrawer({ mode, race, edition, onSave, onClose, onDelete, saving, db
           </div>
 
           {/* DATA PHASE */}
-          <Kicker>Data phase</Kicker>
+          <SectionTitle>Data phase</SectionTitle>
+          <div style={{ fontFamily: T.fontBody, fontSize: 10, color: T.inkFaint, marginTop: 4 }}>
+            Auto-derived from race book, GPX track, and checkpoint coordinates.
+          </div>
           <div style={{ display: "flex", gap: 6, marginTop: 10, marginBottom: 8 }}>
             {[
-              { id: "announced",    label: "Announced",  desc: "Date + distances only" },
-              { id: "race_book",    label: "Race book",  desc: "+ checkpoints + cutoffs" },
-              { id: "gpx_track",    label: "GPX track",  desc: "+ track file & coords" },
-              { id: "gpx_complete", label: "Complete",   desc: "Stations matched to CPs" },
+              { id: "announced",    label: "Announced",    desc: "Official summary" },
+              { id: "race_book",    label: "Race book",    desc: "CPs + cutoffs/services" },
+              { id: "gpx_track",    label: "GPX track",    desc: "Track geometry/profile" },
+              { id: "gpx_complete", label: "Geo complete", desc: "All CP coordinates ready" },
             ].map(p => {
               const active = form.dataPhase === p.id;
               const color = getPhaseColor(p.id);
               return (
-                <button key={p.id} onClick={() => set("dataPhase", p.id)} style={{
+                <button key={p.id} type="button" disabled style={{
                   flex: 1, padding: "8px",
                   background: active ? `${color}1F` : T.surfaceInset,
                   border: `1px solid ${active ? color : T.border}`,
-                  borderRadius: 6, cursor: "pointer", textAlign: "left",
+                  borderRadius: 6, cursor: "default", textAlign: "left",
+                  opacity: active ? 1 : 0.62,
                   transition: "all 0.12s",
                 }}>
                   <div style={{
@@ -2834,13 +3003,22 @@ function RaceDrawer({ mode, race, edition, onSave, onClose, onDelete, saving, db
               );
             })}
           </div>
+            </div>
+
+            <div style={{
+              minWidth: 0,
+              minHeight: 0,
+              height: workspaceSplitScroll ? "100%" : "auto",
+              overflowY: workspaceSplitScroll ? "auto" : "visible",
+              paddingRight: workspaceSplitScroll ? 8 : 0,
+            }}>
 
           {/* GPX */}
           {mode === "edit" && race?.id && (
             <>
-              <Kicker style={{ marginTop: 8 }}>GPX Track</Kicker>
+              <SectionTitle style={{ marginTop: 2 }}>GPX Track</SectionTitle>
               <div style={{
-                marginTop: 10, marginBottom: 20,
+                marginBottom: 18,
                 background: T.surfaceInset, border: `1px solid ${T.border}`,
                 borderRadius: 8, padding: 14,
               }}>
@@ -2862,9 +3040,9 @@ function RaceDrawer({ mode, race, edition, onSave, onClose, onDelete, saving, db
           )}
 
           {/* GEAR */}
-          <Kicker style={{ marginTop: 8 }}>Gear</Kicker>
+          <SectionTitle>Gear</SectionTitle>
           <div style={{
-            marginTop: 10, marginBottom: 20,
+            marginBottom: 18,
             background: T.surfaceInset, border: `1px solid ${T.border}`,
             borderRadius: 8, padding: 14,
           }}>
@@ -2882,11 +3060,19 @@ function RaceDrawer({ mode, race, edition, onSave, onClose, onDelete, saving, db
               raceId={form.id}
             />
           </div>
+
+          {qualityPanel && (
+            <div style={{ marginTop: isWorkspace ? 8 : 20, marginBottom: 20 }}>
+              {qualityPanel}
+            </div>
+          )}
+            </div>
+          </div>
         </div>
 
         {/* Drawer footer */}
         <div style={{
-          padding: "14px 24px",
+          padding: isWorkspace ? "8px 20px" : "14px 24px",
           borderTop: `1px solid ${T.border}`,
           background: T.surfaceAlt,
           display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8,
@@ -2894,12 +3080,12 @@ function RaceDrawer({ mode, race, edition, onSave, onClose, onDelete, saving, db
         }}>
           {mode === "edit" ? (
             <Btn variant="danger" size="md"
-              onClick={() => { onClose(); onDelete?.(); }}>
+              onClick={() => onDelete?.()}>
               ⚠ Delete
             </Btn>
           ) : <div />}
           <div style={{ display: "flex", gap: 8 }}>
-            <Btn variant="ghost" size="md" onClick={onClose}>Cancel</Btn>
+            <Btn variant="ghost" size="md" onClick={onClose}>{isWorkspace ? "Back to Races" : "Cancel"}</Btn>
             <Btn variant="primary" size="md" onClick={() => onSave(form)} disabled={saving}>
               {saving ? "Saving…" : (mode === "new" ? "Create Race" : "Save Changes")}
             </Btn>
@@ -3100,6 +3286,7 @@ function QuickEditSection({ race, quickEdits, setQuickEdits, savingEdit, handleQ
  */
 function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onResolved, externalLogVersion }) {
   const [cps,         setCps]         = useState(null);   // null = not loaded yet
+  const [cpsLoading,  setCpsLoading]  = useState(false);
   const [resolving,   setResolving]   = useState({});     // { fieldKey: true }
   const [expanded,    setExpanded]    = useState(false);
   const [dataLog,     setDataLog]     = useState(null);   // null = not loaded
@@ -3112,26 +3299,42 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
   const [quickEdits,  setQuickEdits]  = useState({});   // { fieldKey: draftValue }
   const [savingEdit,  setSavingEdit]  = useState({});   // { fieldKey: true }
 
-  // Load checkpoints for CP-level completeness checks
-  // Load once on mount — cps cached, not re-fetched unless race changes
+  const reloadCheckpoints = useCallback(async () => {
+    if (!race?.id || !eventId || !editionId) return [];
+    setCpsLoading(true);
+    try {
+      const rows = await getCheckpointsAdmin(db, eventId, editionId, race.id);
+      setCps(rows);
+      return rows;
+    } catch (_) {
+      setCps([]);
+      return [];
+    } finally {
+      setCpsLoading(false);
+    }
+  }, [db, eventId, editionId, race?.id]);
+
   useEffect(() => {
-    if (!race?.id) return;
-    if (cps !== null) return; // already loaded
-    getCheckpointsAdmin(db, eventId, editionId, race.id)
-      .then(setCps)
-      .catch(() => setCps([]));
+    setCps(null);
+    setDataLog(null);
+    setLogLoading(false);
   }, [race?.id]);
 
-  // Load dataLog on mount and whenever logVersion/externalLogVersion bumped
-  // Note: NOT gated on `expanded` — load in background so panel is instant when opened
-  // and always fresh after Drawer save or internal actions
+  // Load checkpoints only when the panel is expanded.
   useEffect(() => {
+    if (!expanded || cps !== null) return;
+    reloadCheckpoints();
+  }, [expanded, cps, reloadCheckpoints]);
+
+  // Load dataLog only when expanded, then refresh on explicit log version bumps.
+  useEffect(() => {
+    if (!expanded) return;
     if (!race?.id) return;
     setLogLoading(true);
     getDataLog(db, eventId, editionId, race.id)
       .then(entries => { setDataLog(entries); setLogLoading(false); })
       .catch(() => { setDataLog([]); setLogLoading(false); });
-  }, [race?.id, logVersion, externalLogVersion]);
+  }, [expanded, race?.id, logVersion, externalLogVersion]);
 
   // ── Conflict detection ────────────────────────────────────────────────────
   const conflicts = [];
@@ -3154,6 +3357,7 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
     const delta = Math.abs(race.gpxElevationGain - race.elevationGain);
     const pct   = delta / race.elevationGain;
     if (pct > 0.05) {  // >5% threshold
+      const confidence = getGpxElevationGainConfidence(race, pct);
       conflicts.push({
         key:      "elevationGain",
         label:    "Elevation Gain",
@@ -3162,6 +3366,12 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
         gpx:      race.gpxElevationGain,
         delta:    `${delta.toFixed(0)} m (${(pct * 100).toFixed(1)}%)`,
         resolved: race._fieldSources?.elevationGain?.source,
+        officialLabel: "Official / Registry",
+        gpxConfidence: confidence,
+        gpxRecommended: confidence !== "low",
+        gpxNote: confidence === "low"
+          ? `GPX D+ is low confidence; organizer-published D+ remains canonical. ${fmtElevationGainCandidates(race.gpxElevationGainCandidates)}`
+          : "",
       });
     }
   }
@@ -3178,7 +3388,7 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
       editType: "select", editOptions: { choices: ["technical","moderate","runnable"] } });
   if (!race.difficultyTier)
     raceMissing.push({ key: "difficultyTier", label: "Difficulty tier", impact: "no visual tier badge",
-      editType: "select", editOptions: { choices: ["S","M","L","XL","XXL"] } });
+      editType: "select", editOptions: { choices: DIFFICULTY_TIERS } });
   if (!race.qualifications?.length)
     raceMissing.push({ key: "qualifications", label: "Qualifications", impact: "no UTMB/ITRA display" });
   if (!race.mandatoryGear?.length)
@@ -3205,7 +3415,9 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
   }
 
   // ── Score ─────────────────────────────────────────────────────────────────
-  const totalIssues    = conflicts.length + raceMissing.length + (cps !== null ? cpMissing.length : 0);
+  const effectiveCheckpointCount = checkpointCount ?? race.checkpointCount ?? null;
+  const lazyCpIssueCount = cps === null && effectiveCheckpointCount === 0 ? 1 : 0;
+  const totalIssues    = conflicts.length + raceMissing.length + (cps !== null ? cpMissing.length : lazyCpIssueCount);
   const unresolvedConf = conflicts.filter(c => !c.resolved).length;
   const scoreColor     = totalIssues === 0 ? T.glacier
                        : unresolvedConf > 0 ? T.blood
@@ -3250,6 +3462,16 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
 
   // ── Quick edit handler ───────────────────────────────────────────────────
   async function handleQuickEdit(field, value) {
+    if (String(normalizeTrackedRaceValue(field, race[field])) === String(normalizeTrackedRaceValue(field, value))) {
+      setQuickEdits(q => {
+        const next = { ...q };
+        delete next[field];
+        delete next[`${field}_note`];
+        return next;
+      });
+      return;
+    }
+
     setSavingEdit(s => ({ ...s, [field]: true }));
     try {
       // Write field + provenance + log in one coordinated set of writes
@@ -3372,9 +3594,9 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
                     </div>
                   </div>
                   {/* Value comparison */}
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, marginBottom: 8 }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 6, marginBottom: 8 }}>
                     {[
-                      { label: "Manual", value: c.manual, src: "manual", color: T.sky },
+                      { label: c.officialLabel || "Official / Registry", value: c.manual, src: "manual", color: T.sky },
                       { label: "GPX",    value: c.gpx,    src: "gpx",    color: T.glacier },
                     ].map(opt => {
                       const isCanonical = c.resolved === opt.src;
@@ -3394,6 +3616,20 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
                       );
                     })}
                   </div>
+                  {c.gpxNote && (
+                    <div style={{
+                      fontFamily: T.fontBody,
+                      fontSize: 11,
+                      color: T.summit,
+                      background: T.summitBg,
+                      border: `1px solid ${T.summitBorder}`,
+                      borderRadius: 5,
+                      padding: "7px 9px",
+                      marginBottom: 8,
+                    }}>
+                      {c.gpxNote}
+                    </div>
+                  )}
                   {/* Note input */}
                   <input
                     value={noteInputs[c.key] || ""}
@@ -3423,15 +3659,15 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
                         }}
                       >Keep Manual ({c.manual} {c.unit})</button>
                       <button
-                        disabled={resolving[c.key]}
+                        disabled={resolving[c.key] || c.gpxRecommended === false}
                         onClick={() => handleResolve(c, "gpx")}
                         style={{
-                          flex: 1, padding: "6px 10px", borderRadius: 5, cursor: "pointer",
+                          flex: 1, padding: "6px 10px", borderRadius: 5, cursor: c.gpxRecommended === false ? "not-allowed" : "pointer",
                           background: T.glacierBg, border: `1px solid ${T.glacierBorder}`,
                           color: T.glacier, fontFamily: T.fontBody, fontSize: 11, fontWeight: 600,
-                          opacity: resolving[c.key] ? 0.5 : 1,
+                          opacity: resolving[c.key] || c.gpxRecommended === false ? 0.45 : 1,
                         }}
-                      >Use GPX ({c.gpx} {c.unit})</button>
+                      >{c.gpxRecommended === false ? "GPX low confidence" : `Use GPX (${c.gpx} ${c.unit})`}</button>
                     </div>
                   ) : (
                     <button
@@ -3444,7 +3680,7 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
                         opacity: resolving[c.key] ? 0.5 : 1,
                       }}
                     >
-                      Switch to {c.resolved === "gpx" ? `manual (${c.manual} ${c.unit})` : `GPX (${c.gpx} ${c.unit})`}
+                      Switch to {c.resolved === "gpx" ? `${c.officialLabel || "official"} (${c.manual} ${c.unit})` : `GPX (${c.gpx} ${c.unit})`}
                     </button>
                   )}
                 </div>
@@ -3526,8 +3762,8 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
           />
 
           {/* ── CP-level missing ── */}
-          <GpxAuditPanel race={race} cps={cps || []} />
-          <CheckpointAuditTable race={race} cps={cps || []} />
+          {cps !== null && <GpxAuditPanel race={race} cps={cps} />}
+          {cps !== null && <CheckpointAuditTable race={race} cps={cps} />}
 
           {cps === null ? (
             <div style={{ marginTop: 10, fontFamily: T.fontMono, fontSize: 10, color: T.inkFaint }}>Loading checkpoint data…</div>
@@ -3565,6 +3801,20 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
               <span style={{ fontFamily: T.fontMono, fontSize: 10, color: T.glacier }}>✓ {cps.length} checkpoints complete</span>
             </div>
           ) : null}
+
+          <CheckpointEditor
+            db={db}
+            eventId={eventId}
+            editionId={editionId}
+            race={race}
+            cps={cps}
+            loading={cpsLoading}
+            onReload={reloadCheckpoints}
+            onChanged={() => {
+              setLogVersion(v => v + 1);
+              onResolved?.();
+            }}
+          />
 
           {/* ── Field provenance ── */}
           {race._fieldSources && Object.keys(race._fieldSources).length > 0 && (
@@ -3746,8 +3996,298 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
   );
 }
 
+function SectionTitle({ children, style = {} }) {
+  return (
+    <div style={{
+      fontFamily: T.fontMono,
+      fontSize: 10,
+      fontWeight: 800,
+      letterSpacing: "0.08em",
+      textTransform: "uppercase",
+      color: T.ink,
+      whiteSpace: "nowrap",
+      marginBottom: 10,
+      ...style,
+    }}>{children}</div>
+  );
+}
+
+function toNullableNumber(value) {
+  if (value === "" || value == null) return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function checkpointDraftFrom(cp = {}, fallbackOrder = 0) {
+  cp = cp || {};
+  const servicesText = Array.isArray(cp.services) && cp.services.length
+    ? cp.services.join(", ")
+    : cp.serviceRaw || (cp.serviceCount != null ? `+${cp.serviceCount}` : "");
+  return {
+    id: cp.id || `cp_${String(fallbackOrder).padStart(3, "0")}`,
+    originalId: cp.id || null,
+    order: cp.order ?? fallbackOrder,
+    code: cp.code || (fallbackOrder === 0 ? "START" : `CP${fallbackOrder}`),
+    name: cp.name || "",
+    distanceFromStartKm: cp.distanceFromStartKm ?? "",
+    cutoffArrivalDatetime: cp.cutoffArrivalDatetime || "",
+    servicesText,
+    lat: cp.lat ?? "",
+    lon: cp.lon ?? "",
+    elevationM: cp.elevationM ?? "",
+    hasOfficialCutoff: cp.hasOfficialCutoff === true,
+    hasDroppingBag: cp.hasDroppingBag === true,
+  };
+}
+
+const checkpointEditorGrid = "34px 52px minmax(84px, 1.1fr) 54px minmax(96px, 1fr) minmax(90px, 1fr) 54px 58px";
+const checkpointEditorEditGrid = "34px 52px minmax(92px, 1fr) 58px minmax(112px, 1fr) minmax(106px, 1fr) 54px 116px";
+
+function CheckpointEditor({ db, eventId, editionId, race, cps, loading, onReload, onChanged }) {
+  const [editingId, setEditingId] = useState(null);
+  const [draft, setDraft] = useState(null);
+  const [saving, setSaving] = useState(false);
+
+  if (cps === null) return null;
+
+  const sorted = [...cps].sort((a, b) => (a.order ?? 9999) - (b.order ?? 9999));
+
+  function startEdit(cp, index) {
+    setEditingId(cp?.id || "__new");
+    setDraft(checkpointDraftFrom(cp, index));
+  }
+
+  function setDraftField(field, value) {
+    setDraft(d => ({ ...d, [field]: value }));
+  }
+
+  async function handleSave() {
+    if (!draft?.id || !race?.id) return;
+    setSaving(true);
+    try {
+      const servicesRaw = String(draft.servicesText || "").trim();
+      const serviceCountMatch = servicesRaw.match(/^\+?(\d+)$/);
+      const serviceCount = serviceCountMatch ? Number(serviceCountMatch[1]) : null;
+      const services = serviceCount == null ? servicesRaw
+        .split(",")
+        .map(v => v.trim())
+        .filter(Boolean) : [];
+      const cpId = draft.originalId || draft.id;
+      await saveCheckpointAdmin(db, eventId, editionId, race.id, cpId, {
+        order: toNullableNumber(draft.order) ?? 0,
+        code: String(draft.code || cpId).trim(),
+        name: String(draft.name || "").trim() || null,
+        distanceFromStartKm: toNullableNumber(draft.distanceFromStartKm),
+        cutoffArrivalDatetime: String(draft.cutoffArrivalDatetime || "").trim() || null,
+        services,
+        serviceCount,
+        serviceRaw: servicesRaw || null,
+        hasServices: services.length > 0 || (serviceCount ?? 0) > 0,
+        lat: toNullableNumber(draft.lat),
+        lon: toNullableNumber(draft.lon),
+        elevationM: toNullableNumber(draft.elevationM),
+        hasOfficialCutoff: !!draft.hasOfficialCutoff,
+        hasDroppingBag: !!draft.hasDroppingBag,
+        dataSource: "manual",
+      });
+      setEditingId(null);
+      setDraft(null);
+      await onReload?.();
+      onChanged?.();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDelete(cp) {
+    if (!cp?.id || !race?.id) return;
+    if (!window.confirm(`Delete checkpoint "${cp.code || cp.id}"?`)) return;
+    setSaving(true);
+    try {
+      await deleteCheckpointAdmin(db, eventId, editionId, race.id, cp.id);
+      setEditingId(null);
+      setDraft(null);
+      await onReload?.();
+      onChanged?.();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const inputStyle = {
+    width: "100%",
+    minWidth: 0,
+    boxSizing: "border-box",
+    background: T.surface,
+    border: `1px solid ${T.border}`,
+    borderRadius: 5,
+    color: T.ink,
+    fontFamily: T.fontMono,
+    fontSize: 10,
+    padding: "6px 7px",
+    outline: "none",
+  };
+
+  return (
+    <div style={{ marginTop: 12, borderTop: `1px solid ${T.border}`, paddingTop: 12 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 8 }}>
+        <div>
+          <div style={{
+            fontFamily: T.fontMono, fontSize: 9, fontWeight: 700,
+            letterSpacing: "0.10em", textTransform: "uppercase", color: T.inkMuted,
+          }}>Checkpoint Editor</div>
+          <div style={{ fontFamily: T.fontBody, fontSize: 11, color: T.inkFaint, marginTop: 2 }}>
+            Manual CP fixes for order, km, cutoff, services, dropbag, and coordinates.
+          </div>
+        </div>
+        <button
+          onClick={() => startEdit(null, sorted.length)}
+          disabled={saving || loading}
+          style={{
+            background: T.glacierBg, border: `1px solid ${T.glacierBorder}`,
+            borderRadius: 5, color: T.glacier, cursor: "pointer",
+            fontFamily: T.fontMono, fontSize: 9, fontWeight: 700,
+            padding: "5px 9px", opacity: saving || loading ? 0.5 : 1,
+          }}
+        >+ CP</button>
+      </div>
+
+      {loading ? (
+        <div style={{ fontFamily: T.fontMono, fontSize: 10, color: T.inkFaint }}>Loading checkpoints...</div>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <div style={{
+            display: "grid",
+            gridTemplateColumns: checkpointEditorGrid,
+            gap: 6,
+            padding: "0 8px 3px",
+            fontFamily: T.fontMono,
+            fontSize: 9,
+            fontWeight: 700,
+            letterSpacing: "0.06em",
+            textTransform: "uppercase",
+            color: T.inkMuted,
+            minWidth: 0,
+          }}>
+            <span>Order</span><span>Code</span><span>Name</span><span>KM</span><span>Cutoff</span><span>Services</span><span>Dropbag</span><span></span>
+          </div>
+
+          {editingId === "__new" && (
+            <CheckpointEditRow
+              draft={draft}
+              inputStyle={inputStyle}
+              saving={saving}
+              onField={setDraftField}
+              onSave={handleSave}
+              onCancel={() => { setEditingId(null); setDraft(null); }}
+            />
+          )}
+
+          {sorted.map((cp, index) => {
+            const isEditing = editingId === cp.id;
+            if (isEditing) {
+              return (
+                <CheckpointEditRow
+                  key={cp.id}
+                  draft={draft}
+                  inputStyle={inputStyle}
+                  saving={saving}
+                  onField={setDraftField}
+                  onSave={handleSave}
+                  onCancel={() => { setEditingId(null); setDraft(null); }}
+                />
+              );
+            }
+            return (
+              <div key={cp.id} style={{
+                display: "grid",
+                gridTemplateColumns: checkpointEditorGrid,
+                gap: 6,
+                alignItems: "center",
+                padding: "6px 8px",
+                background: T.surfaceInset,
+                border: `1px solid ${T.border}`,
+                borderRadius: 6,
+                minWidth: 0,
+                overflow: "hidden",
+              }}>
+                <span style={{ fontFamily: T.fontMono, fontSize: 10, color: T.inkMuted }}>{cp.order ?? index}</span>
+                <span style={{ fontFamily: T.fontMono, fontSize: 10, color: T.ink }}>{cp.code || cp.id}</span>
+                <span style={{ fontFamily: T.fontBody, fontSize: 11, color: T.inkMuted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{cp.name || "-"}</span>
+                <span style={{ fontFamily: T.fontMono, fontSize: 10, color: T.inkMuted }}>{cp.distanceFromStartKm ?? "-"}</span>
+                <span style={{ fontFamily: T.fontMono, fontSize: 9, color: T.inkMuted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{cp.cutoffArrivalDatetime || "-"}</span>
+                <span title={fmtCheckpointServices(cp)} style={{ fontFamily: T.fontMono, fontSize: 9, color: T.inkFaint, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{fmtCheckpointServices(cp)}</span>
+                <span style={{ fontFamily: T.fontMono, fontSize: 9, color: cp.hasDroppingBag ? T.purple : T.inkFaint, fontWeight: cp.hasDroppingBag ? 700 : 500 }}>{cp.hasDroppingBag ? "yes" : "-"}</span>
+                <span style={{ display: "flex", gap: 4, justifyContent: "flex-end" }}>
+                  <button onClick={() => startEdit(cp, index)} style={{ background: "none", border: `1px solid ${T.border}`, borderRadius: 4, color: T.inkMuted, cursor: "pointer", fontFamily: T.fontMono, fontSize: 9, padding: "2px 5px" }}>Edit</button>
+                  <button onClick={() => handleDelete(cp)} style={{ background: "none", border: "none", color: T.blood, cursor: "pointer", fontFamily: T.fontMono, fontSize: 9, padding: "2px 3px" }}>Del</button>
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CheckpointEditRow({ draft, inputStyle, saving, onField, onSave, onCancel }) {
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  if (!draft) return null;
+  return (
+    <div style={{
+      display: "grid",
+      gridTemplateColumns: checkpointEditorEditGrid,
+      gap: 6,
+      alignItems: "center",
+      padding: "8px",
+      background: T.glacierBg,
+      border: `1px solid ${T.glacierBorder}`,
+      borderRadius: 6,
+      minWidth: 0,
+      overflow: "hidden",
+    }}>
+      <input style={inputStyle} type="number" value={draft.order} onChange={e => onField("order", e.target.value)} />
+      <input style={inputStyle} value={draft.code} onChange={e => onField("code", e.target.value)} />
+      <input style={inputStyle} value={draft.name} onChange={e => onField("name", e.target.value)} />
+      <input style={inputStyle} type="number" step="0.1" value={draft.distanceFromStartKm} onChange={e => onField("distanceFromStartKm", e.target.value)} />
+      <input style={inputStyle} value={draft.cutoffArrivalDatetime} placeholder="YYYY-MM-DDTHH:mm" onChange={e => onField("cutoffArrivalDatetime", e.target.value)} />
+      <input style={inputStyle} value={draft.servicesText} placeholder="aid_station, wc" onChange={e => onField("servicesText", e.target.value)} />
+      <label style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 5, fontFamily: T.fontMono, fontSize: 9, color: draft.hasDroppingBag ? T.purple : T.inkMuted }}>
+        <input type="checkbox" checked={!!draft.hasDroppingBag} onChange={e => onField("hasDroppingBag", e.target.checked)} />
+        bag
+      </label>
+      <span style={{ display: "flex", gap: 4, justifyContent: "flex-end" }}>
+        <button disabled={saving} onClick={() => setShowAdvanced(v => !v)} style={{ background: "none", border: `1px solid ${T.border}`, borderRadius: 4, color: showAdvanced ? T.glacier : T.inkMuted, cursor: "pointer", fontFamily: T.fontMono, fontSize: 9, padding: "3px 6px" }}>
+          {showAdvanced ? "Less" : "More"}
+        </button>
+        <button disabled={saving || !draft.id} onClick={onSave} style={{
+          background: T.glacierBg, border: `1px solid ${T.glacierBorder}`,
+          borderRadius: 4, color: T.glacier, cursor: "pointer",
+          fontFamily: T.fontMono, fontSize: 9, padding: "3px 6px",
+          opacity: saving || !draft.id ? 0.5 : 1,
+        }}>{saving ? "..." : "Save"}</button>
+        <button disabled={saving} onClick={onCancel} style={{ background: "none", border: `1px solid ${T.border}`, borderRadius: 4, color: T.inkMuted, cursor: "pointer", fontFamily: T.fontMono, fontSize: 9, padding: "3px 6px" }}>Cancel</button>
+      </span>
+      {showAdvanced && (
+        <div style={{ gridColumn: "1 / -1", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 6, paddingTop: 2 }}>
+          <input style={{ ...inputStyle, opacity: draft.originalId ? 0.55 : 1 }} value={draft.id} disabled={!!draft.originalId} onChange={e => onField("id", e.target.value)} placeholder="cp_000" />
+          <input style={inputStyle} type="number" step="0.000001" value={draft.lat} onChange={e => onField("lat", e.target.value)} placeholder="lat" />
+          <input style={inputStyle} type="number" step="0.000001" value={draft.lon} onChange={e => onField("lon", e.target.value)} placeholder="lon" />
+          <input style={inputStyle} type="number" value={draft.elevationM} onChange={e => onField("elevationM", e.target.value)} placeholder="elevation m" />
+          <label style={{ display: "flex", alignItems: "center", gap: 6, fontFamily: T.fontMono, fontSize: 10, color: T.inkMuted }}>
+            <input type="checkbox" checked={draft.hasOfficialCutoff} onChange={e => onField("hasOfficialCutoff", e.target.checked)} />
+            official cutoff
+          </label>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function RaceCard({ race, checkpointCount, onEdit, onDelete }) {
-  const diffColor  = getDiffColor(race.difficultyTier);
+  const difficultyTier = normalizeDifficultyTier(race.difficultyTier);
+  const diffColor  = getDiffColor(difficultyTier);
   const phaseColor = getPhaseColor(race.dataPhase);
 
   return (
@@ -3774,14 +4314,14 @@ function RaceCard({ race, checkpointCount, onEdit, onDelete }) {
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 3 }}>
               {/* Diff badge */}
-              {race.difficultyTier && (
+              {difficultyTier && (
                 <span style={{
                   display: "inline-flex", alignItems: "center", justifyContent: "center",
                   width: 24, height: 24, borderRadius: 4,
                   background: diffColor, color: "#0A0E12",
                   fontFamily: T.fontDisplay, fontWeight: 800, fontSize: 12,
                   letterSpacing: "0.02em",
-                }}>{race.difficultyTier}</span>
+                }}>{difficultyTier}</span>
               )}
               <div style={{
                 fontFamily: T.fontDisplay, fontSize: 20, fontWeight: 700,

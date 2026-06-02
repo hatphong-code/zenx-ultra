@@ -17,11 +17,14 @@ import AdminSeedTab from "./AdminSeedTab";
 import {
   deleteContinentAdmin,
   deleteCountryAdmin,
+  deleteSeriesAdmin,
   getContinents,
   getCountries,
+  getSeries,
   getUsers,
   saveContinentAdmin,
   saveCountryAdmin,
+  saveSeriesAdmin,
   setUserRole,
 } from "../../lib/db/adminDb";
 
@@ -677,7 +680,7 @@ function MilestonesTab({ config, onSave, onDirtyChange }) {
 // ── Dashboard Widgets tab ────────────────────────────────────────────────────
 const WIDGET_REGISTRY = [
   { id: "statCards",       label: "Stat Cards",        desc: "Total races, issues, conflicts, GPX coverage",    dataReady: true  },
-  { id: "pipelineBar",     label: "Data Pipeline Bar",  desc: "Phase distribution — Announced → GPX Complete",   dataReady: true  },
+  { id: "pipelineBar",     label: "Data Pipeline Bar",  desc: "Phase distribution - Announced -> Geo Complete",   dataReady: true  },
   { id: "missingData",     label: "Missing Data",       desc: "Field-level breakdown of incomplete races",        dataReady: true  },
   { id: "milestoneAlerts", label: "Milestone Alerts",   desc: "Upcoming & overdue data deadlines per race",       dataReady: true  },
   { id: "activityStream",  label: "Activity Stream",    desc: "Recent DataLog entries across all races",          dataReady: true  },
@@ -1159,6 +1162,17 @@ function normalizeCountryForm(country = {}) {
   };
 }
 
+function normalizeSeriesForm(series = {}) {
+  return {
+    id: series.id || "",
+    name: series.name || "",
+    shortName: series.shortName || "",
+    organizer: series.organizer || "",
+    website: series.website || "",
+    description: series.description || "",
+  };
+}
+
 function normalizeAliases(text) {
   return String(text || "")
     .split(",")
@@ -1167,34 +1181,42 @@ function normalizeAliases(text) {
     .filter((value, index, arr) => arr.findIndex(v => v.toLowerCase() === value.toLowerCase()) === index);
 }
 
-function RegistryTab({ canWrite = false }) {
+function RegistryTab({ canWrite = false, initialEditorMode = "country" }) {
   const [continents, setContinents] = useState([]);
   const [countries, setCountries] = useState([]);
+  const [series, setSeries] = useState([]);
   const [continentForm, setContinentForm] = useState({ id: "", name: "", nameEn: "", order: 1 });
   const [countryForm, setCountryForm] = useState(normalizeCountryForm());
+  const [seriesForm, setSeriesForm] = useState(normalizeSeriesForm());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [saved, setSaved] = useState(false);
   const [search, setSearch] = useState("");
   const [continentFilter, setContinentFilter] = useState("all");
-  const [editorMode, setEditorMode] = useState("country");
+  const [editorMode, setEditorMode] = useState(initialEditorMode);
   const [countrySort, setCountrySort] = useState({ key: "country", dir: "asc" });
   const [viewportWidth, setViewportWidth] = useState(
     typeof window === "undefined" ? 1440 : window.innerWidth
   );
 
   const loadRegistry = useCallback(async () => {
-    const [nextContinents, nextCountries] = await Promise.all([
+    const [nextContinents, nextCountries, nextSeries] = await Promise.all([
       getContinents(db).catch(() => []),
       getCountries(db).catch(() => []),
+      getSeries(db).catch(() => []),
     ]);
     setContinents(nextContinents);
     setCountries(nextCountries);
+    setSeries(nextSeries);
   }, []);
 
   useEffect(() => {
     loadRegistry();
   }, [loadRegistry]);
+
+  useEffect(() => {
+    if (initialEditorMode) setEditorMode(initialEditorMode);
+  }, [initialEditorMode]);
 
   useEffect(() => {
     const onResize = () => setViewportWidth(window.innerWidth);
@@ -1231,6 +1253,18 @@ function RegistryTab({ canWrite = false }) {
       }
       return dir * String(a.nameEn || a.name || "").localeCompare(String(b.nameEn || b.name || ""));
     });
+
+  const seriesRows = series
+    .slice()
+    .filter(item => {
+      const q = search.trim().toLowerCase();
+      if (!q) return true;
+      const haystack = [
+        item.id, item.name, item.shortName, item.organizer, item.website, item.description,
+      ].filter(Boolean).join(" ").toLowerCase();
+      return haystack.includes(q);
+    })
+    .sort((a, b) => String(a.name || a.id || "").localeCompare(String(b.name || b.id || "")));
 
   const handleSeedBaseline = async () => {
     if (!canWrite) return;
@@ -1306,6 +1340,42 @@ function RegistryTab({ canWrite = false }) {
     setSaving(false);
   };
 
+  const handleSaveSeries = async () => {
+    if (!canWrite) return;
+    const id = String(seriesForm.id || "").trim().toLowerCase().replace(/[^a-z0-9_]/g, "_");
+    if (!id || !seriesForm.name) {
+      setError("Series id and name are required.");
+      return;
+    }
+    setSaving(true); setError(null); setSaved(false);
+    try {
+      await saveSeriesAdmin(db, id, {
+        id,
+        name: seriesForm.name,
+        shortName: seriesForm.shortName || "",
+        organizer: seriesForm.organizer || "",
+        website: seriesForm.website || "",
+        description: seriesForm.description || "",
+      });
+      setSeriesForm(normalizeSeriesForm());
+      await loadRegistry();
+      setSaved(true);
+    } catch (e) { setError(e.message); }
+    setSaving(false);
+  };
+
+  const handleDeleteSeries = async (item) => {
+    if (!canWrite) return;
+    if (!window.confirm(`Delete series "${item.name || item.id}"? Existing events using this series will keep their seriesId.`)) return;
+    setSaving(true); setError(null); setSaved(false);
+    try {
+      await deleteSeriesAdmin(db, item.id);
+      await loadRegistry();
+      setSaved(true);
+    } catch (e) { setError(e.message); }
+    setSaving(false);
+  };
+
   const handleDeleteContinent = async (continent) => {
     if (!canWrite) return;
     const linked = countries.filter(c => c.continentId === continent.id).length;
@@ -1342,11 +1412,11 @@ function RegistryTab({ canWrite = false }) {
             <div>
               <div style={{ ...ADMIN_TYPE.lg, fontWeight: 700, marginBottom: 4 }}>Registry</div>
               <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textMuted, lineHeight: 1.45 }}>
-                Geography source of truth for Admin Races and Import Mode 1.
+                Geography and series source of truth for Admin Races and Import Mode 1.
               </div>
             </div>
             <span style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle, fontFamily: ADMIN_TYPE.fontMono, whiteSpace: "nowrap" }}>
-              {continents.length} / {countries.length}
+              {continents.length} / {countries.length} / {series.length}
             </span>
           </div>
           <button
@@ -1356,7 +1426,7 @@ function RegistryTab({ canWrite = false }) {
           >
             {saving ? "Saving..." : "Seed Geography Baseline"}
           </button>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6 }}>
             <button
               onClick={() => setEditorMode("continent")}
               style={{
@@ -1380,6 +1450,18 @@ function RegistryTab({ canWrite = false }) {
               }}
             >
               Country
+            </button>
+            <button
+              onClick={() => setEditorMode("series")}
+              style={{
+                ...ADMIN_S.btn,
+                justifyContent: "center",
+                background: editorMode === "series" ? ADMIN_COLORS.accentBlueBg : ADMIN_COLORS.surfaceSunken,
+                border: `1px solid ${editorMode === "series" ? ADMIN_COLORS.accentBlueBorder : ADMIN_COLORS.surfaceBorder}`,
+                color: editorMode === "series" ? ADMIN_COLORS.accentBlue : ADMIN_COLORS.textSecondary,
+              }}
+            >
+              Series
             </button>
           </div>
         </div>
@@ -1424,6 +1506,21 @@ function RegistryTab({ canWrite = false }) {
         </div>
         )}
 
+        {editorMode === "series" && (
+        <div style={{ ...ADMIN_S.cardInset }}>
+          <FieldLabel>Series</FieldLabel>
+          <ConfigInput label="Series ID" value={seriesForm.id} onChange={v => setSeriesForm(f => ({ ...f, id: String(v).toLowerCase().replace(/[^a-z0-9_]/g, "_") }))} hint="Stable id, e.g. utmb_world_series" />
+          <ConfigInput label="Short Name" value={seriesForm.shortName} onChange={v => setSeriesForm(f => ({ ...f, shortName: v }))} />
+          <ConfigInput label="Full Name" value={seriesForm.name} onChange={v => setSeriesForm(f => ({ ...f, name: v }))} />
+          <ConfigInput label="Organizer" value={seriesForm.organizer} onChange={v => setSeriesForm(f => ({ ...f, organizer: v }))} />
+          <ConfigInput label="Website" value={seriesForm.website} onChange={v => setSeriesForm(f => ({ ...f, website: v }))} />
+          <ConfigInput label="Description" value={seriesForm.description} onChange={v => setSeriesForm(f => ({ ...f, description: v }))} />
+          <button onClick={handleSaveSeries} disabled={inputDisabled} style={{ ...ADMIN_S.btn, ...ADMIN_S.btnPrimary, opacity: inputDisabled ? 0.55 : 1 }}>
+            Save Series
+          </button>
+        </div>
+        )}
+
         {error && <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.accentRed, marginTop: 12 }}>{error}</div>}
         {saved && !error && <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.accentBlue, marginTop: 12 }}>Saved</div>}
       </div>
@@ -1431,9 +1528,9 @@ function RegistryTab({ canWrite = false }) {
       <div style={{ order: compact ? 2 : 1, minWidth: 0 }}>
         <div style={{ ...ADMIN_S.rowBetween, marginBottom: 10 }}>
           <div>
-            <div style={{ ...ADMIN_TYPE.md, fontWeight: 700 }}>Geography Database</div>
+            <div style={{ ...ADMIN_TYPE.md, fontWeight: 700 }}>Registry Database</div>
             <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle }}>
-              {continents.length} continents / {countries.length} countries
+              {continents.length} continents / {countries.length} countries / {series.length} series
             </div>
           </div>
         </div>
@@ -1533,6 +1630,41 @@ function RegistryTab({ canWrite = false }) {
             )}
           </div>
         </div>
+
+        <div style={{ ...ADMIN_S.cardInset, marginTop: 14 }}>
+          <FieldLabel>Series</FieldLabel>
+          <div style={registrySeriesHeaderStyle}>
+            <div>ID</div>
+            <div>Name</div>
+            <div>Organizer</div>
+            <div />
+          </div>
+          {seriesRows.map(item => (
+            <div key={item.id} style={registrySeriesRowStyle}>
+              <button
+                onClick={() => { setEditorMode("series"); setSeriesForm(normalizeSeriesForm(item)); }}
+                style={{ ...registryLinkStyle, justifyContent: "flex-start", fontFamily: ADMIN_TYPE.fontMono, color: ADMIN_COLORS.accentBlue }}
+              >
+                {item.id}
+              </button>
+              <button
+                onClick={() => { setEditorMode("series"); setSeriesForm(normalizeSeriesForm(item)); }}
+                style={{ ...registryLinkStyle, justifyContent: "flex-start" }}
+              >
+                {item.name || item.shortName || item.id}
+              </button>
+              <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.textSecondary, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {item.organizer || "-"}
+              </div>
+              <button onClick={() => handleDeleteSeries(item)} disabled={inputDisabled} style={registryDeleteStyle}>Delete</button>
+            </div>
+          ))}
+          {seriesRows.length === 0 && (
+            <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.textSubtle, padding: "20px 0", textAlign: "center" }}>
+              No series match the current filter.
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -1559,6 +1691,24 @@ const registryContinentHeaderStyle = {
 const registryContinentRowStyle = {
   display: "grid",
   gridTemplateColumns: "minmax(108px, .8fr) minmax(120px, 1fr) 72px 54px",
+  gap: 10,
+  alignItems: "center",
+  padding: "8px 0",
+  borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
+};
+
+const registrySeriesHeaderStyle = {
+  display: "grid",
+  gridTemplateColumns: "minmax(110px, .8fr) minmax(140px, 1fr) minmax(90px, 1fr) 54px",
+  gap: 10,
+  padding: "0 0 8px",
+  borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
+  ...ADMIN_TYPE.label,
+};
+
+const registrySeriesRowStyle = {
+  display: "grid",
+  gridTemplateColumns: "minmax(110px, .8fr) minmax(140px, 1fr) minmax(90px, 1fr) 54px",
   gap: 10,
   alignItems: "center",
   padding: "8px 0",
@@ -1603,6 +1753,116 @@ const registryDeleteStyle = {
   opacity: 0.75,
 };
 
+function ImportProfilesTab({ config, onSave, canWrite, onDirtyChange }) {
+  const baseText = JSON.stringify(config || { profiles: {} }, null, 2);
+  const [text, setText] = useState(baseText);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    setText(baseText);
+    setError("");
+    setSaved(false);
+  }, [baseText]);
+
+  useEffect(() => {
+    onDirtyChange?.(text !== baseText);
+  }, [text, baseText, onDirtyChange]);
+
+  let parsed = null;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    parsed = null;
+  }
+
+  const profiles = parsed?.profiles && typeof parsed.profiles === "object"
+    ? Object.values(parsed.profiles).filter(Boolean)
+    : [];
+
+  async function handleSave() {
+    setError("");
+    setSaved(false);
+    let payload;
+    try {
+      payload = JSON.parse(text);
+    } catch (e) {
+      setError(`Invalid JSON: ${e.message}`);
+      return;
+    }
+    if (!payload || typeof payload !== "object" || !payload.profiles) {
+      setError("Import profiles must be a JSON object with a profiles map.");
+      return;
+    }
+    await onSave("importProfiles", payload);
+    setText(JSON.stringify(payload, null, 2));
+    setSaved(true);
+  }
+
+  return (
+    <div style={{ maxWidth: 980 }}>
+      <div style={{ marginBottom: 18 }}>
+        <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.accentAmber, letterSpacing: "0.16em", textTransform: "uppercase", marginBottom: 4 }}>
+          Import Profiles
+        </div>
+        <h2 style={{ ...ADMIN_TYPE.lg, margin: 0, color: ADMIN_COLORS.textPrimary }}>Service Mapping Profiles</h2>
+        <p style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.textMuted, margin: "4px 0 0", maxWidth: 640 }}>
+          Source-of-truth for import-specific vocabularies, including UTMB-style checkpoint service counts.
+        </p>
+      </div>
+
+      <div style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+        gap: 12,
+        marginBottom: 14,
+      }}>
+        {profiles.map(profile => (
+          <div key={profile.id || profile.label} style={{ ...ADMIN_S.cardInset }}>
+            <div style={{ ...ADMIN_TYPE.md, fontWeight: 700, color: ADMIN_COLORS.textPrimary }}>
+              {profile.label || profile.id}
+            </div>
+            <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle, marginTop: 4 }}>
+              {(profile.match?.seriesIds || []).join(", ") || "keyword match"} · {Object.keys(profile.serviceCounts || {}).length} service packages
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div style={{ ...ADMIN_S.cardInset }}>
+        <FieldLabel>Profile JSON</FieldLabel>
+        <textarea
+          value={text}
+          onChange={e => { setText(e.target.value); setSaved(false); }}
+          disabled={!canWrite}
+          spellCheck={false}
+          style={{
+            ...ADMIN_S.input,
+            minHeight: 420,
+            resize: "vertical",
+            fontFamily: ADMIN_TYPE.fontMono,
+            fontSize: 11,
+            lineHeight: 1.55,
+            opacity: canWrite ? 1 : 0.75,
+          }}
+        />
+        <div style={{ ...ADMIN_S.rowBetween, gap: 10, flexWrap: "wrap" }}>
+          <div style={{ ...ADMIN_TYPE.xs, color: error ? ADMIN_COLORS.accentRed : saved ? ADMIN_COLORS.accentBlue : ADMIN_COLORS.textSubtle }}>
+            {error || (saved ? "Saved" : canWrite ? "Edit profiles here; Import Mode 2 reads this document." : "Read-only. Requires config:write to edit.")}
+          </div>
+          <button
+            onClick={handleSave}
+            disabled={!canWrite}
+            style={{ ...ADMIN_S.btn, ...ADMIN_S.btnPrimary, opacity: canWrite ? 1 : 0.5 }}
+          >
+            Save Import Profiles
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const CONFIG_TABS = [
   { id: "general",    label: "General",         phase: null },
   { id: "milestones", label: "Milestones",       phase: null },
@@ -1611,11 +1871,11 @@ const CONFIG_TABS = [
   { id: "datalog",    label: "DataLog",          phase: "D4", locked: true },
   { id: "registry",   label: "Registry",         phase: null },
   { id: "seed",       label: "Data Utilities",   phase: null },
-  { id: "import",     label: "Import Profiles",  phase: "D5", locked: true },
+  { id: "import",     label: "Import Profiles",  phase: null },
 ];
 
-export default function AdminConfigTab({ can = () => true }) {
-  const [active,  setActive]  = useState("general");
+export default function AdminConfigTab({ can = () => true, initialTab = "general", registryMode = "country" }) {
+  const [active,  setActive]  = useState(initialTab || "general");
   const [config,  setConfig]  = useState({});
   const [loading, setLoading] = useState(true);
   const [seeding, setSeeding] = useState(false);
@@ -1631,6 +1891,10 @@ export default function AdminConfigTab({ can = () => true }) {
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
+
+  useEffect(() => {
+    if (initialTab) setActive(initialTab);
+  }, [initialTab]);
 
   useEffect(() => {
     setLoading(true);
@@ -1689,7 +1953,7 @@ export default function AdminConfigTab({ can = () => true }) {
     );
   }
 
-  const noConfig = !config.system || !config.milestones || !config.dashboardWidgets || !config.permissions;
+  const noConfig = !config.system || !config.milestones || !config.dashboardWidgets || !config.permissions || !config.importProfiles;
 
   return (
     <div style={{ display: "flex", height: "100%", fontFamily: ADMIN_TYPE.fontFamily, color: ADMIN_COLORS.textPrimary }}>
@@ -1799,13 +2063,20 @@ export default function AdminConfigTab({ can = () => true }) {
             : <LockedTab label="Permissions require config write access" phase="ADMIN" />
         )}
         {active === "datalog"     && <LockedTab label="DataLog Configuration"   phase="D4" />}
-        {active === "registry"    && <RegistryTab canWrite={can("config", "write")} />}
+        {active === "registry"    && <RegistryTab canWrite={can("config", "write")} initialEditorMode={registryMode} />}
         {active === "seed"        && (
           can("seed", "read")
             ? <AdminSeedTab db={db} can={can} />
             : <LockedTab label="Data Utilities require seed access" phase="ADMIN" />
         )}
-        {active === "import"      && <LockedTab label="Import Profiles"          phase="D5" />}
+        {active === "import"      && (
+          <ImportProfilesTab
+            config={config.importProfiles}
+            onSave={handleSave}
+            canWrite={can("config", "write")}
+            onDirtyChange={dirty => setTabDirty("import", dirty)}
+          />
+        )}
       </div>
     </div>
   );

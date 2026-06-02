@@ -127,6 +127,41 @@ function sampleElevationProfile(points, n = 60) {
   return result;
 }
 
+function computeElevationTotals(points, thresholds = [0, 1, 2, 3, 5, 10]) {
+  const totals = Object.fromEntries(thresholds.map(thr => [`threshold${String(thr).replace(".", "_")}m`, {
+    gain: 0,
+    loss: 0,
+  }]));
+
+  for (let i = 1; i < points.length; i++) {
+    const prev = points[i - 1];
+    const curr = points[i];
+    if (prev.ele == null || curr.ele == null) continue;
+    const delta = curr.ele - prev.ele;
+    thresholds.forEach(thr => {
+      const key = `threshold${String(thr).replace(".", "_")}m`;
+      if (delta > thr) totals[key].gain += delta;
+      else if (delta < -thr) totals[key].loss += Math.abs(delta);
+    });
+  }
+
+  Object.values(totals).forEach(item => {
+    item.gain = Math.round(item.gain);
+    item.loss = Math.round(item.loss);
+  });
+  return totals;
+}
+
+function classifyElevationGainConfidence(candidates) {
+  const gain2 = candidates?.threshold2m?.gain;
+  const gain5 = candidates?.threshold5m?.gain;
+  const raw = candidates?.threshold0m?.gain;
+  if (!gain5 || !gain2 || !raw) return "unknown";
+  if (gain2 / gain5 > 1.5 || raw / gain5 > 2.5) return "low";
+  if (gain2 / gain5 > 1.25 || raw / gain5 > 1.75) return "medium";
+  return "high";
+}
+
 export function parseTrackFile(gpxString) {
   const startTime = Date.now();
 
@@ -199,6 +234,7 @@ export function parseTrackFile(gpxString) {
       if (points[0].ele > maxElev) maxElev = points[0].ele;
     }
 
+    const elevationGainCandidates = computeElevationTotals(points);
     const result = {
       success: true,
       error: null,
@@ -206,6 +242,9 @@ export function parseTrackFile(gpxString) {
       distanceKm: Math.round(totalDistanceKm * 10) / 10,
       elevationGain: Math.round(cumulativeGain),
       elevationLoss: Math.round(cumulativeLoss),
+      elevationGainMethod: "threshold5m",
+      elevationGainCandidates,
+      elevationGainConfidence: classifyElevationGainConfidence(elevationGainCandidates),
       minElevation: minElev === Infinity ? null : Math.round(minElev),
       maxElevation: maxElev === -Infinity ? null : Math.round(maxElev),
       startLat: points[0].lat,
@@ -514,19 +553,40 @@ export function enrichCpsFromTrack(gpxString, checkpoints) {
       points.push({ lat, lon, ele, cumDistKm: cumDist });
     }
 
-    // For each CP, find the point closest to its distanceFromStartKm
-    return checkpoints.map(cp => {
-      const targetDist = cp.distanceFromStartKm;
-      let closest = points[0];
-      let minDelta = Infinity;
+    function interpolateAtDistance(targetDist) {
+      if (targetDist <= points[0].cumDistKm) return { point: points[0], index: 0, deltaKm: Math.abs(targetDist - points[0].cumDistKm) };
+      const last = points[points.length - 1];
+      if (targetDist >= last.cumDistKm) return { point: last, index: points.length - 1, deltaKm: Math.abs(targetDist - last.cumDistKm) };
 
-      for (const pt of points) {
-        const delta = Math.abs(pt.cumDistKm - targetDist);
-        if (delta < minDelta) {
-          minDelta = delta;
-          closest = pt;
-        }
+      for (let i = 1; i < points.length; i++) {
+        const prev = points[i - 1];
+        const curr = points[i];
+        if (curr.cumDistKm < targetDist) continue;
+        const span = curr.cumDistKm - prev.cumDistKm;
+        const ratio = span > 0 ? (targetDist - prev.cumDistKm) / span : 0;
+        const ele = prev.ele != null && curr.ele != null
+          ? prev.ele + (curr.ele - prev.ele) * ratio
+          : curr.ele ?? prev.ele ?? null;
+        return {
+          point: {
+            lat: prev.lat + (curr.lat - prev.lat) * ratio,
+            lon: prev.lon + (curr.lon - prev.lon) * ratio,
+            ele,
+            cumDistKm: targetDist,
+          },
+          index: i,
+          deltaKm: 0,
+        };
       }
+      return { point: last, index: points.length - 1, deltaKm: Math.abs(targetDist - last.cumDistKm) };
+    }
+
+    // For each CP, interpolate the track position at its distanceFromStartKm.
+    return checkpoints.map(cp => {
+      const targetDist = Number(cp.distanceFromStartKm);
+      if (!Number.isFinite(targetDist)) return null;
+      const match = interpolateAtDistance(targetDist);
+      const closest = match.point;
 
       return {
         cpId: cp.id,
@@ -535,11 +595,11 @@ export function enrichCpsFromTrack(gpxString, checkpoints) {
         lat: closest.lat,
         lon: closest.lon,
         elevationM: closest.ele != null ? Math.round(closest.ele) : null,
-        gpxWaypointIndex: points.indexOf(closest),
+        gpxWaypointIndex: match.index,
         dataSource: "gpx_track",
-        deltaKm: Math.round(minDelta * 100) / 100,
+        deltaKm: Math.round(match.deltaKm * 100) / 100,
       };
-    });
+    }).filter(Boolean);
   } catch (e) {
     console.error("enrichCpsFromTrack error:", e);
     return [];

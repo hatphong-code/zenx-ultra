@@ -39,7 +39,7 @@ const PHASE_META = {
   announced:    { label: "Announced",    color: "#6C8EEF", dot: "#6C8EEF" },
   race_book:    { label: "Race Book",    color: "#E0A24C", dot: "#E0A24C" },
   gpx_track:    { label: "GPX Track",    color: "#57C9BE", dot: "#57C9BE" },
-  gpx_complete: { label: "GPX Complete", color: "#9A7AE8", dot: "#9A7AE8" },
+  gpx_complete: { label: "Geo Complete", color: "#9A7AE8", dot: "#9A7AE8" },
 };
 
 const PRIORITY_COLOR = {
@@ -380,7 +380,7 @@ function PipelineBar({ races }) {
   const counts  = phases.map(ph => races.filter(r => r.dataPhase === ph).length);
   const total   = races.length || 1;
   const colors  = ["#6C8EEF", "#E0A24C", "#57C9BE", "#9A7AE8"];
-  const labels  = ["Announced","Race Book","GPX Track","GPX Complete"];
+  const labels  = ["Announced","Race Book","GPX Track","Geo Complete"];
   return (
     <div style={{ background:T.card, border:`1px solid ${T.border}`, borderRadius:10, padding:"16px 20px", display:"flex", flexDirection:"column" }}>
       <div style={{ fontSize:10, letterSpacing:"0.12em", textTransform:"uppercase", color:T.inkMute, fontFamily:"'Space Grotesk',sans-serif", marginBottom:12, display:"flex", justifyContent:"space-between" }}>
@@ -1164,7 +1164,7 @@ export default function AdminDashboardTab({ onNavigateToRace }) {
                     color={stats.issues>0?T.red:T.teal}
                     sub={stats.issues>0?`${stats.conflicts} conflicts`:"all clear"}
                     delta={stats.issues>0?-5:0} spark={stats.phaseSpark.issues} />
-          <StatCard label="GPX Complete"    value={`${stats.gpxPct}%`}
+          <StatCard label="Geo Complete"    value={`${stats.gpxPct}%`}
                     color={T.indigo} sub={`${stats.gpxDone} of ${stats.total} final`}
                     delta={4} spark={stats.phaseSpark.gpx} />
           <StatCard label="Active Editions" value={stats.activeEditions}

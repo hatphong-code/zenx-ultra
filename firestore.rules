@@ -158,6 +158,11 @@ service cloud.firestore {
         allow create, delete: if false;
       }
 
+      // Session signals — ZenX-native AI-eligible objects derived from activities — D4-INT-S3
+      match /sessionSignals/{signalId} {
+        allow read, write: if isOwner(uid);
+      }
+
       // User activities (synced from Strava / future: Garmin, COROS) — D4-INT-S2
       // CF stravaSync writes via Admin SDK (bypasses these rules).
       // Full write allowed so client can delete or correct manual entries in S3.

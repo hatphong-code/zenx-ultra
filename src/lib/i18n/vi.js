@@ -175,6 +175,14 @@ const vi = {
     recentSess:   "BUỔI GẦN ĐÂY",
     noWeekly:     "Chưa có dữ liệu. Ghi nhận tuần đầu tiên.",
     noSessions:   "Chưa có buổi tập.",
+
+    // D4-INT-S3 — Activity History
+    activityHistory:    "LỊCH SỬ HOẠT ĐỘNG",
+    noActivities:       "Chưa có hoạt động nào được đồng bộ.",
+    connectToSync:      "Kết nối Strava hoặc Garmin để xem lịch sử tập luyện.",
+    sourceBadgeDisplay: "Chỉ hiển thị",
+    activityBackfill:   "Đang đồng bộ...",
+    manualSessionsLabel:"BUỔI TẬP THỦ CÔNG",
     sigLoad:     "TẢI TUẦN",
     sigVert:     "ĐỘ CAO TÍCH LŨY",
     sigLongRun:  "CHẠY DÀI",

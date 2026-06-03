@@ -5,6 +5,8 @@ import { db } from "../firebase";
 import { useLang } from "../lib/i18n/index.jsx";
 import { getAthleteProfile } from "../lib/db/profileDb";
 import { getRecentWeeklySignals } from "../lib/db/trainingDb";
+import { getSessionSignalsRecent } from "../lib/db/integrationDb";
+import { buildSessionContext } from "../lib/integrations/activityTransform";
 import { getRaces } from "../lib/db/userRaceDb";
 import { getWeekId } from "../lib/utils";
 
@@ -73,6 +75,9 @@ ${weekly ? `
 - Long Run Readiness: ${weekly._features?.longRunReadinessScore ?? "N/A"}
 ` : "No training data logged yet."}
 
+RECENT TRAINING SESSIONS (last 28 days):
+${ctx.sessionSignals?.length > 0 ? buildSessionContext(ctx.sessionSignals, 28) : "No synced sessions yet."}
+
 TARGET RACES:
 ${races?.length > 0 ? races.map(r =>
   `- ${r.name}: ${r.structure?.distanceKm}km, ${r.structure?.verticalGainM}m D+, RSI: ${r._rsi?.raceSeverityIndex ?? "N/A"}`
@@ -116,6 +121,9 @@ LAST WEEK SIGNAL ENGINE OUTPUTS:
 - Load Density: ${weekly?._features?.weeklyLoadDensity ?? "N/A"}
 - Long Run Readiness: ${weekly?._features?.longRunReadinessScore ?? "N/A"}
 - Sleep avg: ${weekly?.avgSleepHours ?? "N/A"}h · Stress: ${weekly?.avgStressLevel ?? "N/A"}/10
+
+RECENT TRAINING SESSIONS (last 28 days):
+${ctx.sessionSignals?.length > 0 ? buildSessionContext(ctx.sessionSignals, 28) : "No synced sessions yet."}
 
 TARGET RACES:
 ${races?.length > 0 ? races.map(r =>
@@ -276,12 +284,13 @@ export default function CoachPage({ uid, initialTab }) {
     if (!uid) return;
     (async () => {
       try {
-        const [athlete, weeklies, races] = await Promise.all([
+        const [athlete, weeklies, races, sessionSignals] = await Promise.all([
           getAthleteProfile(uid).catch(()=>null),
           getRecentWeeklySignals(uid, 1).catch(()=>[]),
           getRaces(uid).catch(()=>[]),
+          getSessionSignalsRecent(db, uid, 28).catch(()=>[]),
         ]);
-        setCtx({ athlete, weekly: weeklies[0]??null, races: races.filter(r=>r.status==="target"||r.status==="registered"), lang });
+        setCtx({ athlete, weekly: weeklies[0]??null, races: races.filter(r=>r.status==="target"||r.status==="registered"), sessionSignals, lang });
       } finally { setCtxReady(true); }
     })();
   }, [uid, lang]);

@@ -175,6 +175,14 @@ const en = {
     recentSess:   "RECENT SESSIONS",
     noWeekly:     "No data yet. Log your first week.",
     noSessions:   "No sessions yet.",
+
+    // D4-INT-S3 — Activity History
+    activityHistory:    "ACTIVITY HISTORY",
+    noActivities:       "No synced activities yet.",
+    connectToSync:      "Connect Strava or Garmin to sync your activity history.",
+    sourceBadgeDisplay: "Display only",
+    activityBackfill:   "Syncing activities...",
+    manualSessionsLabel:"MANUAL SESSIONS",
     // Signal labels (ScoreBar)
     sigLoad:     "WEEKLY LOAD",
     sigVert:     "VERTICAL STRESS",

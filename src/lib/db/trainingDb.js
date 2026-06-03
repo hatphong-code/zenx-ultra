@@ -1,9 +1,9 @@
-// ZenX Ultra — Training DB v2.0 (sessions + weekly signals)
+// ZenX Ultra — Training DB v2.1 (sessions + weekly signals + session signals rollup)
 // v2.0: aggregateWeekFromSessions() — weekly signal now computed FROM sessions
-//       saveWeeklySignal receives aggregated data, not raw form input
+// v2.1: writeWeeklySignalsFromSessionSignals() — roll up from sessionSignals collection
 import {
-  collection, doc, addDoc, setDoc, getDocs,
-  query, orderBy, limit, where, serverTimestamp,
+  collection, doc, addDoc, setDoc, getDoc, getDocs,
+  query, orderBy, limit, where, serverTimestamp, Timestamp,
 } from "firebase/firestore";
 import { db } from "../../firebase";
 import { computeWeeklyFeatures } from "../engines/signalEngine";
@@ -206,4 +206,141 @@ export async function getRecentWeeklySignals(uid, count = 8) {
   const q    = query(weekCol(uid), orderBy("weekId", "desc"), limit(count));
   const snap = await getDocs(q);
   return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+}
+// ─── Session Signals → Weekly Rollup ─────────────────────────────────────────
+//
+// D4-INT-S3: aggregate sessionSignals for one week → write weeklySignals/{weekId}.
+// Merge rule:
+//   manualOverride === true  → skip (manual entry wins, never overwritten by sync)
+//   doc not found            → write new
+//   syncedFromActivities true → overwrite (fresher sync data)
+//   manual doc, no override  → overwrite (sync wins over stale manual)
+
+const sigCol = (uid) => collection(db, `users/${uid}/sessionSignals`);
+
+/**
+ * aggregateWeekFromSessionSignals
+ * Reads sessionSignals for weekId's date range and computes aggregate metrics.
+ * Returns null if no signals found.
+ * Output shape is compatible with saveWeeklySignal / computeWeeklyFeatures.
+ *
+ * @param {string} uid
+ * @param {string} weekId — "2026-W23"
+ * @returns {object|null}
+ */
+export async function aggregateWeekFromSessionSignals(uid, weekId) {
+  const { monday, sunday } = getWeekBounds(weekId);
+
+  const q    = query(sigCol(uid),
+    where("date", ">=", Timestamp.fromDate(monday)),
+    where("date", "<=", Timestamp.fromDate(sunday)),
+    orderBy("date", "asc")
+  );
+  const snap = await getDocs(q);
+  const sigs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  if (sigs.length === 0) return null;
+
+  let totalDistance      = 0;
+  let totalVertical      = 0;
+  let longestRunKm       = 0;
+  let hadNightRun        = false;
+  let nightTotalHours    = 0;
+  let trailSessionCount  = 0;
+  const dateSet          = new Set();
+  const hrValues         = [];
+
+  for (const s of sigs) {
+    // Only count run-type activities toward running metrics
+    const isRun = ["Run", "TrailRun", "Hike", "Walk", "VirtualRun"].includes(s.activityType ?? "Run");
+    if (!isRun) continue;
+
+    const dist = s.distanceKm    ?? 0;
+    const vert = s.elevationGainM ?? 0;
+
+    totalDistance += dist;
+    totalVertical += vert;
+    if (dist > longestRunKm) longestRunKm = dist;
+
+    if (s.isNightSession)  { hadNightRun = true; nightTotalHours += s.nightHours ?? 0; }
+    if (s.surface === "trail") trailSessionCount++;
+    if (s.avgHr) hrValues.push(s.avgHr);
+
+    // Date for back-to-back detection
+    const dateField = s.date;
+    const d = dateField?.toDate ? dateField.toDate()
+            : dateField instanceof Date ? dateField
+            : dateField ? new Date(dateField) : null;
+    if (d && !isNaN(d)) {
+      dateSet.add(`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`);
+    }
+  }
+
+  // Back-to-back: consecutive calendar days
+  let hadBackToBack = false;
+  const sortedDates = Array.from(dateSet).sort();
+  for (let i = 1; i < sortedDates.length; i++) {
+    const [y1, m1, d1] = sortedDates[i - 1].split("-").map(Number);
+    const [y2, m2, d2] = sortedDates[i].split("-").map(Number);
+    const diff = Math.round((new Date(y2, m2, d2) - new Date(y1, m1, d1)) / 86400000);
+    if (diff === 1) { hadBackToBack = true; break; }
+  }
+
+  const avgHrWeek = hrValues.length
+    ? Math.round(hrValues.reduce((a, b) => a + b, 0) / hrValues.length)
+    : null;
+
+  return {
+    totalDistance:   Math.round(totalDistance * 10) / 10,
+    totalVertical:   Math.round(totalVertical),
+    longestRunKm:    Math.round(longestRunKm * 10) / 10,
+    sessionCount:    sigs.length,
+    hadBackToBack,
+    hadNightRun,
+    nightTotalHours: Math.round(nightTotalHours * 10) / 10,
+    // Fields not available from activities — neutral defaults so signalEngine is safe
+    hadStrengthSession:   false,
+    trailSessionCount,
+    fuelingTrailSessions: 0,
+    avgGelRatio:          50,
+    legFatigueLoad:       0,
+    fuelingConsistency:   0,
+    // Biometrics — available from sessionSignals
+    avgHr: avgHrWeek,
+    // Source metadata
+    source:               "session_signals",
+    syncedFromActivities: true,
+  };
+}
+
+/**
+ * writeWeeklySignalsFromSessionSignals
+ * Aggregates sessionSignals for weekId and saves to weeklySignals/{weekId}.
+ *
+ * Merge rule:
+ * - manualOverride:true → skip
+ * - else → write/overwrite with aggregated data
+ *
+ * Note: does NOT set sleepHours/stressLevel/energyLevel — these come from the
+ * manual weekly form. If an existing manual doc has them, merge:true preserves them.
+ *
+ * @param {string} uid
+ * @param {string} weekId
+ * @returns {"written"|"skipped"|"no_data"}
+ */
+export async function writeWeeklySignalsFromSessionSignals(uid, weekId) {
+  // Check existing doc for manualOverride flag
+  const ref      = weekRef(uid, weekId);
+  const existing = await getDoc(ref);
+
+  if (existing.exists() && existing.data().manualOverride === true) {
+    return "skipped"; // manual entry protected
+  }
+
+  const agg = await aggregateWeekFromSessionSignals(uid, weekId);
+  if (!agg) return "no_data";
+
+  // saveWeeklySignal runs computeWeeklyFeatures → writes _features
+  // merge:true in setDoc preserves any existing manual fields (sleep/stress)
+  await saveWeeklySignal(uid, weekId, agg);
+  return "written";
 }

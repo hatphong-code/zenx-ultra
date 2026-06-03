@@ -5,22 +5,13 @@
 // Boundary: this file owns Firestore reads of integration STATUS only.
 // Tokens never touch the client — they live in stravaTokens/{uid} (CF-only).
 
-import { doc, onSnapshot, getDoc, updateDoc } from "firebase/firestore";
-import { db, auth } from "../../firebase";
 import {
-  getFirestore,
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  query,
-  where,
-  orderBy,
-  limit,
-  writeBatch,
-  serverTimestamp,
-  Timestamp,
+  doc, onSnapshot, getDoc, updateDoc,
+  collection, getDocs, query, where, orderBy, limit,
+  writeBatch, serverTimestamp, Timestamp,
 } from "firebase/firestore";
+import { db, auth } from "../../firebase";
+import { activityToSessionSignals, activityDocId } from "../integrations/activityTransform";
 
 const CF_BASE = "https://asia-southeast1-zenx-ultra.cloudfunctions.net";
 
@@ -114,7 +105,6 @@ export async function updateSyncState(db, uid, provider, { status, cursor, error
   };
   if (cursor != null) update.syncCursor = cursor;
  
-  const { updateDoc } = await import("firebase/firestore");
   await updateDoc(ref, update);
 }
  
@@ -172,7 +162,6 @@ export async function writeActivityBatch(db, uid, activities, getProviderRank) {
     const batch = writeBatch(db);
  
     for (const activity of chunk) {
-      const { activityDocId } = await import("./activityTransform.js");
       const docId = activityDocId(activity.provider, activity.providerId);
       const ref = doc(db, "users", uid, "activities", docId);
  
@@ -248,4 +237,106 @@ export async function getActivities(db, uid, { limitN = 50, type = null, aiOnly 
   if (aiOnly) docs = docs.filter(a => a.aiAllowed === true);
  
   return docs;
+}
+// ─── Session Signals ──────────────────────────────────────────────────────────
+//
+// D4-INT-S3: session signals are ZenX-native objects derived from activities.
+// They live in users/{uid}/sessionSignals/{derivedFromId}.
+// docId = activity.id ("strava_12345678") → idempotent writes.
+
+/**
+ * getActivitiesForDisplay
+ * Canonical activities for the Activity History UI.
+ * Does NOT filter by aiAllowed — Strava activities are valid for display.
+ *
+ * @param {Firestore} db
+ * @param {string} uid
+ * @param {number} limitN
+ * @returns {object[]}
+ */
+export async function getActivitiesForDisplay(db, uid, limitN = 100) {
+  const q = query(
+    collection(db, "users", uid, "activities"),
+    where("duplicateOf", "==", null),
+    orderBy("startDate", "desc"),
+    limit(limitN)
+  );
+  const snap = await getDocs(q);
+  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+}
+
+/**
+ * writeSessionSignals
+ * Converts activities → sessionSignals and writes them to Firestore.
+ * Idempotent: docId = activity.id, so re-running overwrites deterministically.
+ * Only processes activities from the last `sinceDays` days to limit write volume.
+ *
+ * @param {Firestore} db
+ * @param {string} uid
+ * @param {object[]} activities — from getActivitiesForDisplay
+ * @param {number} sinceDays    — how far back to backfill (default 60)
+ * @returns {{ written: number }}
+ */
+export async function writeSessionSignals(db, uid, activities, sinceDays = 60) {
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() - sinceDays);
+
+  // Filter to recent activities only (limit write volume during backfill)
+  const recent = activities.filter(a => {
+    const d = a.startDateLocal
+      ? new Date(a.startDateLocal)
+      : a.startDate ? new Date(a.startDate) : null;
+    return d && d >= cutoff;
+  });
+
+  if (recent.length === 0) return { written: 0 };
+
+  const signals = activityToSessionSignals(recent);
+  const CHUNK   = 400;
+  let written   = 0;
+
+  for (let i = 0; i < signals.length; i += CHUNK) {
+    const batch = writeBatch(db);
+    for (const signal of signals.slice(i, i + CHUNK)) {
+      const ref = doc(db, "users", uid, "sessionSignals", signal.derivedFromId);
+      // Convert JS Date → Firestore Timestamp; add createdAt
+      const dateTs = signal.date instanceof Date
+        ? Timestamp.fromDate(signal.date)
+        : null;
+      batch.set(ref, {
+        ...signal,
+        date:      dateTs,
+        createdAt: serverTimestamp(),
+      });
+      written++;
+    }
+    await batch.commit();
+  }
+
+  return { written };
+}
+
+/**
+ * getSessionSignalsRecent
+ * Recent sessionSignals for Signal Engine + AI Coach context.
+ * Returns signals with aiAllowed:true (always, by construction).
+ *
+ * @param {Firestore} db
+ * @param {string} uid
+ * @param {number} days   — lookback window (default 28)
+ * @param {number} limitN — max results (default 100)
+ * @returns {object[]}    — ordered by date desc
+ */
+export async function getSessionSignalsRecent(db, uid, days = 28, limitN = 100) {
+  const since = new Date();
+  since.setDate(since.getDate() - days);
+
+  const q = query(
+    collection(db, "users", uid, "sessionSignals"),
+    where("date", ">=", Timestamp.fromDate(since)),
+    orderBy("date", "desc"),
+    limit(limitN)
+  );
+  const snap = await getDocs(q);
+  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
 }

@@ -1,5 +1,5 @@
 # ZENX ULTRA — CURRENT SPRINT
-## Last updated: 2026-06-02
+## Last updated: 2026-06-03
 
 ---
 
@@ -56,87 +56,13 @@
 - `EVENT_SERVICE_PROFILES` mở rộng cho series khác
 - Service detail từ image (icon labels) cho non-UTMB races
 
-### Race Gear Editor — scope
-- UI edit `mandatoryGear[]` và `recommendedGear[]` trong AdminRacesTab Race Drawer
-- Pick từ `gearItems` Firestore registry (dropdown/search)
-- Hiện tại data chỉ set qua Import Mode 1 hoặc seedRaces.js
-
----
-
-## PHASE D3-S3 — Engine Migration 🔲 PLANNED (sau Admin Fixes)
-D3-S3: Engine Migration + Test Suite | ✅ DONE 05-29 |
-
-| Module | Status | Notes |
-|--------|--------|-------|
-| `raceEngine.js` v3 | ✅ DONE 05-29 | Input từ race doc + checkpoints[] |
-| `predictionEngine.js` v3 | ✅ DONE 05-29 | Per-CP trajectory forecasting |
-| `checklistEngine.js` v3 | ✅ DONE 05-29 | Input từ race doc mới |
-| `fuelingEngine.js` v2 | ✅ DONE 05-29| Per-CP fueling strategy |
-| `userRaceDb.js` v2 | ✅ DONE 05-29 | Link sang race doc (eventId/editionId/raceId) |
-
 ---
 
 ## PHASE D3 — Checklist 2-Source Architecture ✅ DONE 2026-06-01
 
-### Đã hoàn thành
-| Item | Status |
-|------|--------|
-| Gear pipeline fix (loadEnrichedGearItems) | ✅ DONE |
-| gearItemRegistry v4.0 — 58 items | ✅ DONE |
-| 3-tab model: MANDATORY / RACE PACK / NUTRITION | ✅ DONE |
-| 4-bucket MANDATORY: DSQ / Time / Weather / BTC-Rec | ✅ DONE |
-| officialNote field — schema + admin UI + display | ✅ DONE |
-| condition: "weather" unified | ✅ DONE |
-| Engine function-based dedup | ✅ DONE |
-| GearEditor auto-save (debounce 800ms) | ✅ DONE |
-
-### Còn lại (Admin work, không cần code)
-- Re-seed Gear Registry (58 items) sau deploy
-
-
-## FILES TO DEPLOY — 2026-06-01 (Checklist session)
-
-| File | Version | Action |
-|------|---------|--------|
-| `gearItemRegistry.js` | v4.0 — 58 items | Deploy + **re-seed** |
-| `checklistEngine.js` | function-based dedup + condition fix | Deploy |
-| `AdminRacesTab.jsx` | auto-save + condition + officialNote UI | Deploy |
-| `adminDb.js` | schema upgrade mandatoryGear/recommendedGear | Deploy |
-| `ChecklistPage.jsx` | 3-tab, 4-bucket, officialNote display | Deploy |
-| `raceRegistryDb.js` | loadEnrichedGearItems() | Deploy |
-| `RacePage.jsx` | read gear from regRace not _snapshot | Deploy |
-
-
 ---
 
-## PHASE D3 — Còn lại (next chats)
-
-| Module | Status | Notes |
-|--------|--------|-------|
-| Race Data Quality Panel (Admin) | ✅ DONE 05-30 | Consolidation strategy + field-level source tracking |
-| Admin Dashboard MVP, Config System MVP | ✅ DONE 05-30 |
-| Admin Dashboard v2 — Full Redesign     | ✅ DONE 05-31 | Widget system, click-to-navigate, UX complete |
-| Admin Dashboard v2.1 — Security + Aggregates + Widget Polish | ✅ DONE 05-31 | Secured appendRecentActivity, dashboardState aggregates, User Stats/Gear Registry/Race Calendar live |
-| Config Tab — UX Safety + Validation | ✅ DONE 05-31 | Dirty guard, reset, partial-config defaults, General/Milestones validation |
-| Config Permissions — Role Schema + Staff Assignment | ✅ DONE 05-31 | adminConfig/permissions, role-based Admin UI, Firestore rules + CF guard |
-| Admin Dashboard Activity Stream — Timestamp + Actor UI | ✅ DONE 05-31 | Full-year timestamp, readable labels, actor email + role, mojibake cleanup |
-| Admin Import Hardening — Auth + Mode 2 Write Path | ✅ DONE 05-31 | extractRaceData requires import:write; client sends Firebase ID token; Mode 2 uses writeAiCheckpoints |
-| Admin Import Mode 1 — Country + Edition Schema | ✅ DONE 06-01 | AI prompt returns countryCode + eventStartDate; client normalizes country/edition, creates known country docs, guards China→CN vs Switzerland→CH |
-| Admin Import/Seed Permissions — UI Gate + Dry Run | ✅ DONE 05-31 | Import write actions gated; fake Recent imports removed; Seed dry-run wired; seed writes require seed:write |
-| Admin Seed Tab — Data Utilities + Export/Backup v1 | ✅ DONE 06-01 | Reframed as mock/test seed + registry tools + migration; added JSON export and pre-migration backup downloads |
-| Admin Import Mode 3 — Track-distance CP coordinates | ✅ DONE 06-02 | Track-only GPX enriches checkpoint coordinates by order + distance; admin GPX audit shows CP coord coverage |
-| RacePage Course Detail — CP audit table | ✅ DONE 06-02 | User race card shows GPX profile, compact checkpoint table, COT, official cutoff, services, and vertical split data |
-| RacePage My Races — Primary GPX autoload | ✅ DONE 06-02 | activeRaceId now follows primary race sort so first My Races render loads correct GPX/CP data |
-| Race Card UX — drop bag, interaction | 🔲 PLANNED | |
-| RSI tab — audit & fix | 🔲 PLANNED | |
-| Prediction tab — audit & fix | 🔲 PLANNED | |
-| Checklist tab — audit & fix | 🔲 PLANNED | Priority |
-| D3-S3 Engine: cotHrsFromStart data | 🔲 BLOCKED | Cần admin fill cutoffArrivalDatetime |
-| D3-F4: PDF Export | 🔲 PLANNED | After Checklist |
-
----
-
-## PHASE D4-INT — Device & Strava Integration 🔲 PLANNED (Architecture LOCKED 2026-06-02)
+## PHASE D4-INT — Device & Strava Integration 🔄 ACTIVE
 
 > Strategy: **device-first** (Garmin/COROS primary). Strava = bootstrap pipeline + fallback.
 > Canonical priority: `garmin > coros > suunto > strava`. AI/ML firewall: Strava luôn `aiAllowed:false`.
@@ -144,61 +70,58 @@ D3-S3: Engine Migration + Test Suite | ✅ DONE 05-29 |
 
 | Module | Status | Notes |
 |--------|--------|-------|
-| D4-INT-S1: Strava OAuth Connect | ✅ DONE 06-03, mở khoá S2| stravaOAuthCallback CF, token schema (CF-only) + rules, Connect/Disconnect UI. **Blocked: prereqs** |
-| D4-INT-S2: Activity Sync + Dedup | 🔲 PLANNED | stravaSync CF, providerPolicy.js, dedupeKey/duplicateOf, write trainingDb |
-| D4-INT-S3: Replace manual-log UX | 🔲 PLANNED | TrainingPage đọc synced; manual = fallback; syncEnabled toggle |
-| D4-INT-S4: FIT Parser + Device Adapters | 🔲 PLANNED | fitParser.js → Garmin → COROS; Webhooks. Garmin = recommended path |
+| D4-INT-S1: Strava OAuth Connect | ✅ DONE 06-03 | stravaOAuthCallback CF, token schema (CF-only) + rules, Connect/Disconnect UI |
+| D4-INT-S2: Activity Sync + Dedup | ✅ DONE 06-03 | stravaSync CF, providerPolicy.js, dedupeKey/duplicateOf, write trainingDb |
+| D4-INT-S3: Replace manual-log UX | ✅ DONE 06-03 | activities→sessionSignals→weeklySignals pipeline; Activity History UI; Coach wired |
+| D4-INT-S4: FIT Parser + Device Adapters | 🔲 PLANNED | fitParser.js → Garmin → COROS; Webhooks |
 
-### Prerequisites (BLOCKING S1)
-- [ ] Strava API app registered — Client ID/Secret + callback domain `zenx-ultra.web.app` (Hosting rewrite)
-- [ ] Strava subscription active (giữ Standard Tier từ 30/06/2026)
-- [ ] Nộp đơn Garmin Developer Program + COROS API application (chạy song song, duyệt mất thời gian)
-
-### Locked decisions (tóm tắt)
-- Data model provider-agnostic: `users/{uid}/activities/{provider_activityId}` + `provider`/`aiAllowed`/`dedupeKey`/`duplicateOf`
+### Locked decisions
+- Data model: `users/{uid}/activities/{provider_activityId}` + `provider`/`aiAllowed`/`dedupeKey`/`duplicateOf`
+- `sessionSignals/{derivedFromId}` — ZenX-native transform layer, aiAllowed:true, docId idempotent
 - `providerPolicy.js` = single source of truth cho AI-gating + dedup priority
-- Dedup chạy NGẦM; chỉ expose `syncEnabled` toggle per provider (không báo nhẹ, không auto-switch)
-- Revoke → gọi Strava `deauthorize`, giữ history Strava-only
-- Compliance trap: Garmin-qua-Strava vẫn `aiAllowed:false` → muốn AI phải kéo trực tiếp Garmin API
+- Strava `aiAllowed:false` tuyệt đối — không có `aiAllowedDev` flag
+- AI Coach đọc `sessionSignals` (28-day window) qua `buildSessionContext()` client-side; CF không đổi
+- `manualOverride:true` trên weeklySignal doc → sync không bao giờ ghi đè
 
-### NEXT OPTIONS sau khi prereqs xong
-1. Mở chat **"D4-INT-S1 — Strava OAuth Connect"** → bắt đầu bằng spec CF + schema (không code trước sign-off)
-2. Song song: clear deploy backlog 06-01 (re-seed gear 58 + nhóm file Checklist session) trước khi mở scope mới
+### NEXT — D4-INT-S4: FIT Parser + Device Adapters
+Prerequisites:
+- [ ] Garmin Developer Program approval
+- [ ] COROS API application approval
+- [ ] Strava subscription active (giữ Standard Tier từ 30/06/2026)
+
+S4 scope (mở chat riêng khi approval về):
+- `fitParser.js` — parse FIT binary → ZenX activity schema
+- `garminAdapter.js`, `corosAdapter.js` — API-specific transform
+- Device sync webhook (Garmin Health API push model)
+- `StravaConnect.handleSync()` → trigger `writeSessionSignals` sau mỗi sync (hiện chỉ chạy ở TrainingPage mount)
 
 ---
 
-## SYSTEM STATUS — 2026-05-31
+## SYSTEM STATUS — 2026-06-03
 
 | Component | Status |
 |-----------|--------|
 | Firebase Hosting | ✅ Live — zenx-ultra.web.app |
 | Custom Domain | ✅ Live — zenx.asia |
-| Cloud Functions (askCoach) | ✅ Active |
+| Cloud Functions (askCoach) | ✅ Active — session context enriched |
 | Cloud Functions (getWeather) | ✅ Active v2.3 |
 | Cloud Functions (generatePlan) | ✅ Active |
 | Cloud Functions (generatePostRacePlan) | ✅ Active v2.4 |
-| Cloud Functions (extractRaceData) | ✅ Active — ELEVATION RULES updated |
-| Cloud Functions (appendRecentActivity) | ✅ Active — Firebase ID token + admin role required |
-| Cloud Functions (dashboard aggregates) | ✅ Active — userStats, gearRegistry, rebuildDashboardAggregates |
+| Cloud Functions (extractRaceData) | ✅ Active |
+| Cloud Functions (stravaOAuthCallback) | ✅ Active — D4-INT-S1 |
+| Cloud Functions (stravaSync) | ✅ Active — D4-INT-S2 |
 | Anthropic API Key | ✅ Valid — version 6 |
 | OpenWeather API Key | ✅ Valid — version 2 |
 | Firestore + Auth | ✅ Active |
-| firestore.rules | ✅ adminSummary/adminConfig/gearItems deployed |
-| AdminDashboardTab.jsx | ✅ v2.1 — aggregate-backed widgets, dynamic Gear Registry chart |
-| AdminConfigTab.jsx | ✅ v2.1 — aggregate rebuild + widget config |
-| AdminGearTab.jsx | ✅ v3.0 — CRUD via drawer, Firestore-backed |
-| AdminImportTab.jsx | ✅ v3.0 — deterministic parser, UTMB decoder |
-| AdminRacesTab.jsx | ✅ Topo Atlas — edit/delete Event/Edition/Series |
-| AdminSeedTab.jsx | ✅ Gear Registry seed card added |
-| adminDb.js | ✅ gear CRUD functions appended |
-| raceEngine.js | ✅ v2.0 |
-| predictionEngine.js | ✅ v2.0 |
-| seedRaces.js | ✅ v3.0 — 7 events, 32 races |
-| gearItems (Firestore) | ✅ 36 items seeded |
+| firestore.rules | ✅ sessionSignals rule added 06-03 |
+| firestore.indexes.json | ✅ activities composite index deployed 06-03 |
+| activityTransform.js | ✅ + sessionSignal transform + buildSessionContext |
+| integrationDb.js | ✅ duplicate import fixed + session signal functions |
+| trainingDb.js | ✅ v2.1 + aggregateWeekFromSessionSignals + writeWeeklySignalsFromSessionSignals |
+| TrainingPage.jsx | ✅ Activity History + filter 7D/4W/ALL + WeekCard defaultExpanded |
+| CoachPage.jsx | ✅ sessionSignals context wired into buildSystem + buildPlanSystem |
+| sessionSignals collection | ✅ Live — backfill 60d từ 400 Strava activities |
+| weeklySignals (from sessions) | ✅ Live — 8 tuần đã rollup |
+| providerPolicy.js | ✅ Unchanged — firewall tuyệt đối |
+| gearItems (Firestore) | ✅ 58 items — gearItemRegistry v4.0 |
 | Git | ✅ main synced |
-| gearItems (Firestore) | ⚠ 48 items — cần re-seed 58 |
-| checklistEngine.js | ✅ v4.0 — 2-source, function dedup |
-| gearItemRegistry.js | ✅ v4.0 — 58 items |
-| AdminRacesTab.jsx | ✅ auto-save gear, officialNote, condition |
-| ChecklistPage.jsx | ✅ 3-tab, 4-bucket, BTC/ZENX source split |
-| Checklist tab — audit & fix → ✅ DONE 06-01

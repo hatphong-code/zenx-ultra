@@ -1,11 +1,14 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLang } from "../lib/i18n";
 import {
   addTrainingSession, getRecentSessions,
   saveWeeklySignal, getRecentWeeklySignals,
   aggregateWeekFromSessions,
+  writeWeeklySignalsFromSessionSignals,
 } from "../lib/db/trainingDb";
+import { getActivitiesForDisplay, writeSessionSignals, getStravaIntegration } from "../lib/db/integrationDb";
+import { db } from "../firebase";
 import { computeWeeklyFeatures } from "../lib/engines/signalEngine";
 import { getWeekId, toNum } from "../lib/utils";
 import SectionLabel from "../components/ui/SectionLabel";
@@ -22,6 +25,34 @@ function scoreStatus(score, invert = false) {
 }
 
 // ── Format helpers ─────────────────────────────────────────────────────────────
+function fmtDuration(sec) {
+  const s  = Math.round(sec ?? 0);
+  const h  = Math.floor(s / 3600);
+  const m  = Math.floor((s % 3600) / 60);
+  return h > 0 ? `${h}h${String(m).padStart(2, "0")}` : `${m}m`;
+}
+
+// Source badge config for synced activities
+const ACTIVITY_SOURCE = {
+  strava: { color: "#FC4C02", label: "Strava" },
+  garmin: { color: "#005EB8", label: "Garmin" },
+  manual: { color: "#00C896", label: "Manual" },
+  gpx:    { color: "#7FA898", label: "GPX"    },
+};
+
+function SourceBadge({ provider, showDisplayOnly }) {
+  const cfg = ACTIVITY_SOURCE[provider] ?? { color: "#7FA898", label: provider };
+  return (
+    <span style={{
+      fontSize: 10, fontFamily: "monospace", letterSpacing: "0.08em",
+      color: cfg.color, border: `1px solid ${cfg.color}60`,
+      borderRadius: 4, padding: "1px 5px", lineHeight: 1.4,
+    }}>
+      {cfg.label}{showDisplayOnly ? " ·" : ""}
+    </span>
+  );
+}
+
 function fmtDate(val) {
   if (!val) return "—";
   try {
@@ -198,8 +229,8 @@ function SLR({ label, value, min, max, step = 1, onChange, display, accent = "#0
 }
 
 // ── History weekly card ────────────────────────────────────────────────────────
-function WeekCard({ wk, prevScore, i, t }) {
-  const [expanded, setExpanded] = useState(false);
+function WeekCard({ wk, prevScore, i, t, defaultExpanded = false }) {
+  const [expanded, setExpanded] = useState(defaultExpanded);
   const score  = wk._features?.overallWeeklyReadiness ?? 0;
   const status = scoreStatus(score);
   const f      = wk._features ?? {};
@@ -291,6 +322,12 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
   const [weeks,   setWeeks]   = useState([]);
   const [sessions,setSessions]= useState([]);
   const [showCoachTrigger, setShowCoachTrigger] = useState(false);
+  // D4-INT-S3 — synced activities
+  const [syncedActivities,  setSyncedActivities]  = useState([]);
+  const [stravaConnected,   setStravaConnected]   = useState(false);
+  const [activityBackfill,  setActivityBackfill]  = useState(false);
+  const [activityFilter,    setActivityFilter]    = useState('7d');
+  const backfilledRef = useRef(false);
 
   // ── Week Log context fields (only remaining manual inputs) ────────────────
   const [context, setContext] = useState({
@@ -343,6 +380,56 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
     if (!uid) return;
     getRecentWeeklySignals(uid, 6).then(setWeeks).catch(console.error);
     getRecentSessions(uid, 8).then(setSessions).catch(console.error);
+
+    // D4-INT-S3 — load synced activities + backfill session signals once per mount
+    let cancelled = false;
+    async function loadActivities() {
+      try {
+        const integration = await getStravaIntegration(uid);
+        if (!cancelled) setStravaConnected(!!integration?.connected);
+
+        const acts = await getActivitiesForDisplay(db, uid, 120);
+        if (!cancelled) setSyncedActivities(acts);
+
+        // Backfill sessionSignals + weekly rollup once per component session
+        if (acts.length > 0 && !backfilledRef.current) {
+          backfilledRef.current = true;
+          setActivityBackfill(true);
+          try {
+            await writeSessionSignals(db, uid, acts, 60);
+            // Rollup weeks covered by synced activities (up to 8)
+            const weekIds = [...new Set(
+              acts
+                .filter(a => a.startDateLocal || a.startDate)
+                .map(a => {
+                  const d = new Date(a.startDateLocal ?? a.startDate);
+                  const tmp = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+                  tmp.setDate(tmp.getDate() + 4 - (tmp.getDay() || 7));
+                  const yr = new Date(tmp.getFullYear(), 0, 1);
+                  const wn = Math.ceil((((tmp - yr) / 86400000) + 1) / 7);
+                  return `${tmp.getFullYear()}-W${String(wn).padStart(2,"0")}`;
+                })
+            )].sort().reverse().slice(0, 8);
+            for (const wkId of weekIds) {
+              await writeWeeklySignalsFromSessionSignals(uid, wkId);
+            }
+            // Refresh weekly signals so WeekCards reflect new data
+            const fresh = await getRecentWeeklySignals(uid, 6);
+            if (!cancelled) setWeeks(fresh);
+          } catch (e) { console.error("backfill", e); }
+          finally { if (!cancelled) setActivityBackfill(false); }
+        }
+      } catch (e) {
+        if (e.code === "failed-precondition" && e.message?.includes("building")) {
+          // Firestore index still building — silent, user sees empty list
+          console.warn("Firestore index building — retry in a minute.");
+        } else {
+          console.error("loadActivities", e);
+        }
+      }
+    }
+    loadActivities();
+    return () => { cancelled = true; };
   }, [uid]);
 
   // ── Live preview: aggregate current week sessions + context ───────────────
@@ -832,11 +919,102 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
           {weeks.length === 0
             ? <p style={F.empty}>{t.training.noWeekly}</p>
             : weeks.map((wk, i) => (
-                <WeekCard key={wk.weekId} wk={wk} prevScore={weeks[i + 1]?._features?.overallWeeklyReadiness} i={i} t={t}/>
+                <WeekCard key={wk.weekId} wk={wk} prevScore={weeks[i + 1]?._features?.overallWeeklyReadiness} i={i} t={t} defaultExpanded={i === 0}/>
               ))
           }
 
-          <SectionLabel style={{ marginTop: 20 }}>{t.training.recentSess}</SectionLabel>
+          {/* ── Activity History ─────────────────────────────────────── */}
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center",
+            marginTop: 28, marginBottom: 10 }}>
+            <SectionLabel style={{ margin: 0 }}>
+              {t.training.activityHistory}
+              {activityBackfill && (
+                <span style={{ fontSize: 11, color: "#7FA898", fontFamily: "monospace",
+                  marginLeft: 8, letterSpacing: "0.04em" }}>
+                  {t.training.activityBackfill}
+                </span>
+              )}
+            </SectionLabel>
+            {/* Filter pills */}
+            {syncedActivities.length > 0 && (
+              <div style={{ display: "flex", gap: 4 }}>
+                {[["7d", "7D"], ["4w", "4W"], ["all", "ALL"]].map(([key, label]) => (
+                  <button key={key} onClick={() => setActivityFilter(key)}
+                    style={{
+                      background:   activityFilter === key ? "#1E3A4A" : "none",
+                      border:       `1px solid ${activityFilter === key ? "#00C896" : "#2D3A4F"}`,
+                      borderRadius: 4, padding: "3px 9px",
+                      fontSize: 10, letterSpacing: "0.1em", fontFamily: "monospace",
+                      color:    activityFilter === key ? "#00C896" : "#5A7A72",
+                      cursor:   "pointer",
+                    }}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {syncedActivities.length === 0 ? (
+            <p style={F.empty}>
+              {stravaConnected ? t.training.noActivities : t.training.connectToSync}
+            </p>
+          ) : (() => {
+            // Filter activities by selected window
+            const now   = Date.now();
+            const MS    = { "7d": 7 * 86400000, "4w": 28 * 86400000, "all": Infinity };
+            const cutoff = now - (MS[activityFilter] ?? MS["7d"]);
+            const filtered = syncedActivities.filter(act => {
+              const d = act.startDateLocal ?? act.startDate;
+              return d ? new Date(d).getTime() >= cutoff : true;
+            });
+
+            if (filtered.length === 0) {
+              return <p style={F.empty}>{t.training.noActivities}</p>;
+            }
+
+            return filtered.slice(0, 60).map(act => {
+              const srcProvider = act.provider ?? "manual";
+              const d = act.startDateLocal ?? act.startDate ?? "";
+              const dateLabel = d ? new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "short" }) : "—";
+              const durStr = fmtDuration(act.movingTimeSec ?? 0);
+              const distStr = act.distanceKm ? `${act.distanceKm.toFixed(1)}km` : null;
+              const vertStr = (act.elevationGainM ?? 0) > 0 ? `D+${Math.round(act.elevationGainM)}m` : null;
+              const hrStr   = act.avgHr ? `♡ ${Math.round(act.avgHr)}` : null;
+
+              return (
+                <div key={act.id} style={{ ...F.histCard, marginBottom: 6, padding: "11px 14px" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", minWidth: 0 }}>
+                      <span style={{ fontSize: 12, color: "#7FA898", fontFamily: "monospace",
+                        flexShrink: 0 }}>{dateLabel}</span>
+                      <span style={{ fontSize: 12, color: "#A8C4BC", fontFamily: "monospace",
+                        letterSpacing: "0.06em", flexShrink: 0 }}>
+                        {act.activityType ?? "Run"}
+                      </span>
+                      {[distStr, vertStr, durStr, hrStr].filter(Boolean).map((v, idx) => (
+                        <span key={idx} style={{ fontSize: 12, color: "#7FA898",
+                          fontFamily: "monospace" }}>{v}</span>
+                      ))}
+                    </div>
+                    <div style={{ flexShrink: 0, marginLeft: 8 }}>
+                      <SourceBadge provider={srcProvider} showDisplayOnly={false} />
+                    </div>
+                  </div>
+                  {act.name && (
+                    <div style={{ marginTop: 4, fontSize: 11, color: "#5A7A72",
+                      fontFamily: "monospace", overflow: "hidden", textOverflow: "ellipsis",
+                      whiteSpace: "nowrap" }}>
+                      {act.name}
+                    </div>
+                  )}
+                </div>
+              );
+            });
+          })()}
+
+          {/* ── Manual Sessions ──────────────────────────────────────── */}
+          <SectionLabel style={{ marginTop: 20 }}>{t.training.manualSessionsLabel}</SectionLabel>
           {sessions.length === 0
             ? <p style={F.empty}>{t.training.noSessions}</p>
             : sessions.map(s => {

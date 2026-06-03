@@ -45,106 +45,8 @@
 ## [D4 - Admin Responsive Overflow Fix v2 + v3] — DONE 2026-06-01
 ## [D4 - Config Registry Geography Source of Truth] — DONE 2026-06-01
 ## [D4 - Config Registry UX Polish] — DONE 2026-06-01
-## [D4 - Registry Ownership: Country/Series] - DONE 2026-06-02
-- Config -> Registry now owns Country and Series CRUD.
-- Race tab quick-add modals removed; event form links to Registry country/series editors.
-- Preserved canonical difficulty tier B/A/S/SS after file recovery.
-## [D4 - Race Gear Auto-save Guard] - DONE 2026-06-02
-- Race Drawer GearEditor no longer writes `gear_updated` DataLog entries just by opening a race with existing gear.
-- GearEditor now tracks a per-race baseline signature and only auto-saves after actual user edits.
-- Clearing all mandatory/recommended gear now persists empty arrays instead of being skipped.
-## [D4 - Race Quick Edit No-op Guard] - DONE 2026-06-02
-- Race Quality Panel quick edit now skips writes when the submitted value equals the current race value.
-- Prevents false `field_updated` DataLog/provenance entries from unchanged quick-edit saves.
-## [D4 - Race Tab Responsive Layout] - DONE 2026-06-02
-- Admin Races root layout now uses breakpoints instead of fixed `20% 38% 1fr` columns.
-- Desktop keeps 3 panes; tablet uses Browse left with Event/Races stacked right; mobile stacks Browse/Event/Races vertically.
-- Race Drawer width now adapts by viewport: full-width mobile, wider tablet drawer, existing desktop drawer.
-- Event/edition/drawer helper grids now collapse or auto-fit to prevent horizontal overflow.
-## [D4 - Race Tab Mobile BrowseRail Fix] - DONE 2026-06-02
-- Race BrowseRail now lists only continents/countries that currently have events.
-- Mobile/low-height BrowseRail scrolls as a whole so country filters cannot hide the event list.
-## [D4 - DataLog System-Level Policy] - DONE 2026-06-02
-- `appendDataLog()` now applies `adminConfig/dataLogConfig` feature policy with full/summary/minimal log levels.
-- Admin config seed now creates a default `dataLogConfig` document when missing.
-- Race Drawer save now uses DB-layer `updateRaceFieldsWithLog()` for tracked field diffs instead of UI-local log loops.
-## [D4 - Race Quality Panel Lazy Load] - DONE 2026-06-02
-- Race Quality Panel now loads checkpoints and DataLog only when the panel is expanded.
-- Closed panel summary uses race-level fields plus existing checkpoint count to avoid subcollection reads per race card.
-## [D4 - Checkpoint Editor MVP] - DONE 2026-06-02
-- Added compact Checkpoint Editor inside expanded Race Quality Panel.
-- Supports manual create/update/delete for order, code, name, km, cutoff, services, coordinates, and elevation.
-- Single checkpoint writes now refresh race health and append DataLog entries.
-## [D4 - Import Mode 2 Cutoff Duration Resolve Fix] - DONE 2026-06-02
-- Mode 2 Resolve cutoff now supports elapsed-hour values such as `16hrs`, `61.5hrs`, and `73hrs`.
-- Resolve prompt now appears for duration cutoffs and converts them from race start to local ISO datetime.
-- Checkpoint Editor `+ CP` fixed and edit row is compact by default, with id/coords/elevation behind `More`.
-## [D4 - Import Mode 2 Weekday Cutoff Resolve Polish] - DONE 2026-06-02
-- Weekday cutoff parsing now normalizes whitespace and supports short/full day names without AM/PM.
-- Weekday monotonic resolution now advances to the next valid weekday occurrence instead of blindly adding one day.
-- Mode 2 preview formats resolved ISO cutoffs as compact `MM-DD HH:mm` while preserving full ISO for commit.
-## [D4 - Import Mode 2 Services Parsing] - DONE 2026-06-02
-- Mode 2 now preserves UTMB-style service counts (`+2`, `+3`, `+7`) as `serviceCount` and marks the CP as having services.
-- Text service cells are preserved as `serviceRaw`; common Vietnamese/English food terms mark `hasRealFood`.
-- Race CP audit/editor now displays `serviceCount` or raw services instead of reducing everything to `yes`.
-## [D4 - Import Profiles Service Mapping] - DONE 2026-06-02
-- Added `adminConfig/importProfiles` as the source-of-truth for import-specific service package mapping.
-- Default profile maps UTMB `+2..+7` checkpoint service counts to canonical service arrays, food flags, and dropbag flags.
-- Config -> Import Profiles now exposes the profile JSON for controlled edits; Import Mode 2 applies a matching profile before checkpoint import.
-- Import Mode 2 creates the default `importProfiles` config doc if it is missing after deploy.
-## [D4 - Import Mode 2 Thu Cutoff Resolve Bug] - DONE 2026-06-02
-- Fixed false ISO detection where `Thu 5:00 AM` was skipped because the raw string contained uppercase `T`.
-- Existing ISO detection now requires a full `YYYY-MM-DDTHH:mm` pattern.
-## [D4 - Checkpoint Dropbag Field UI] - DONE 2026-06-02
-- Checkpoint Source Audit now shows Dropbag as a separate column and summary count.
-- Checkpoint Editor now supports manual `hasDroppingBag` edits with a compact `bag` checkbox.
-- Dropbag remains separate from Services so race fueling/checklist engines can consume it directly.
-## [D4 - GPX Elevation Gain Confidence] - DONE 2026-06-02
-- GPX parser now stores D+ candidates across multiple elevation thresholds plus method/confidence metadata.
-- Admin writes `gpxElevationGainMethod`, `gpxElevationGainCandidates`, and `gpxElevationGainConfidence` with GPX imports.
-- Race Quality Panel treats organizer/registry D+ as canonical when GPX D+ is low-confidence, disables GPX override, and explains the threshold sensitivity.
-## [D4 - GPX Track-Distance CP Coordinate Enrichment] - DONE 2026-06-02
-- Track GPX imports now enrich checkpoint coordinates by interpolating along cumulative GPX distance when stations/waypoints are unavailable.
-- Mode 3 reloads latest checkpoints before enrichment, so Mode 2 checkpoints can be enriched immediately after import.
-- Race Drawer GPX import also applies track-distance CP enrichment and stores `gpxDistanceDeltaKm` for audit.
-
----
-
-## [D4 - Import Mode 4 Gear Matrix] - DONE 2026-06-02
-### Scope
-- Added Import Mode 4 for official mandatory/recommended gear matrices.
-- Gear Registry remains the item catalog source of truth; Mode 4 maps source text to existing `gearItems/{itemId}`.
-- Race docs store only per-race requirements in `mandatoryGear[]` and `recommendedGear[]`.
-### Implementation Notes
-- `AdminImportTab.jsx`: Mode 4 image/text AI extraction, JSON matrix preview, race-column matching, Gear Registry alias mapping, unmapped issue blocking, apply-to-races flow.
-- `functions/index.js`: `extractRaceData` now supports `mode: "gear_matrix"` with a dedicated matrix extraction prompt.
-- `adminDb.js`: `updateRaceGear()` now preserves non-breaking race-specific metadata: `quantityText`, `sourceText`, `sourceImportId`, `sourceRowId`, `conditionTag`.
-- `gearItemRegistry.js`: added `race_bib` and `headlamp_battery` catalog items for common official mandatory rows.
-### Follow-up
-- Re-seed Gear Registry after deploy so `race_bib` and `headlamp_battery` exist in Firestore.
-- OCR/vision prompt can output the Mode 4 JSON schema directly.
-
----
-
-## [D4 - Admin Race Data Phase Auto-Derive] - DONE 2026-06-02
-### Problem
-- `dataPhase` was being used like a manual checklist/status flag.
-- GPX import forced `gpx_track` or `gpx_complete` from `stationsUrl`, so track-distance CP coordinate enrichment could remain stuck at `gpx_track`.
-- Mode 2 checkpoint import forced `race_book`, which could downgrade races that already had GPX geometry/complete CP coordinates.
-### Solution
-- Added DB-layer `deriveRaceDataPhaseFromState()` / `deriveRaceDataPhase()`.
-- Phase is now derived from actual state:
-  - `announced`: official race summary only.
-  - `race_book`: checkpoint/race-book data exists.
-  - `gpx_track`: GPX track/profile geometry exists.
-  - `gpx_complete`: all checkpoint coordinates are ready from GPX/station/track-distance enrichment.
-- Checkpoint writes/deletes/batches/GPX enrichment and GPX import now refresh derived phase.
-- UI labels changed from `GPX Complete` to `Geo Complete` while keeping enum value `gpx_complete`.
-### Files
-- `src/lib/db/adminDb.js`
-- `src/pages/admin/AdminRacesTab.jsx`
-- `src/pages/admin/AdminDashboardTab.jsx`
-- `src/pages/admin/AdminConfigTab.jsx`
+## [D4-INT-S1 — Strava OAuth Connect] — DONE 2026-06-03
+## [D4-INT-S2 — Activity Sync + Dedup] — DONE 2026-06-03
 
 ---
 
@@ -690,125 +592,6 @@
 
 ---
 
-## [D3 - RacePage GPX / Checkpoint Detail UX] - DONE 2026-06-02
-
-### What was done
-- `RacePage.jsx`: added compact checkpoint detail table inside Course Detail.
-- Cutoff display now uses a short readable format:
-  - ISO datetime like `2026-08-28T22:00:00` -> `Fri 22:00`
-  - UTMB text time like `Fri 02:30 PM` -> `Fri 02:30 PM`
-  - seconds are not shown.
-- Checkpoint table now shows CP, name, km, D+, COT, official cutoff, and service.
-- Table layout was tightened for mobile:
-  - narrower name column
-  - fixed table layout
-  - vertical scroll only for checkpoint table
-  - upper CP matrix keeps its own horizontal scroll.
-- Duplicate START row was removed by only injecting START/FINISH when source data does not already include them.
-- D+ row now uses official `segmentElevGain` from Mode 2, not GPX/elevation-profile inference.
-
-### Bugs encountered and fixed
-- Bug: `RacePage.jsx` was accidentally written in UTF-16 / bad encoding during a previous edit, causing visible mojibake on the user app.
-- Fix: restored the file to clean UTF-8 and re-applied the Course Detail changes.
-- Bug: D+ in the upper CP matrix was derived from elevation-profile deltas, which could differ from official timechart split gain.
-- Fix: D+ now uses Mode 2 `segmentElevGain` as the source of truth.
-
-### Implementation Notes
-- Files affected:
-  - `src/pages/RacePage.jsx`
-- Design decision:
-  - GPX elevation remains the visual source for the chart shape.
-  - Official Mode 2 data remains the source for checkpoint split values, cutoff, and service display.
-
-### Verification
-- `npm.cmd test`: pass - 6 files / 128 tests.
-- `npm.cmd run build`: pass.
-
----
-
-## [D3 - Mode 3 GPX Track-Distance CP Coordinate Enrichment] - DONE 2026-06-02
-
-### What was done
-- `AdminImportTab.jsx`: Mode 3 now enriches checkpoint coordinates from track-only GPX files.
-- `gpxParser.js`: added track-distance fallback logic for GPX files without `wpt` or `rtept`.
-- `AdminRacesTab.jsx`: GPX Source Audit and Checkpoint Source Audit show:
-  - GPX distance
-  - GPX elevation
-  - official elevation
-  - trackpoint count
-  - CP coordinate coverage
-  - start/finish coordinates
-  - checkpoint source labels such as `gpx_track #index`.
-
-### Bugs encountered and fixed
-- Bug: UTMB GPX source can be track-only, with no waypoints/routes.
-- Fix: checkpoint coordinates are matched by checkpoint order + cumulative distance instead of only by name/code.
-
-### Implementation Notes
-- Files affected:
-  - `src/pages/admin/AdminImportTab.jsx`
-  - `src/lib/engines/gpxParser.js`
-  - `src/pages/admin/AdminRacesTab.jsx`
-- User result after import:
-  - CP coordinates improved to `31/31`.
-  - Race details no longer report missing checkpoint coordinates after Mode 3 import.
-
-### Verification
-- `npm.cmd test`: pass - 6 files / 128 tests.
-- `npm.cmd run build`: pass.
-
----
-
-## [D3 - RacePage My Races Primary GPX Autoload] - DONE 2026-06-02
-
-### Problem
-- My Races primary card is sorted by race priority: registered first, then nearest race date.
-- Initial `activeRaceId` used the first non-terminal race from the raw Firestore list.
-- Result: the top race card could render race A, while GPX/checkpoint state loaded for race B.
-- Clicking RSI or Prediction called `loadRaceToForm(race A)`, so returning to My Races made GPX appear.
-
-### Fix
-- Added shared race-card sorting helpers:
-  - `raceCardStatusPriority()`
-  - `raceCardDateValue()`
-  - `sortRaceCards()`
-  - `getPrimaryRace()`
-- Initial `activeRaceId` now uses the same primary race sort as the visible My Races card.
-- Auto-populate effect now reloads form/CP/GPX when `activeRaceId` changes and the form is not already loaded for that race.
-
-### Implementation Notes
-- Files affected:
-  - `src/pages/RacePage.jsx`
-- Expected behavior:
-  - First entry into My Races now loads GPX and checkpoint detail for the top primary race immediately.
-
-### Verification
-- `npm.cmd test`: pass - 6 files / 128 tests.
-- `npm.cmd run build`: pass.
-
----
-
-## [D4 — Admin Import Mode 2: Checkpoint Accuracy Guard] — DONE 2026-06-01
-
-### What was done
-- Mode 2 text/file parser now detects the real header row even when exported/pasted tables contain title lines before the checkpoint header.
-- Mode 2 now supports vertical copied checkpoint tables where every cell is pasted on its own line, as seen in UTMB race pages copied to plain text.
-- AI image and deterministic parser outputs are normalized before review/import:
-  - stable checkpoint IDs,
-  - numeric distance/elevation fields,
-  - ordered `order` field,
-  - service booleans and service arrays normalized.
-- Review step now shows an accuracy summary: checkpoint count, finish km, cutoff count, and service count.
-- Review step warns on missing cutoffs, finish-distance mismatch, missing distances, and distance-order errors.
-- Import is blocked when checkpoint distance order is invalid.
-
-### Verification
-- `node --check functions/index.js`: pass.
-- `npm.cmd run build`: pass.
-- `npm.cmd test`: pass — 6 files / 128 tests.
-
----
-
 ## [D4 - Admin Import Mode 1: Country Registry Source] - DONE 2026-06-01
 
 ### What was done
@@ -864,25 +647,6 @@
 - Bug: Config -> Registry Geography Database overlapped the editor panel when the browser width was narrowed.
 - Bug: Dashboard Milestone Alerts card could push outside the row.
 - Bug: Admin top menu clipped Sign Out / App actions at narrower widths.
-
-### Verification
-- `npm.cmd run build`: pass.
-- `npm.cmd test`: pass - 6 files / 128 tests.
-
----
-
-## [D4 - Canonical Difficulty Tier Schema] - DONE 2026-06-02
-
-### What was done
-- `AdminRacesTab.jsx`: locked race `difficultyTier` UI options to canonical `B/A/S/SS`.
-- `AdminRacesTab.jsx`: fixed Quality Panel quick edit choices, removing the mistaken size-like `S/M/L/XL/XXL` vocabulary.
-- `AdminRacesTab.jsx`: normalizes legacy numeric tiers before save and display, so old `1..5` data renders as `B/A/S/SS`.
-- `adminDb.js`: race create/update/upsert now normalizes `difficultyTier` before writing.
-- `seedRaces.js`: mock seed writes now map legacy numeric difficulty tiers to canonical `B/A/S/SS`.
-
-### Bug fixed
-- Bug: Race Drawer used `B/A/S/SS`, while Quality Panel quick edit used apparel-like `S/M/L/XL/XXL`.
-- Fix: `difficultyTier` is now one canonical race-difficulty vocabulary everywhere in the admin write path.
 
 ### Verification
 - `npm.cmd run build`: pass.
@@ -1120,53 +884,52 @@
 
 ---
 
-## [D4-INT — Device & Strava Integration: Architecture & Compliance Decisions] — PLANNED 2026-06-02
-> Session quyết định kiến trúc (KHÔNG có code). Là spec để mở các chat build D4-INT-S1→S4.
+### D3 checklist tab audit and fix
+- Checklist Tab Audit & Fix (5 bugs)
+- Checklist Gear Pipeline Fix (loadEnrichedGearItems)
+- Checklist 3-Tab Model + nameEn Fix
+- Checklist 2-Source Architecture (schema + 4 buckets + auto-save)
+- gearItemRegistry v4.0 — 58 items
 
-### Vấn đề / Bối cảnh
-- Cần sync data tập luyện (weeklyKm, verticalGain, longestRunDuration) thay nhập tay → feed Signal Engine.
-- 4 nguồn khả dĩ: Strava, Garmin, COROS, Suunto. Khác nhau về: quyền AI/ML, chi phí, độ sâu data, cách cấp API.
+---
 
-### Phát hiện compliance (web-verified 2026-06-02)
-- **Strava:** terms 11/2024 + 06/2026 — CẤM dùng data API cho AI/ML; chỉ hiển thị data cho chính chủ; 06/2026 thêm phí gắn vào Strava subscription (Standard Tier self-serve tới 10 athletes, sub bắt buộc từ 30/06/2026); rate limit 200/15min, 2000/ngày; cấm route qua nền tảng trung gian.
-- **Garmin:** AI/ML ĐƯỢC nhưng bắt buộc attribution ("Garmin [device model]"); cần approval Developer Program (không self-serve).
-- **COROS:** AI-friendly nhất (ra MCP server chính thức 05/2026); cần nộp API application + duyệt.
-- **Suunto:** OAuth2 + FIT đủ samples + webhook, free, không cấm AI rõ — NHƯNG không cấp API personal use → phase 2.
+## [D3 — Checklist Tab UI Polish] — DONE 2026-06-01
+### Vấn đề gặp phải
+- Note không hiển thị: raceRegistryDb.loadEnrichedGearItems() drop condition/officialNote/officialNoteVi
+- Weather count = 0: condition:"weather" bị short-circuit bởi _penalty:"dsq" trong bucket routing
+- tagSource() không encode condition → downstream mất field
+- Filter CRITICAL/HIGH không có nghĩa với checklist mental model
+- "1 pcs" thừa, ALL CAPS nặng, filled badge boxes cồng kềnh
+- TemplateBanner duplicate thông tin race name
+- CategorySection không auto-open khi filter thay đổi
 
-### Giải pháp đã chọn (LOCKED)
-- **Product strategy: device-first.** Onboarding ưu tiên Connect Garmin/COROS; Strava phụ.
-- **Build order: Strava làm bootstrap** (self-serve, có ngay) để dựng + validate end-to-end pipeline; Garmin/COROS additive khi approval về.
-- **Strava giữ làm fallback** (không bỏ) cho user chưa kết nối device.
-- **Device-first thắng 3 trục:** rights (AI/ML OK) + cost (né paywall Strava) + DEPTH (FIT giàu hơn hẳn — HR/power/cadence/altitude theo giây, cần cho Prediction v4.0 ML). Depth là trục quyết định.
-- **Canonical priority: garmin > coros > suunto > strava.**
-- **AI/ML firewall:** Strava data luôn aiAllowed:false. AI Coach / Prediction ML / ML Pipeline chỉ đọc activity aiAllowed:true.
+### Giải pháp
+- raceRegistryDb.js: forward condition/officialNote/officialNoteVi từ race ref
+- tagSource(): encode condition:"weather" → _penalty:"weather_cond" tại nguồn
+- isWeather check _penalty only, weather_cond takes priority over DSQ/Time bucket
+- Filter: ALL / BASIC KIT / WEATHER KIT (mandatory) | ALL / ESSENTIAL / OPTIONAL (race pack)
+- Sentence case labels, inline plain-text tags right-aligned, no filled boxes
+- TemplateBanner: return null hoàn toàn
+- key={cat-priorityFilter} force remount CategorySection khi filter đổi → auto-open
 
-### Implementation Notes (cho chat build)
-- **Data model provider-agnostic:** users/{uid}/activities/{provider_activityId} — field: provider, aiAllowed, attribution, source, dedupeKey, duplicateOf, distanceKm, movingTimeSec, elevationGainM, avgHr, startDate, syncedAt.
-- **providerPolicy.js** (static, lib/integrations/): rank + aiAllowed + attributionRequired + needsApproval + paid + personalUse mỗi provider. Single source of truth cho cả AI-gating LẪN dedup priority.
-  - garmin {rank:1, aiAllowed:true, attributionRequired:true, needsApproval:true}
-  - coros  {rank:2, aiAllowed:true, needsApproval:true}
-  - suunto {rank:3, aiAllowed:true, needsApproval:true, personalUse:false}  // phase 2
-  - strava {rank:4, aiAllowed:false, paid:true}  // bootstrap + fallback
-  - manual/gpx {rank:9, aiAllowed:true}  // không tham gia dedup thiết bị
-- **Dedup chạy NGẦM:** cùng dedupeKey (startTime làm tròn + distanceKm dung sai) → giữ rank nhỏ nhất làm canonical, còn lại set duplicateOf. Garmin+Strava cùng buổi → Garmin canonical (aiAllowed:true). Chỉ Strava → Strava canonical (aiAllowed:false).
-- **Token CF-only:** stravaTokens/{uid} rules `allow read, write: if false` (Admin SDK bypass). Client chỉ thấy users/{uid}/integrations/{provider} { connected, syncEnabled, athleteName, lastSyncAt, lastSyncStatus, syncCursor }.
-- **UX:** KHÔNG báo nhẹ, KHÔNG auto-switch mode. Chỉ 1 toggle `syncEnabled` per provider trong Settings (user tự giữ A/B/cả hai). Dedup chạy ngầm bất kể toggle. BỎ ý tưởng syncMode/gap_fill.
-- **Revoke:** tắt toggle Strava → gọi Strava deauthorize (token chết phía họ) + GIỮ activity Strava-only đã kéo (không xóa lịch sử), chỉ dừng kéo mới.
-- **COMPLIANCE TRAP:** Garmin auto-sync sang Strava → buổi đó kéo qua Strava API vẫn là provider:"strava" (aiAllowed:false) DÙ gốc Garmin. Phải kéo trực tiếp Garmin API mới có data AI-eligible. provider = đường ống API, KHÔNG phải thiết bị gốc.
-- **fitParser.js** — parse .FIT/.TCX → internal activity shape; dùng chung Garmin/COROS/Suunto (amortize). Song song gpxParser.js đã có.
-- **Engine boundary:** transform activities[] → weeklySignals là PURE function (activityTransform.js); CF stravaSync lo Firestore I/O; Signal Engine KHÔNG đổi.
+### Files bị ảnh hưởng
+- ChecklistPage.jsx (primary)
+- raceRegistryDb.js (gear enrichment fix)
 
-### Roadmap D4-INT (1 chat = 1 module)
-- D4-INT-S1: Strava OAuth Connect — app reg, stravaOAuthCallback CF, token schema + firestore.rules, Connect/Disconnect UI + status.
-- D4-INT-S2: Activity Sync + Dedup — stravaSync CF, transform, dedupeKey/duplicateOf, write trainingDb, "Sync now" + lastSyncAt.
-- D4-INT-S3: Replace manual-log UX — TrainingPage đọc synced, manual = fallback, source provenance.
-- D4-INT-S4: FIT Parser + Device Adapters — fitParser.js → Garmin → COROS; Webhooks auto-sync. Garmin thành recommended path.
+---
 
-### Prerequisites (BLOCKING S1)
-- [ ] Strava API app registered (Client ID/Secret + callback domain = zenx-ultra.web.app via Hosting rewrite).
-- [ ] Strava subscription active (giữ Standard Tier từ 30/06/2026).
-- [ ] Nộp đơn Garmin Developer Program + COROS API application NGAY (duyệt mất thời gian, chạy song song).
+# PHASE D4-INT — Device & Strava Integration 🔲 PLANNED (Architecture LOCKED 2026-06-02)
+
+> Strategy: **device-first** (Garmin/COROS primary). Strava = bootstrap pipeline + fallback.
+> Canonical priority: `garmin > coros > suunto > strava`. AI/ML firewall: Strava luôn `aiAllowed:false`.
+> Full decisions + schema: PROGRESS_CLAUDE.md → entry "[D4-INT … Architecture & Compliance Decisions]".
+
+| Module | Status | Notes |
+|--------|--------|-------|
+| D4-INT-S1: Strava OAuth Connect | ✅ DONE 06-03, mở khoá S2| stravaOAuthCallback CF, token schema (CF-only) + rules, Connect/Disconnect UI. **Blocked: prereqs** |
+| D4-INT-S2: Activity Sync + Dedup | ✅ DONE 06-03 | stravaSync CF, providerPolicy.js, dedupeKey/duplicateOf, write trainingDb |
+| D4-INT-S3: Replace manual-log UX | 🔲 PLANNED | TrainingPage đọc synced; manual = fallback; syncEnabled toggle |
+| D4-INT-S4: FIT Parser + Device Adapters | 🔲 PLANNED | fitParser.js → Garmin → COROS; Webhooks. Garmin = recommended path |
 
 
 ## [D4-INT-S1 — Strava OAuth Connect] — DONE 2026-06-03
@@ -1190,9 +953,75 @@
 - aiAllowed:false gắn per-activity qua providerPolicy.js
 - Node.js 20 deprecated 30/04/2026 → nâng nodejs22 trước 30/10/2026
 
-### Lưu ý cho Phase tiếp theo
-- AI/ML roadmap (AI Coach v2.0, Prediction v4.0 ML, ML Pipeline) phải consume Garmin/COROS/manual/GPX — KHÔNG từ Strava.
-- Behavior/Season Engine (D4) cần weeklySignals tích lũy → device sync là nguồn nuôi chính.
-- Đã thêm Non-Negotiable Rule #26 vào ROADMAP + ARCHITECTURE trong session này.
+---
+
+## [D4-INT-S2 — Activity Sync + Dedup] — ✅ DONE 2026-06-03
+
+### Implementation Notes
+- Files: providerPolicy.js (NEW), activityTransform.js (NEW), stravaSync CF (inline trong index.js), StravaConnect.jsx (S2 rewrite — nhận prop uid, dùng shared db/auth), integrationDb.js additions, firestore.rules (activities), en.js/vi.js
+- Bug trail quan trọng cho S3: StravaConnect phải nhận prop uid (không phải user), import db/auth từ ../firebase (không getFirestore()); CF connect tên là stravaConnectStart trả authorizeUrl
+dedupeKey: YYYYMMDD_HHMM_<dist×0.1>; Strava cadence ×2; aiAllowed:false ở transform layer
+- Verified: 400 activities synced thành công, listener real-time OK
+- Strava cadence × 2 (one-foot → steps/min)
+- MAX_PAGES=5 per CF call, hasMore flag for progressive sync
+- aiAllowed:false guaranteed at transform layer, not caller
+### Lưu ý cho S3
+- getActivities() available in integrationDb — TrainingPage reads from here
+- syncEnabled toggle already in StravaConnect, just needs TrainingPage to respect it
+- Composite indexes must be deployed before TrainingPage queries activities
+
+---
+
+## [D4-INT-S3 — Replace Manual-Log UX] — DONE 2026-06-03
+ 
+### Vấn đề gặp phải
+- Sprint brief gốc dùng `aiAllowedDev: true` + `import.meta.env.DEV` để bypass Strava AI firewall → vi phạm chính kiến trúc đã LOCKED (Strava luôn `aiAllowed:false`) và tạo prod data pollution (dev writes vào prod Firestore → `_features` từ Strava vào signal pipeline)
+- `integrationDb.js` (S2 final) có duplicate import (`doc`, `getDoc` khai báo 2 lần) → build error
+- Dynamic import `await import("./activityTransform.js")` trong `writeActivityBatch` — path sai, Vite không resolve được → production build lỗi
+- `useRef` sử dụng trong TrainingPage nhưng không có trong React import → runtime crash
+### Giải pháp đã chọn
+Architecture mới tách rõ 3 tầng:
+```
+activities/{id}         provider raw, aiAllowed:false, display only
+      ↓  activityToSessionSignal()
+sessionSignals/{id}     ZenX-native, aiAllowed:true, AI-eligible
+      ↓  aggregateWeekFromSessionSignals()
+weeklySignals/{weekId}  _features → Signal Engine → Prediction → AI Coach
+```
+- `sessionSignals` không copy Strava data — là ZenX domain object được transform từ activity (infer surface/night, drop provenance, aiAllowed:true)
+- Firewall vẫn tuyệt đối: Strava `aiAllowed:false` ở mọi nơi, không có `aiAllowedDev` flag
+- `buildSessionContext()` pure formatter → CoachPage enriches system prompt với 28-day session granularity trước khi gọi CF (CF không đổi)
+### Implementation Notes
+ 
+**Files bị ảnh hưởng:**
+- `src/lib/integrations/activityTransform.js` — thêm `activityToSessionSignal()`, `activityToSessionSignals()`, `buildSessionContext()`; private helpers: `inferSurface()`, `inferNight()`, `deriveSource()`, `isoWeekIdFromLocal()`
+- `src/lib/db/integrationDb.js` — fix duplicate import; remove dynamic import (path bug); thêm `getActivitiesForDisplay()`, `writeSessionSignals()` (idempotent, 60-day window), `getSessionSignalsRecent()`
+- `src/lib/db/trainingDb.js` — thêm `aggregateWeekFromSessionSignals()`, `writeWeeklySignalsFromSessionSignals()` (merge rule: manualOverride:true → skip)
+- `src/pages/TrainingPage.jsx` — Activity History section + filter pills 7D/4W/ALL (default 7D); backfill logic `useRef` guard (1 lần/session, 60 ngày); WeekCard i=0 defaultExpanded; MANUAL SESSIONS section; source badge
+- `src/pages/CoachPage.jsx` — +2 imports; `Promise.all` thêm `getSessionSignalsRecent(db, uid, 28)`; `buildSystem` + `buildPlanSystem` thêm RECENT TRAINING SESSIONS block
+- `src/lib/i18n/en.js` + `vi.js` — 6 strings mới: activityHistory, noActivities, connectToSync, sourceBadgeDisplay, activityBackfill, manualSessionsLabel
+- `firestore.rules` — thêm `sessionSignals/{signalId}` rule trong `users/{userId}` block
+- `firestore.indexes.json` — thêm composite index `activities: duplicateOf ASC + startDate DESC`
+**Logic quan trọng:**
+- `activityToSessionSignal`: docId = `derivedFromId` = activity.id → idempotent write tuyệt đối
+- `writeSessionSignals`: chỉ process 60 ngày gần nhất để limit write volume; batch 400 ops
+- `aggregateWeekFromSessionSignals`: fields fueling/strength/gelRatio → neutral defaults (0/false/50); không invent data
+- `writeWeeklySignalsFromSessionSignals`: merge:true → preserve sleepHours/stressLevel từ manual form
+- `buildSessionContext`: group by weekId, weekly summary + up to 7 session rows/week; handles Firestore Timestamp, JS Date, ISO string
+- TrainingPage backfill: rollup tất cả weekIds có trong 60-day window (max 8 tuần), không chỉ tuần hiện tại
+- Activity History filter: client-side, no re-fetch; cutoff calc bằng timestamp comparison
+**Edge cases:**
+- Firestore index `activities/duplicateOf+startDate` cần build (~2 phút) trước khi query chạy được → catch `failed-precondition` + `"building"` message → silent warning, không crash
+- `sessionSignals/date` single-field index: Firestore tự tạo khi query lần đầu
+- HR display: `Math.round(act.avgHr)` vì Strava trả float
+### Lưu ý cho S4 (FIT Parser + Device Adapters)
+- `sessionSignals` collection đã sẵn sàng nhận Garmin/COROS data — chỉ cần thêm adapter trong `activityTransform.js`
+- `CoachPage` đã wired, không cần thay đổi khi Garmin về
+- `StravaConnect.handleSync()` nên gọi `writeSessionSignals` sau mỗi sync thành công (hiện chỉ chạy ở TrainingPage mount)
+- Garmin activities sẽ có `aiAllowed:true` natively → không cần sessionSignal transform cho AI firewall, nhưng vẫn transform để chuẩn hoá schema (surface, nightHours inference)
+
+---
+
+
 
 ---

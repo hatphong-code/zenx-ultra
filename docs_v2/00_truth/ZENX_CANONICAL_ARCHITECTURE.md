@@ -622,6 +622,23 @@ This principle applies to all future domains that maintain curated reference dat
 
 ---
 
+## 6.5 External Data Integration & Provider Provenance (ZenX Ultra — D4-INT)
+
+Khi ZenX ingest dữ liệu từ external API của bên thứ ba (wearable/fitness platforms), mỗi bản ghi phải mang **provider provenance** — và quyền sử dụng data được điều khiển bởi terms của *nguồn API*, không bởi nơi data được lưu.
+
+Principles:
+
+- **Provider = đường ống API, không phải thiết bị gốc** — một buổi chạy ghi trên Garmin nhưng kéo về qua Strava API mang `provider: "strava"`, không phải `"garmin"`. Quyền (AI/ML, display) áp theo provider của đường ống.
+- **Per-provider policy là data, không hardcode** — `providerPolicy.js` mã hóa `rank` + `aiAllowed` + `attributionRequired` + `needsApproval` cho mỗi provider; là single source of truth cho cả AI-gating lẫn dedup priority. Thêm provider mới = thêm 1 entry.
+- **AI/ML firewall theo provenance** — AI Coach, Prediction ML, ML Pipeline chỉ được đọc bản ghi `aiAllowed: true`. Provider có terms cấm AI/ML (vd Strava) luôn `aiAllowed: false`, dù data đã nằm trên server ZenX.
+- **Canonical dedup theo priority** — cùng một activity về từ nhiều nguồn → giữ provider `rank` cao nhất làm canonical, các bản còn lại set `duplicateOf`. Dedup chạy ngầm; user không thấy logic provider.
+- **Connection ≠ active sync** — giữ token connection độc lập với cờ `syncEnabled` (user-controlled). Revoke phải gọi `deauthorize` của nguồn và giữ lại lịch sử đã ingest, không xóa.
+- **User không thấy tầng provider** — như race data, user chỉ thấy canonical activity; provider/dedup/aiAllowed là concern của tầng dữ liệu.
+
+This principle applies to all future domains that ingest third-party data under source-specific usage terms.
+
+---
+
 # 7. AI GOVERNANCE MODEL
 
 ## 7.1 Hybrid Intelligence Architecture
@@ -908,6 +925,15 @@ are the actual security boundary. Both must exist.
 
 ---
 
+## External data carries provider provenance, and usage rights follow the source API
+
+Third-party-ingested data must carry `provider` + `aiAllowed`. AI/ML systems read
+only `aiAllowed: true`. Usage rights are governed by the source API's terms — not by
+where the data is stored. Provider identifies the API pipeline, not the origin device.
+(See Section 6.5.)
+
+---
+
 # 15. FINAL ARCHITECTURAL DEFINITION
 
 ```txt
@@ -924,6 +950,7 @@ under extreme conditions.
 # END OF DOCUMENT
 
 ---
+*v1.2 — D4-INT additions: External Data Integration & Provider Provenance (Section 6.5), provider-provenance non-negotiable rule (Section 14). Architecture decision session 2026-06-02 (no code).*
 *v1.1 — D3 additions: ZenX Ultra domain capabilities, domain-specific engines (Section 3.9),
 race data as platform asset (Section 6.4), monorepo current vs target state (Section 8.1),
 expanded non-negotiable rules (Section 14). Core architecture unchanged.*

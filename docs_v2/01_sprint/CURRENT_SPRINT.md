@@ -136,6 +136,37 @@ D3-S3: Engine Migration + Test Suite | ✅ DONE 05-29 |
 
 ---
 
+## PHASE D4-INT — Device & Strava Integration 🔲 PLANNED (Architecture LOCKED 2026-06-02)
+
+> Strategy: **device-first** (Garmin/COROS primary). Strava = bootstrap pipeline + fallback.
+> Canonical priority: `garmin > coros > suunto > strava`. AI/ML firewall: Strava luôn `aiAllowed:false`.
+> Full decisions + schema: PROGRESS_CLAUDE.md → entry "[D4-INT … Architecture & Compliance Decisions]".
+
+| Module | Status | Notes |
+|--------|--------|-------|
+| D4-INT-S1: Strava OAuth Connect | ✅ DONE 06-03, mở khoá S2| stravaOAuthCallback CF, token schema (CF-only) + rules, Connect/Disconnect UI. **Blocked: prereqs** |
+| D4-INT-S2: Activity Sync + Dedup | 🔲 PLANNED | stravaSync CF, providerPolicy.js, dedupeKey/duplicateOf, write trainingDb |
+| D4-INT-S3: Replace manual-log UX | 🔲 PLANNED | TrainingPage đọc synced; manual = fallback; syncEnabled toggle |
+| D4-INT-S4: FIT Parser + Device Adapters | 🔲 PLANNED | fitParser.js → Garmin → COROS; Webhooks. Garmin = recommended path |
+
+### Prerequisites (BLOCKING S1)
+- [ ] Strava API app registered — Client ID/Secret + callback domain `zenx-ultra.web.app` (Hosting rewrite)
+- [ ] Strava subscription active (giữ Standard Tier từ 30/06/2026)
+- [ ] Nộp đơn Garmin Developer Program + COROS API application (chạy song song, duyệt mất thời gian)
+
+### Locked decisions (tóm tắt)
+- Data model provider-agnostic: `users/{uid}/activities/{provider_activityId}` + `provider`/`aiAllowed`/`dedupeKey`/`duplicateOf`
+- `providerPolicy.js` = single source of truth cho AI-gating + dedup priority
+- Dedup chạy NGẦM; chỉ expose `syncEnabled` toggle per provider (không báo nhẹ, không auto-switch)
+- Revoke → gọi Strava `deauthorize`, giữ history Strava-only
+- Compliance trap: Garmin-qua-Strava vẫn `aiAllowed:false` → muốn AI phải kéo trực tiếp Garmin API
+
+### NEXT OPTIONS sau khi prereqs xong
+1. Mở chat **"D4-INT-S1 — Strava OAuth Connect"** → bắt đầu bằng spec CF + schema (không code trước sign-off)
+2. Song song: clear deploy backlog 06-01 (re-seed gear 58 + nhóm file Checklist session) trước khi mở scope mới
+
+---
+
 ## SYSTEM STATUS — 2026-05-31
 
 | Component | Status |

@@ -525,6 +525,7 @@ firebase deploy --only functions
 - **raceTemplates/ folder** còn tồn tại trong repo nhưng không còn được import (D3-S3 migration complete)
 - **Import Mode 2** tested với UTMB format — cần thêm test với VMM/VTM/VTS formats
 - **rebuildRaceHealth backfill**: cần touch 1 race doc sau deploy lần đầu để seed adminSummary/raceHealth
+- **D4-INT integration layer (PLANNED, chưa deploy)**: provider-agnostic activity ingest. Files dự kiến — `lib/integrations/providerPolicy.js` (rank + aiAllowed + dedup priority), `lib/integrations/fitParser.js` (.FIT/.TCX → activity, dùng chung Garmin/COROS/Suunto), `lib/integrations/activityTransform.js` (pure: activities[] → weeklySignals), CF `stravaOAuthCallback` + `stravaSync`, `stravaTokens/{uid}` (CF-only), `users/{uid}/integrations/{provider}`, `users/{uid}/activities/{provider_activityId}`. **Rule #26 (provider provenance)** áp dụng. Strava luôn `aiAllowed:false`. Spec đầy đủ: PROGRESS_CLAUDE.md + ROADMAP §D4 Integrations.
 
 ---
 
@@ -545,5 +546,5 @@ firebase deploy --only functions
 
 | Phase | Focus |
 |-------|-------|
-| D4 | Intelligence maturity: RSI/Prediction/Checklist audit, Prediction v4.0 ML, AI Coach v2.0, Config System full (Permissions + DataLog tabs), Behavior Engine (unblocked), Garmin/Strava |
+| D4 | Intelligence maturity: RSI/Prediction/Checklist audit, Prediction v4.0 ML, AI Coach v2.0, Config System full (Permissions + DataLog tabs), Behavior Engine (unblocked). **D4-INT: device-first integration** (Garmin/COROS primary, Strava bootstrap+fallback) — S1 OAuth → S2 Sync+Dedup → S3 Replace-log UX → S4 FIT parser + device adapters |
 | D5+ | GPX Race Plan (D3-F3), PDF Export, Affiliate program, ZenX Trade Alpha, ZenX Core shared packages, Monorepo migration |

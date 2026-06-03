@@ -1119,3 +1119,80 @@
 
 
 ---
+
+## [D4-INT — Device & Strava Integration: Architecture & Compliance Decisions] — PLANNED 2026-06-02
+> Session quyết định kiến trúc (KHÔNG có code). Là spec để mở các chat build D4-INT-S1→S4.
+
+### Vấn đề / Bối cảnh
+- Cần sync data tập luyện (weeklyKm, verticalGain, longestRunDuration) thay nhập tay → feed Signal Engine.
+- 4 nguồn khả dĩ: Strava, Garmin, COROS, Suunto. Khác nhau về: quyền AI/ML, chi phí, độ sâu data, cách cấp API.
+
+### Phát hiện compliance (web-verified 2026-06-02)
+- **Strava:** terms 11/2024 + 06/2026 — CẤM dùng data API cho AI/ML; chỉ hiển thị data cho chính chủ; 06/2026 thêm phí gắn vào Strava subscription (Standard Tier self-serve tới 10 athletes, sub bắt buộc từ 30/06/2026); rate limit 200/15min, 2000/ngày; cấm route qua nền tảng trung gian.
+- **Garmin:** AI/ML ĐƯỢC nhưng bắt buộc attribution ("Garmin [device model]"); cần approval Developer Program (không self-serve).
+- **COROS:** AI-friendly nhất (ra MCP server chính thức 05/2026); cần nộp API application + duyệt.
+- **Suunto:** OAuth2 + FIT đủ samples + webhook, free, không cấm AI rõ — NHƯNG không cấp API personal use → phase 2.
+
+### Giải pháp đã chọn (LOCKED)
+- **Product strategy: device-first.** Onboarding ưu tiên Connect Garmin/COROS; Strava phụ.
+- **Build order: Strava làm bootstrap** (self-serve, có ngay) để dựng + validate end-to-end pipeline; Garmin/COROS additive khi approval về.
+- **Strava giữ làm fallback** (không bỏ) cho user chưa kết nối device.
+- **Device-first thắng 3 trục:** rights (AI/ML OK) + cost (né paywall Strava) + DEPTH (FIT giàu hơn hẳn — HR/power/cadence/altitude theo giây, cần cho Prediction v4.0 ML). Depth là trục quyết định.
+- **Canonical priority: garmin > coros > suunto > strava.**
+- **AI/ML firewall:** Strava data luôn aiAllowed:false. AI Coach / Prediction ML / ML Pipeline chỉ đọc activity aiAllowed:true.
+
+### Implementation Notes (cho chat build)
+- **Data model provider-agnostic:** users/{uid}/activities/{provider_activityId} — field: provider, aiAllowed, attribution, source, dedupeKey, duplicateOf, distanceKm, movingTimeSec, elevationGainM, avgHr, startDate, syncedAt.
+- **providerPolicy.js** (static, lib/integrations/): rank + aiAllowed + attributionRequired + needsApproval + paid + personalUse mỗi provider. Single source of truth cho cả AI-gating LẪN dedup priority.
+  - garmin {rank:1, aiAllowed:true, attributionRequired:true, needsApproval:true}
+  - coros  {rank:2, aiAllowed:true, needsApproval:true}
+  - suunto {rank:3, aiAllowed:true, needsApproval:true, personalUse:false}  // phase 2
+  - strava {rank:4, aiAllowed:false, paid:true}  // bootstrap + fallback
+  - manual/gpx {rank:9, aiAllowed:true}  // không tham gia dedup thiết bị
+- **Dedup chạy NGẦM:** cùng dedupeKey (startTime làm tròn + distanceKm dung sai) → giữ rank nhỏ nhất làm canonical, còn lại set duplicateOf. Garmin+Strava cùng buổi → Garmin canonical (aiAllowed:true). Chỉ Strava → Strava canonical (aiAllowed:false).
+- **Token CF-only:** stravaTokens/{uid} rules `allow read, write: if false` (Admin SDK bypass). Client chỉ thấy users/{uid}/integrations/{provider} { connected, syncEnabled, athleteName, lastSyncAt, lastSyncStatus, syncCursor }.
+- **UX:** KHÔNG báo nhẹ, KHÔNG auto-switch mode. Chỉ 1 toggle `syncEnabled` per provider trong Settings (user tự giữ A/B/cả hai). Dedup chạy ngầm bất kể toggle. BỎ ý tưởng syncMode/gap_fill.
+- **Revoke:** tắt toggle Strava → gọi Strava deauthorize (token chết phía họ) + GIỮ activity Strava-only đã kéo (không xóa lịch sử), chỉ dừng kéo mới.
+- **COMPLIANCE TRAP:** Garmin auto-sync sang Strava → buổi đó kéo qua Strava API vẫn là provider:"strava" (aiAllowed:false) DÙ gốc Garmin. Phải kéo trực tiếp Garmin API mới có data AI-eligible. provider = đường ống API, KHÔNG phải thiết bị gốc.
+- **fitParser.js** — parse .FIT/.TCX → internal activity shape; dùng chung Garmin/COROS/Suunto (amortize). Song song gpxParser.js đã có.
+- **Engine boundary:** transform activities[] → weeklySignals là PURE function (activityTransform.js); CF stravaSync lo Firestore I/O; Signal Engine KHÔNG đổi.
+
+### Roadmap D4-INT (1 chat = 1 module)
+- D4-INT-S1: Strava OAuth Connect — app reg, stravaOAuthCallback CF, token schema + firestore.rules, Connect/Disconnect UI + status.
+- D4-INT-S2: Activity Sync + Dedup — stravaSync CF, transform, dedupeKey/duplicateOf, write trainingDb, "Sync now" + lastSyncAt.
+- D4-INT-S3: Replace manual-log UX — TrainingPage đọc synced, manual = fallback, source provenance.
+- D4-INT-S4: FIT Parser + Device Adapters — fitParser.js → Garmin → COROS; Webhooks auto-sync. Garmin thành recommended path.
+
+### Prerequisites (BLOCKING S1)
+- [ ] Strava API app registered (Client ID/Secret + callback domain = zenx-ultra.web.app via Hosting rewrite).
+- [ ] Strava subscription active (giữ Standard Tier từ 30/06/2026).
+- [ ] Nộp đơn Garmin Developer Program + COROS API application NGAY (duyệt mất thời gian, chạy song song).
+
+
+## [D4-INT-S1 — Strava OAuth Connect] — DONE 2026-06-03
+### Vấn đề gặp phải
+- App không có /settings route → dùng tab navigation setTab("profile")
+- t() là object không phải function → t.integrations.strava.key
+- Client Secret cũ (pre-rotate) trong Secret Manager → token exchange 401
+- Hosting rewrite phải deploy trước khi callback hoạt động
+### Giải pháp đã chọn
+- Server-side nonce (stravaOAuthState/{nonce}, TTL 10 phút) chống CSRF
+- Hosting rewrite /strava/callback → stravaOAuthCallback (trước catch-all **)
+- CF redirect về /?strava=... ; Dashboard useEffect detect param → setTab("profile")
+### Implementation Notes
+- Files: functions/index.js, integrationDb.js (NEW), StravaConnect.jsx (NEW),
+  Dashboard.jsx, firestore.rules, firebase.json, en.js, vi.js
+- stravaTokens/{uid}: rules if false (CF-only)
+- users/{uid}/integrations/strava: owner read, chỉ update syncEnabled
+- Disconnect: deauthorize best-effort → xóa token → flip flags, giữ history
+### Lưu ý cho S2
+- Sync sẽ ghi lastSyncAt/syncCursor vào integration doc
+- aiAllowed:false gắn per-activity qua providerPolicy.js
+- Node.js 20 deprecated 30/04/2026 → nâng nodejs22 trước 30/10/2026
+
+### Lưu ý cho Phase tiếp theo
+- AI/ML roadmap (AI Coach v2.0, Prediction v4.0 ML, ML Pipeline) phải consume Garmin/COROS/manual/GPX — KHÔNG từ Strava.
+- Behavior/Season Engine (D4) cần weeklySignals tích lũy → device sync là nguồn nuôi chính.
+- Đã thêm Non-Negotiable Rule #26 vào ROADMAP + ARCHITECTURE trong session này.
+
+---

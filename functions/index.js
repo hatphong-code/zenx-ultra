@@ -14,6 +14,19 @@ if (!getApps().length) initializeApp();
 
 const anthropicKey    = defineSecret("ANTHROPIC_API_KEY");
 const openWeatherKey  = defineSecret("OPENWEATHER_API_KEY");
+const stravaSecret    = defineSecret("STRAVA_CLIENT_SECRET");
+
+// ── Strava integration constants ────────────────────────────────────────────
+// Client ID is public per OAuth spec. Secret lives in Secret Manager.
+const STRAVA_CLIENT_ID   = "254801";
+const STRAVA_SCOPE       = "read,activity:read_all";
+const STRAVA_AUTH_URL    = "https://www.strava.com/oauth/authorize";
+const STRAVA_TOKEN_URL   = "https://www.strava.com/oauth/token";
+const STRAVA_DEAUTH_URL  = "https://www.strava.com/oauth/deauthorize";
+// App base + callback (callback domain registered on Strava = zenx.asia)
+const APP_BASE           = "https://zenx.asia";
+const STRAVA_REDIRECT_URI = `${APP_BASE}/strava/callback`;
+const STRAVA_STATE_TTL_MS = 10 * 60 * 1000; // 10 min
 
 // ── CORS helper ───────────────────────────────────────────────────────────────
 const ALLOWED_ORIGINS = [
@@ -376,6 +389,19 @@ async function requireAdmin(req, db, area = "dashboard", level = "read") {
     throw err;
   }
   return { ...decoded, role };
+}
+
+// requireAuth: verify a Firebase ID token for ANY signed-in user (not admin-gated).
+// Used by per-user integration endpoints (Strava connect/disconnect).
+async function requireAuth(req) {
+  const header = req.headers.authorization || "";
+  const match = header.match(/^Bearer\s+(.+)$/i);
+  if (!match) {
+    const err = new Error("Missing Authorization bearer token");
+    err.status = 401;
+    throw err;
+  }
+  return await getAuth().verifyIdToken(match[1]);
 }
 
 // Admin-only endpoint to append a dataLog entry to the ring buffer (non-blocking)
@@ -775,5 +801,437 @@ exports.extractRaceData = onRequest(
       logger.error("extractRaceData error", err);
       res.status(500).json({ error: err.message });
     }
+  }
+);
+
+// ════════════════════════════════════════════════════════════════════════════
+// D4-INT-S1 — Strava OAuth Connect
+// stravaConnectStart  → mint state nonce, return authorize URL (Firebase-authed)
+// stravaOAuthCallback → exchange code, store tokens (browser redirect target)
+// stravaDisconnect    → deauthorize at Strava, clear tokens (Firebase-authed)
+// ════════════════════════════════════════════════════════════════════════════
+
+// ── stravaConnectStart ──────────────────────────────────────────────────────
+// POST, Firebase-authed. Body: {} . Returns { authorizeUrl }.
+// Mints a single-use nonce bound to the caller's uid to defend against CSRF.
+exports.stravaConnectStart = onRequest(
+  { region: "asia-southeast1" },
+  async (req, res) => {
+    setCORS(req, res);
+    if (req.method === "OPTIONS") return res.status(204).send("");
+    if (req.method !== "POST") return res.status(405).json({ error: "Method Not Allowed" });
+
+    try {
+      const db = getFirestore();
+      const user = await requireAuth(req);
+
+      // Single-use state nonce, bound to uid, short TTL
+      const nonce = `${user.uid}_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+      await db.doc(`stravaOAuthState/${nonce}`).set({
+        uid: user.uid,
+        createdAt: Date.now(),
+      });
+
+      const params = new URLSearchParams({
+        client_id: STRAVA_CLIENT_ID,
+        redirect_uri: STRAVA_REDIRECT_URI,
+        response_type: "code",
+        approval_prompt: "auto",
+        scope: STRAVA_SCOPE,
+        state: nonce,
+      });
+      res.json({ authorizeUrl: `${STRAVA_AUTH_URL}?${params.toString()}` });
+    } catch (err) {
+      logger.error("stravaConnectStart error", err);
+      res.status(err.status || 500).json({ error: err.message });
+    }
+  }
+);
+
+// ── stravaOAuthCallback ─────────────────────────────────────────────────────
+// GET. Strava redirects the user's browser here with ?code & ?state (or ?error).
+// Not Firebase-authed (it's a browser redirect) — trust comes from the state nonce.
+// On success/failure, redirects the browser back to the app Settings page.
+exports.stravaOAuthCallback = onRequest(
+  { secrets: [stravaSecret], region: "asia-southeast1" },
+  async (req, res) => {
+    const db = getFirestore();
+    const redirectApp = (status, reason) => {
+      const qs = new URLSearchParams({ strava: status });
+      if (reason) qs.set("reason", reason);
+      return res.redirect(302, `${APP_BASE}/?${qs.toString()}`);
+    };
+
+    try {
+      const { code, state, error: oauthError, scope } = req.query;
+
+      if (oauthError) {
+        logger.warn("stravaOAuthCallback denied", { oauthError });
+        return redirectApp("denied", String(oauthError));
+      }
+      if (!code || !state) return redirectApp("error", "missing_params");
+
+      // Verify + consume the state nonce
+      const stateRef = db.doc(`stravaOAuthState/${state}`);
+      const stateSnap = await stateRef.get();
+      if (!stateSnap.exists) return redirectApp("error", "bad_state");
+
+      const { uid, createdAt } = stateSnap.data();
+      await stateRef.delete(); // single-use
+      if (!uid || Date.now() - (createdAt || 0) > STRAVA_STATE_TTL_MS) {
+        return redirectApp("error", "expired_state");
+      }
+
+      // Exchange authorization code for tokens
+      const tokenRes = await fetch(STRAVA_TOKEN_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          client_id: STRAVA_CLIENT_ID,
+          client_secret: stravaSecret.value(),
+          code,
+          grant_type: "authorization_code",
+        }),
+      });
+      const token = await tokenRes.json();
+      if (!tokenRes.ok || !token.access_token) {
+        logger.error("stravaOAuthCallback token exchange failed", { status: tokenRes.status, token });
+        return redirectApp("error", "token_exchange");
+      }
+
+      const athlete = token.athlete || {};
+      const athleteName = [athlete.firstname, athlete.lastname].filter(Boolean).join(" ").trim() || null;
+      const grantedScope = typeof scope === "string" ? scope : STRAVA_SCOPE;
+      const nowIso = new Date().toISOString();
+
+      // Tokens → CF-only collection (rules deny all client access)
+      await db.doc(`stravaTokens/${uid}`).set({
+        provider: "strava",
+        accessToken: token.access_token,
+        refreshToken: token.refresh_token,
+        expiresAt: token.expires_at,        // unix seconds
+        scope: grantedScope,
+        athleteId: athlete.id ?? null,
+        updatedAt: nowIso,
+      });
+
+      // Client-visible integration status (no secrets)
+      await db.doc(`users/${uid}/integrations/strava`).set({
+        provider: "strava",
+        connected: true,
+        syncEnabled: true,
+        athleteId: athlete.id ?? null,
+        athleteName,
+        scope: grantedScope,
+        connectedAt: nowIso,
+        lastSyncAt: null,
+        lastSyncStatus: null,
+        syncCursor: null,
+      }, { merge: true });
+
+      logger.info("stravaOAuthCallback connected", { uid, athleteId: athlete.id });
+      return redirectApp("connected");
+    } catch (err) {
+      logger.error("stravaOAuthCallback error", err);
+      return redirectApp("error", "server");
+    }
+  }
+);
+
+// ── stravaDisconnect ────────────────────────────────────────────────────────
+// POST, Firebase-authed. Deauthorizes at Strava, deletes tokens, flips flags.
+// History (already-synced Strava activities) is intentionally PRESERVED.
+exports.stravaDisconnect = onRequest(
+  { region: "asia-southeast1" },
+  async (req, res) => {
+    setCORS(req, res);
+    if (req.method === "OPTIONS") return res.status(204).send("");
+    if (req.method !== "POST") return res.status(405).json({ error: "Method Not Allowed" });
+
+    try {
+      const db = getFirestore();
+      const user = await requireAuth(req);
+      const tokenRef = db.doc(`stravaTokens/${user.uid}`);
+      const tokenSnap = await tokenRef.get();
+
+      // Best-effort deauthorize at Strava (don't block local cleanup on failure)
+      if (tokenSnap.exists) {
+        const accessToken = tokenSnap.data()?.accessToken;
+        if (accessToken) {
+          try {
+            await fetch(STRAVA_DEAUTH_URL, {
+              method: "POST",
+              headers: { Authorization: `Bearer ${accessToken}` },
+            });
+          } catch (deauthErr) {
+            logger.warn("stravaDisconnect deauthorize failed (continuing)", { uid: user.uid, msg: deauthErr.message });
+          }
+        }
+        await tokenRef.delete();
+      }
+
+      await db.doc(`users/${user.uid}/integrations/strava`).set({
+        connected: false,
+        syncEnabled: false,
+        disconnectedAt: new Date().toISOString(),
+      }, { merge: true });
+
+      res.json({ ok: true });
+    } catch (err) {
+      logger.error("stravaDisconnect error", err);
+      res.status(err.status || 500).json({ error: err.message });
+    }
+  }
+);
+
+// ════════════════════════════════════════════════════════════════════════════
+// D4-INT-S2 — Strava Activity Sync
+// stravaSync — POST, Firebase-authed.
+//   Reads stravaTokens/{uid} (Admin SDK, CF-only path).
+//   Fetches athlete activities from Strava API (cursor-based, max 5 pages/call).
+//   Transforms → ZenX activity schema, dedup-aware batch-writes to
+//   users/{uid}/activities/{strava_activityId}.
+//   Updates users/{uid}/integrations/strava: lastSyncAt, lastSyncStatus, syncCursor.
+// ════════════════════════════════════════════════════════════════════════════
+
+const STRAVA_API_BASE   = "https://www.strava.com/api/v3";
+const STRAVA_PAGE_SIZE  = 100;   // Strava max per page
+const STRAVA_MAX_PAGES  = 5;     // max pages per CF call → 500 activities max per trigger
+const PROVIDER_RANK     = { garmin: 1, coros: 2, suunto: 3, strava: 4, manual: 9, gpx: 9 };
+
+// ── Strava activity type map ─────────────────────────────────────────────────
+const STRAVA_TYPE_MAP = {
+  Run: "Run", TrailRun: "TrailRun", Walk: "Walk", Hike: "Hike",
+  VirtualRun: "VirtualRun", Ride: "Ride", VirtualRide: "VirtualRide",
+  Swim: "Swim", WeightTraining: "Strength", Yoga: "Yoga", Workout: "Workout",
+};
+
+// ── Transform one Strava activity → ZenX schema ──────────────────────────────
+function transformStravaActivity(a) {
+  const distanceKm     = parseFloat(((a.distance ?? 0) / 1000).toFixed(3));
+  const elevationGainM = parseFloat((a.total_elevation_gain ?? 0).toFixed(1));
+  const startDate      = a.start_date ?? null;
+
+  // dedupeKey: date + time rounded to 5-min + distance bucket 0.1km
+  // Absorbs GPS clock skew between devices and minor GPS distance variance.
+  let dedupeKey = `unknown_${Math.round(distanceKm * 10)}`;
+  if (startDate) {
+    const d = new Date(startDate);
+    if (!isNaN(d.getTime())) {
+      const roundedMin = Math.round(d.getUTCMinutes() / 5) * 5;
+      const hh   = String(d.getUTCHours()).padStart(2, "0");
+      const mm   = String(roundedMin % 60).padStart(2, "0");
+      const yyyy = d.getUTCFullYear();
+      const mo   = String(d.getUTCMonth() + 1).padStart(2, "0");
+      const dd   = String(d.getUTCDate()).padStart(2, "0");
+      dedupeKey  = `${yyyy}${mo}${dd}_${hh}${mm}_${Math.round(distanceKm * 10) / 10}`;
+    }
+  }
+
+  return {
+    provider:       "strava",
+    providerId:     String(a.id),
+    aiAllowed:      false,         // ALWAYS false — Strava terms prohibit AI/ML use
+    attribution:    "Powered by Strava",  // Required by Strava API terms
+    distanceKm,
+    movingTimeSec:  a.moving_time ?? 0,
+    elevationGainM,
+    avgHr:          a.average_heartrate ?? null,
+    maxHr:          a.max_heartrate ?? null,
+    avgCadence:     a.average_cadence ? Math.round(a.average_cadence * 2) : null, // one-foot → steps/min
+    startDate,
+    startDateLocal: a.start_date_local ?? null,
+    activityType:   STRAVA_TYPE_MAP[a.type] ?? a.type ?? "Unknown",
+    name:           a.name ?? "",
+    dedupeKey,
+    duplicateOf:    null,  // resolved below during dedup
+  };
+}
+
+exports.stravaSync = onRequest(
+  { secrets: [stravaSecret], region: "asia-southeast1" },
+  async (req, res) => {
+    setCORS(req, res);
+    if (req.method === "OPTIONS") return res.status(204).send("");
+    if (req.method !== "POST") return res.status(405).json({ error: "Method Not Allowed" });
+
+    const db = getFirestore();
+    let uid;
+
+    try {
+      const user = await requireAuth(req);
+      uid = user.uid;
+    } catch (err) {
+      return res.status(401).json({ error: err.message });
+    }
+
+    // ── Load integration status ─────────────────────────────────────────────
+    const intRef = db.doc(`users/${uid}/integrations/strava`);
+    const intSnap = await intRef.get();
+    if (!intSnap.exists || !intSnap.data().connected) {
+      return res.status(400).json({ error: "Strava not connected" });
+    }
+    const integration = intSnap.data();
+    if (!integration.syncEnabled) {
+      return res.status(200).json({ ok: true, message: "syncEnabled is false — skipped", written: 0 });
+    }
+
+    // ── Load tokens (CF-only — Admin SDK bypasses rules) ────────────────────
+    const tokenSnap = await db.doc(`stravaTokens/${uid}`).get();
+    if (!tokenSnap.exists) {
+      return res.status(400).json({ error: "Strava token missing — please reconnect" });
+    }
+    let tokenDoc = tokenSnap.data();
+
+    // ── Refresh access token if expiring within 5 min ───────────────────────
+    const nowEpoch = Math.floor(Date.now() / 1000);
+    if ((tokenDoc.expiresAt ?? 0) < nowEpoch + 300) {
+      try {
+        const refreshRes = await fetch(STRAVA_TOKEN_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            client_id:     STRAVA_CLIENT_ID,
+            client_secret: stravaSecret.value(),
+            grant_type:    "refresh_token",
+            refresh_token: tokenDoc.refreshToken,
+          }),
+        });
+        if (!refreshRes.ok) throw new Error(`Token refresh HTTP ${refreshRes.status}`);
+        const refreshed = await refreshRes.json();
+        tokenDoc = { ...tokenDoc, accessToken: refreshed.access_token, refreshToken: refreshed.refresh_token, expiresAt: refreshed.expires_at };
+        await db.doc(`stravaTokens/${uid}`).update({
+          accessToken:  refreshed.access_token,
+          refreshToken: refreshed.refresh_token,
+          expiresAt:    refreshed.expires_at,
+          updatedAt:    new Date().toISOString(),
+        });
+      } catch (err) {
+        logger.error("stravaSync token refresh failed", { uid, msg: err.message });
+        await intRef.update({ lastSyncAt: FieldValue.serverTimestamp(), lastSyncStatus: "error", lastSyncError: `Token refresh failed: ${err.message}`, lastSyncCount: 0 });
+        return res.status(200).json({ ok: false, error: "token_refresh_failed" });
+      }
+    }
+
+    // ── Fetch activities from Strava ─────────────────────────────────────────
+    const syncCursor = integration.syncCursor ?? null; // epoch seconds; null = full history
+    const allRaw = [];
+    let hasMore = false;
+
+    try {
+      for (let page = 1; page <= STRAVA_MAX_PAGES; page++) {
+        const params = new URLSearchParams({ per_page: STRAVA_PAGE_SIZE, page });
+        if (syncCursor != null) params.set("after", syncCursor);
+
+        const apiRes = await fetch(`${STRAVA_API_BASE}/athlete/activities?${params}`, {
+          headers: { Authorization: `Bearer ${tokenDoc.accessToken}` },
+        });
+
+        if (apiRes.status === 429) {
+          logger.warn("stravaSync rate limited", { uid });
+          await intRef.update({ lastSyncAt: FieldValue.serverTimestamp(), lastSyncStatus: "rate_limited", lastSyncError: "Strava rate limit — try again later", lastSyncCount: 0 });
+          return res.status(200).json({ ok: false, error: "rate_limited" });
+        }
+        if (apiRes.status === 401) {
+          await intRef.update({ lastSyncAt: FieldValue.serverTimestamp(), lastSyncStatus: "error", lastSyncError: "Token invalid — please reconnect Strava", lastSyncCount: 0 });
+          return res.status(200).json({ ok: false, error: "token_invalid" });
+        }
+        if (!apiRes.ok) throw new Error(`Strava API HTTP ${apiRes.status}`);
+
+        const page_activities = await apiRes.json();
+        if (!page_activities.length) break;
+
+        allRaw.push(...page_activities);
+
+        if (page_activities.length < STRAVA_PAGE_SIZE) break; // last page
+        if (page === STRAVA_MAX_PAGES) { hasMore = true; break; }
+      }
+    } catch (err) {
+      logger.error("stravaSync fetch error", { uid, msg: err.message });
+      await intRef.update({ lastSyncAt: FieldValue.serverTimestamp(), lastSyncStatus: "error", lastSyncError: err.message, lastSyncCount: 0 });
+      return res.status(200).json({ ok: false, error: "fetch_failed", message: err.message });
+    }
+
+    // No new activities
+    if (!allRaw.length) {
+      await intRef.update({ lastSyncAt: FieldValue.serverTimestamp(), lastSyncStatus: "ok", lastSyncError: null, lastSyncCount: 0 });
+      return res.status(200).json({ ok: true, written: 0, skipped: 0, duplicates: 0, hasMore: false });
+    }
+
+    // ── Transform + dedup-aware batch write ──────────────────────────────────
+    const activities = allRaw
+      .filter(a => a.id && a.start_date && (a.distance ?? 0) > 0)
+      .map(transformStravaActivity);
+
+    const now = new Date().toISOString();
+    let written = 0, skipped = 0, duplicates = 0;
+    const CHUNK = 400;
+
+    for (let i = 0; i < activities.length; i += CHUNK) {
+      const chunk = activities.slice(i, i + CHUNK);
+      const batch = db.batch();
+      const secondaryUpdates = []; // mark lower-rank existing docs as duplicateOf
+
+      for (const activity of chunk) {
+        const docId = `${activity.provider}_${activity.providerId}`;
+        const ref = db.doc(`users/${uid}/activities/${docId}`);
+
+        // 1. Exact doc exists → idempotent re-sync, skip
+        const existing = await ref.get();
+        if (existing.exists) { skipped++; continue; }
+
+        // 2. Check dedupeKey — find any existing activity with same workout signature
+        let duplicateOf = null;
+        const dupeSnap = await db.collection(`users/${uid}/activities`)
+          .where("dedupeKey", "==", activity.dedupeKey)
+          .limit(2)
+          .get();
+
+        if (!dupeSnap.empty) {
+          const existingDocs = dupeSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+          const bestExisting = existingDocs.reduce((best, d) =>
+            (PROVIDER_RANK[d.provider] ?? 99) < (PROVIDER_RANK[best.provider] ?? 99) ? d : best
+          );
+          const existingRank = PROVIDER_RANK[bestExisting.provider] ?? 99;
+          const incomingRank = PROVIDER_RANK[activity.provider] ?? 99; // 4 for Strava
+
+          if (existingRank < incomingRank) {
+            // Existing is higher priority → mark incoming as duplicate
+            duplicateOf = bestExisting.id;
+            duplicates++;
+          } else {
+            // Incoming is higher priority → existing becomes the duplicate
+            secondaryUpdates.push({ id: bestExisting.id, duplicateOf: docId });
+          }
+        }
+
+        batch.set(ref, { ...activity, duplicateOf, syncedAt: now });
+        written++;
+      }
+
+      await batch.commit();
+
+      // Apply secondary updates outside the batch (update existing lower-rank docs)
+      for (const upd of secondaryUpdates) {
+        await db.doc(`users/${uid}/activities/${upd.id}`).update({ duplicateOf: upd.duplicateOf });
+      }
+    }
+
+    // ── Update sync cursor to latest activity start_date ────────────────────
+    const latestEpoch = allRaw.reduce((max, a) => {
+      const ts = a.start_date ? Math.floor(new Date(a.start_date).getTime() / 1000) : 0;
+      return ts > max ? ts : max;
+    }, syncCursor ?? 0);
+
+    await intRef.update({
+      lastSyncAt:     FieldValue.serverTimestamp(),
+      lastSyncStatus: "ok",
+      lastSyncError:  null,
+      lastSyncCount:  written,
+      syncCursor:     latestEpoch > 0 ? latestEpoch : syncCursor,
+    });
+
+    logger.info("stravaSync complete", { uid, written, skipped, duplicates, hasMore });
+    return res.status(200).json({ ok: true, written, skipped, duplicates, hasMore });
   }
 );

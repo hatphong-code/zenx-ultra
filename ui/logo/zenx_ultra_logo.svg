@@ -1,0 +1,31 @@
+<svg width="100%" viewBox="0 0 680 340" role="img" xmlns="http://www.w3.org/2000/svg" style="">
+<title style="fill:rgb(0, 0, 0);stroke:none;color:rgb(0, 0, 0);stroke-width:1px;stroke-linecap:butt;stroke-linejoin:miter;opacity:1;font-family:&quot;Anthropic Sans&quot;, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:16px;font-weight:400;text-anchor:start;dominant-baseline:auto">ZenX Ultra logo</title>
+<desc style="fill:rgb(0, 0, 0);stroke:none;color:rgb(0, 0, 0);stroke-width:1px;stroke-linecap:butt;stroke-linejoin:miter;opacity:1;font-family:&quot;Anthropic Sans&quot;, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:16px;font-weight:400;text-anchor:start;dominant-baseline:auto">ZenX Ultra brand logo with mountain peak icon and wordmark</desc>
+
+
+
+<!-- Mountain icon: three overlapping peaks, centered at x=145 -->
+<!-- Back peak left -->
+<polygon points="80,220 145,100 185,175" fill="none" stroke-width="2.5" stroke-linejoin="round" style="fill:none;stroke:rgb(17, 17, 17);color:rgb(0, 0, 0);stroke-width:2.5px;stroke-linecap:butt;stroke-linejoin:round;opacity:1;font-family:&quot;Anthropic Sans&quot;, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:16px;font-weight:400;text-anchor:start;dominant-baseline:auto"/>
+<!-- Back peak right -->
+<polygon points="115,220 185,105 230,175" fill="none" stroke-width="2.5" stroke-linejoin="round" style="fill:none;stroke:rgb(17, 17, 17);color:rgb(0, 0, 0);stroke-width:2.5px;stroke-linecap:butt;stroke-linejoin:round;opacity:1;font-family:&quot;Anthropic Sans&quot;, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:16px;font-weight:400;text-anchor:start;dominant-baseline:auto"/>
+<!-- Front center peak — accent tip -->
+<polygon points="60,220 145,82 235,220" fill="none" stroke-width="3" stroke-linejoin="round" style="fill:none;stroke:rgb(17, 17, 17);color:rgb(0, 0, 0);stroke-width:3px;stroke-linecap:butt;stroke-linejoin:round;opacity:1;font-family:&quot;Anthropic Sans&quot;, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:16px;font-weight:400;text-anchor:start;dominant-baseline:auto"/>
+<!-- Snow cap / accent triangle at tip -->
+<polygon points="145,82 128,120 162,120" style="fill:rgb(232, 82, 26);stroke:none;color:rgb(0, 0, 0);stroke-width:1px;stroke-linecap:butt;stroke-linejoin:miter;opacity:1;font-family:&quot;Anthropic Sans&quot;, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:16px;font-weight:400;text-anchor:start;dominant-baseline:auto"/>
+<!-- Thin horizontal baseline -->
+<line x1="50" y1="222" x2="250" y2="222" stroke-width="1.5" style="fill:rgb(0, 0, 0);stroke:rgb(17, 17, 17);color:rgb(0, 0, 0);stroke-width:1.5px;stroke-linecap:butt;stroke-linejoin:miter;opacity:1;font-family:&quot;Anthropic Sans&quot;, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:16px;font-weight:400;text-anchor:start;dominant-baseline:auto"/>
+
+<!-- Wordmark: ZENX -->
+<text x="270" y="185" font-family="'Helvetica Neue', Arial, sans-serif" font-size="88" font-weight="700" letter-spacing="-3" style="fill:rgb(17, 17, 17);stroke:none;color:rgb(0, 0, 0);stroke-width:1px;stroke-linecap:butt;stroke-linejoin:miter;opacity:1;font-family:&quot;Helvetica Neue&quot;, Arial, sans-serif;font-size:88px;font-weight:700;text-anchor:start;dominant-baseline:auto">ZENX</text>
+
+<!-- Subtitle: ULTRA -->
+<text x="275" y="222" font-family="'Helvetica Neue', Arial, sans-serif" font-size="26" font-weight="400" letter-spacing="14" style="fill:rgb(85, 85, 85);stroke:none;color:rgb(0, 0, 0);stroke-width:1px;stroke-linecap:butt;stroke-linejoin:miter;opacity:1;font-family:&quot;Helvetica Neue&quot;, Arial, sans-serif;font-size:26px;font-weight:400;text-anchor:start;dominant-baseline:auto">ULTRA</text>
+
+<!-- Tagline -->
+<text x="270" y="252" font-family="'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="400" letter-spacing="2" style="fill:rgb(153, 153, 153);stroke:none;color:rgb(0, 0, 0);stroke-width:1px;stroke-linecap:butt;stroke-linejoin:miter;opacity:1;font-family:&quot;Helvetica Neue&quot;, Arial, sans-serif;font-size:13px;font-weight:400;text-anchor:start;dominant-baseline:auto">TRAIL INTELLIGENCE PLATFORM</text>
+
+<!-- Thin vertical divider between icon and wordmark -->
+<line x1="258" y1="100" x2="258" y2="235" stroke-width="0.8" opacity="0.25" style="fill:rgb(0, 0, 0);stroke:rgb(17, 17, 17);color:rgb(0, 0, 0);stroke-width:0.8px;stroke-linecap:butt;stroke-linejoin:miter;opacity:0.25;font-family:&quot;Anthropic Sans&quot;, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:16px;font-weight:400;text-anchor:start;dominant-baseline:auto"/>
+
+</svg>

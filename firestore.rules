@@ -147,7 +147,35 @@ service cloud.firestore {
       match /raceOutcomes/{docId} {
         allow read, write: if isOwner(uid);
       }
+
+      // Integration status (D4-INT). Tokens live elsewhere (CF-only).
+      // Owner may read; owner may flip ONLY syncEnabled. Everything else = CF.
+      match /integrations/{provider} {
+        allow read: if isOwner(uid);
+        allow update: if isOwner(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["syncEnabled"]);
+        // create / connect / disconnect handled by Cloud Functions (Admin SDK)
+        allow create, delete: if false;
+      }
+
+      // User activities (synced from Strava / future: Garmin, COROS) — D4-INT-S2
+      // CF stravaSync writes via Admin SDK (bypasses these rules).
+      // Full write allowed so client can delete or correct manual entries in S3.
+      match /activities/{activityId} {
+        allow read, write: if isOwner(uid);
+      }
     }
+
+    // ─── Strava OAuth (D4-INT) — Cloud Function only ──────────────────────
+    // Tokens and one-time OAuth state nonces. Never readable/writable by clients;
+    // the Admin SDK in Cloud Functions bypasses these rules.
+    match /stravaTokens/{uid} {
+      allow read, write: if false;
+    }
+    match /stravaOAuthState/{stateId} {
+      allow read, write: if false;
+    }
+
 
     // ─── Admin Summary (Dashboard aggregated docs) ────────────────────────
     // Read: admin only. Write: Cloud Function only (false on client)

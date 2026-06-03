@@ -56,6 +56,28 @@ const en = {
     goodMorning:  "Good morning",
     goodAfternoon:"Good afternoon",
     goodEvening:  "Good evening",
+    synced:       "Synced 2h ago",
+    weekLabel:    (weekId) => `Week ${weekId ?? "2026-W20"}`,
+    todayFocus:   "TODAY'S FOCUS",
+    weeklyReadiness: "Weekly readiness",
+    focusProgress: "Keep progression steady",
+    focusDeload:  "Reduce load 15-20% this week",
+    focusRecovery:"Prioritize recovery",
+    focusReason:  (fatigue, readiness, km, vert) => `Fatigue tolerance ${fatigue} and readiness ${readiness} show accumulated fatigue after a ${km} km · ${vert} m D+ week. Deload this week, keep aerobic stimulus.`,
+    readyBand:    "READY",
+    watchBand:    "WATCH",
+    atRiskBand:   "AT RISK",
+    longRunReady: "Long-run ready",
+    verticalStress:"Vertical stress",
+    avgSleep:     "Avg sleep",
+    recovery:     "Recovery",
+    trainingLoad8:"TRAINING LOAD · 8 WEEKS",
+    weeklyKm:     "Weekly km",
+    readinessLine:"Readiness",
+    kmThisWeek:   "km this week",
+    vertThisWeek: "D+ this week",
+    acwr:         "Acute/chronic ratio",
+    baseBuildNote:"Base-build block — down week after the W18 peak (96 km).",
     // Gate
     engineLocked:    "ENGINE LOCKED",
     requiresProfile: "Requires Athlete Profile",
@@ -205,10 +227,32 @@ const en = {
 
     // Fueling data in history/weekly card
     fuelingData: "FUELING",
+    // v2.1 — Road/Trail surface restructure
+    surface:        "SURFACE",
+    road:           "Road",
+    trail:          "Trail",
+    trailTerrain:   "TRAIL TERRAIN",
+    elevationGain:  "ELEVATION GAIN",
+    treadmill:      "Treadmill",
+    maxGradient:    "MAX GRADIENT",
+    uphillTraining: "UPHILL TRAINING",
   },
 
 // Race
   race: {
+  // race object
+    newRace:       "NEW RACE",
+    updateRace:    "UPDATE RACE",
+    saveRaceShort: "SAVE RACE",
+    updated:       "UPDATED ✓",
+    saved:         "SAVED ✓",
+    editRace:      "EDIT",
+    deleteConfirm: "Delete this race?",
+    cutoffAuto:    "CUTOFF TYPE",
+    noDropBag:     "No drop bags — click + ADD",
+    // en.js + vi.js, trong race object:
+    saveAndRSI:       "SAVE & VIEW RSI",
+    selectRaceFirst:  "Select a race from MY RACES to view RSI analysis",
     rsiCalc:      "RSI CALC",
     myRaces:      "MY RACES",
     prediction:   "PREDICTION",
@@ -242,11 +286,12 @@ const en = {
     trainingSigs: "TRAINING SIGNALS",
     raceSeverity: "RACE SEVERITY",
     predVersion:  "Prediction Engine v1.0 · Rule-based",
+    markCompleted: "MARK AS COMPLETED",
     // Weather panel
     envIntel:         "ENV INTEL · WEATHER",
     fetchWeather:     "FETCH",
     fetching:         "...",
-    cityPlaceholder:  "Da Lat, Ho Chi Minh City...",
+    cityPlaceholder:  "Da Lat, Sa Pa, Di Linh...",
     forecastBadge:    (days) => `↑ FORECAST — ${days}d before race`,
     currentBadge:     "↑ CURRENT WEATHER · used as race baseline",
     forecastWarning:  "Race is 7+ days out — data may change",
@@ -296,6 +341,18 @@ const en = {
     envActive:        "ENV ACTIVE",
     hydrationConf:    (mult, band) => `HYDRATION ×${mult} · THERMAL RISK: ${band}`,
     envConf:          (pct) => `ENV CONF ${pct}%`,
+    cpFood:        "CP FOOD AVAILABILITY",
+    cpFoodFull:    "Full — hot food available",
+    cpFoodLimited: "Limited — snacks only",
+    cpFoodGelOnly: "Gel/liquid only",
+    hasDropBag:  "DROP BAG",
+    dropBagCpKm: "DROP BAG CP (km mark)",
+    altStart:        "START ALTITUDE (m)",
+    totalCutoffHrs:  "TOTAL CUTOFF (hrs)",
+    startTime:       "START TIME",
+    estFinishTime:   "EST. FINISH",
+    cutoffBuffer:    "CUTOFF BUFFER",
+    paceRequired:    "PACE NEEDED",
   },
 
 // Gear
@@ -370,6 +427,300 @@ const en = {
     hintTerrainAdapt: "Variable terrain adaptability",
   },
 
+// Fueling
+fueling: {
+  title:       "FUELING INTELLIGENCE",
+  totalDemand: "TOTAL DEMAND",
+  absorbable:  "GUT ABSORBABLE",
+  deficit:     "ENERGY GAP",
+  splitLabel:  "FUELING SPLIT",
+  gelUnits:    "gel packs",
+  realFood:    "real food",
+  cadence:     "FUELING CADENCE",
+  showCP:      "CHECKPOINT BREAKDOWN",
+  hideCP:      "HIDE BREAKDOWN",
+  confidence:  "ESTIMATE CONFIDENCE",
+  // CP Food & Outcome keys
+// CP Food & Outcome keys
+  logOutcome:      "LOG FUELING OUTCOME",
+  hideOutcome:     "HIDE OUTCOME",
+  outcomeTitle:    "POST-RACE FUELING — calibrates future plans",
+  actualGelRatio:  "ACTUAL GEL RATIO",
+  gelUnitsUsed:    "GEL PACKS USED",
+  gutIssues:       "GUT ISSUES",
+  gutNone:         "None",
+  gutMild:         "Mild",
+  gutSevere:       "Severe",
+  realFoodOk:      "REAL FOOD ✓",
+  liquidCarbsUsed: "LIQUID CARBS",
+  notesPlaceholder:"e.g. GU gel every 20km, Taiwin 2 bottles, ate at every CP...",
+  saveOutcome:     "SAVE OUTCOME",
+  outcomeSaved:    "SAVED ✓",
+  
+
+  raceOutcome: {
+    completedTitle: "Race Completed",
+    dnfTitle:       "Did Not Finish",
+    dnsTitle:       "Did Not Start",
+    savedBadge:     "Outcome Saved",
+    additionalNotes:"Additional Notes",
+    notesPlaceholder:"Any notes...",
+    saveOutcome:    "Save Outcome",
+    saving:         "Saving...",
+    saved:          "Saved ✓",
+    editOutcome:    "Edit Outcome",
+    officialFinishTime:        "Official Finish Time",
+    officialFinishTimePlaceholder: "e.g. 14:32:07",
+    healthStatus:   "How did you feel?",
+    healthGreat:    "Felt great",
+    healthGood:     "Felt good",
+    healthOk:       "Got through it",
+    healthStruggled:"Struggled",
+    healthInjured:  "Injured during race",
+    fuelingAssessment: "Fueling assessment",
+    fuelingPerfect: "Perfect",
+    fuelingGood:    "Good",
+    fuelingOk:      "Adequate",
+    fuelingUnderfueled: "Underfueled",
+    fuelingOverfueled:  "Overfueled",
+    injuryNotes:    "Injury / physical notes",
+    rating:         "Overall rating",
+    dnfKm:          "Dropout at km",
+    dnfKmPlaceholder: "e.g. 42",
+    dnfRootCause:   "Primary cause of DNF",
+    dnfCauseTrainingVolume: "Insufficient training volume",
+    dnfCausePace:   "Went out too fast",
+    dnfCauseFueling:"Fueling / nutrition failure",
+    dnfCauseHealth: "Health issue (illness, injury)",
+    dnfCauseWeather:"Weather conditions",
+    dnfCauseGear:   "Gear failure",
+    dnfCauseMental: "Mental / motivational",
+    dnfCauseCutoff: "Missed cutoff time",
+    dnfNotes:       "DNF notes",
+    dnsReason:      "Reason for DNS",
+    dnsReasonInjury:"Injury",
+    dnsReasonIllness:"Illness",
+    dnsReasonPersonal:"Personal reasons",
+    dnsReasonScheduling:"Scheduling conflict",
+    dnsNotes:       "DNS notes",
+    // ── Sprint B3: chip label aliases (pattern: health_${v}, fueling_${v}, etc.) ──
+    // Health status chips
+    health_excellent:     "Felt great",
+    health_good:          "Felt good",
+    health_sore_but_ok:   "Sore but finished",
+    health_injury_minor:  "Minor injury",
+    health_injury_serious:"Serious injury",
+    // Fueling chips
+    fueling_excellent:      "Perfect",
+    fueling_good:           "Good",
+    fueling_struggled_late: "Struggled late",
+    fueling_bonked:         "Bonked",
+    fueling_gi_issues:      "GI issues",
+    // DNF root cause chips
+    dnf_training_volume: "Insufficient volume",
+    dnf_pace:            "Went out too fast",
+    dnf_fueling:         "Fueling failure",
+    dnf_health:          "Health / injury",
+    dnf_weather:         "Weather",
+    dnf_gear:            "Gear failure",
+    dnf_mental:          "Mental / motivation",
+    dnf_cutoff:          "Missed cutoff",
+    // DNS reason chips
+    dns_injury:      "Injury",
+    dns_illness:     "Illness",
+    dns_personal:    "Personal reasons",
+    dns_scheduling:  "Scheduling conflict",
+    // Field labels used in RaceOutcomePanel
+    title:               "RACE OUTCOME",
+    badgeCompleted:      "COMPLETED",
+    badgeDNF:            "DNF",
+    badgeDNS:            "DNS",
+    edit:                "EDIT",
+    cancel:              "CANCEL",
+    save:                "SAVE OUTCOME",
+    savedConfirm:        "Outcome saved",
+    finishTimeLabel:     "Finish Time",
+    healthStatusLabel:   "Health Status",
+    fuelingLabel:        "Fueling",
+    injuryNotesLabel:    "Injuries",
+    ratingLabel:         "Rating",
+    notesLabel:          "Notes",
+    dnfKmLabel:          "DNF at km",
+    dnfCauseLabel:       "Root Cause",
+    dnfNotesLabel:       "Notes",
+    dnsReasonLabel:      "Reason",
+    dnsNotesLabel:       "Notes",
+    injuryNotesPlaceholder: "Any injuries, cramps, blisters...",
+    dnfNotesPlaceholder: "What happened?",
+    dnsNotesPlaceholder: "Any additional context...",
+    // ── Sprint B3: AI Re-Plan ──
+    replanTitle:      "AI RECOVERY PLAN",
+    replanSubtitle:   "Generate a personalized recovery timeline and return-to-training plan based on your race outcome.",
+    replanGenerate:   "GET AI RECOVERY PLAN",
+    replanGenerating: "GENERATING PLAN...",
+    replanSaved:      "Saved to Coach History",
+    replanNote:       "AI plan based on your outcome data. Consult a coach for medical concerns.",
+    replanError:      "Could not generate plan",
+    replanCollapse:   "COLLAPSE",
+    replanExpand:     "EXPAND",
+    replanRegenerate: "regenerate",
+  },
+},
+
+// Carry - bag
+carry: {
+  title:       "WHAT TO CARRY",
+  carried:     "carried weight",
+  vest:        "VEST",
+  dropBag:     "DROP BAG",
+  cpPlan:      "CP PLAN",
+  vestNote:    "Items to pack in vest/pack — on body during race",
+  dropBagNote: "Items in drop bag — collected mid-race",
+},
+
+// ─────────────────────────────────────────────
+// APPEND TO en.js — checklist namespace
+// D3-F1: Nutrition Checklist Engine
+// ─────────────────────────────────────────────
+
+checklist: {
+  // Page / section titles
+  title:              "Pre-Race Checklist",
+  nutritionTitle:     "Nutrition Plan",
+  gearTitle:          "Gear List",
+  confidence:         "Checklist Confidence",
+  generatedFor:       "Generated for",
+  estimatedDuration:  "Estimated Duration",
+  totalKcal:          "Total Kcal Target",
+  totalWater:         "Total Water Target",
+
+  // Categories — Nutrition
+  catGel:         "Energy Gels",
+  catLiquid:      "Hydration",
+  catSolid:       "Real Food",
+  catHotFood:     "Hot Meals",
+  catSupplement:  "Supplements",
+  catElectrolyte: "Electrolytes",
+
+  // Categories — Gear
+  catMandatory:   "Mandatory",
+  catSafety:      "Safety",
+  catNavigation:  "Navigation",
+  catClothing:    "Clothing",
+  catFootwear:    "Footwear",
+  catHydration:   "Hydration Gear",
+  catRecovery:    "Recovery",
+  catOptional:    "Optional",
+
+  // Priority labels
+  priorityCritical: "Critical",
+  priorityHigh:     "High",
+  priorityMedium:   "Medium",
+  priorityLow:      "Low",
+
+  // Nutrition items
+  gelMain:        "Energy Gels",
+  solidBars:      "Energy Bars / Real Food",
+  hotFood:        "Hot Meals at CP",
+  water:          "Water (carry capacity)",
+  electrolyte:    "Electrolyte Tabs / Powder",
+  caffeine:       "Caffeine Gels / Tabs",
+  antiNausea:     "Anti-Nausea Tabs",
+  saltTabs:       "Salt Tabs",
+
+  // Gear items
+  raceVest:         "Trail Running Vest / Backpack",
+  hydrationFlask:   "Soft Flask / Bottles",
+  headlamp:         "Headlamp + Backup Batteries",
+  emergencyBlanket: "Emergency Blanket",
+  whistle:          "Emergency Whistle",
+  firstAid:         "Basic First Aid Kit",
+  phone:            "Charged Phone (offline maps)",
+  rainJacket:       "Waterproof / Wind Jacket",
+  warmLayer:        "Warm Layer (Fleece / Midlayer)",
+  gloves:           "Lightweight Gloves",
+  sunProtection:    "Sun Protection Set",
+  cap:              "Running Cap",
+  trailShoes:       "Trail Running Shoes",
+  gaiters:          "Trail Gaiters",
+  blisterKit:       "Blister Prevention Kit",
+  trailPoles:       "Trail Poles",
+  gpsWatch:         "GPS Watch (GPX loaded)",
+  compressionSocks: "Compression Socks",
+  chafeCreams:      "Anti-Chafe Cream",
+  powerBank:        "Power Bank",
+
+  // Checklist UI
+  checked:        "Packed",
+  unchecked:      "Not packed",
+  checkAll:       "Check All",
+  uncheckAll:     "Uncheck All",
+  saveProgress:   "Save Progress",
+  printChecklist: "Print / Export PDF",
+  resetChecklist: "Reset",
+  noRaceSelected: "Select a race to generate your checklist",
+  loading:        "Generating checklist...",
+
+  // Summary chips
+  nightRace:    "Night Segments",
+  multiDay:     "Multi-Day",
+  heatHigh:     "High Heat",
+  heatMod:      "Moderate Heat",
+  rainExpected: "Rain Expected",
+
+  // Confidence labels
+  confidenceHigh:   "High Confidence",
+  confidenceMed:    "Moderate — add more race details for better accuracy",
+  confidenceLow:    "Low — please complete race profile first",
+
+// ─────────────────────────────────────────────
+// APPEND TO en.js — checklist namespace additions
+// D3-F1b: Race Template System
+// Add these keys inside the existing checklist: { ... } object
+// ─────────────────────────────────────────────
+
+  // Race org selector
+  raceOrg:          "Race Organization",
+  raceOrgPlaceholder: "Select race org for accurate checklist",
+  raceOrgGeneric:   "Other / Generic",
+  checklist:    "CHECKLIST",
+  raceOrgNone:  "— Generic (no template)",
+  raceOrgHint:  "Select race org for accurate mandatory gear list",
+
+  // Template attribution
+  templateSource:   "Mandatory list from",
+  templateVerify:   "Always verify with official race rules",
+  penaltyDSQ:       "Penalty: DSQ",
+  penaltyTime:      "Penalty",
+  sourceRaceOrg:    "Race Org",
+  sourceEngine:     "ZenX",
+
+  // New gear items added in v1.1
+  backupHeadlamp:   "Second backup headlamp",
+  headlampBatteries:"Spare batteries for headlamp",
+  foodMandatory:    "Food (200 kcal/hr — mandatory)",
+  thermalPants:     "Thermal pants",
+  collapsibleCup:   "Collapsible cup",
+  bowl:             "Bowl",
+  spoon:            "Spoon",
+  idCopy:           "ID copy / Passport",
+  longTrousers:     "Long trousers / leggings",
+  sunblock:         "Sunblock",
+  sunglasses:       "Sunglasses",
+  cash:             "Cash",
+  extraWater:       "Extra 1 litre of water",
+  raceBib:          "Race bib",
+  gearBag:          "Gear bag (vest / belt / balo)",
+
+  // Race org names
+  orgVmm:   "Vietnam Mountain Marathon",
+  orgPrenn: "Prenn Trail Summit",
+  orgGeneric: "Generic / Other",
+
+  // Template notes section
+  orgNotes: "Race Org Notes",
+}, // end checklist
+
   // User menu
   userMenu: {
     profile:       "Profile",
@@ -397,7 +748,7 @@ const en = {
       "Am I overtraining?",
     ],
     errorConnect: "Connection error. Check network and retry.",
-    rrorProxy:   "⚠ Anthropic API needs Cloud Function proxy. Check configuration of Firebase Functions.",
+    errorProxy:   "⚠ Anthropic API needs Cloud Function proxy. Check configuration of Firebase Functions.",
     shiftEnterHint: "Shift+Enter for new line",
   
   // v2 tabs
@@ -439,6 +790,30 @@ const en = {
     label: "Ask AI Coach to analyze this week →",
   },
 
+  // Integrations (D4-INT)
+  integrations: {
+    title: "Integrations",
+    strava: {
+      name:           "Strava",
+      connect:        "Connect with Strava",
+      connecting:     "Connecting...",
+      disconnect:     "Disconnect",
+      disconnecting:  "Disconnecting...",
+      connected:      "Connected",
+      notConnected:   "Not connected",
+      syncLabel:      "Background sync",
+      aiNote:         "Strava data is shown to you only and is not used for AI coaching. Connect a Garmin or COROS device to enable AI features.",
+      errorConnect:    "Could not start Strava connection",
+      errorDisconnect: "Could not disconnect Strava",
+    },
+    callback: {
+      connected: "Strava connected successfully",
+      denied:    "Strava authorization was declined",
+      error:     "Strava connection failed. Please try again.",
+    },
+  },
+
+  
 // Errors
   errors: {
     enterKm:       "Enter total km first",

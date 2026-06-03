@@ -504,14 +504,30 @@ Mode 3: GPX import → elevation profile + CP elevation/coordinate enrichment
 | Config System: Registry tab | 🔲 | countries/continents/series management |
 | Config System: Import Profiles tab | 🔲 | EVENT_SERVICE_PROFILES management |
 
-### D4 Integrations
+### D4 Integrations — Device & Strava (Architecture LOCKED 2026-06-02)
+
+**Strategy: device-first.** Garmin/COROS là primary path (rights + cost + depth). Strava = bootstrap pipeline + fallback cho user chưa connect device. Canonical priority: `garmin > coros > suunto > strava`.
+
+**Compliance matrix (web-verified 2026-06-02):**
+
+| Nguồn | AI/ML | Cấp API | Chi phí | Vai trò ZenX |
+|-------|-------|---------|---------|--------------|
+| Strava | ❌ cấm (11/2024) | self-serve | 💰 gắn Strava sub (06/2026) | bootstrap + fallback, `aiAllowed:false` |
+| Garmin | ✅ + attribution | approval | — | recommended path #1 |
+| COROS | ✅ (MCP chính thức) | application | — | recommended path #2 (tệp ultra VN) |
+| Suunto | ✅ (không cấm rõ) | partner, no personal-use | 🆓 | phase 2 |
 
 | Module | Status | Notes |
 |--------|--------|-------|
-| Garmin / Strava Integration | 🔲 | — |
-| Behavior Engine (unblocked khi đủ data) | 🔲 | 3-4 tuần weeklySignals |
+| D4-INT-S1: Strava OAuth Connect | 🔲 | stravaOAuthCallback CF, token CF-only + rules, Connect/Disconnect UI |
+| D4-INT-S2: Activity Sync + Dedup | 🔲 | stravaSync CF, `providerPolicy.js`, dedupeKey/duplicateOf |
+| D4-INT-S3: Replace manual-log UX | 🔲 | TrainingPage đọc synced; manual fallback; syncEnabled toggle |
+| D4-INT-S4: FIT Parser + Device Adapters | 🔲 | `fitParser.js` → Garmin → COROS; Webhooks auto-sync |
+| Behavior Engine (unblocked khi đủ data) | 🔲 | 3-4 tuần weeklySignals — nuôi bằng device sync |
 | Season Engine (unblocked khi 2+ races) | 🔲 | — |
 | Affiliate click tracking (client-side) | 🔲 | gear products[] flow |
+
+**Key design:** data model provider-agnostic (`users/{uid}/activities/{provider_activityId}`); `providerPolicy.js` = single source of truth cho AI-gating + dedup priority; dedup chạy ngầm (chỉ expose `syncEnabled` toggle); AI/ML consumers chỉ đọc `aiAllowed:true`. **Compliance trap:** Garmin-qua-Strava vẫn `aiAllowed:false` — provider = đường ống API, không phải thiết bị gốc. Full spec: PROGRESS_CLAUDE.md.
 
 ---
 
@@ -605,6 +621,7 @@ lat/lon at CP: gpx_track > gpx_waypoint > ai_parsed/manual
 23. **Dashboard widgets are configurable** — never hardcode widget visibility, always read from `adminConfig/dashboardWidgets`
 24. **Module-level components cannot access parent scope** — always pass handlers as props (e.g. `onRaceClick`, `onFieldClick`)
 25. **display:none over conditional render** — for tabs that need preserved state or cross-tab navigation (AdminRacesTab, AdminDashboardTab)
+26. **Integration data carries provider provenance** — mọi activity từ external API mang `provider` + `aiAllowed`; AI/ML consumers (AI Coach, Prediction ML, ML Pipeline) chỉ đọc `aiAllowed:true`; dedup theo canonical priority `garmin > coros > suunto > strava`; **Strava data luôn `aiAllowed:false`** (terms cấm AI/ML). Provider = đường ống API data đi qua, không phải thiết bị gốc.
 
 ---
 

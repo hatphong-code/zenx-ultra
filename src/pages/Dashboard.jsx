@@ -18,6 +18,7 @@ import TrainingPage  from "./TrainingPage";
 import RacePage      from "./RacePage";
 import GearPage      from "./GearPage";
 import CoachPage     from "./CoachPage";
+import StravaConnect from "../components/StravaConnect";
 
 // ── Icons ─────────────────────────────────────────────────────────────────────
 const Ic = {
@@ -36,6 +37,11 @@ const Ic = {
   Flag:     () => <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>,
   MessageCircle: () => <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>,
   Shield:   () => <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>,
+  Sun:      () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>,
+  Moon:     () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>,
+  Gauge:    () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>,
+  Bolt:     () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>,
+  Heart:    () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M19 14c1.5-1.5 3-3.3 3-5.5A4.5 4.5 0 0 0 12 6 4.5 4.5 0 0 0 2 8.5c0 2.2 1.5 4 3 5.5l7 7z"/></svg>,
 };
 
 const NAV_ITEMS = [
@@ -47,15 +53,112 @@ const NAV_ITEMS = [
   { id: "profile",   key: "profile",  Icon: Ic.User     },
 ];
 
+const THEME_KEY = "zenx-ultra-theme";
+
+function themeTokens(mode) {
+  if (mode === "light") {
+    return {
+      mode: "light",
+      accent: "#C7531C",
+      bg: "#F3ECDE",
+      card: "#FCF8F0",
+      panel: "#F7F0E2",
+      border: "#E2D5BD",
+      borderMuted: "#ECE2CE",
+      t1: "#201910",
+      t2: "#443A28",
+      label: "#5E4F36",
+      muted: "#6A5B41",
+      dim: "#8A7A58",
+      navDim: "#A8946F",
+      bodyBg: "radial-gradient(1100px 700px at 50% -10%, #faf3e6 0%, #efe5d2 60%, #e6d9c0 100%)",
+    };
+  }
+  return {
+    mode: "dark",
+    accent: "#00C896",
+    bg: "#080C14",
+    card: "#1A2335",
+    panel: "#1E2535",
+    border: "#1E2D42",
+    borderMuted: "#2D3A4F",
+    t1: "#E8F2EE",
+    t2: "#CFE3DC",
+    label: "#AECEC4",
+    muted: "#90B5AA",
+    dim: "#728E84",
+    navDim: "#3A5A52",
+    bodyBg: "radial-gradient(1100px 700px at 50% -10%, #10161f 0%, #06080d 55%, #04060a 100%)",
+  };
+}
+
+function hexToRgba(hex, alpha) {
+  const n = hex.replace("#", "");
+  const r = parseInt(n.slice(0, 2), 16);
+  const g = parseInt(n.slice(2, 4), 16);
+  const b = parseInt(n.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+const HOME_WEEK_FALLBACK = [
+  { label: "13", km: 52, readiness: 70 },
+  { label: "14", km: 64, readiness: 67 },
+  { label: "15", km: 78, readiness: 62 },
+  { label: "16", km: 55, readiness: 75 },
+  { label: "17", km: 83, readiness: 60 },
+  { label: "18", km: 96, readiness: 52 },
+  { label: "19", km: 74, readiness: 58 },
+  { label: "20", km: 70, readiness: 64 },
+];
+
+const HOME_SUMMARY_FALLBACK = {
+  weekId: "2026-W20",
+  totalDistance: 70,
+  totalVertical: 2000,
+  readiness: 64,
+  longRunReady: 73,
+  verticalStress: 67,
+  avgSleep: 7,
+  recoveryQuality: 7,
+  acwr: 1.18,
+};
+
+function weekLabel(weekId, index) {
+  const m = String(weekId ?? "").match(/W?(\d{1,2})$/i);
+  return m ? m[1] : String(index + 1).padStart(2, "0");
+}
+
+function normalizeWeekRow(row, index) {
+  const features = row?._features ?? {};
+  return {
+    label: weekLabel(row?.weekId, index),
+    km: Number(row?.totalDistance ?? row?.distanceKm ?? row?.km ?? 0),
+    readiness: Number(features.overallWeeklyReadiness ?? row?.readiness ?? HOME_WEEK_FALLBACK[index]?.readiness ?? 64),
+  };
+}
+
 // ── Root Dashboard ─────────────────────────────────────────────────────────────
 export default function Dashboard({ user, onSignOut }) {
   const { t } = useLang();
   const [tab,          setTab]          = useState("overview");
   const [profile,      setProfile]      = useState(null);
+
+  // On Strava OAuth return (?strava=...), open the Profile tab where the
+  // integration card lives so the connect/disconnect result is visible.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("strava")) {
+      setTab("profile");
+    }
+  }, []);
   const [ready,        setReady]        = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [userRole,     setUserRole]     = useState(null);
+  const [themeMode,    setThemeMode]    = useState(() => {
+    try { return localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark"; }
+    catch { return "dark"; }
+  });
   const menuRef = useRef(null);
+  const z = themeTokens(themeMode);
 
   useEffect(() => {
     if (!user?.uid) return;
@@ -86,6 +189,17 @@ export default function Dashboard({ user, onSignOut }) {
     return () => document.removeEventListener("mousedown", handleClick);
   }, [showUserMenu]);
 
+  useEffect(() => {
+    document.body.style.background = z.bodyBg;
+    document.documentElement.style.colorScheme = z.mode;
+  }, [z.bodyBg, z.mode]);
+
+  function toggleThemeMode() {
+    const next = themeMode === "dark" ? "light" : "dark";
+    setThemeMode(next);
+    try { localStorage.setItem(THEME_KEY, next); } catch {}
+  }
+
   async function handleSwitchAccount() {
     setShowUserMenu(false);
     try {
@@ -100,16 +214,33 @@ export default function Dashboard({ user, onSignOut }) {
   }
 
   const hasProfile = !!profile;
+  const rootStyle = {
+    ...S.root,
+    background: z.bg,
+    color: z.t1,
+    "--z-bg": z.bg,
+    "--z-card": z.card,
+    "--z-panel": z.panel,
+    "--z-border": z.border,
+    "--z-border-muted": z.borderMuted,
+    "--z-t1": z.t1,
+    "--z-t2": z.t2,
+    "--z-label": z.label,
+    "--z-muted": z.muted,
+    "--z-dim": z.dim,
+    "--z-accent": z.accent,
+    "--z-nav-dim": z.navDim,
+  };
 
   return (
-    <div style={S.root}>
+    <div style={rootStyle}>
       {/* Header */}
-      <header style={S.header}>
+      <header style={{ ...S.header, background: hexToRgba(z.bg, 0.96), borderBottomColor: z.border }}>
         <div style={S.wordmarkRow}>
-          <ZMark />
+          <ZMark color={z.accent} />
           <div>
-            <span style={S.brand}>ZENX</span>
-            <span style={S.brandSub}>ULTRA</span>
+            <span style={{ ...S.brand, color: z.t1 }}>ZENX</span>
+            <span style={{ ...S.brandSub, color: z.dim }}>ULTRA</span>
           </div>
         </div>
         <div style={S.headerRight}>
@@ -117,10 +248,22 @@ export default function Dashboard({ user, onSignOut }) {
             <div style={S.warnDot} onClick={() => setTab("profile")} title="Setup required"/>
           )}
           {hasProfile && (
-            <div style={S.activePill}>
-              <span style={S.activeDot}/><span style={S.activeLabel}>{t.common.active}</span>
+            <div style={{ ...S.activePill, background: hexToRgba(z.accent, 0.06), borderColor: hexToRgba(z.accent, 0.15) }}>
+              <span style={{ ...S.activeDot, background: z.accent }}/><span style={{ ...S.activeLabel, color: z.accent }}>{t.common.active}</span>
             </div>
           )}
+          <div style={{ ...S.modePill, color: "#6C7EF0", background: "rgba(108,126,240,0.06)", borderColor: "rgba(108,126,240,0.18)" }}>
+            <Ic.Gauge />
+            <span>COCKPIT</span>
+          </div>
+          <button
+            style={{ ...S.themeBtn, color: z.label, borderColor: z.border }}
+            onClick={toggleThemeMode}
+            title={themeMode === "dark" ? "Giao diện sáng" : "Giao diện tối"}
+            aria-label={themeMode === "dark" ? "Chuyển giao diện sáng" : "Chuyển giao diện tối"}
+          >
+            {themeMode === "dark" ? <Ic.Sun /> : <Ic.Moon />}
+          </button>
           <LangToggle />
 
           {/* Avatar + Account Menu */}
@@ -128,13 +271,13 @@ export default function Dashboard({ user, onSignOut }) {
             {user?.photoURL ? (
               <img
                 src={user.photoURL}
-                style={{ ...S.avatar, cursor: "pointer" }}
+                style={{ ...S.avatar, borderColor: hexToRgba(z.accent, 0.2), cursor: "pointer" }}
                 referrerPolicy="no-referrer"
                 alt=""
                 onClick={() => setShowUserMenu(v => !v)}
               />
             ) : (
-              <button style={S.iconBtn} onClick={() => setShowUserMenu(v => !v)}>
+              <button style={{ ...S.iconBtn, color: z.dim }} onClick={() => setShowUserMenu(v => !v)}>
                 <Ic.User />
               </button>
             )}
@@ -142,14 +285,14 @@ export default function Dashboard({ user, onSignOut }) {
             <AnimatePresence>
               {showUserMenu && (
                 <motion.div
-                  style={S.userMenu}
+                  style={{ ...S.userMenu, background: z.mode === "light" ? "#FCF8F0" : "#0D1622", borderColor: z.border }}
                   initial={{ opacity: 0, y: -6, scale: 0.96 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -4, scale: 0.97 }}
                   transition={{ duration: 0.14 }}
                 >
-                  <p style={S.menuEmail}>{user?.email}</p>
-                  <div style={S.menuDivider}/>
+                  <p style={{ ...S.menuEmail, color: z.dim }}>{user?.email}</p>
+                  <div style={{ ...S.menuDivider, background: z.border }}/>
                   <button style={S.menuItem} onClick={() => { setShowUserMenu(false); setTab("profile"); }}>
                     <Ic.User /><span>{t.userMenu.profile}</span>
                   </button>
@@ -161,7 +304,7 @@ export default function Dashboard({ user, onSignOut }) {
                   <button style={S.menuItem} onClick={handleSwitchAccount}>
                     <Ic.Switch /><span>{t.userMenu.switchAccount}</span>
                   </button>
-                  <div style={S.menuDivider}/>
+                  <div style={{ ...S.menuDivider, background: z.border }}/>
                   <button style={{ ...S.menuItem, color: "#E05555" }} onClick={() => { setShowUserMenu(false); onSignOut(); }}>
                     <Ic.LogOut /><span>{t.userMenu.signOut}</span>
                   </button>
@@ -185,24 +328,31 @@ export default function Dashboard({ user, onSignOut }) {
             {tab === "coach"    && (hasProfile ? <CoachPage    uid={user?.uid}/> : <Gate label="AI Coach" goTo={setTab}/>)}
             {tab === "gear"     && (hasProfile ? <GearPage     uid={user?.uid} athleteProfile={profile}/> : <Gate label="Gear Engine" goTo={setTab}/>)}
             {tab === "profile"  && (
-              <ProfilePage
-                uid={user?.uid}
-                existing={profile}
-                onSaved={p => { setProfile(p); setTab("overview"); }}
-              />
+              <>
+                <ProfilePage
+                  uid={user?.uid}
+                  existing={profile}
+                  onSaved={p => { setProfile(p); setTab("overview"); }}
+                />
+                <div style={{ marginTop: 24 }}>
+                  <SectionLabel>{t.integrations?.title ?? "Integrations"}</SectionLabel>
+                  <StravaConnect uid={user?.uid} />
+                </div>
+              </>
             )}
           </motion.div>
         </AnimatePresence>
       </main>
 
       {/* Bottom Nav */}
-      <nav style={S.nav}>
+      <nav style={{ ...S.nav, background: hexToRgba(z.bg, 0.97), borderTopColor: z.border }}>
         {NAV_ITEMS.map(({ id, key, Icon }) => {
           const active = tab === id;
           const dim    = !hasProfile && id !== "overview" && id !== "profile";
-          const col    = active ? "#00C896" : dim ? "#3A5A52" : "#7FA898";
+          const col    = active ? "#00C896" : dim ? z.navDim : z.muted;
           return (
             <button key={id} style={S.navBtn} onClick={() => setTab(id)}>
+              {active && <span style={{ ...S.navMarker, background: "#00C896" }} />}
               <span style={{ color: col }}><Icon /></span>
               <span style={{ ...S.navLabel, color: col }}>{t.nav[key]}</span>
             </button>
@@ -224,21 +374,31 @@ function scoreStatus(val, invert = false) {
 
 // ── Overview ──────────────────────────────────────────────────────────────────
 function OverviewPage({ user, profile, ready, goTo }) {
-  const { t }  = useLang();
+  const { t, lang }  = useLang();
   const f      = profile?._features;
   const name   = user?.displayName?.split(" ")[0] ?? "Athlete";
   const h      = new Date().getHours();
   const hi     = h < 12 ? t.overview.goodMorning : h < 18 ? t.overview.goodAfternoon : t.overview.goodEvening;
+  const readiness = f
+    ? Math.max(0, Math.min(100, Math.round((f.adaptationCapacityScore * 0.35) + (f.fatigueTolerance * 0.25) + ((100 - f.injuryRiskSensitivity) * 0.25) + (Math.round(f.experienceWeightFactor * 100) * 0.15))))
+    : null;
+  const readinessBand = readiness == null
+    ? null
+    : readiness >= 70 ? { label: "READY", color: "#00C896" }
+    : readiness >= 45 ? { label: "WATCH", color: "#F7C940" }
+    : { label: "AT RISK", color: "#E05555" };
   const [lastWeek, setLastWeek] = useState(null);
+  const [recentWeeks, setRecentWeeks] = useState([]);
 
   // Monday banner: show if today is Mon + profile exists + no plan this week
   const isMonday    = new Date().getDay() === 1;
   const [showBanner, setShowBanner] = useState(false);
 
   useEffect(() => {
-    if (!user?.uid || !profile || !isMonday) return;
-    getRecentWeeklySignals(user.uid, 1)
+    if (!user?.uid || !profile) return;
+    getRecentWeeklySignals(user.uid, 8)
       .then(rows => {
+        setRecentWeeks(rows);
         if (rows.length) setLastWeek(rows[0]);
       })
       .catch(() => {});
@@ -249,6 +409,39 @@ function OverviewPage({ user, profile, ready, goTo }) {
     if (isMonday && profile && lastWeek) setShowBanner(true);
   }, [isMonday, profile, lastWeek]);
 
+  const weekSummary = lastWeek ? {
+    weekId: lastWeek.weekId,
+    totalDistance: lastWeek.totalDistance ?? HOME_SUMMARY_FALLBACK.totalDistance,
+    totalVertical: lastWeek.totalVertical ?? HOME_SUMMARY_FALLBACK.totalVertical,
+    readiness: lastWeek._features?.overallWeeklyReadiness ?? HOME_SUMMARY_FALLBACK.readiness,
+    longRunReady: lastWeek._features?.longRunReadiness ?? HOME_SUMMARY_FALLBACK.longRunReady,
+    verticalStress: lastWeek._features?.verticalStress ?? HOME_SUMMARY_FALLBACK.verticalStress,
+    avgSleep: lastWeek.avgSleep ?? profile?.sleepBaseline?.avgHours ?? HOME_SUMMARY_FALLBACK.avgSleep,
+    recoveryQuality: lastWeek.recoveryQuality ?? profile?.sleepBaseline?.recoveryQuality ?? HOME_SUMMARY_FALLBACK.recoveryQuality,
+    acwr: lastWeek._features?.acuteChronicRatio ?? lastWeek.acwr ?? HOME_SUMMARY_FALLBACK.acwr,
+  } : HOME_SUMMARY_FALLBACK;
+  const homeReadiness = Math.round(weekSummary.readiness);
+  const homeReadinessBand = homeReadiness >= 70
+    ? { label: t.overview.readyBand, color: "#00C896" }
+    : homeReadiness >= 45
+      ? { label: t.overview.watchBand, color: "#D4A000" }
+      : { label: t.overview.atRiskBand, color: "#E05555" };
+  const weekSeries = recentWeeks.length >= 2
+    ? recentWeeks.slice(0, 8).reverse().map(normalizeWeekRow)
+    : HOME_WEEK_FALLBACK;
+  const focusDirective = homeReadiness >= 70
+    ? t.overview.focusProgress
+    : homeReadiness >= 45
+      ? t.overview.focusDeload
+      : t.overview.focusRecovery;
+  const focusReason = t.overview.focusReason(
+    Math.round(f?.fatigueTolerance ?? 69),
+    homeReadiness,
+    Number(weekSummary.totalDistance).toLocaleString(),
+    Number(weekSummary.totalVertical).toLocaleString(),
+  );
+  const dateLocale = lang === "vi" ? "vi-VN" : "en-GB";
+
   return (
     <div style={P.page}>
       {/* Greeting */}
@@ -256,10 +449,11 @@ function OverviewPage({ user, profile, ready, goTo }) {
         <div>
           <p style={P.greetSub}>{hi}</p>
           <h1 style={P.greetName}>{name}</h1>
+          <p style={P.greetMeta}>{profile ? t.overview.synced : t.common.setup} · {t.overview.weekLabel(weekSummary.weekId)}</p>
         </div>
         <div style={P.dateBadge}>
           <span style={P.dateText}>
-            {new Date().toLocaleDateString("vi-VN", { day: "2-digit", month: "short" }).toUpperCase()}
+            {new Date().toLocaleDateString(dateLocale, { weekday: "short", day: "2-digit", month: "short" }).toUpperCase()}
           </span>
         </div>
       </div>
@@ -315,6 +509,28 @@ function OverviewPage({ user, profile, ready, goTo }) {
       {/* Score cards */}
       {f && (
         <>
+          <motion.section style={P.focusCard} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+            <span style={P.focusAccentLine} />
+            <p style={P.focusKicker}>{t.overview.todayFocus}</p>
+            <div style={P.focusTop}>
+              <ReadinessGauge value={homeReadiness} band={homeReadinessBand} />
+              <div style={P.focusText}>
+                <p style={P.focusSub}>{t.overview.weeklyReadiness}</p>
+                <h2 style={P.focusTitle}>
+                  {focusDirective}
+                </h2>
+                <p style={P.focusCopy}>{focusReason}</p>
+              </div>
+            </div>
+            <div style={P.signalStrip}>
+              <SignalMini icon={<Ic.Mountain />} label={t.overview.longRunReady} value={Math.round(weekSummary.longRunReady)} color="#00C896" />
+              <SignalMini icon={<Ic.Bolt />} label={t.overview.verticalStress} value={Math.round(weekSummary.verticalStress)} color="#EF9F27" />
+              <SignalMini icon={<Ic.Moon />} label={t.overview.avgSleep} value={weekSummary.avgSleep} unit="h" color="#6C7EF0" />
+              <SignalMini icon={<Ic.Heart />} label={t.overview.recovery} value={weekSummary.recoveryQuality} unit="/10" color="#8B6FD4" />
+            </div>
+          </motion.section>
+
+          <SectionLabel>{t.profile.engineScores}</SectionLabel>
           <div style={P.scoreGrid}>
             <SCard
               label={t.profile.adaptation}
@@ -346,35 +562,34 @@ function OverviewPage({ user, profile, ready, goTo }) {
             />
           </div>
 
-          {/* Weekly training snapshot */}
-          {lastWeek && (
+          <section style={P.loadSection}>
+            <SectionLabel>{t.overview.trainingLoad8}</SectionLabel>
             <motion.div
-              style={P.weekBlock}
+              style={P.loadCard}
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.3, delay: 0.1 }}
             >
-              <div style={P.weekHeader}>
-                <span style={P.weekTitle}>{t.overview.lastWeek}</span>
-                <span style={P.weekId}>{lastWeek.weekId}</span>
+              <div style={P.loadLegend}>
+                <Legend color="#00C896" label={t.overview.weeklyKm} bar />
+                <Legend color="#6C7EF0" label={t.overview.readinessLine} />
               </div>
+              <ZLoadChart weeks={weekSeries} />
               <div style={P.weekStats}>
-                <WeekStat value={lastWeek.totalDistance ?? "—"} unit={lastWeek.totalDistance ? "km" : ""} label={t.overview.wkKm} />
+                <WeekStat value={Number(weekSummary.totalDistance).toLocaleString()} unit="km" label={t.overview.kmThisWeek} />
                 <WeekStatDivider />
-                <WeekStat value={lastWeek.totalVertical ?? "—"} unit={lastWeek.totalVertical ? "m+" : ""} label={t.overview.wkVert} />
+                <WeekStat value={Number(weekSummary.totalVertical).toLocaleString()} unit="m+" label={t.overview.vertThisWeek} />
                 <WeekStatDivider />
                 <WeekStat
-                  value={lastWeek._features?.overallWeeklyReadiness ?? "—"}
-                  unit="/100"
-                  label={t.overview.wkReadiness}
-                  valueCol={
-                    (lastWeek._features?.overallWeeklyReadiness ?? 0) >= 70 ? "#00C896" :
-                    (lastWeek._features?.overallWeeklyReadiness ?? 0) >= 45 ? "#EF9F27" : "#E05555"
-                  }
+                  value={Number(weekSummary.acwr).toFixed(2)}
+                  unit=""
+                  label={t.overview.acwr}
+                  valueCol={Number(weekSummary.acwr) > 1.3 ? "#EF9F27" : "#00C896"}
                 />
               </div>
+              <p style={P.loadNote}>{t.overview.baseBuildNote}</p>
             </motion.div>
-          )}
+          </section>
 
           <SectionLabel>{t.overview.quickActions}</SectionLabel>
           <div style={P.actionList}>
@@ -996,79 +1211,197 @@ const PNav = ({onBack,onNext,ok,t,label}) => (
 );
 
 // ── ZenX Logo mark ────────────────────────────────────────────────────────────
-function ZMark() {
+function ZMark({ color = "#00C896" }) {
   return (
     <svg width="26" height="26" viewBox="0 0 28 28" fill="none">
-      <rect width="28" height="28" rx="3" fill="#00C896" fillOpacity="0.08" stroke="#00C896" strokeWidth="1"/>
-      <path d="M7 8h14L7 20h14" stroke="#00C896" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+      <rect width="28" height="28" rx="3" fill={color} fillOpacity="0.08" stroke={color} strokeWidth="1"/>
+      <path d="M7 8h14L7 20h14" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+    </svg>
+  );
+}
+
+function ReadinessGauge({ value, band }) {
+  const size = 132;
+  const stroke = 9;
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const off = c * (1 - Math.min(value, 100) / 100);
+  return (
+    <div style={P.gaugeWrap}>
+      <svg width={size} height={size} style={{ transform:"rotate(-90deg)" }}>
+        <circle cx={size / 2} cy={size / 2} r={r} stroke="var(--z-border)" strokeWidth={stroke} fill="none" />
+        <circle cx={size / 2} cy={size / 2} r={r} stroke={band.color} strokeWidth={stroke} fill="none" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={off} />
+      </svg>
+      <div style={P.gaugeCenter}>
+        <span style={P.gaugeValue}>{value}</span>
+        <span style={P.gaugeSub}>/ 100</span>
+        <span style={{ ...P.gaugeBand, color: band.color }}>{band.label}</span>
+      </div>
+    </div>
+  );
+}
+
+function SignalMini({ icon, label, value, unit, color }) {
+  return (
+    <div style={P.signalMini}>
+      <span style={{ ...P.signalIcon, color }}>{icon}</span>
+      <span style={P.signalValueWrap}>
+        <span style={{ ...P.signalValue, color }}>{value}</span>
+        {unit && <span style={P.signalUnit}>{unit}</span>}
+      </span>
+      <span style={P.signalLabel}>{label}</span>
+    </div>
+  );
+}
+
+function Legend({ color, label, bar = false }) {
+  return (
+    <span style={P.legendItem}>
+      <span style={{ ...P.legendMark, width:bar ? 9 : 12, borderRadius:bar ? 2 : 0, background:color }} />
+      {label}
+    </span>
+  );
+}
+
+function ZLoadChart({ weeks }) {
+  const W = 312;
+  const H = 96;
+  const pad = 6;
+  const max = Math.max(...weeks.map(w => w.km), 1) * 1.12;
+  const bw = (W - pad * 2) / weeks.length;
+  const barW = 18;
+  const x = i => pad + i * bw + bw / 2;
+  const barH = v => Math.max(4, (v / max) * 70);
+  const ry = v => H - (v / 100) * (H - 12) - 4;
+  const linePts = weeks.map((w, i) => `${x(i)},${ry(w.readiness)}`).join(" ");
+
+  return (
+    <svg width="100%" viewBox={`0 0 ${W} ${H + 22}`} style={P.loadChart} aria-label="Training load chart">
+      {[0.25, 0.5, 0.75].map(level => (
+        <line key={level} x1="0" x2={W} y1={H - level * 76} y2={H - level * 76} stroke="var(--z-border-muted)" strokeWidth="1" opacity="0.65" />
+      ))}
+      {weeks.map((w, i) => {
+        const h = barH(w.km);
+        const current = i === weeks.length - 1;
+        return (
+          <g key={`${w.label}-${i}`}>
+            <rect
+              x={x(i) - barW / 2}
+              y={H - h}
+              width={barW}
+              height={h}
+              rx="2"
+              fill={current ? "#00C896" : "rgba(0,200,150,0.22)"}
+            />
+            <text x={x(i)} y={H + 17} textAnchor="middle" fill={current ? "#00C896" : "var(--z-dim)"} fontSize="8.5" fontFamily="'DM Mono', ui-monospace, monospace">
+              {w.label}
+            </text>
+          </g>
+        );
+      })}
+      <polyline points={linePts} fill="none" stroke="#6C7EF0" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      {weeks.map((w, i) => (
+        <circle key={`dot-${w.label}-${i}`} cx={x(i)} cy={ry(w.readiness)} r="2.1" fill="#6C7EF0" />
+      ))}
     </svg>
   );
 }
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 const S = {
-  root:        { height:"100vh",display:"flex",flexDirection:"column",background:"#080C14",color:"#E8F2EE",fontFamily:"'DM Mono','Courier New',monospace",maxWidth:480,margin:"0 auto" },
-  header:      { display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 16px 10px",borderBottom:"1px solid #1E2D42",background:"rgba(8,12,20,0.96)",backdropFilter:"blur(10px)",position:"sticky",top:0,zIndex:50,flexShrink:0 },
+  root:        { height:"100vh",display:"flex",flexDirection:"column",background:"#080C14",color:"#E8F2EE",fontFamily:"'Hanken Grotesk', system-ui, sans-serif",maxWidth:480,margin:"0 auto",boxShadow:"0 18px 70px rgba(0,0,0,0.28)" },
+  header:      { display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 16px 10px",borderBottom:"1px solid var(--z-border)",background:"rgba(8,12,20,0.96)",backdropFilter:"blur(10px)",position:"sticky",top:0,zIndex:50,flexShrink:0 },
   wordmarkRow: { display:"flex",alignItems:"center",gap:8 },
-  brand:       { fontSize:14,fontWeight:700,letterSpacing:"0.14em",color:"#E8F2EE" },
-  brandSub:    { display:"block",fontSize:10,letterSpacing:"0.18em",color:"#4A5E72",marginTop:-1 },
-  headerRight: { display:"flex",alignItems:"center",gap:8 },
+  brand:       { fontSize:14,fontWeight:600,letterSpacing:"0.14em",color:"var(--z-t1)" },
+  brandSub:    { display:"block",fontSize:10,letterSpacing:"0.18em",color:"var(--z-dim)",marginTop:-1 },
+  headerRight: { display:"flex",alignItems:"center",gap:7 },
   warnDot:     { width:8,height:8,borderRadius:"50%",background:"#EF9F27",boxShadow:"0 0 6px rgba(239,159,39,0.5)",cursor:"pointer",animation:"pulse 2s ease-in-out infinite" },
   activePill:  { display:"flex",alignItems:"center",gap:4,background:"rgba(0,200,150,0.06)",border:"1px solid rgba(0,200,150,0.15)",borderRadius:12,padding:"3px 8px" },
   activeDot:   { width:4,height:4,borderRadius:"50%",background:"#00C896" },
   activeLabel: { fontSize:11,letterSpacing:"0.12em",color:"#00C896",fontFamily:"monospace" },
+  modePill:    { display:"flex",alignItems:"center",gap:4,border:"1px solid",borderRadius:12,padding:"3px 8px",fontSize:9.5,letterSpacing:"0.12em",fontFamily:"monospace" },
+  themeBtn:    { display:"flex",alignItems:"center",justifyContent:"center",background:"none",border:"1px solid var(--z-border)",borderRadius:6,padding:"5px 7px",cursor:"pointer",minHeight:30 },
   avatar:      { width:26,height:26,borderRadius:"50%",border:"1px solid rgba(0,200,150,0.2)" },
   iconBtn:     { background:"none",border:"none",cursor:"pointer",color:"#4A5E72",display:"flex",alignItems:"center",padding:4 },
   main:        { flex:1,overflowY:"auto",overflowX:"hidden",paddingBottom:64,WebkitOverflowScrolling:"touch" },
-  nav:         { position:"fixed",bottom:0,left:"50%",transform:"translateX(-50%)",width:"100%",maxWidth:480,background:"rgba(8,12,20,0.97)",backdropFilter:"blur(12px)",borderTop:"1px solid #1E2D42",display:"flex",padding:"6px 0 calc(6px + env(safe-area-inset-bottom))",zIndex:100 },
-  navBtn:      { flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:3,padding:"7px 2px",background:"none",border:"none",cursor:"pointer" },
-  navLabel:    { fontSize:12,letterSpacing:"0.07em",fontFamily:"monospace",fontWeight:500 },
+  nav:         { position:"fixed",bottom:0,left:"50%",transform:"translateX(-50%)",width:"100%",maxWidth:480,background:"rgba(8,12,20,0.97)",backdropFilter:"blur(12px)",borderTop:"1px solid var(--z-border)",display:"flex",padding:"6px 0 calc(6px + env(safe-area-inset-bottom))",zIndex:100 },
+  navBtn:      { flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:3,padding:"7px 2px",background:"none",border:"none",cursor:"pointer",position:"relative" },
+  navMarker:   { position:"absolute",top:0,width:20,height:2,borderRadius:1 },
+  navLabel:    { fontSize:10,letterSpacing:"0.06em",fontFamily:"monospace",fontWeight:500,textTransform:"uppercase" },
   // Account menu
-  userMenu:    { position:"absolute",top:"calc(100% + 8px)",right:0,width:200,background:"#0D1622",border:"1px solid #1E2D42",borderRadius:9,padding:"6px 0",zIndex:200,boxShadow:"0 8px 24px rgba(0,0,0,0.5)" },
+  userMenu:    { position:"absolute",top:"calc(100% + 8px)",right:0,width:200,background:"#0D1622",border:"1px solid var(--z-border)",borderRadius:9,padding:"6px 0",zIndex:200,boxShadow:"0 8px 24px rgba(0,0,0,0.35)" },
   menuEmail:   { fontSize:11,color:"#4A5E72",fontFamily:"monospace",letterSpacing:"0.06em",padding:"6px 14px 8px",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" },
   menuDivider: { height:1,background:"#1E2D42",margin:"2px 0" },
   menuItem:    { display:"flex",alignItems:"center",gap:8,width:"100%",padding:"9px 14px",background:"none",border:"none",color:"#A0BEB6",fontSize:12,letterSpacing:"0.08em",fontFamily:"monospace",cursor:"pointer",textAlign:"left" },
 };
 
 const P = {
-  page:        { padding:"16px 16px 0" },
-  greetRow:    { display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:20 },
-  greetSub:    { fontSize:13,color:"#7FA898",letterSpacing:"0.1em",fontFamily:"monospace",marginBottom:3 },
-  greetName:   { fontSize:28,fontFamily:"'DM Serif Display',serif",fontWeight:400,color:"#E8F2EE" },
-  dateBadge:   { background:"#1E2535",border:"1px solid #2D3A4F",borderRadius:8,padding:"8px 12px" },
-  dateText:    { fontSize:13,color:"#7FA898",letterSpacing:"0.1em",fontFamily:"monospace" },
-  setupCard:   { background:"#1E2535",border:"1px solid rgba(239,159,39,0.25)",borderRadius:10,padding:16,marginBottom:20 },
+  page:        { padding:"16px 16px 0", display:"flex", flexDirection:"column", gap:14 },
+  greetRow:    { display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:2 },
+  greetSub:    { fontSize:13,color:"var(--z-muted)",letterSpacing:"0.08em",marginBottom:4 },
+  greetName:   { fontSize:30,fontFamily:"'DM Serif Display',serif",fontWeight:400,color:"var(--z-t1)",lineHeight:1 },
+  greetMeta:   { fontSize:10,color:"var(--z-dim)",letterSpacing:"0.08em",fontFamily:"monospace",marginTop:8 },
+  dateBadge:   { background:"var(--z-panel)",border:"1px solid var(--z-border-muted)",borderRadius:8,padding:"8px 12px" },
+  dateText:    { fontSize:12,color:"var(--z-muted)",letterSpacing:"0.1em",fontFamily:"monospace" },
+  setupCard:   { background:"var(--z-panel)",border:"1px solid rgba(239,159,39,0.25)",borderRadius:10,padding:16,marginBottom:4 },
   setupTop:    { display:"flex",alignItems:"center",gap:8,marginBottom:10 },
   pulse:       { width:6,height:6,borderRadius:"50%",background:"#EF9F27",display:"inline-block",animation:"pulse 2s ease-in-out infinite" },
   setupLabel:  { fontSize:13,letterSpacing:"0.14em",color:"#EF9F27",fontFamily:"monospace",fontWeight:700 },
-  setupDesc:   { fontSize:13,color:"#7FA898",lineHeight:1.6,marginBottom:14,fontFamily:"monospace" },
+  setupDesc:   { fontSize:13,color:"var(--z-muted)",lineHeight:1.6,marginBottom:14,fontFamily:"monospace" },
   setupBtn:    { display:"flex",alignItems:"center",justifyContent:"space-between",width:"100%",padding:"11px 14px",background:"rgba(0,200,150,0.06)",border:"1px solid rgba(0,200,150,0.2)",borderRadius:7,color:"#00C896",fontSize:13,letterSpacing:"0.08em",cursor:"pointer",fontFamily:"monospace",fontWeight:700 },
-  scoreGrid:   { display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:14 },
-  sCard:       { background:"#1E2535",border:"1px solid #2D3A4F",borderRadius:8,padding:"12px 14px 12px" },
-  sVal:        { display:"block",fontSize:26,fontFamily:"'DM Serif Display',serif",lineHeight:1 },
+  focusCard:   { background:"var(--z-card)",border:"1px solid var(--z-border)",borderRadius:9,padding:16,position:"relative",overflow:"hidden" },
+  focusAccentLine:{ position:"absolute",top:0,left:0,width:132,height:2,background:"linear-gradient(90deg, #D4A000, rgba(212,160,0,0))",borderRadius:2 },
+  focusTop:    { display:"flex",alignItems:"center",gap:16 },
+  focusText:   { flex:1,minWidth:0 },
+  focusSub:    { fontSize:11,color:"var(--z-muted)",letterSpacing:"0.06em",marginBottom:4 },
+  focusKicker: { fontSize:11,color:"var(--z-dim)",letterSpacing:"0.16em",fontFamily:"'DM Mono', ui-monospace, monospace",fontWeight:500,marginBottom:14 },
+  focusTitle:  { fontSize:22,fontFamily:"'DM Serif Display',serif",fontWeight:400,color:"var(--z-t1)",lineHeight:1.12,marginBottom:8 },
+  focusCopy:   { fontSize:12,color:"var(--z-t2)",lineHeight:1.55,margin:0 },
+  gaugeWrap:   { position:"relative",width:132,height:132,flexShrink:0 },
+  gaugeCenter: { position:"absolute",inset:0,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:3 },
+  gaugeValue:  { fontSize:34,fontFamily:"'DM Mono', ui-monospace, monospace",fontWeight:500,color:"var(--z-t1)",lineHeight:0.98 },
+  gaugeSub:    { fontSize:10,color:"var(--z-dim)",letterSpacing:"0.1em",fontFamily:"'DM Mono', ui-monospace, monospace" },
+  gaugeBand:   { fontSize:10,letterSpacing:"0.14em",fontFamily:"'DM Mono', ui-monospace, monospace",fontWeight:700 },
+  signalStrip: { display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:8,marginTop:14,paddingTop:14,borderTop:"1px solid var(--z-border-muted)" },
+  signalMini:  { minWidth:0 },
+  signalIcon:  { display:"block",height:16,marginBottom:2 },
+  signalValueWrap:{ display:"flex",alignItems:"baseline",gap:2 },
+  signalValue: { display:"block",fontSize:17,fontWeight:600,fontFamily:"'DM Mono', ui-monospace, monospace",lineHeight:1.1 },
+  signalUnit:  { fontSize:9,color:"var(--z-dim)",fontFamily:"'DM Mono', ui-monospace, monospace" },
+  signalLabel: { display:"block",fontSize:9,color:"var(--z-muted)",letterSpacing:"0.03em",marginTop:4,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis" },
+  scoreGrid:   { display:"grid",gridTemplateColumns:"1fr 1fr",gap:8 },
+  sCard:       { background:"var(--z-card)",border:"1px solid var(--z-border)",borderRadius:9,padding:"14px 14px 13px" },
+  sVal:        { display:"block",fontSize:26,fontFamily:"monospace",fontWeight:500,lineHeight:1 },
   sStatus:     { fontSize:10,letterSpacing:"0.1em",fontFamily:"monospace",fontWeight:700,padding:"2px 6px",borderRadius:4,border:"1px solid",flexShrink:0,marginTop:2 },
-  sLabel:      { display:"block",fontSize:11,color:"#7FA898",letterSpacing:"0.12em",fontFamily:"monospace",marginTop:5,marginBottom:2 },
-  sHint:       { display:"block",fontSize:10,color:"#4A5E72",letterSpacing:"0.06em",fontFamily:"monospace",lineHeight:1.4,marginBottom:4 },
-  sTrack:      { height:2,background:"#2D3A4F",borderRadius:1,overflow:"hidden" },
+  sLabel:      { display:"block",fontSize:10,color:"var(--z-label)",letterSpacing:"0.09em",fontFamily:"monospace",marginTop:8,marginBottom:3,textTransform:"uppercase" },
+  sHint:       { display:"block",fontSize:10,color:"var(--z-dim)",letterSpacing:"0.04em",lineHeight:1.35,marginBottom:4 },
+  sTrack:      { height:4,background:"var(--z-border-muted)",borderRadius:2,overflow:"hidden" },
   sFill:       { height:"100%",borderRadius:1 },
+  loadSection: { display:"flex",flexDirection:"column",gap:8 },
+  loadCard:    { background:"var(--z-card)",border:"1px solid var(--z-border)",borderRadius:9,padding:"14px 16px 12px" },
+  loadLegend:  { display:"flex",alignItems:"center",gap:14,marginBottom:10 },
+  legendItem:  { display:"inline-flex",alignItems:"center",gap:6,fontSize:10,color:"var(--z-muted)",fontFamily:"'DM Mono', ui-monospace, monospace",letterSpacing:"0.02em" },
+  legendMark:  { display:"inline-block",height:8 },
+  loadChart:   { display:"block",marginBottom:10 },
+  loadNote:    { fontSize:11,color:"var(--z-muted)",lineHeight:1.5,margin:"10px 0 0" },
   // Weekly block
-  weekBlock:   { background:"#1E2535",border:"1px solid #2D3A4F",borderRadius:8,padding:"12px 14px",marginBottom:16 },
+  weekBlock:   { background:"var(--z-card)",border:"1px solid var(--z-border)",borderRadius:9,padding:"14px 14px",marginBottom:0 },
   weekHeader:  { display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12 },
-  weekTitle:   { fontSize:11,letterSpacing:"0.14em",color:"#4A5E72",fontFamily:"monospace",fontWeight:700 },
-  weekId:      { fontSize:11,color:"#2D3A4F",fontFamily:"monospace",letterSpacing:"0.08em" },
+  weekTitle:   { fontSize:11,letterSpacing:"0.14em",color:"var(--z-dim)",fontFamily:"monospace",fontWeight:700 },
+  weekId:      { fontSize:11,color:"var(--z-muted)",fontFamily:"monospace",letterSpacing:"0.08em" },
   weekStats:   { display:"flex",alignItems:"center",gap:0,justifyContent:"space-around" },
   weekStat:    { display:"flex",flexDirection:"column",alignItems:"center",gap:3,flex:1 },
   weekStatVal: { fontSize:20,fontFamily:"'DM Serif Display',serif",fontWeight:400,lineHeight:1 },
-  weekStatUnit:{ fontSize:10,color:"#4A5E72",fontFamily:"monospace",letterSpacing:"0.06em" },
-  weekStatLabel:{ fontSize:10,color:"#4A5E72",letterSpacing:"0.1em",fontFamily:"monospace",textAlign:"center" },
+  weekStatUnit:{ fontSize:10,color:"var(--z-dim)",fontFamily:"monospace",letterSpacing:"0.06em" },
+  weekStatLabel:{ fontSize:10,color:"var(--z-dim)",letterSpacing:"0.1em",fontFamily:"monospace",textAlign:"center" },
   // Actions
-  actionList:  { display:"flex",flexDirection:"column",gap:8,marginBottom:20 },
-  actionBtn:   { display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 14px",background:"#1E2535",border:"1px solid #2D3A4F",borderRadius:9,cursor:"pointer",color:"#7FA898",textAlign:"left" },
+  actionList:  { display:"flex",flexDirection:"column",gap:8,marginBottom:6 },
+  actionBtn:   { display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 14px",background:"var(--z-card)",border:"1px solid var(--z-border)",borderRadius:9,cursor:"pointer",color:"var(--z-muted)",textAlign:"left" },
   actionLeft:  { display:"flex",alignItems:"center",gap:12 },
   actionIconWrap: { width:34,height:34,borderRadius:8,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0 },
-  actionLabel: { display:"block",fontSize:13,color:"#C8DED8",fontFamily:"monospace",marginBottom:2 },
-  actionHint:  { display:"block",fontSize:11,color:"#7FA898",letterSpacing:"0.08em",fontFamily:"monospace" },
-  motto:       { textAlign:"center",fontSize:12,color:"#4A5E72",letterSpacing:"0.12em",fontFamily:"monospace",paddingTop:16,paddingBottom:8,borderTop:"1px solid #1E2D42" },
+  actionLabel: { display:"block",fontSize:13,color:"var(--z-t1)",fontFamily:"monospace",marginBottom:2 },
+  actionHint:  { display:"block",fontSize:11,color:"var(--z-muted)",letterSpacing:"0.08em",fontFamily:"monospace" },
+  motto:       { textAlign:"center",fontSize:10,color:"var(--z-dim)",letterSpacing:"0.08em",fontFamily:"monospace",paddingTop:8,paddingBottom:4 },
   mondayBanner:{ background:"rgba(139,111,212,0.06)",border:"1px solid rgba(139,111,212,0.2)",borderRadius:10,padding:"12px 14px",marginBottom:16 },
 };
 

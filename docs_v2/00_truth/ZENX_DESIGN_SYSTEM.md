@@ -1,6 +1,6 @@
 # ZENX_DESIGN_SYSTEM.md
 ## ZenX Ultra — User-Facing UI Canonical Spec
-### Version: v1.1
+### Version: v1.3
 ### Status: Canonical — Reference for all user-facing sprints
 ### Scope: User-facing pages only (Dashboard, Training, Race, Gear, Coach, Checklist)
 ### Out of scope: Admin / Topo Atlas (`adminTokens.js` is the admin spec)
@@ -26,7 +26,23 @@ Trọng tâm của bản này là giảm drift khi triển khai, tăng cảm gi�
 - Thêm accessibility & trust rules: contrast, aria-label, focus state, unit clarity.
 - Thêm content & microcopy rules để tone sản phẩm ngắn, chắc, không gamified.
 - Thêm implementation governance checklist và design debt rule.
-- Thêm actionable debt cho các drift đang thấy trong codebase: font, card bg, radius, emoji, state coverage.
+- Thêm current review notes cho các drift đang thấy trong codebase: font, card bg, radius, emoji, SaveButton, state coverage.
+
+### v1.2 Changes (2026-06-02)
+
+- **Font thứ ba confirmed:** `Hanken Grotesk` chính thức vào type system làm `sans` — narrative/body text role.
+- **Light mode shipped:** warm-light + cool-dark là 2 shipped configs. Day = warm + light, Night = cool + dark.
+- **Mode/palette coupling intentional:** User chỉ toggle Day/Night — palette follow mode. Warm-dark và cool-light không tồn tại trong shipped config.
+- **New components:** `ZGauge` (large radial readiness), `ZLoadChart`, `ZElevation` specs added.
+- **Theme system documented:** `buildZ()` + `Z` token object pattern added to §1.
+
+### v1.3 Changes (2026-06-03)
+
+- **ZenX Theme completion pass:** reconciled the 4 concept files (`zenx-theme.jsx`, `zenx-atoms.jsx`, `zenx-home.jsx`, `ZenX Ultra Home.html`) with the production Dashboard implementation.
+- **Theme authority clarified:** concept files define the full prototype token matrix; production currently ships the same contract through `themeTokens(mode)` in `src/pages/Dashboard.jsx`.
+- **Prototype-only combos documented:** `warm/dark` and `cool/light` may remain in `zenx-theme.jsx` for exploration, but shipped user UI must expose only Day = warm/light and Night = cool/dark.
+- **Dashboard Home canonical pattern added:** user Home must start with context, a primary readiness/focus answer, evidence metrics, then actions/detail.
+- **Implementation gaps updated:** current debt now includes i18n hardcoded copy, direct `"monospace"` usage, and replacing the temporary inline production gauge with the full concept-grade `ZGauge` pattern.
 
 ### v1.1 Product Bar
 
@@ -49,8 +65,8 @@ Data-dense nhưng không noisy. Metrics xuất hiện khi cần, ẩn khi không
 **System over Emotion** — UI không decoration-first.
 Mọi visual decision phải phục vụ information hierarchy, không phải "trông đẹp".
 
-**Endurance aesthetic** — Dark, focused, terrain-aware.
-Gợi lên đêm trước race day: tối, lạnh, tập trung. Không cheerful, không gamified.
+**Endurance aesthetic** — Focused, terrain-aware, not gamified.
+Night mode gợi lên đêm trước race day: tối, lạnh, tập trung. Day mode chuyển sang alpenglow/stone: ấm hơn, thoáng hơn, nhưng vẫn operational. Không cheerful, không gamified.
 
 **Operational premium** — UI phải tạo cảm giác một cockpit đáng tin cậy.
 ZenX Ultra không chỉ “đẹp”; nó phải giúp runner ra quyết định nhanh hơn, ít nghi ngờ hơn, và tin vào hệ thống hơn.
@@ -119,7 +135,6 @@ Amber tint:     rgba(239, 159, 39, 0.08 / 0.12 / 0.20)
 Red tint:       rgba(224, 85, 85, 0.08 / 0.12 / 0.25)
 Root overlay:   rgba(8, 12, 20, 0.80 / 0.95)
 Ghost hover:    rgba(255, 255, 255, 0.04) only
-Border alpha:   rgba(accent_rgb, 0.15 / 0.20 / 0.25)  ← derive từ accent tương ứng, không dùng rgba(255,255,255,x) làm border
 ```
 
 **Rule:** `#fff` / `#FFFFFF` không dùng cho user-facing dark UI, trừ tiny critical badge text trên red bg
@@ -143,18 +158,121 @@ Border alpha:   rgba(accent_rgb, 0.15 / 0.20 / 0.25)  ← derive từ accent tư
 
 ---
 
+### 1.6 Theme System
+
+ZenX Ultra shipped với 2 themes, coupled theo Day/Night toggle:
+
+```
+Night (default) = cool palette · dark mode
+Day             = warm palette · light mode
+```
+
+**Coupling là intentional — không expose warm-dark hay cool-light trong shipped config.**
+
+`zenx-theme.jsx` may keep the full 2×2 token matrix for design exploration:
+
+| Palette | Mode | Status |
+|---------|------|--------|
+| cool | dark | **Shipped Night** |
+| warm | light | **Shipped Day** |
+| cool | light | Prototype-only / visual QA |
+| warm | dark | Prototype-only / visual QA |
+
+Prototype-only combos must not be reachable from the production user toggle unless this spec is updated.
+
+#### Night — Cool Dark (default)
+```
+ACCENT:        #00C896  (emerald)
+BG:            #080C14
+CARD:          #1A2335
+bodyBg:        radial-gradient dark cool (xem zenx-theme.jsx)
+Text ramp:     #E8F2EE → #4A5E72  (same as §1.2)
+Status colors: ZSTATUS_DARK (same as §1.3)
+```
+
+#### Day — Warm Light
+```
+ACCENT:        #C7531C  (burnt trail-orange)
+BG:            #F3ECDE
+CARD:          #FCF8F0
+PANEL:         #F7F0E2
+BORDER:        #E2D5BD
+BORDER_MUTED:  #ECE2CE
+bodyBg:        radial-gradient warm light (xem zenx-theme.jsx)
+Text ramp:     #201910 → #8A7A58  (inverted dark ramp — warm earth tones)
+Status colors: ZSTATUS_LIGHT (darkened versions — see below)
+```
+
+#### Light Mode Status Colors
+```
+GREEN:   #0E9E78   (darkened emerald — sufficient contrast on light bg)
+INDIGO:  #4F5FD6
+PURPLE:  #6E54C0
+AMBER:   #C77B12
+YELLOW:  #C99A06
+RED:     #C8443F
+```
+
+**Implementation pattern (`zenx-theme.jsx`):**
+```js
+// Build full token set for given combo
+const Z = buildZ("cool", "dark")   // Night (default)
+const Z = buildZ("warm", "light")  // Day
+
+// Re-skin entire app: Object.assign(Z, buildZ(palette, mode))
+// Every component reading off Z re-renders with new tokens automatically.
+```
+
+**Production bridge (`src/pages/Dashboard.jsx`):**
+```js
+const THEME_KEY = "zenx-ultra-theme"
+const z = themeTokens(themeMode) // "dark" => Night, "light" => Day
+
+// Root exports tokens as CSS variables so inline styles can read them:
+// --z-bg, --z-card, --z-panel, --z-border, --z-border-muted,
+// --z-t1, --z-t2, --z-label, --z-muted, --z-dim, --z-accent
+```
+
+**Source files checked for theme contract:**
+- `ui/user/zenx-theme.jsx` — full token recipe and `buildZ()`.
+- `ui/user/zenx-atoms.jsx` — shared atom defaults reading from `Z`.
+- `ui/user/zenx-home.jsx` — cockpit Home composition, Day/Night persistence, readiness hierarchy.
+- `ui/user/ZenX Ultra Home.html` — font loading, body background, React/Babel prototype shell.
+- `src/pages/Dashboard.jsx` — production bridge currently implementing the shipped Day/Night toggle.
+- `src/index.css` — production font import must include Hanken Grotesk.
+
+**Rule:** Semantic color keys (`Z.GREEN`, `Z.RED`, etc.) giữ nguyên tên giữa 2 themes.
+Chỉ giá trị hex thay đổi. Code không cần biết mode — đọc `Z.GREEN` luôn trả về đúng màu cho mode hiện tại.
+
+**Rule:** Production code may use CSS variables instead of a mutable `Z` object, but variable names must map 1:1 to the same semantic roles. Do not invent new theme concepts such as `surface2`, `brandSecondary`, or arbitrary neutral ramps without updating this section.
+
+---
+
 ## 2. TYPOGRAPHY
 
 ### 2.1 Font Families
 
 ```
-Display / headline:   DM Serif Display    ← Italic, race names, section titles
-UI / data / body:     DM Mono             ← Metrics, numbers, labels, body text
+Display / headline:   DM Serif Display    ← Italic, race names, hero titles, premium section titles
+Narrative / body:     Hanken Grotesk      ← Paragraphs, coach output, reason text, descriptions
+UI / data / labels:   DM Mono             ← Metrics, numbers, labels, badges, buttons, inputs
+```
+
+**Three-font rule:**
+- `Z.serif` → emotional anchor, 1 per viewport
+- `Z.sans` → readable prose (anything > 2 lines of flowing text)
+- `Z.mono` → everything data, structural, or interactive
+
+**Code references:**
+```js
+Z.serif = "'DM Serif Display', Georgia, serif"
+Z.sans  = "'Hanken Grotesk', system-ui, sans-serif"
+Z.mono  = "'DM Mono', ui-monospace, monospace"
 ```
 
 **Load source:** Google Fonts (`index.html`)
 ```html
-<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400;500&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 ```
 
 ### 2.2 Type Scale
@@ -166,7 +284,10 @@ UI / data / body:     DM Mono             ← Metrics, numbers, labels, body tex
 | Metric value (large) | DM Mono | 28px | 500 | `#E8F2EE` | — |
 | Metric value (medium) | DM Mono | 18px | 500 | `#E8F2EE` | — |
 | Metric value (small) | DM Mono | 14px | 400 | `#C8DED8` | — |
-| Body text | DM Mono | 13px | 400 | `#C8DED8` | — |
+| Body text (short, ≤2 lines) | DM Mono | 13px | 400 | `#C8DED8` | — |
+| Narrative / paragraph (>2 lines) | Hanken Grotesk | 13px | 400 | `#C8DED8` | — |
+| Coach / AI output | Hanken Grotesk | 12px | 400 | `#C8DED8` | — |
+| Reason / explanation text | Hanken Grotesk | 11.5px | 400 | `#C8DED8` | — |
 | Label (SectionLabel default) | DM Mono | 11px | 400 | `#7FA898` | UPPERCASE |
 | Label (SectionLabel group) | DM Mono | 10px | 400 | `#7FA898` | UPPERCASE |
 | Label (SectionLabel panel) | DM Mono | 11px | 400 | `#4A5E72` | UPPERCASE |
@@ -253,7 +374,6 @@ Buttons (small):         6px
 Badges / tags:           4px
 Modals / dropdowns:      10px
 Tooltips:                6px
-ErrorBanner / callout:   8px
 Avatars / rings:         50%
 Progress tracks:         2px
 ScoreBar track:          2px
@@ -283,7 +403,7 @@ ScoreBar fill:           2px
 **Style spec:**
 ```js
 {
-  fontFamily: "\"DM Mono\", monospace",
+  fontFamily: "DM Mono",
   textTransform: "uppercase",
   // default:
   fontSize: 11, letterSpacing: "0.16em", color: "#7FA898",
@@ -311,11 +431,11 @@ invert   boolean          ← fill = 100 - value (wear/risk bars)
 
 **Style spec:**
 ```js
-label:  { fontSize: 12, color: "#A0BEB6", fontFamily: "\"DM Mono\", monospace" }
-hint:   { fontSize: 10, color: "#4A5E72", fontFamily: "\"DM Mono\", monospace", marginTop: 2 }
+label:  { fontSize: 12, color: "#A0BEB6", fontFamily: "DM Mono" }
+hint:   { fontSize: 10, color: "#4A5E72", fontFamily: "DM Mono", marginTop: 2 }
 track:  { height: 4, borderRadius: 2, background: "#2D3A4F" }
 fill:   { height: 4, borderRadius: 2, background: color }
-value:  { fontSize: 12, color: "#E8F2EE", fontFamily: "\"DM Mono\", monospace" }
+value:  { fontSize: 12, color: "#E8F2EE", fontFamily: "DM Mono" }
 ```
 
 ---
@@ -335,13 +455,12 @@ label      string      ← defaults to save string from i18n
 **Style spec:**
 ```js
 {
-  background: "transparent",
-  color: "#00C896",
-  border: "1px solid #00C896",
+  background: "#00C896",
+  color: "#080C14",
   borderRadius: 9,
   minHeight: 48,          // touch target
   padding: "0 20px",
-  fontFamily: "\"DM Mono\", monospace",
+  fontFamily: "DM Mono",
   fontSize: 13,
   fontWeight: 500,
   display: "flex",
@@ -349,17 +468,13 @@ label      string      ← defaults to save string from i18n
   gap: 8,
   // Motion:
   whileTap: { scale: 0.98 },
-  whileHover: { background: "rgba(0, 200, 150, 0.07)" },
+  whileHover: { opacity: 0.92 },
 }
 ```
 
 **States:**
 - `saving`: show spinner dot + disabled
-- `disabled`: `border-color: #2D3A4F`, `color: #4A5E72`, no hover/tap
-
-**Note — filled vs ghost distinction:**
-- Ghost `#00C896` border+text → save actions, secondary confirms (SaveButton)
-- Filled `#00C896` bg → primary navigation CTA only (e.g. `→ PREDICTION`, `→ CHECKLIST`)
+- `disabled`: `background: #2D3A4F`, `color: #4A5E72`, no hover/tap
 
 ---
 
@@ -381,7 +496,7 @@ message    string    ← required
   padding: "10px 14px",
   fontSize: 12,
   color: "#E05555",
-  fontFamily: "\"DM Mono\", monospace",
+  fontFamily: "DM Mono",
   display: "flex",
   gap: 8,
   // prefix: "⚠"
@@ -443,7 +558,7 @@ const panelStyle = {
   borderRadius: 4,
   padding: "2px 7px",
   fontSize: 10,
-  fontFamily: "\"DM Mono\", monospace",
+  fontFamily: "DM Mono",
   fontWeight: 500,
   textTransform: "uppercase",
   letterSpacing: "0.08em",
@@ -470,7 +585,7 @@ red (risk):           #E05555
   borderRadius: 7,
   padding: "10px 12px",
   color: "#E8F2EE",
-  fontFamily: "\"DM Mono\", monospace",
+  fontFamily: "DM Mono",
   fontSize: 13,
   outline: "none",
   // focus:
@@ -501,86 +616,6 @@ Minimum touch target 36×36px:
 }
 ```
 
-### 5.9b Divider
-
-```js
-const divider = {
-  height: 1,
-  background: "#1E2D42",
-  margin: "8px 0",
-  border: "none",
-}
-// Muted variant (trong card, giữa rows):
-const dividerMuted = {
-  height: 1,
-  background: "#2D3A4F",
-  margin: "4px 0",
-}
-```
-
----
-
-### 5.9c Tab Navigation Bar
-
-**File:** `src/components/TabBar.jsx` (hoặc tương đương)
-
-```js
-container: {
-  height: 48,
-  background: "#080C14",
-  borderTop: "1px solid #1E2D42",
-  display: "flex",
-  alignItems: "center",
-  position: "sticky",
-  bottom: 0,
-  paddingBottom: "env(safe-area-inset-bottom)",
-}
-tab: {
-  flex: 1,
-  display: "flex",
-  flexDirection: "column",
-  alignItems: "center",
-  justifyContent: "center",
-  gap: 3,
-  color: "#4A5E72",          // inactive
-  fontFamily: "\"DM Mono\", monospace",
-  fontSize: 10,
-  textTransform: "uppercase",
-  letterSpacing: "0.08em",
-  minHeight: 48,             // touch target
-}
-tabActive: {
-  color: "#00C896",          // active indicator: text + icon
-}
-// Active underline (top border on tab):
-activeIndicator: {
-  width: 20,
-  height: 2,
-  background: "#00C896",
-  borderRadius: 1,
-  position: "absolute",
-  top: 0,
-}
-```
-
----
-
-### 5.9d Tooltip
-
-```js
-{
-  background: "#1A2335",
-  border: "1px solid #1E2D42",
-  borderRadius: 6,
-  padding: "6px 10px",
-  fontSize: 11,
-  color: "#C8DED8",
-  fontFamily: "\"DM Mono\", monospace",
-  maxWidth: 200,
-  lineHeight: 1.4,
-}
-```
-
 ---
 
 ### 5.10 Empty State
@@ -595,7 +630,7 @@ Empty state phải yên tĩnh, không marketing, không illustration lớn.
   padding: "24px 16px",
   textAlign: "center",
   color: "#7FA898",
-  fontFamily: "\"DM Mono\", monospace",
+  fontFamily: "DM Mono",
   fontSize: 13,
   lineHeight: 1.5,
 }
@@ -658,6 +693,80 @@ dialog: {
 | Saved / synced | `#00C896` | Auto-dismiss 2s |
 | Warning | `#EF9F27` | Stay until route/action changes |
 | Error | `#E05555` | Prefer `ErrorBanner`; toast only for background errors |
+
+---
+
+### 5.14 ZGauge (Large Radial Readiness)
+
+**File:** `src/components/ui/ZGauge.jsx` (hoặc inline trong page)
+
+**Props:**
+```
+value    number (0–100)   ← required
+size     number            ← default 132
+color    string            ← từ band() hoặc Z.GREEN
+label    string            ← readiness band label (READY / WATCH / AT RISK)
+```
+
+**Style spec:**
+```js
+strokeWidth:    9 (fixed cho size 132; responsive: sw = size / 14.7)
+track:          stroke Z.BORDER
+fill:           stroke color, strokeLinecap "round"
+center value:   fontSize 34, fontFamily Z.mono, fontWeight 500, color Z.T1
+sublabel "/100": fontSize 10, color Z.DIM, letterSpacing "0.1em"
+band label:     fontSize 10, color = color, letterSpacing "0.14em", marginTop 3
+```
+
+**Usage context:** Primary readiness answer card (§8.5 layer 2). Không dùng ở nơi khác — chỉ 1 ZGauge per page.
+
+---
+
+### 5.15 ZLoadChart (Weekly Load Bar + Readiness Line)
+
+**Purpose:** Training load 8-week overview — bar (km) + overlay line (readiness).
+
+**Data shape:**
+```js
+weeks: [{ label: "W13", km: 52, readiness: 70 }, ...]  // 8 items
+```
+
+**Style spec:**
+```js
+viewBox:        "0 0 312 118"
+bars:           width 18, rx 2, current week = Z.GREEN filled, prior = za(Z.GREEN, 0.22)
+readiness line: stroke Z.INDIGO, strokeWidth 1.6
+grid lines:     za(Z.BORDER_MUTED, 0.45), strokeWidth 1 (at 25/50/75%)
+x-axis labels:  fontSize 8.5, fontFamily Z.mono, color Z.DIM (Z.MUTED for current)
+```
+
+**Rule:** Chart không standalone — luôn đi kèm 3 MiniStat (km, D+, ACWR) và block note bên dưới.
+
+---
+
+### 5.16 ZElevation (Race Profile + Risk Zone + Checkpoints)
+
+**Purpose:** Race elevation với risk boundary và checkpoint markers.
+
+**Data shape:**
+```js
+profile:     [{ d: km, e: elevation }, ...]
+cps:         [{ code: "CP1", km: 22, e: 2480 }, ...]
+riskFromKm:  number  ← km từ đó risk zone bắt đầu (thường sau cutoff pressure point)
+```
+
+**Style spec:**
+```js
+viewBox:        "0 0 312 94"
+area fill:      gradient za(Z.INDIGO, 0.32→0.02) cho normal zone
+risk fill:      gradient za(Z.RED, 0.30→0.02) clipped từ riskFromKm
+profile line:   stroke Z.INDIGO, strokeWidth 1.4
+risk boundary:  stroke za(Z.RED, 0.5), strokeWidth 1, strokeDasharray "2 2"
+CP dot:         r 2.6, fill Z.BG, stroke Z.MUTED (Z.RED nếu km >= riskFromKm)
+CP label:       fontSize 7.5, fontFamily Z.mono
+```
+
+**Rule:** Luôn đi kèm risk callout box (⚠ amber/red border) bên dưới chart, không standalone.
 
 ---
 
@@ -734,14 +843,14 @@ transition: { type: "spring", stiffness: 120, damping: 20 }
 
 ```
 ┌─────────────────────────────┐
+│  Tab navigation bar          │  ← 48px height, sticky top
+├─────────────────────────────┤
 │  Page content                │  ← padding 16px sides
 │  (scrollable)                │
 │                              │
 │  ┌──────────────────────┐   │
 │  │  Card / Section       │   │  ← max-width 480px, centered
 │  └──────────────────────┘   │
-├─────────────────────────────┤
-│  Tab navigation bar          │  ← 48px height, sticky bottom
 └─────────────────────────────┘
 ```
 
@@ -749,8 +858,8 @@ transition: { type: "spring", stiffness: 120, damping: 20 }
 
 ```jsx
 <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"8px 0" }}>
-  <span style={{ fontSize:13, color:"#A0BEB6", fontFamily:"\"DM Mono\", monospace" }}>{label}</span>
-  <span style={{ fontSize:14, color:"#E8F2EE", fontFamily:"\"DM Mono\", monospace", fontWeight:500 }}>{value}</span>
+  <span style={{ fontSize:13, color:"#A0BEB6", fontFamily:"DM Mono" }}>{label}</span>
+  <span style={{ fontSize:14, color:"#E8F2EE", fontFamily:"DM Mono", fontWeight:500 }}>{value}</span>
 </div>
 ```
 
@@ -790,10 +899,30 @@ Mỗi page user-facing phải follow cùng một rhythm:
 - Gear: trả lời “món nào cần thay/kiểm tra trước?”
 - Coach: trả lời “khuyến nghị nào dựa trên context nào?”
 - Checklist: trả lời “còn thiếu gì để không DNS/DNF vì chuẩn bị?”
-  → Primary answer = **completion status by category** (e.g. "Mandatory: 8/12"), không phải raw item list.
-  → Item list là detail (layer 5) — collapsed by default hoặc scrollable dưới status summary.
 
 Nếu một card không phục vụ một trong các câu hỏi trên, card đó phải bị remove, collapse, hoặc chuyển xuống detail.
+
+### 8.5.1 Dashboard Home Canonical Pattern
+
+Home is the product cockpit. It must answer: **"Hôm nay runner nên chú ý gì?"**
+
+Required order:
+
+1. **Context line:** greeting, athlete name, active/setup state, date/week or sync freshness.
+2. **Primary focus card:** one directive headline, short reason text, one readiness gauge.
+3. **Signal strip:** 3–4 supporting signals only; use icons sparingly and keep labels short.
+4. **Engine evidence:** 2×2 score cards or equivalent compact evidence block.
+5. **Training/Race/Gear/Coach summaries:** include only if data exists and each block has one clear primary readout.
+6. **Quick actions:** log training, calculate RSI, ask Coach, check Gear.
+
+Style rules:
+
+- `ZGauge`/readiness gauge appears once on Home. Size may be 92px in tight production shell, but full concept target is 132px.
+- Focus card uses `Z.CARD`/`--z-card`, `Z.BORDER`/`--z-border`, radius 9, padding 16.
+- Long reason text uses `Z.sans` / Hanken Grotesk. Metrics, labels, badges, nav use `Z.mono` / DM Mono.
+- Bottom nav active color follows `Z.ACCENT` / `--z-accent`, not hardcoded green. Inactive nav uses `Z.MUTED`.
+- Day/Night toggle persists under `zenx-ultra-theme`.
+- Hardcoded concept copy is allowed only inside `ui/user/*` prototypes. Production Home copy must move through `useLang()` before ship.
 
 ### 8.6 Responsive Rules
 
@@ -922,11 +1051,14 @@ Tone của ZenX Ultra: ngắn, chắc, không motivational, không “coach chee
 Trước khi merge user-facing UI change:
 
 - [ ] Không có color ngoài palette / alpha rules.
+- [ ] Day/Night dùng token semantic (`Z.*` hoặc `--z-*`), không hardcode green cho active/nav/logo khi accent phải đổi theo mode.
 - [ ] Không có `fontFamily: "monospace"` trần trong code mới.
+- [ ] Font import production có đủ DM Serif Display, DM Mono, Hanken Grotesk.
 - [ ] Border radius thuộc canonical table.
 - [ ] Touch target đạt min size.
 - [ ] Loading / empty / error states đầy đủ.
 - [ ] Copy đi qua `useLang()` và có cả `vi.js` + `en.js`.
+- [ ] Concept-only files (`ui/user/*`) không được xem là production source of truth nếu app thật (`src/*`) chưa được cập nhật.
 - [ ] Mobile width 360px không overflow ngang.
 - [ ] Reduced motion được tôn trọng với animation không cần thiết.
 
@@ -1014,15 +1146,19 @@ Các fix nhỏ này cần apply khi chỉnh sửa file liên quan:
 
 ---
 
-## 18. ACTIONABLE DEBT (2026-05-31)
+## 18. CURRENT REVIEW NOTES (2026-06-03)
 
-Những drift đang có trong codebase cần fix khi chỉnh file liên quan. Không cần mở sprint riêng nếu chưa chạm module đó.
+Những điểm cần ưu tiên để UI đạt chuẩn premium hơn:
 
-1. **Font drift:** nhiều file dùng `"monospace"` trần → sửa thành `"DM Mono", monospace` khi edit.
-2. **Card bg drift:** một số page dùng `#1E2535` cho card thay vì `#1A2335`. Canonical: `#1A2335` = card, `#1E2535` = nested panel.
-3. **Radius drift:** còn `8px`/`10px` cho card-like surfaces. Chỉ giữ nếu là modal/dropdown/input theo bảng Section 4.
-4. **Emoji icons:** Training/Checklist dùng emoji làm category icons. Chấp nhận tạm thời; migrate dần sang inline SVG 14–16px khi chỉnh page đó.
-5. **State coverage:** audit từng page cho loading/empty/partial/error, vì đây là phần tạo cảm giác product nghiêm túc nhất.
+1. **Theme bridge incomplete outside Dashboard Home:** `src/pages/Dashboard.jsx` now has Day/Night tokens for the shell and Home overview, but Profile/Gate/qualification subviews and other pages still contain many hardcoded dark tokens. Normalize opportunistically when editing those pages.
+2. **Font implementation drift:** many user-facing files still use `"monospace"` directly. New code must use `"DM Mono", ui-monospace, monospace` or a theme token (`Z.mono` / CSS variable-derived equivalent).
+3. **I18N drift in new Home focus copy:** concept copy can be hardcoded in `ui/user/*`, but production Dashboard focus labels/directives/reasons must move into `vi.js` and `en.js` before final ship.
+4. **Gauge parity:** production Home currently uses a compact inline `ReadinessGauge` (92px) based on the concept `ZGauge`. If Home becomes the canonical shipped cockpit, extract/align it with the full `ZGauge` spec or document the compact variant.
+5. **Card bg drift:** audit cũ ghi `#1E2535` là card bg, spec canonical hiện chọn `#1A2335` cho card và `#1E2535` cho nested panel. Khi edit page, normalize theo spec này.
+6. **Radius drift:** code hiện còn nhiều `8px`/`10px` cho card-like surfaces. Chỉ giữ nếu là modal/dropdown/input theo bảng radius.
+7. **Emoji usage:** Training/Checklist đang dùng emoji làm category icons. Chấp nhận tạm thời, nhưng UI premium hơn nên migrate dần sang inline SVG 14–16px hoặc text badges.
+8. **SaveButton visual mismatch:** implementation hiện dùng ghost green button, trong khi spec mô tả filled CTA. Cần quyết định một canonical style khi chỉnh component tiếp theo; đề xuất giữ filled CTA cho primary save, ghost chỉ dùng secondary action.
+9. **State coverage:** cần audit từng page cho loading/empty/partial/error, vì đây là phần tạo cảm giác product nghiêm túc nhất.
 
 ---
 
@@ -1041,7 +1177,9 @@ Những drift đang có trong codebase cần fix khi chỉnh file liên quan. Kh
 | Version | Date | Changes |
 |---------|------|---------|
 | v1.0 | 2026-05-31 | Initial canonical spec — compiled from UI_POLISH_AUDIT + CLAUDE.md + codebase |
-| v1.1 | 2026-05-31 | Added premium UI guardrails: hierarchy, density, states, data viz, accessibility, content tone, implementation governance. Fixed SaveButton canonical style (ghost). Added ErrorBanner radius to table. Added Divider/TabBar/Tooltip specs. Added border alpha rule. Moved debt notes to §18. Added Checklist hierarchy note. |
+| v1.1 | 2026-05-31 | Added premium UI guardrails: hierarchy, density, states, data viz, accessibility, content tone, implementation governance |
+| v1.2 | 2026-06-02 | Added Hanken Grotesk (Z.sans) to type system. Added light mode tokens (Day = warm+light). Documented mode/palette coupling as intentional. Added §1.6 Theme System (buildZ pattern). Added ZGauge §5.14, ZLoadChart §5.15, ZElevation §5.16 specs. |
+| v1.3 | 2026-06-03 | Reconciled 4 user concept files with production Dashboard theme bridge. Clarified shipped vs prototype-only theme combos, CSS variable bridge, Dashboard Home canonical pattern, and current ZenX Theme completion gaps. |
 
 ---
 

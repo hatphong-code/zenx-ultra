@@ -254,8 +254,9 @@ const TYPE_COLORS = {
   interval: "#E05555", strength: "#7FA898", rest: "#2D3A4F", crosstrain: "#5E7FA8",
 };
 const STATUS_COLORS = {
-  done: "#00C896", short: "#F4A340", over: "#7FB8A8",
-  missed: "#E05555", rest: "#2D3A4F", no_data: "#4A5E72",
+  done:  "#00C896", short: "#F4A340", over:  "#7FB8A8",
+  missed:"#E05555", rest:  "#2D3A4F", no_data:"#4A5E72",
+  bonus: "#5E9E8A",  // ran on rest day — neutral teal
 };
 
 function PlanItemRow({ item, status, actualKm, s }) {
@@ -297,9 +298,11 @@ function PlanItemRow({ item, status, actualKm, s }) {
         <span style={{ marginLeft: "auto", fontSize: 11, color: stCol, fontFamily: "monospace",
           letterSpacing: "0.06em", flexShrink: 0 }}>
           {status === "missed" ? "MISSED"
-            : status === "done" ? `✓ ${actualKm}km`
+            : status === "done"  ? `✓ ${actualKm}km`
             : status === "short" ? `↓ ${actualKm}km`
-            : `↑ ${actualKm}km`}
+            : status === "over"  ? `↑ ${actualKm}km`
+            : status === "bonus" ? `+ ${actualKm}km`
+            : null}
         </span>
       )}
     </div>
@@ -803,21 +806,15 @@ export default function CoachPage({ uid, initialTab }) {
                       <span>{weekExpanded ? "▲ ẨN CHI TIẾT" : "▼ XEM CHI TIẾT"}</span>
                       <span style={{ fontSize:10, color:"#2D3A4F" }}>FULL PLAN</span>
                     </button>
-                    <AnimatePresence>
-                      {weekExpanded && (
-                        <motion.div
-                          initial={{ opacity:0, height:0 }} animate={{ opacity:1, height:"auto" }}
-                          exit={{ opacity:0, height:0 }} style={{ overflow:"hidden" }}>
-                          <div style={{ background:"#1E2535", border:"1px solid #2D3A4F",
-                            borderRadius:8, padding:"14px 16px" }}>
-                            <pre style={{ fontSize:12, color:"#C8DED8", fontFamily:"monospace",
-                              whiteSpace:"pre-wrap", lineHeight:1.75, margin:0 }}>
-                              {stripPlanJson(wp.response)}
-                            </pre>
-                          </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
+                    {weekExpanded && (
+                      <div style={{ background:"#1E2535", border:"1px solid #2D3A4F",
+                        borderRadius:8, padding:"14px 16px" }}>
+                        <pre style={{ fontSize:12, color:"#C8DED8", fontFamily:"monospace",
+                          whiteSpace:"pre-wrap", lineHeight:1.75, margin:0 }}>
+                          {stripPlanJson(wp.response)}
+                        </pre>
+                      </div>
+                    )}
                   </>
                 )}
               </>

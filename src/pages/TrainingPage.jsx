@@ -315,6 +315,13 @@ function WeekCard({ wk, prevScore, i, t, defaultExpanded = false }) {
 export default function TrainingPage({ uid, onCoachTrigger }) {
   const { t } = useLang();
   const [mode,    setMode]    = useState("log");
+
+  // Refresh weekly signals from Firestore whenever user opens the History tab.
+  // Ensures data is always current after Strava syncs or context saves.
+  useEffect(() => {
+    if (mode !== "history" || !uid) return;
+    getRecentWeeklySignals(uid, 6).then(setWeeks).catch(() => {});
+  }, [mode, uid]);
   const [saving,  setSaving]  = useState(false);
   const [saved,   setSaved]   = useState(false);
   const [error,   setError]   = useState(null);
@@ -1023,7 +1030,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                 {/* Synced activities (compact rows) */}
                 {filteredSynced.slice(0, 60).map(act => {
                   const srcProvider = act.provider ?? "manual";
-                  const d = act.startDateLocal ?? act.startDate ?? "";
+                  const d = act.startDate ?? act.startDateLocal ?? "";
                   const dateLabel = d ? new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "short" }) : "—";
                   const durStr  = fmtDuration(act.movingTimeSec ?? 0);
                   const distStr = act.distanceKm ? `${act.distanceKm.toFixed(1)}km` : null;

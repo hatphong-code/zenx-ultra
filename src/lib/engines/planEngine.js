@@ -129,6 +129,14 @@ export function matchPlanToActuals(planItems, weekId, sessionSignals) {
     const actuals = sigMap[key] ?? [];
 
     if (item.type === "rest") {
+      // Even on rest day, show any actual activity as "bonus" (unplanned run)
+      if (actuals.length > 0) {
+        const best = actuals.reduce((a, b) =>
+          (b.distanceKm ?? 0) > (a.distanceKm ?? 0) ? b : a
+        );
+        return { ...item, actuals: [best], status: "bonus",
+                 deviation: null, actualKm: best.distanceKm ?? 0 };
+      }
       return { ...item, actuals, status: "rest", deviation: null, actualKm: null };
     }
 

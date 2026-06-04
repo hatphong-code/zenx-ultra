@@ -248,9 +248,14 @@ export async function saveWeeklyContext(uid, weekId, context) {
   const existing = await getDoc(ref);
   const base     = existing.exists() ? existing.data() : {};
 
-  // Recompute features with updated context merged over existing aggregate
+  // D5-fix: re-aggregate live activity metrics so snapshot is always current.
+  // Activity data (totalDistance, sessions...) changes with every Strava sync —
+  // it must never be frozen from a previous save.
+  const liveAgg = await aggregateWeekFromSessionSignals(uid, weekId).catch(() => null);
+
   const merged = {
     ...base,
+    ...(liveAgg ?? {}),          // overlay fresh activity metrics
     weekId,
     avgSleepHours:  parseFloat(context.avgSleepHours)  || 7,
     avgStressLevel: parseFloat(context.avgStressLevel) || 4,
@@ -404,19 +409,29 @@ export async function aggregateWeekFromSessionSignals(uid, weekId) {
  * @returns {"written"|"skipped"|"no_data"}
  */
 export async function writeWeeklySignalsFromSessionSignals(uid, weekId) {
-  // Check existing doc for manualOverride flag
   const ref      = weekRef(uid, weekId);
   const existing = await getDoc(ref);
-
-  if (existing.exists() && existing.data().manualOverride === true) {
-    return "skipped"; // manual entry protected
-  }
+  const existingData = existing.exists() ? existing.data() : null;
 
   const agg = await aggregateWeekFromSessionSignals(uid, weekId);
   if (!agg) return "no_data";
 
-  // saveWeeklySignal runs computeWeeklyFeatures → writes _features
-  // merge:true in setDoc preserves any existing manual fields (sleep/stress)
+  if (existingData?.manualOverride === true) {
+    // User has set sleep/stress context — preserve it, but ALWAYS refresh activity metrics.
+    // Activity data changes with every Strava sync; must never stay frozen from a previous save.
+    const merged = {
+      ...agg,                                          // fresh activity metrics
+      weekId,
+      avgSleepHours:  existingData.avgSleepHours  ?? 7,
+      avgStressLevel: existingData.avgStressLevel ?? 5,
+      manualOverride: true,
+    };
+    const features = computeWeeklyFeatures(merged);
+    await setDoc(ref, { ...merged, _features: features, computedAt: serverTimestamp() },
+      { merge: true });
+    return "merged";
+  }
+
   await saveWeeklySignal(uid, weekId, agg);
   return "written";
 }

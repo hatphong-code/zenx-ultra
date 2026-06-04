@@ -326,8 +326,12 @@ export function activityToSessionSignal(activity) {
   const surface                     = inferSurface(activity.activityType);
   const { isNightSession, nightHours } = inferNight(startLocal, durationHrs);
 
-  // date as JS Date — caller (integrationDb.writeSessionSignals) converts to Timestamp
-  const date   = startLocal ? new Date(startLocal) : null;
+  // date as JS Date — caller (integrationDb.writeSessionSignals) converts to Timestamp.
+  // ALWAYS use startDate (UTC ISO with 'Z') — timezone-agnostic in all environments.
+  // startDateLocal has no tz suffix → treated as UTC in CF/Node.js → off by +7h for
+  // Vietnam evening runs (after 17:00 local = next UTC day).
+  const dateSource = activity.startDate ?? startLocal ?? null;
+  const date   = dateSource ? new Date(dateSource) : null;
   const weekId = isoWeekIdFromLocal(startLocal);
 
   return {

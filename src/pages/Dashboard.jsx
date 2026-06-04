@@ -6,10 +6,11 @@ import { useLang } from "../lib/i18n";
 import { getAthleteProfile, saveAthleteProfile } from "../lib/db/profileDb";
 import { ensureUserDoc } from "../lib/db/userDb";
 import { getRaces } from "../lib/db/userRaceDb";
-import { getRecentWeeklySignals } from "../lib/db/trainingDb";
+import { getRecentWeeklySignals, aggregateWeekFromSessionSignals } from "../lib/db/trainingDb";
 import { computeAthleteFeatures } from "../lib/engines/athleteEngine";
+import { computeWeeklyFeatures } from "../lib/engines/signalEngine";
 import { aggregateAthleteQuals, QUAL_SYSTEMS, getQualBadges, UTMB_CAT_COLOR } from "../lib/engines/qualificationSystems.js";
-import { toNum } from "../lib/utils";
+import { toNum, getWeekId } from "../lib/utils";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "../firebase";
 import LangToggle    from "../components/ui/LangToggle";
@@ -547,8 +548,9 @@ function OverviewPage({ user, profile, ready, goTo }) {
     : readiness >= 70 ? { label: "READY", color: "#00C896" }
     : readiness >= 45 ? { label: "WATCH", color: "#F7C940" }
     : { label: "AT RISK", color: "#E05555" };
-  const [lastWeek, setLastWeek] = useState(null);
+  const [lastWeek,    setLastWeek]    = useState(null);
   const [recentWeeks, setRecentWeeks] = useState([]);
+  const [liveWeekAgg, setLiveWeekAgg] = useState(null); // live aggregate for current week
 
   // Monday banner: show if today is Mon + profile exists + no plan this week
   const isMonday    = new Date().getDay() === 1;
@@ -562,6 +564,10 @@ function OverviewPage({ user, profile, ready, goTo }) {
         if (rows.length) setLastWeek(rows[0]);
       })
       .catch(() => {});
+    // Live aggregate for current week — always up-to-date regardless of saved signal
+    aggregateWeekFromSessionSignals(user.uid, getWeekId())
+      .then(agg => { if (agg) setLiveWeekAgg(agg); })
+      .catch(() => {});
   }, [user?.uid, profile]);
 
   // Show Monday banner if Monday + has profile + has training data
@@ -569,16 +575,36 @@ function OverviewPage({ user, profile, ready, goTo }) {
     if (isMonday && profile && lastWeek) setShowBanner(true);
   }, [isMonday, profile, lastWeek]);
 
-  const weekSummary = lastWeek ? {
-    weekId: lastWeek.weekId,
-    totalDistance: lastWeek.totalDistance ?? HOME_SUMMARY_FALLBACK.totalDistance,
-    totalVertical: lastWeek.totalVertical ?? HOME_SUMMARY_FALLBACK.totalVertical,
-    readiness: lastWeek._features?.overallWeeklyReadiness ?? HOME_SUMMARY_FALLBACK.readiness,
-    longRunReady: lastWeek._features?.longRunReadiness ?? HOME_SUMMARY_FALLBACK.longRunReady,
-    verticalStress: lastWeek._features?.verticalStress ?? HOME_SUMMARY_FALLBACK.verticalStress,
-    avgSleep: lastWeek.avgSleep ?? profile?.sleepBaseline?.avgHours ?? HOME_SUMMARY_FALLBACK.avgSleep,
-    recoveryQuality: lastWeek.recoveryQuality ?? profile?.sleepBaseline?.recoveryQuality ?? HOME_SUMMARY_FALLBACK.recoveryQuality,
-    acwr: lastWeek._features?.acuteChronicRatio ?? lastWeek.acwr ?? HOME_SUMMARY_FALLBACK.acwr,
+  // For current week: overlay live activity metrics on top of saved signal.
+  // Saved signal may be stale (snapshot from last "Save" click).
+  // Live agg always reflects latest Strava-synced sessions.
+  const currentWeekId   = getWeekId();
+  const isCurrentWeek   = lastWeek?.weekId === currentWeekId;
+  const effectiveWeek   = (() => {
+    if (!lastWeek) return null;
+    if (!isCurrentWeek || !liveWeekAgg) return lastWeek;
+    // Merge: live activity metrics + saved context (sleep/stress) → recompute features
+    const merged = {
+      ...lastWeek,
+      ...liveWeekAgg,
+      // Preserve user-set context from saved signal
+      avgSleepHours:  lastWeek.avgSleepHours  ?? 7,
+      avgStressLevel: lastWeek.avgStressLevel ?? 5,
+    };
+    const freshFeatures = computeWeeklyFeatures(merged);
+    return { ...merged, _features: freshFeatures };
+  })();
+
+  const weekSummary = effectiveWeek ? {
+    weekId:         effectiveWeek.weekId,
+    totalDistance:  effectiveWeek.totalDistance  ?? HOME_SUMMARY_FALLBACK.totalDistance,
+    totalVertical:  effectiveWeek.totalVertical  ?? HOME_SUMMARY_FALLBACK.totalVertical,
+    readiness:      effectiveWeek._features?.overallWeeklyReadiness ?? HOME_SUMMARY_FALLBACK.readiness,
+    longRunReady:   effectiveWeek._features?.longRunReadiness       ?? HOME_SUMMARY_FALLBACK.longRunReady,
+    verticalStress: effectiveWeek._features?.verticalStress         ?? HOME_SUMMARY_FALLBACK.verticalStress,
+    avgSleep:       effectiveWeek.avgSleep ?? profile?.sleepBaseline?.avgHours    ?? HOME_SUMMARY_FALLBACK.avgSleep,
+    recoveryQuality:effectiveWeek.recoveryQuality ?? profile?.sleepBaseline?.recoveryQuality ?? HOME_SUMMARY_FALLBACK.recoveryQuality,
+    acwr:           effectiveWeek._features?.acuteChronicRatio ?? effectiveWeek.acwr ?? HOME_SUMMARY_FALLBACK.acwr,
   } : HOME_SUMMARY_FALLBACK;
   const homeReadiness = Math.round(weekSummary.readiness);
   const homeReadinessBand = homeReadiness >= 70

@@ -2,11 +2,12 @@
 // v2.0: aggregateWeekFromSessions() — weekly signal now computed FROM sessions
 // v2.1: writeWeeklySignalsFromSessionSignals() — roll up from sessionSignals collection
 import {
-  collection, doc, addDoc, setDoc, getDoc, getDocs,
-  query, orderBy, limit, where, serverTimestamp, Timestamp,
+  collection, doc, addDoc, setDoc, getDoc, getDocs, updateDoc,
+  query, orderBy, limit, where, serverTimestamp, Timestamp, writeBatch,
 } from "firebase/firestore";
 import { db } from "../../firebase";
 import { computeWeeklyFeatures } from "../engines/signalEngine";
+import { manualActivityToActivity, activityToSessionSignal } from "../integrations/activityTransform";
 
 const sessCol = (uid) => collection(db, `users/${uid}/trainingSessions`);
 const weekCol = (uid) => collection(db, `users/${uid}/weeklySignals`);
@@ -43,12 +44,36 @@ function isTrailSurface(s) {
 // ── Session CRUD ─────────────────────────────────────────────────────────────
 
 export async function addTrainingSession(uid, data) {
+  // Legacy write (trainingSessions) — kept for backward compat with getRecentSessions
   const ref = await addDoc(sessCol(uid), {
     ...data,
-    source:    data.source ?? "manual",
+    source:    "manual",
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
+
+  // Pipeline write: activities/{manual_<id>} + sessionSignals/{manual_<id>}
+  // This puts manual sessions into the unified pipeline alongside Strava data
+  try {
+    const providerId = ref.id;
+    const activity   = manualActivityToActivity(data, providerId);
+    const docId      = `manual_${providerId}`;
+    const now        = new Date().toISOString();
+    const actRef     = doc(db, "users", uid, "activities", docId);
+
+    // Write activity
+    await setDoc(actRef, { ...activity, id: docId, syncedAt: now });
+
+    // Write sessionSignal immediately (no batch needed for single write)
+    const signal = activityToSessionSignal({ ...activity, id: docId });
+    const sigRef = doc(db, "users", uid, "sessionSignals", docId);
+    const dateTs = signal.date instanceof Date ? Timestamp.fromDate(signal.date) : null;
+    await setDoc(sigRef, { ...signal, date: dateTs, createdAt: serverTimestamp() });
+  } catch (e) {
+    // Pipeline write is best-effort — legacy write already succeeded
+    console.warn("addTrainingSession: pipeline write failed", e);
+  }
+
   return ref.id;
 }
 
@@ -207,6 +232,34 @@ export async function getRecentWeeklySignals(uid, count = 8) {
   const snap = await getDocs(q);
   return snap.docs.map(d => ({ id: d.id, ...d.data() }));
 }
+
+/**
+ * saveWeeklyContext
+ * Save only sleep/stress context for a week — independent of session aggregation.
+ * Sets manualOverride:true so sync pipeline never overwrites this context.
+ * Called from Week Log tab even when no synced sessions exist.
+ *
+ * @param {string} uid
+ * @param {string} weekId
+ * @param {object} context — { avgSleepHours, avgStressLevel }
+ */
+export async function saveWeeklyContext(uid, weekId, context) {
+  const ref      = weekRef(uid, weekId);
+  const existing = await getDoc(ref);
+  const base     = existing.exists() ? existing.data() : {};
+
+  // Recompute features with updated context merged over existing aggregate
+  const merged = {
+    ...base,
+    weekId,
+    avgSleepHours:  parseFloat(context.avgSleepHours)  || 7,
+    avgStressLevel: parseFloat(context.avgStressLevel) || 4,
+    manualOverride: true,
+  };
+  const features = computeWeeklyFeatures(merged);
+  await setDoc(ref, { ...merged, _features: features, computedAt: serverTimestamp() }, { merge: true });
+  return features;
+}
 // ─── Session Signals → Weekly Rollup ─────────────────────────────────────────
 //
 // D4-INT-S3: aggregate sessionSignals for one week → write weeklySignals/{weekId}.
@@ -249,10 +302,30 @@ export async function aggregateWeekFromSessionSignals(uid, weekId) {
   const dateSet          = new Set();
   const hrValues         = [];
 
+  let hadStrengthSession   = false;
+  let fuelingTrailSessions = 0;
+  let gelRatioSum          = 0;
+  let gelRatioCount        = 0;
+
   for (const s of sigs) {
-    // Only count run-type activities toward running metrics
-    const isRun = ["Run", "TrailRun", "Hike", "Walk", "VirtualRun"].includes(s.activityType ?? "Run");
-    if (!isRun) continue;
+    const actType = s.activityType ?? "Run";
+    const isRun = ["Run", "TrailRun", "Hike", "Walk", "VirtualRun"].includes(actType);
+    const isStrength = actType === "Strength" || s.strengthFocus;
+    const isCross    = actType === "CrossTraining";
+
+    // Date for back-to-back detection (all session types)
+    const dateField = s.date;
+    const d = dateField?.toDate ? dateField.toDate()
+            : dateField instanceof Date ? dateField
+            : dateField ? new Date(dateField) : null;
+    if (d && !isNaN(d)) {
+      dateSet.add(`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`);
+    }
+
+    // Strength/CrossTraining: track presence, skip running metrics
+    if (isStrength) { hadStrengthSession = true; continue; }
+    if (isCross)    { continue; }
+    if (!isRun)     { continue; }
 
     const dist = s.distanceKm    ?? 0;
     const vert = s.elevationGainM ?? 0;
@@ -262,17 +335,15 @@ export async function aggregateWeekFromSessionSignals(uid, weekId) {
     if (dist > longestRunKm) longestRunKm = dist;
 
     if (s.isNightSession)  { hadNightRun = true; nightTotalHours += s.nightHours ?? 0; }
-    if (s.surface === "trail") trailSessionCount++;
-    if (s.avgHr) hrValues.push(s.avgHr);
-
-    // Date for back-to-back detection
-    const dateField = s.date;
-    const d = dateField?.toDate ? dateField.toDate()
-            : dateField instanceof Date ? dateField
-            : dateField ? new Date(dateField) : null;
-    if (d && !isNaN(d)) {
-      dateSet.add(`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`);
+    if (s.surface === "trail") {
+      trailSessionCount++;
+      // Fueling data from manual sessions
+      if (s.fuelingUsed) {
+        fuelingTrailSessions++;
+        if (s.gelRatio != null) { gelRatioSum += s.gelRatio; gelRatioCount++; }
+      }
     }
+    if (s.avgHr) hrValues.push(s.avgHr);
   }
 
   // Back-to-back: consecutive calendar days
@@ -289,6 +360,10 @@ export async function aggregateWeekFromSessionSignals(uid, weekId) {
     ? Math.round(hrValues.reduce((a, b) => a + b, 0) / hrValues.length)
     : null;
 
+  const avgGelRatio = gelRatioCount > 0
+    ? Math.round(gelRatioSum / gelRatioCount)
+    : 50; // neutral default when no fueling data
+
   return {
     totalDistance:   Math.round(totalDistance * 10) / 10,
     totalVertical:   Math.round(totalVertical),
@@ -297,13 +372,14 @@ export async function aggregateWeekFromSessionSignals(uid, weekId) {
     hadBackToBack,
     hadNightRun,
     nightTotalHours: Math.round(nightTotalHours * 10) / 10,
-    // Fields not available from activities — neutral defaults so signalEngine is safe
-    hadStrengthSession:   false,
+    hadStrengthSession,
     trailSessionCount,
-    fuelingTrailSessions: 0,
-    avgGelRatio:          50,
-    legFatigueLoad:       0,
-    fuelingConsistency:   0,
+    fuelingTrailSessions,
+    avgGelRatio,
+    legFatigueLoad:  0,  // not tracked via activities (manual only)
+    fuelingConsistency: trailSessionCount > 0
+      ? Math.round((fuelingTrailSessions / trailSessionCount) * 100)
+      : 0,
     // Biometrics — available from sessionSignals
     avgHr: avgHrWeek,
     // Source metadata
@@ -343,4 +419,45 @@ export async function writeWeeklySignalsFromSessionSignals(uid, weekId) {
   // merge:true in setDoc preserves any existing manual fields (sleep/stress)
   await saveWeeklySignal(uid, weekId, agg);
   return "written";
+}
+// ── Active Plan ───────────────────────────────────────────────────────────────
+// D5: coachPlans status lifecycle — "draft" → "active" → "archived"
+// Only one plan should be active at a time.
+
+const plansCol = (uid) => collection(db, `users/${uid}/coachPlans`);
+const planRef  = (uid, id) => doc(db, `users/${uid}/coachPlans/${id}`);
+
+/**
+ * saveActivePlan
+ * Promotes a coachPlan doc to status:"active".
+ * Does NOT archive previous active plan — history query handles ordering.
+ *
+ * @param {string} uid
+ * @param {string} planDocId
+ */
+export async function saveActivePlan(uid, planDocId) {
+  await updateDoc(planRef(uid, planDocId), {
+    status:      "active",
+    activatedAt: serverTimestamp(),
+  });
+}
+
+/**
+ * getActivePlan
+ * Returns the most recently activated plan, or null.
+ *
+ * @param  {string} uid
+ * @returns {object|null}
+ */
+export async function getActivePlan(uid) {
+  // No orderBy — avoids composite index requirement.
+  // Single equality filter is sufficient; limit(1) for efficiency.
+  const q = query(
+    plansCol(uid),
+    where("status", "==", "active"),
+    limit(1)
+  );
+  const snap = await getDocs(q);
+  if (snap.empty) return null;
+  return { id: snap.docs[0].id, ...snap.docs[0].data() };
 }

@@ -73,7 +73,12 @@
 | D4-INT-S1: Strava OAuth Connect | ✅ DONE 06-03 | stravaOAuthCallback CF, token schema (CF-only) + rules, Connect/Disconnect UI |
 | D4-INT-S2: Activity Sync + Dedup | ✅ DONE 06-03 | stravaSync CF, providerPolicy.js, dedupeKey/duplicateOf, write trainingDb |
 | D4-INT-S3: Replace manual-log UX | ✅ DONE 06-03 | activities→sessionSignals→weeklySignals pipeline; Activity History UI; Coach wired |
+| D4-INT — Admin Integrations Config | ✅ DONE 06-04 | Provider readiness panel, plug-in ready khi API về |
+| D4-INT — Header Auto-sync | ✅ DONE 06-04 | ProviderSyncPill, 15-min throttle, ghost header cleanup |
 | D4-INT-S4: FIT Parser + Device Adapters | 🔲 PLANNED | fitParser.js → Garmin → COROS; Webhooks |
+| D4 - Training Pipeline Fix | ✅ DONE 06-04 | Manual→pipeline, unified history, Week Log from sessionSignals, Strava AI toggle |
+
+
 
 ### Locked decisions
 - Data model: `users/{uid}/activities/{provider_activityId}` + `provider`/`aiAllowed`/`dedupeKey`/`duplicateOf`
@@ -95,6 +100,17 @@ S4 scope (mở chat riêng khi approval về):
 - Device sync webhook (Garmin Health API push model)
 - `StravaConnect.handleSync()` → trigger `writeSessionSignals` sau mỗi sync (hiện chỉ chạy ở TrainingPage mount)
 
+---
+
+### D5 Active → ✅ DONE 2026-06-04
+- buildPlanSystem ép AI output <PLAN_JSON> block; client parse + validate; graceful fallback
+- Xóa keyword auto-save; thêm explicit "Lưu thành Plan tuần" button (≥4 messages)
+- generatePlan() inject last 6 chat messages làm context
+- coachPlans schema mới: planItems[], weekTargets, status, source
+- saveActivePlan() + getActivePlan() trong trainingDb
+- planEngine.js pure: parsePlanItems, stripPlanJson, matchPlanToActuals
+
+### NEXT - D5.x Training Block Engine
 ---
 
 ## SYSTEM STATUS — 2026-06-03
@@ -125,3 +141,6 @@ S4 scope (mở chat riêng khi approval về):
 | providerPolicy.js | ✅ Unchanged — firewall tuyệt đối |
 | gearItems (Firestore) | ✅ 58 items — gearItemRegistry v4.0 |
 | Git | ✅ main synced |
+| AdminConfigTab.jsx | ✅ Integrations tab added — 4 provider cards, Firestore-backed |
+| Dashboard.jsx      | ✅ Auto-sync on mount, ProviderSyncPill, header cleanup |
+| LangToggle.jsx     | ✅ Border removed — ghost control |

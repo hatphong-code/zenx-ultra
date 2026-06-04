@@ -1,13 +1,13 @@
-# ZENX — CANONICAL ROADMAP v0.9
-## Last updated: 2026-05-31
+# ZENX — CANONICAL ROADMAP v1.1
+## Last updated: 2026-06-04
 ### Status: Active Execution
 
 ---
 artifact: ZENX_CANONICAL_ROADMAP
-version: v0.9
+version: v1.1
 status: canonical
-phase: D3 complete → D4 active
-last_updated: 2026-05-31
+phase: D4 active → D5 product strategy locked → D7 platform vision locked
+last_updated: 2026-06-04
 
 ---
 
@@ -17,6 +17,42 @@ last_updated: 2026-05-31
 **Positioning:** Human Performance Intelligence System
 **Philosophy:** Stillness in Motion · System over Emotion
 **Loop:** Measure → Model → Predict → Optimize → Adapt
+
+---
+
+# 0B. ROADMAP STRUCTURE — TWO TRACKS
+
+ZenX operates two parallel, non-conflicting roadmap tracks:
+
+```
+PRODUCT TRACK                   PLATFORM TRACK
+─────────────────────────────   ─────────────────────────────
+D0–D3  Intelligence Foundation  DR-0  Repository & Workspace Runtime
+D4     Integration (active)     DR-1  Package & Event Runtime
+D5     Product Scale            DR-2  Application Runtime (SSR direction)
+D6     Network Effects          DR-3  Intelligence & Cognition Runtime
+D7     Platform Monetization    DR-4  Autonomous & Governance Runtime
+```
+
+**Product Track** = user-facing features, engines, integrations — what runners experience.
+**Platform Track** = infrastructure, monorepo, runtime architecture, cognitive systems — what makes ZenX scale to D7.
+
+The two tracks are independent in execution but dependent in vision: Product Track features are designed to be compatible with Platform Track architecture from day one. Platform Track work does not block Product Track delivery.
+
+**Current active track: Product Track.** Platform Track begins when monorepo migration is warranted by scale.
+
+---
+
+# 0C. STRATEGIC DIRECTION — BUILD FOR THE FUTURE
+
+```
+D0–D3:  Human Performance Intelligence System        ← DONE
+D4–D5:  Human Performance Intelligence Platform      ← ACTIVE
+D6:     Human Performance Cognition Platform         ← PLANNED
+D7:     Governed Autonomous HPE Cognition Ecosystem  ← VISION
+```
+
+Every architectural and product decision is evaluated against the D7 definition. Features built today must not require redesign to accommodate D6/D7 capabilities.
 
 ---
 
@@ -533,20 +569,221 @@ Mode 3: GPX import → elevation profile + CP elevation/coordinate enrichment
 
 ## Phase D5+ — Platform Scale 🔲 FUTURE
 
+### D5 — ACTIVE: Coach Plan × Training Loop 🔄 IN PROGRESS
+
+> Carry-over từ D4 Training Pipeline Fix (2026-06-04).
+> Loop: Chat chốt structure → Generate structured Plan → active Training Plan → activity sync → reconcile planned vs actual.
+> Export vào thiết bị (Garmin/COROS/Suunto) = D4-INT-S4 (blocked, chờ approval).
+
+| Module | Status | Notes |
+|--------|--------|-------|
+| Plan structure — structured planItems JSON | 🔄 | `buildPlanSystem` ép AI output JSON; client parse + validate |
+| Chat → Plan bridge | 🔄 | Bỏ keyword auto-save; explicit save affordance; `generatePlan` nhận chat context |
+| Active plan store | 🔄 | `status:"active"` + push vào TrainingPage |
+| `planEngine.js` | 🔄 | Pure engine: match `sessionSignals` ↔ `planItem` → adherence + checklist |
+
+---
+
+### D5 — Engine Extensions (no external dep)
+
+| Module | Status | Notes |
+|--------|--------|-------|
+| APF Engine v1.0 (Athlete Proficiency Framework) | 🔲 | `apfEngine.js` — tier system, foundation cho D6 features |
+| D5.x: Training Block Engine | 🔲 | `blockEngine.js` — phase auto-detect (Base→Build→Peak→Taper→Race→Recovery). Depends on Signal only, no APF. Làm ngay sau Plan Loop. |
+| Injury Prevention Signal (ACWR) | 🔲 | extend `signalEngine.js` — ACWR + Load Balance Score |
+| Gear TCO + Rotation Advisor | 🔲 | extend `gearEngine.js` — affiliate trigger tại lifecycle > 80% |
+
+### D5 — Product Features
+
+| Module | Status | Notes |
+|--------|--------|-------|
+| Race-Day Intelligence Feed | 🔲 | 14-day countdown Intel Feed on Dashboard — zero new infra |
+| Offline-First Race Day Mode | 🔲 | Service Worker + IndexedDB race bundle |
+| ZenX Score — data model design | 🔲 | Design `zenxScoreEngine.js` schema từ D5 dù chưa public |
+| Subscription System ("Tô Phở") | 🔲 | Payment gateway + Monday billing cycle |
+| Race Entry Intelligence | 🔲 | Personalized race recommendations từ APF + registry |
+| Race Diary (AI Post-Race Narrative) | 🔲 | extend `generatePostRacePlan` CF → shareable story |
+
+### D5 — Existing Carry-overs
+
 | Module | Status | Notes |
 |--------|--------|-------|
 | GPX Features + Race Plan (D3-F3) | 🔒 LOCKED | GPX từ BTC only |
 | PDF Export (D3-F4) | 🔲 | After D4 audit |
-| Gear Partner / Affiliate Program | 🔲 | — |
-| Affiliate tracking CF proxy (accurate) | 🔲 | Replace client-side D4 |
+| Gear Partner / Affiliate Program | 🔲 | Affiliate tracking CF proxy (replace client-side D4) |
 | AI Admin Agent (parse race book PDF) | 🔲 | — |
+
+### D6 — Network Effects (requires APF + user base)
+
+| Module | Status | Notes |
+|--------|--------|-------|
+| ZenX Score — public launch | 🔲 | ELO 0-1000, social currency, race seeding potential |
+| Community Cohort Benchmark | 🔲 | Anonymous, APF-matched cohort positioning |
+| Elite Coach Base + Copy Ultra | 🔲 | Depends on APF + community scale |
+
+### D6-D7 — Platform Monetization
+
+| Module | Status | Notes |
+|--------|--------|-------|
+| Elite Monetization + Affiliate Network | 🔲 | % follower sub + gear purchase. Needs legal review. |
 | ZenX Trade Alpha | 🔲 | — |
 | ZenX Core Shared Packages | 🔲 | — |
 | Monorepo Migration | 🔲 | — |
 
+### Business Track (non-app-layer)
+
+| Item | Notes |
+|------|-------|
+| Elite-as-Stakeholder (Non-Capital Equity) | Advisory shares / phantom equity / revenue share. App data model compatible via APF + follower count. |
+
 ---
 
-# 9. RACE DATA LIFECYCLE & CONSOLIDATION STRATEGY
+# 8B. PRODUCT IDEAS BACKLOG
+## Brainstormed: 2026-06-04 | Status: Analysed, not yet scheduled
+
+> Các ý tưởng này đã được phân tích đối chiếu với ZenX philosophy + business model.
+> Từng idea được gắn phase earliest và dependency rõ ràng.
+> Khi nào schedule vào sprint → move sang section 8 Execution Log với module cụ thể.
+
+---
+
+### GROUP A — Core Intelligence (D5 priority, builds on existing engines)
+
+**IDEA-06: Race-Day Intelligence Feed**
+- Countdown 14 ngày trước race → Intel Feed section trên Dashboard
+- Per-day signal: D-14 readiness snapshot, D-7 pacing lock, D-3 weather update, D-1 gear check, Race-day per-CP ETA
+- Philosophy fit: "System over Emotion" — chống race anxiety bằng system
+- Tech: client-side countdown từ `users/{uid}/races` + predictions + environmentSnapshots. Zero new infra.
+- Phase: D5 | Priority: HIGH
+
+**D5.x: Training Block Engine** _(promoted — scheduled module, see D5 Engine Extensions above)_
+
+**IDEA-14: Injury Prevention Signal — Load Spike Early Warning**
+- ACWR (Acute:Chronic Workload Ratio) > 1.5 = danger zone
+- Input: weeklySignals + gearEngine shoe lifecycle × terrain hardness
+- Output: "Load balance score: 72/100. Hôm nay tốt cho easy run, không phải tempo." (không phải warning alarm)
+- Tech: extend `signalEngine.js` — signalEngine đã có load spike detection. ACWR = natural extension.
+- Phase: D5 | Priority: HIGH
+
+**IDEA-09: Gear TCO + Rotation Advisor**
+- Rotation intelligence: 2-3 đôi giày → suggest rotation theo terrain upcoming + lifecycle %
+- TCO: track spend thực tế, compare với cohort median khi đủ users
+- Affiliate trigger: lifecycle > 80% → surface affiliate link tự nhiên (highest-intent moment)
+- Tech: extend `gearEngine.js`. `affiliateUrl: null` placeholder đã sẵn trong `gearItemRegistry.js`.
+- Phase: D5 | Priority: MEDIUM (easy unlock, revenue impact)
+
+**IDEA-13: Offline-First Race Day Mode**
+- Download bundle khi có wifi: race plan, per-CP cutoffs, pacing strategy, GPX track, CP services
+- Pre-generated AI scenarios: "nếu đến CP3 trễ X phút → …"
+- Manual CP check-in (không cần GPS sync)
+- Tech: Service Worker + IndexedDB. Bundle nhỏ (text + pre-rendered elevation SVG).
+- Phase: D5 | Priority: HIGH (table stakes cho race intelligence app — app fail lúc 2AM = trust fail)
+
+---
+
+### GROUP B — Growth & Network Effects (D5-D6)
+
+**IDEA-07: ZenX Race Diary — Structured Post-Race Storytelling**
+- AI-generated race narrative từ data runner đã nhập (per-CP actual times, conditions, turning points)
+- Free: private story. Premium: share-ready public link + social card (elevation + split chart)
+- Elite: story featured trong "ZenX Race Chronicles" platform content
+- Tech: extend `generatePostRacePlan` CF hoặc new CF `generateRaceDiary`. Input từ `raceOutcomes/{raceId}`.
+- Phase: D5 | Priority: MEDIUM (viral acquisition path)
+
+**IDEA-11: Race Entry Intelligence — "Nên Đăng Ký Race Nào?"**
+- Personalized race recommendations từ APF tier + training history + race DB
+- Scoring per race: readiness match (RSI vs difficulty), qualification match (UTMB stones/ITRA points), progression logic, BQ (gear required vs owned)
+- Tech: query engine trên race registry. Depends on APF (IDEA-01).
+- Phase: D5-D6 | Priority: MEDIUM
+
+**IDEA-10: Community Benchmark — Anonymous Cohort Intelligence**
+- Cohort positioning (không phải leaderboard): "Trong nhóm runner cùng APF tier, weekly volume của bạn top 30%"
+- Opt-in data sharing, anonymous aggregate, cohort matched theo APF tier
+- Data moat: ZenX có ultra-specific cohort data cho SEA market — không app nào khác có
+- Tech: Firestore aggregation job + cohort sub-collections. Requires APF (IDEA-01) + sufficient user base.
+- Phase: D6 | Priority: MEDIUM
+
+---
+
+### GROUP C — Platform & Monetization (D5-D7)
+
+**IDEA-01: Athlete Proficiency Framework (APF)**
+- Khung đánh giá trình độ theo tier (Beginner → Elite), align với ITRA Performance Index / UTMB Index
+- Input: sessionSignals, weeklySignals, raceHistory. Output: tier label + sub-scores (endurance, speed, elevation tolerance, consistency)
+- Foundation cho: IDEA-02, IDEA-03, IDEA-10, IDEA-11, IDEA-12
+- Tech: pure engine `apfEngine.js`. Thiết kế data model tương thích từ D5.
+- Phase: D5 | Priority: HIGH (foundation cho nhiều ideas khác)
+
+**IDEA-12: ZenX Score — Single Public Identity Metric**
+- ELO-inspired score 0-1000. Tăng khi finish race (scale theo difficulty), tăng theo training consistency, decay chậm khi inactive, không giảm khi DNF.
+- Trở thành social currency: "VMM 2025 finisher | ZenX 734"
+- Long-term: race organizers dùng ZenX Score cho seeding/wave assignment
+- Tech: `zenxScoreEngine.js` + public `users/{uid}/publicProfile` sub-collection. Thiết kế data model từ D5 dù chưa public.
+- Phase: D6 | Priority: HIGH (network effect — càng để muộn càng tốn chi phí bootstrap)
+
+**IDEA-04: Subscription Strategy — "Tô Phở" Pricing**
+- Giá = 1 tô phở/tháng (~40-60k VNĐ). Mental anchor tự nhiên, không cần justify.
+- Billing bắt đầu thứ Hai tuần sau ngày sign-up (bất kể ngày nào trong tuần)
+- Trial window = ngày sub → Chủ Nhật trước thứ Hai billing (3-9 ngày, full access)
+- Rationale: dân ultra trail tập T7/CN → đã trải nghiệm app value trước billing. Sáng thứ Hai bận → quên ý định cancel.
+- Tech: `subscriptionStartDate` = next Monday. Stripe schedule first charge. Status: `"trialing"` → `"active"`.
+- Phase: D5 (payment gateway integration) | Priority: HIGH
+
+**IDEA-02: Elite Coach Base + Copy Ultra**
+- APF Elite tier + opt-in public → unlock Elite Coach profile
+- Followers xem training log, race plans. "Copy workout" → ZenX auto-scale theo follower APF tier (không copy nguyên xi)
+- Tech: privacy permission model (granular: share race history / workouts / plans). `scaledCopy` engine. Firestore public profile sub-collection tách private data.
+- Depends on: APF (IDEA-01), sufficient user base
+- Phase: D6 | Priority: MEDIUM
+
+**IDEA-03: Elite Monetization + Affiliate Network**
+- Elite gets % khi follower sub premium + % khi follower mua gear qua affiliate links
+- Multi-tier commission (cần legal review theo jurisdiction)
+- Affiliate tracking: server-side CF proxy (planned D5+). Elite attribution cần design space giữ từ D5.
+- Depends on: IDEA-02 + Affiliate infra (D5+)
+- Phase: D6-D7 | Priority: MEDIUM
+
+**IDEA-05: Elite-as-Stakeholder (Non-Capital Equity)**
+- Các elite VĐV, professional coaches nhận equity/profit share dựa trên contribution (follower growth, content quality, race results)
+- Metric earn equity: APF tier + follower count + platform tenure
+- **Không implement ở app layer** — legal/business decision. App chỉ cần data model tương thích (APF + follower count đã là natural outputs của IDEA-01/02)
+- Phase: Pre-launch business | Priority: LEGAL/BUSINESS track
+
+---
+
+### Dependency Map
+
+```
+APF (IDEA-01)
+    ├── Copy Ultra (IDEA-02)
+    │       └── Elite Monetization (IDEA-03)
+    ├── Cohort Benchmark (IDEA-10)
+    ├── Race Entry Intel (IDEA-11)
+    └── ZenX Score (IDEA-12)
+
+Subscription (IDEA-04) — standalone, no dep
+Race-Day Feed (IDEA-06) — standalone, builds on existing
+Race Diary (IDEA-07) — standalone, builds on raceOutcomes
+Training Block Engine (D5.x) — standalone, extends signalEngine
+Gear TCO/Rotation (IDEA-09) — standalone, extends gearEngine
+Community Benchmark (IDEA-10) — needs APF + user base
+Offline Mode (IDEA-13) — standalone, race DB + predictions
+Injury Prevention (IDEA-14) — standalone, extends signalEngine
+Elite Equity (IDEA-05) — business/legal track
+```
+
+### Prioritized Execution Order
+
+| Phase | Ideas | Rationale |
+|-------|-------|-----------|
+| D5 (engine extensions) | IDEA-14, Training Block Engine (D5.x), IDEA-01 | Pure engine work, no external dep, high value |
+| D5 (product features) | IDEA-06, IDEA-13, IDEA-04 | Retention + trust + revenue unlock |
+| D5 (medium effort) | IDEA-09, IDEA-07 | Affiliate unlock + viral acquisition |
+| D6 (network effects) | IDEA-12, IDEA-11, IDEA-10 | Require user base + APF foundation |
+| D6-D7 (platform) | IDEA-02, IDEA-03 | Require community scale |
+| Business track | IDEA-05 | Legal/structural, not app-layer |
+
+---
 
 ## Data Maturity Phases
 
@@ -594,7 +831,35 @@ lat/lon at CP: gpx_track > gpx_waypoint > ai_parsed/manual
 
 ---
 
-# 10. NON-NEGOTIABLE RULES
+# 9B. PLATFORM TRACK — DR Runtime & Cognition Infrastructure 🔲 FUTURE
+
+> Platform Track không có timeline cứng — execute khi product scale warranted.
+> Prerequisite: Product Track D5 substantially complete + monorepo pressure rõ ràng.
+> Không block Product Track. Designed from day one để tương thích.
+
+| Module | Track | Notes |
+|--------|-------|-------|
+| DR-0: Repository & Workspace Runtime | 🔲 | Canonical repo structure, `apps/` + `packages/` topology, source-of-truth enforcement |
+| DR-1: Package & Event Runtime | 🔲 | `core`, `types`, `event-system`, `i18n`, `ui`, `config` as first-class packages; typed event contracts; CI governance |
+| DR-2: Application Runtime | 🔲 | Server-state-first (React Query), state ownership hierarchy, rendering as projection, SSR direction decision |
+| DR-3: Intelligence & Cognition Runtime | 🔲 | Replay Intelligence, Confidence Runtime, Longitudinal Reasoning, AI Governance formalization, Adaptive Orchestration |
+| DR-4: Autonomous & Governance Runtime | 🔲 | Operational Agents, Adaptive Intervention, Closed-loop Cognition, Self-healing, Autonomous Governance |
+
+**Migration rule:** `src/lib/engines/` → `packages/core/` is gradual and non-destructive. Existing deployed code is never broken by Platform Track work.
+
+---
+
+# 9C. ROADMAP RISKS
+
+| # | Risk | Mitigation |
+|---|------|------------|
+| R1 | Product features outrun runtime architecture — Copy Ultra before confidence/replay infra creates D6 tech debt | DR-1/DR-2 begins before D6 product features fully execute |
+| R2 | AI features appear before Confidence Runtime — outputs without uncertainty quantification | Every AI output must express confidence from D5; Confidence Runtime formalizes at DR-3 |
+| R3 | Autonomy without governance — any agent/automation built without explicit governance boundary | DR-4 Autonomous Governance designed before any D7 autonomous feature ships |
+| R4 | Product engines duplicate cognition systems — APF/Block reimplemented at D6 | Product engines = domain engines; D6 owns cross-domain cognition. Explicit boundary maintained. |
+| R5 | Community features expose private intelligence — ZenX Score/Copy Ultra/Cohort leak private data | Consent-scoped public profile (CANONICAL_ARCHITECTURE §6.6) is mandatory prerequisite |
+
+---
 
 1. Never build feature-first
 2. Never duplicate intelligence systems
@@ -672,4 +937,5 @@ and disciplined execution.
 
 ---
 
-*v0.9 — Admin Dashboard v2 complete, D4 Config Tab sprint active. Last updated: 2026-05-31*
+*v1.1 — D4–D7 vision extraction: Dual-track roadmap structure (0B), Strategic direction arc D0→D7 (0C), Platform Track DR-0 to DR-4 (9B), Roadmap Risks R1–R5 (9C). Session 2026-06-04.*
+*v1.0 — D4 INT complete, Product Ideas Backlog (14 ideas) integrated, D5 roadmap structured. Last updated: 2026-06-04*

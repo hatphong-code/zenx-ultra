@@ -13,6 +13,7 @@ import {
   loadAllAdminConfig, rebuildDashboardAggregatesAdmin, saveAdminConfig, seedAdminConfig,
 } from "../../lib/db/adminSummaryDb";
 import { db } from "../../firebase";
+import { doc, getDoc, setDoc } from "firebase/firestore";
 import AdminSeedTab from "./AdminSeedTab";
 import {
   deleteContinentAdmin,
@@ -1863,11 +1864,324 @@ function ImportProfilesTab({ config, onSave, canWrite, onDirtyChange }) {
   );
 }
 
+
+// ─── Integrations Tab ─────────────────────────────────────────────────────────
+// Provider readiness panel — configure per-provider credentials + platform toggle.
+// Firestore: adminConfig/integrations
+// When API credentials arrive: admin checks "Credentials configured" → toggles
+// "Platform enabled" → S4 implementation reads this to show connect button to users.
+
+const INTEGRATION_PROVIDERS = [
+  {
+    id: "garmin", label: "Garmin", rank: 1, aiAllowed: true,
+    phase: "D4-INT-S4", implemented: false, color: "#005EB8",
+    devPortal: "https://developer.garmin.com/",
+    devPortalLabel: "Garmin Developer Portal",
+    attribution: '"Garmin [device model]" attribution required',
+    paidNote: null,
+    approvalLabel: "Developer Program — approval required",
+  },
+  {
+    id: "coros", label: "COROS", rank: 2, aiAllowed: true,
+    phase: "D4-INT-S4", implemented: false, color: "#E8173A",
+    devPortal: "https://developer.coros.com/",
+    devPortalLabel: "COROS Developer Portal",
+    attribution: null,
+    paidNote: null,
+    approvalLabel: "API Application — approval required",
+  },
+  {
+    id: "suunto", label: "Suunto", rank: 3, aiAllowed: true,
+    phase: "D5+", implemented: false, color: "#4D9BF0",
+    devPortal: "https://www.suunto.com/en-us/microsite_suuntoapp/sports-api/",
+    devPortalLabel: "Suunto Sports API",
+    attribution: null,
+    paidNote: null,
+    approvalLabel: "Partner API — partner-only, phase D5+",
+  },
+  {
+    id: "strava", label: "Strava", rank: 4, aiAllowed: false,
+    phase: "D4-INT-S2", implemented: true, color: "#FC4C02",
+    devPortal: "https://www.strava.com/settings/api",
+    devPortalLabel: "Strava API Settings",
+    attribution: '"Powered by Strava" logo required',
+    paidNote: "User subscription required from 30/06/2026",
+    approvalLabel: null,
+  },
+];
+
+const INT_DOC_ID  = "integrations";
+const INT_DOC_REF = () => doc(db, "adminConfig", INT_DOC_ID);
+
+const INT_DEFAULTS = {
+  garmin:  { credentialsConfigured: false, platformEnabled: false },
+  coros:   { credentialsConfigured: false, platformEnabled: false },
+  suunto:  { credentialsConfigured: false, platformEnabled: false },
+  strava:  { credentialsConfigured: true,  platformEnabled: true, aiAllowedOverride: false },
+};
+
+function normalizeIntegrations(data = {}) {
+  const out = {};
+  for (const p of INTEGRATION_PROVIDERS) {
+    out[p.id] = { ...INT_DEFAULTS[p.id], ...(data[p.id] ?? {}) };
+  }
+  return out;
+}
+
+function IntegrationProviderCard({ provider, state, onChange, canWrite }) {
+  const { credentialsConfigured, platformEnabled } = state;
+  const isReady   = credentialsConfigured && platformEnabled;
+  const isPartial = credentialsConfigured && !platformEnabled;
+
+  const statusColor = isReady   ? "#00C896"
+                    : isPartial ? "#F5A623"
+                    : ADMIN_COLORS.textSubtle;
+  const statusLabel = isReady   ? "● Active"
+                    : isPartial ? "○ Credentials ready — not enabled"
+                    : "○ Awaiting credentials";
+
+  return (
+    <div style={{
+      background: ADMIN_COLORS.surfaceCard,
+      border: `1px solid ${provider.implemented ? provider.color + "40" : ADMIN_COLORS.surfaceBorder}`,
+      borderRadius: ADMIN_RADIUS.card, padding: "18px 20px", marginBottom: 12,
+    }}>
+      {/* Header row */}
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+        {/* Rank */}
+        <span style={{
+          fontSize: 10, fontFamily: "monospace", letterSpacing: "0.08em",
+          color: provider.color, border: `1px solid ${provider.color}60`,
+          borderRadius: 4, padding: "1px 6px",
+        }}>#{provider.rank}</span>
+
+        {/* Name */}
+        <span style={{ ...ADMIN_TYPE.label, color: provider.color, fontSize: 15, fontWeight: 600 }}>
+          {provider.label}
+        </span>
+
+        {/* AI badge */}
+        <span style={{
+          fontSize: 10, fontFamily: "monospace", letterSpacing: "0.06em",
+          color: provider.aiAllowed ? "#00C896" : "#FF6B6B",
+          border: `1px solid ${provider.aiAllowed ? "#00C89640" : "#FF6B6B40"}`,
+          borderRadius: 4, padding: "1px 6px",
+        }}>
+          {provider.aiAllowed ? "AI ✓" : "AI ✗"}
+        </span>
+
+        {/* Phase badge */}
+        <span style={{
+          fontSize: 10, fontFamily: "monospace", letterSpacing: "0.06em",
+          color: ADMIN_COLORS.textSubtle, marginLeft: "auto",
+        }}>{provider.phase}</span>
+      </div>
+
+      {/* Status */}
+      <div style={{ ...ADMIN_TYPE.base, fontSize: 12, color: statusColor, marginBottom: 12 }}>
+        {statusLabel}
+      </div>
+
+      {/* Meta notes */}
+      {(provider.approvalLabel || provider.paidNote || provider.attribution) && (
+        <div style={{ marginBottom: 14, display: "flex", flexDirection: "column", gap: 4 }}>
+          {provider.approvalLabel && (
+            <span style={{ ...ADMIN_TYPE.base, fontSize: 11, color: ADMIN_COLORS.textSubtle }}>
+              ⚠ {provider.approvalLabel}
+            </span>
+          )}
+          {provider.paidNote && (
+            <span style={{ ...ADMIN_TYPE.base, fontSize: 11, color: "#F5A623" }}>
+              💳 {provider.paidNote}
+            </span>
+          )}
+          {provider.attribution && (
+            <span style={{ ...ADMIN_TYPE.base, fontSize: 11, color: ADMIN_COLORS.textSubtle }}>
+              © {provider.attribution}
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* Toggles */}
+      <div style={{ display: "flex", gap: 24, marginBottom: 14 }}>
+        {[
+          ["credentialsConfigured", "Credentials configured"],
+          ["platformEnabled",       "Platform enabled for users"],
+        ].map(([field, label]) => (
+          <label key={field} style={{
+            display: "flex", alignItems: "center", gap: 8, cursor: canWrite ? "pointer" : "default",
+          }}>
+            <input
+              type="checkbox"
+              checked={state[field] ?? false}
+              disabled={!canWrite}
+              onChange={e => onChange(provider.id, field, e.target.checked)}
+              style={{ accentColor: provider.color, width: 14, height: 14 }}
+            />
+            <span style={{ ...ADMIN_TYPE.base, fontSize: 12,
+              color: state[field] ? ADMIN_COLORS.textPrimary : ADMIN_COLORS.textSubtle }}>
+              {label}
+            </span>
+          </label>
+        ))}
+      </div>
+
+      {/* Strava AI override — only shown for Strava card */}
+      {provider.id === "strava" && (
+        <div style={{ marginBottom: 14, padding: "10px 12px",
+          background: state.aiAllowedOverride ? "#00C89610" : "#FF6B6B0A",
+          border: `1px solid ${state.aiAllowedOverride ? "#00C89640" : "#FF6B6B30"}`,
+          borderRadius: 6,
+        }}>
+          <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+            {/* Toggle pill */}
+            <button
+              disabled={!canWrite}
+              onClick={() => canWrite && onChange(provider.id, "aiAllowedOverride", !(state.aiAllowedOverride ?? false))}
+              style={{
+                flexShrink: 0, marginTop: 1,
+                width: 36, height: 20, borderRadius: 10, border: "none",
+                background: state.aiAllowedOverride ? "#00C896" : "#2D3A4F",
+                cursor: canWrite ? "pointer" : "default",
+                position: "relative", transition: "background 0.2s",
+              }}
+            >
+              <span style={{
+                position: "absolute", top: 3,
+                left: state.aiAllowedOverride ? 18 : 3,
+                width: 14, height: 14, borderRadius: "50%",
+                background: state.aiAllowedOverride ? "#0A1A2A" : "#5A7A72",
+                transition: "left 0.2s",
+              }}/>
+            </button>
+            <div>
+              <span style={{ ...ADMIN_TYPE.base, fontSize: 12,
+                color: state.aiAllowedOverride ? "#00C896" : ADMIN_COLORS.textSubtle }}>
+                AI/ML override — allow Strava data in ZenX engines
+              </span>
+              <div style={{ ...ADMIN_TYPE.base, fontSize: 11, color: ADMIN_COLORS.textSubtle, marginTop: 3 }}>
+                Default: OFF (Strava API terms prohibit AI/ML use).
+                Only enable if Strava officially removes this restriction.
+                {state.aiAllowedOverride && (
+                  <span style={{ color: "#EF9F27", marginLeft: 6 }}>
+                    ⚠ Override active — new activities will be written aiAllowed:true
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Dev portal link */}
+      <a href={provider.devPortal} target="_blank" rel="noopener noreferrer" style={{
+        ...ADMIN_TYPE.base, fontSize: 11, color: provider.color,
+        textDecoration: "none", letterSpacing: "0.04em",
+      }}>
+        ↗ {provider.devPortalLabel}
+      </a>
+    </div>
+  );
+}
+
+function IntegrationsTab({ canWrite = false }) {
+  const [form,    setForm]    = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [saving,  setSaving]  = useState(null);  // provider id being saved
+  const [error,   setError]   = useState(null);
+
+  useEffect(() => {
+    setLoading(true);
+    getDoc(INT_DOC_REF())
+      .then(snap => setForm(normalizeIntegrations(snap.exists() ? snap.data() : {})))
+      .catch(e => setError(e.message))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const handleToggle = async (providerId, field, value) => {
+    if (!canWrite) return;
+    const next = { ...form, [providerId]: { ...form[providerId], [field]: value } };
+    setForm(next);
+    setSaving(providerId);
+    setError(null);
+    try {
+      await setDoc(INT_DOC_REF(), next, { merge: true });
+    } catch (e) {
+      setError(e.message);
+      setForm(form); // revert on error
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  if (loading) return (
+    <div style={{ padding: 32, color: ADMIN_COLORS.textSubtle, ...ADMIN_TYPE.base }}>
+      Loading integrations…
+    </div>
+  );
+
+  return (
+    <div style={{ padding: "24px 28px", maxWidth: 680 }}>
+      {/* Header */}
+      <div style={{ marginBottom: 6 }}>
+        <div style={{ ...ADMIN_TYPE.heading, fontSize: 16, marginBottom: 6 }}>
+          Provider Integrations
+        </div>
+        <div style={{ ...ADMIN_TYPE.base, fontSize: 12, color: ADMIN_COLORS.textSubtle, lineHeight: 1.6 }}>
+          Configure which device providers are active on the platform.
+          When API credentials are ready, check "Credentials configured" → toggle "Platform enabled".
+          AI/ML eligibility is enforced by{" "}
+          <code style={{ fontFamily: "monospace", color: ADMIN_COLORS.textSubtle }}>providerPolicy.js</code>
+          {" "}and cannot be overridden here.
+        </div>
+      </div>
+
+      {/* AI firewall note */}
+      <div style={{
+        background: "#FF6B6B0D", border: "1px solid #FF6B6B30",
+        borderRadius: ADMIN_RADIUS.card, padding: "10px 14px", marginBottom: 20, marginTop: 16,
+      }}>
+        <span style={{ ...ADMIN_TYPE.base, fontSize: 11, color: "#FF6B6B" }}>
+          ✗ AI-blocked providers (Strava): data stored for display only.
+          Activities are transformed to <code style={{ fontFamily: "monospace" }}>sessionSignals</code> (aiAllowed:true) before entering the Signal → Prediction → Coach pipeline.
+        </span>
+      </div>
+
+      {error && (
+        <div style={{ background: "#FF4D4D18", border: "1px solid #FF4D4D40",
+          borderRadius: ADMIN_RADIUS.card, padding: "10px 14px", marginBottom: 16,
+          ...ADMIN_TYPE.base, fontSize: 12, color: "#FF6B6B" }}>
+          {error}
+        </div>
+      )}
+
+      {/* Provider cards */}
+      {form && INTEGRATION_PROVIDERS.map(provider => (
+        <IntegrationProviderCard
+          key={provider.id}
+          provider={provider}
+          state={form[provider.id]}
+          onChange={handleToggle}
+          canWrite={canWrite && saving !== provider.id}
+        />
+      ))}
+
+      {!canWrite && (
+        <div style={{ ...ADMIN_TYPE.base, fontSize: 11, color: ADMIN_COLORS.textSubtle, marginTop: 8 }}>
+          Read-only — config write access required to modify.
+        </div>
+      )}
+    </div>
+  );
+}
+
 const CONFIG_TABS = [
   { id: "general",    label: "General",         phase: null },
   { id: "milestones", label: "Milestones",       phase: null },
   { id: "dashboard",  label: "Dashboard",        phase: null },
   { id: "permissions",label: "Permissions",      phase: null },
+  { id: "integrations", label: "Integrations",    phase: null },
   { id: "datalog",    label: "DataLog",          phase: "D4", locked: true },
   { id: "registry",   label: "Registry",         phase: null },
   { id: "seed",       label: "Data Utilities",   phase: null },
@@ -2061,6 +2375,9 @@ export default function AdminConfigTab({ can = () => true, initialTab = "general
           can("config", "write")
             ? <PermissionsTab config={config.permissions} onSave={handleSave} onDirtyChange={dirty => setTabDirty("permissions", dirty)} />
             : <LockedTab label="Permissions require config write access" phase="ADMIN" />
+        )}
+        {active === "integrations" && (
+          <IntegrationsTab canWrite={can("config", "write")} />
         )}
         {active === "datalog"     && <LockedTab label="DataLog Configuration"   phase="D4" />}
         {active === "registry"    && <RegistryTab canWrite={can("config", "write")} initialEditorMode={registryMode} />}

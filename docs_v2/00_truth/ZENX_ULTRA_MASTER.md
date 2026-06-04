@@ -1,6 +1,6 @@
 # ZENX ULTRA MASTER
 ## Architecture & System Reference
-### Version: v3.0 | Status: Active | Last updated: 2026-05-30
+### Version: v4.2 | Status: Active | Last updated: 2026-06-04
 
 > **Source of truth** cho kiến trúc ZenX Ultra.
 > Replaces: `ARCH_MASTER.md` + `SYSTEM_OVERVIEW.md`
@@ -203,6 +203,21 @@ adminConfig/dataLogConfig            ← per-feature log levels (D4)
 adminConfig/milestones               ← per-series templates (MVP ✅)
 ```
 
+### User Collections — D5 additions (planned)
+
+```
+users/{uid}/publicProfile            ← opt-in only, written on consent; deleted on revoke
+  apfTier, zenxScore, raceHistory[], sharedWorkouts (booleans per dimension)
+  referralCode                        ← Elite attribution code
+  zenxScoreHistory[]                  ← [{score, delta, ts, reason}]
+
+users/{uid}/subscriptions/current    ← subscription state
+  status: "trialing"|"active"|"expired"|"cancelled"
+  subscriptionStartDate               ← always a Monday
+  trialEndDate                        ← subscriptionStartDate - 1 day
+  referredByEliteUid                  ← nullable, set at sign-up if referral
+  plan: "monthly"|"annual"
+
 ---
 
 ## 4. ENGINE LAYER STACK
@@ -227,6 +242,14 @@ PREDICTION ENGINE LAYER
 SEASON ENGINE LAYER
     ↓
 CORE MODEL ENGINE LAYER
+    ↓
+APF ENGINE LAYER              ← D5 (planned) — depends on Signal + Race + Core
+    ↓
+BLOCK ENGINE LAYER            ← D5.x (sau Plan Loop) — depends on Signal only (APF optional: threshold calibration)
+    ↓
+ZENX SCORE ENGINE LAYER       ← D5 data model / D6 public (depends on APF + Race)
+    ↓
+OFFLINE BUNDLE ENGINE LAYER   ← D5 (planned) — depends on Prediction + Checklist + Race
     ↓
 AI COACH ENGINE LAYER
     ↓
@@ -263,12 +286,17 @@ INTEGRATION ENGINE LAYER
 
 ### 🔲 PLANNED
 
-| Engine | Phase | Prerequisites |
-|--------|-------|---------------|
-| Behavior Engine | D4 | 3–4 tuần weeklySignals thực tế |
-| Season Engine | D4 | 2+ races registered |
-| Prediction Engine v4.0 (ML-based) | D4 | Baseline data collected |
-| AI Coach v2.0 (multi-turn, race week mode) | D4 | — |
+| Engine | File | Phase | Prerequisites |
+|--------|------|-------|---------------|
+| Behavior Engine | `behaviorEngine.js` | D4 | 3–4 tuần weeklySignals thực tế |
+| Season Engine | `seasonEngine.js` | D4 | 2+ races registered |
+| Prediction Engine v4.0 (ML-based) | `predictionEngine.js` | D4 | Baseline data collected |
+| AI Coach v2.0 (multi-turn, race week mode) | `functions/index.js` | D4 | — |
+| APF Engine | `apfEngine.js` | D5 | sessionSignals + raceHistory (D4-S2+ data) |
+| Training Block Engine | `blockEngine.js` | D5.x | weeklySignals 4-week rolling (no APF hard-dep) |
+| ZenX Score Engine | `zenxScoreEngine.js` | D5 (data model) / D6 (public) | APF Engine |
+| Offline Bundle Engine | `offlineBundleEngine.js` | D5 | predictionEngine + checklistEngine + race DB |
+| Injury Prevention Engine (ACWR) | _(extend signalEngine)_ | D5 | weeklySignals + gearEngine |
 
 ---
 
@@ -372,20 +400,84 @@ terrainMatch          ← shoe ↔ terrain compatibility
 - Fallback: custom race form fields nếu không có registry link
 - Output: priority-sorted checklist với BTC/ZenX badge per item
 
+### 6.10 APF Engine (v1.0 — planned D5)
+
+**Athlete Proficiency Framework:**
+```
+Input:  sessionSignals, weeklySignals, raceHistory, predictionEngine outputs
+Output: apfTier (Beginner → Intermediate → Advanced → Expert → Elite)
+        apfSubScores: {endurance, speed, elevationTolerance, consistency}
+        tierDelta (progression delta vs. previous period)
+```
+- Pure engine function `apfEngine.js` — no Firestore, no UI logic
+- Tier framework aligns với ITRA Performance Index + UTMB Index làm reference anchors
+- Sub-scores independently computable; APF tier là weighted composite
+- Output stored to `users/{uid}/ultraProfile/data.apfTier` + `.apfSubScores` on sessionSignal write
+- **Foundation engine** cho: ZenX Score, Copy Ultra, Cohort Benchmark, Race Entry Intel, Elite attribution
+
+### 6.11 Training Block Engine (v1.0 — planned D5.x, sau Coach Plan × Training Loop)
+
+**Periodization Phase Detection:**
+```
+Input:  weeklySignals (4-week rolling), race proximity from users/{uid}/races
+Output: currentBlock: "Base" | "Build" | "Peak" | "Taper" | "Race" | "Recovery"
+        blockWeek: integer (e.g. 3 of 4)
+        blockConfidence: 0–100
+```
+- Pure engine `blockEngine.js` hoặc extension của `signalEngine.js`
+- `currentBlock` injected vào AI Coach system prompt → coach tự điều chỉnh tone
+- Phải thiết kế trước D4-S4 FIT parser để đảm bảo clean integration với device data
+
+### 6.12 ZenX Score Engine (v1.0 — planned D5 model / D6 public)
+
+**ELO-inspired Performance Identity Score:**
+```
+Input:  APF sub-scores, race completions (weighted by difficultyTier),
+        training consistency, tenure
+Output: zenxScore: 0–1000 integer
+        scoreDelta: last 30 days
+        zenxScoreHistory[]: [{score, delta, ts, reason}]
+```
+- ELO mechanics: tăng khi finish race (scale theo difficulty), tăng theo consistency, decay chậm khi inactive
+- DNF không giảm score — DNF là signal, không phải penalty
+- Score stored trong `users/{uid}/publicProfile` — field duy nhất public không cần full opt-in
+- Data model thiết kế D5 dù public display là D6; retroactive compute từ raceHistory + weeklySignals khả thi
+
+### 6.13 Offline Bundle Engine (v1.0 — planned D5)
+
+**Pre-computed Race Day Bundle:**
+```
+Input:  users/{uid}/races/{raceId} (active race), linked predictions,
+        checklist, environmentSnapshots, CP cutoffs
+Output: offline bundle JSON — cached via Service Worker + IndexedDB
+```
+- Bundle generation là pure transform — không có live Firestore reads khi race
+- Pre-generated AI scenarios: "nếu đến CP-N trễ X phút → …" computed tại bundle gen time
+- Bundle scope: text + pre-rendered elevation SVG — không có binary assets, không có real-time deps
+- Manual CP check-in → IndexedDB local → sync Firestore khi có connectivity
+- Race Day Mode auto-activate khi `raceStartDate - now() <= 24h`
+
 ---
 
 ## 7. INTELLIGENCE MODELING DOMAINS
 
 ```
-Athlete Model    ← profile, physiology, history
-Race Model       ← course, terrain, checkpoints, environment
-Signal Model     ← weekly training data
-Gear Model       ← shoe + pole lifecycle
-Season Model     ← multi-race planning (planned D4)
-Prediction Model ← finish probability, time, per-CP trajectory, fueling
-Checklist Model  ← mandatory/recommended gear per race (registry-backed)
-AI Coach Layer   ← explanation + recommendation + post-race re-plan
-Admin Model      ← race data quality, data lifecycle, audit trail
+Athlete Model         ← profile, physiology, history
+Race Model            ← course, terrain, checkpoints, environment
+Signal Model          ← weekly training data (sessionSignals → weeklySignals)
+Gear Model            ← shoe + pole lifecycle, TCO, rotation advice
+Season Model          ← multi-race planning (planned D4)
+Prediction Model      ← finish probability, time, per-CP trajectory, fueling
+Checklist Model       ← mandatory/recommended gear per race (registry-backed)
+AI Coach Layer        ← explanation + recommendation + post-race re-plan
+Admin Model           ← race data quality, data lifecycle, audit trail
+Integration Model     ← provider-agnostic activity ingest, aiAllowed firewall (D4)
+APF Model             ← athlete proficiency tier + sub-scores (planned D5)
+Block Model           ← periodization phase detection, block-aware coaching (planned D5)
+Score Model           ← ZenX Score ELO 0-1000, social currency (planned D5/D6)
+Offline Model         ← pre-computed race day bundle, CP check-in (planned D5)
+Community Model       ← cohort benchmarks, Copy Ultra, Elite Coach (planned D6)
+Subscription Model    ← Monday billing, trial window, Elite attribution (planned D5)
 ```
 
 ---
@@ -454,31 +546,42 @@ RacePage Course Detail must show source-backed race data, not inferred placehold
 
 ---
 
-## 9. SYSTEM STATUS — 2026-05-30
+## 9. SYSTEM STATUS — 2026-06-04
 
 | Component | Status |
 |-----------|--------|
 | Firebase Hosting | ✅ Live — zenx-ultra.web.app |
 | Custom Domain | ✅ Live — zenx.asia |
-| Cloud Functions v2.6 | ✅ Active — asia-southeast1 |
-| CF: askCoach | ✅ Active |
-| CF: getWeather | ✅ Active |
+| Cloud Functions v2.7 | ✅ Active — asia-southeast1 |
+| CF: askCoach | ✅ Active — sessionSignals context wired |
+| CF: getWeather | ✅ Active v2.3 |
 | CF: generatePlan | ✅ Active |
-| CF: generatePostRacePlan | ✅ Active |
-| CF: extractRaceData | ✅ Active — ELEVATION RULES updated |
+| CF: generatePostRacePlan | ✅ Active v2.4 |
+| CF: extractRaceData | ✅ Active |
 | CF: rebuildRaceHealth | ✅ Active — onDocumentWritten trigger |
-| CF: appendRecentActivity | ✅ Active — HTTP CF, ring buffer 50 |
+| CF: appendRecentActivity | ✅ Active — ring buffer 50 |
+| CF: stravaOAuthCallback | ✅ Active — D4-INT-S1 |
+| CF: stravaSync | ✅ Active — D4-INT-S2 |
 | Anthropic API Key | ✅ Valid — version 6 |
 | OpenWeather API Key | ✅ Valid — version 2 |
 | Firestore + Auth | ✅ Active |
 | Auth — Google | ✅ Active |
 | Auth — Email | ✅ Active |
-| firestore.rules | ✅ gearItems + adminSummary + adminConfig deployed |
+| firestore.rules | ✅ sessionSignals + activities rules deployed |
+| firestore.indexes.json | ✅ activities composite index deployed |
 | i18n VI/EN | ✅ Complete |
-| gearItems (Firestore) | ✅ 36 items seeded |
+| gearItems (Firestore) | ✅ 58 items seeded |
 | seedRaces.js | ✅ v3.0 — 7 events, 32 races |
-| AdminDashboardTab | ✅ MVP deployed |
-| AdminConfigTab | ✅ MVP deployed (General + Milestones) |
+| providerPolicy.js | ✅ AI/ML firewall — Strava aiAllowed:false |
+| activityTransform.js | ✅ sessionSignal transform + buildSessionContext |
+| integrationDb.js | ✅ session signal functions |
+| trainingDb.js | ✅ v2.1 + weeklySignals from sessionSignals |
+| sessionSignals collection | ✅ Live — backfill 60d |
+| weeklySignals (from sessions) | ✅ Live — 8 tuần rollup |
+| activities collection | ✅ Live — Strava synced |
+| AdminDashboardTab | ✅ v2.0 — 11 widgets, click-to-navigate |
+| AdminConfigTab | ✅ Integrations tab added — 4 provider cards |
+| Dashboard.jsx | ✅ Auto-sync on mount, ProviderSyncPill |
 | Git | ✅ main synced |
 
 ---
@@ -515,6 +618,9 @@ firebase deploy --only functions
 | v1.6 / D1 | 2026-05-09 | ZenX rebrand, canonical architecture, full engine stack deployed |
 | v2.0 / D2 | 2026-05-25 | Environment Engine, AI Coach fix, i18n complete, Post-Race Intelligence, UI Polish |
 | v3.0 / D3 | 2026-05-30 | Race DB v3.0, Admin Topo Atlas, Engine Migration (S3/S4), Race Data Quality Panel, DataLog System, Admin Dashboard MVP, Config System MVP |
+| v4.0 / D4-INT | 2026-06-04 | Strava OAuth + Activity Sync + sessionSignals pipeline + Activity History UI + ProviderSyncPill + Admin Integrations Config. Product Ideas Backlog (14 ideas) analysed + locked into roadmap. Architecture updated: APF Engine, Block Engine, ZenX Score Engine, Offline Bundle Engine declared. User Public Profile + Subscription data model added to Firestore schema. |
+| v4.1 | 2026-06-04 | D4–D7 vision extraction from extension docs: Extended Runtime-Cognition Loop, Platform Evolution Arc (D0→D7), Platform Track DR-0 to DR-4 (separate from Product Track), Future Engine Map (Runtime/Intelligence/Autonomous), Roadmap Risks R1–R5, 7 extended non-negotiable rules. Two extension files retired — essence absorbed into canonical documents. |
+| v4.2 | 2026-06-04 | Block Engine dependency corrected: D5.x, depends on Signal only (APF optional). PRED-01–PRED-04 architecture notes added (data threshold gate, road-as-trail-foundation model, cache under threshold, prediction history as first-class output). Synced from uploaded source-of-truth. |
 
 ---
 
@@ -525,7 +631,16 @@ firebase deploy --only functions
 - **raceTemplates/ folder** còn tồn tại trong repo nhưng không còn được import (D3-S3 migration complete)
 - **Import Mode 2** tested với UTMB format — cần thêm test với VMM/VTM/VTS formats
 - **rebuildRaceHealth backfill**: cần touch 1 race doc sau deploy lần đầu để seed adminSummary/raceHealth
-- **D4-INT integration layer (PLANNED, chưa deploy)**: provider-agnostic activity ingest. Files dự kiến — `lib/integrations/providerPolicy.js` (rank + aiAllowed + dedup priority), `lib/integrations/fitParser.js` (.FIT/.TCX → activity, dùng chung Garmin/COROS/Suunto), `lib/integrations/activityTransform.js` (pure: activities[] → weeklySignals), CF `stravaOAuthCallback` + `stravaSync`, `stravaTokens/{uid}` (CF-only), `users/{uid}/integrations/{provider}`, `users/{uid}/activities/{provider_activityId}`. **Rule #26 (provider provenance)** áp dụng. Strava luôn `aiAllowed:false`. Spec đầy đủ: PROGRESS_CLAUDE.md + ROADMAP §D4 Integrations.
+- **firestore.rules adminSummary**: `raceHealth` block CF-only, `recentActivity` allow `isAdmin()` — split rule critical for Activity Stream
+- **D4-INT DEPLOYED**: `stravaOAuthCallback` + `stravaSync` CFs live. `providerPolicy.js` = AI/ML firewall. `sessionSignals` backfill 60d done. `weeklySignals` 8 tuần live. D4-S4 (FIT Parser + Device Adapters) blocked pending Garmin/COROS approval.
+- **APF Engine dependency chain**: APF Engine phải done trước khi ZenX Score, Copy Ultra, Cohort Benchmark, Race Entry Intel có thể build. Thiết kế `apfEngine.js` data model output ngay khi bắt đầu D5.
+- **ZenX Score retroactive**: score có thể compute ngược từ existing raceHistory + weeklySignals — không cần đợi live data accumulation. Thiết kế D5, public D6.
+- **Subscription Monday rule**: `subscriptionStartDate` luôn là Monday tiếp theo sau sign-up. Logic này phải nằm server-side (CF), không client-side. `referredByEliteUid` phải được capture tại sign-up time — không thể backfill.
+- **Public profile là sub-collection**: `users/{uid}/publicProfile` được write chỉ khi consent active. Revoke = delete document, không flip flag.
+- **[PRED-01] Data threshold gate**: APF Engine và Prediction Engine phải có explicit threshold trước khi activate. Dưới threshold → cache last-valid output với `dataFreshness`/`stalenessDays` + `confidence: "low"`. Không suppress output. Threshold value (minimum X sessionSignals trong Y tuần) locked tại D5 sprint start.
+- **[PRED-02] Road là foundation của trail — không tách model**: Prediction Engine không split road vs. trail thành independent models. Road long run (HM/FM) = aerobic anchor point bắt buộc. Formula direction: `Road HM/FM baseline + vert/km tolerance + elevation gain capacity + terrain hardness history + longest time-on-feet → Ultra Race Prediction`. Thiếu road long run data = incomplete fitness picture, phải flag. Runner không comfortable HM training run → insufficient aerobic base cho 50K — APF Engine phải detect và surface. Xem CANONICAL_ARCHITECTURE §6.8 PRED-02.
+- **[PRED-03] Prediction cache khi under-threshold**: Hiển thị cached last-valid prediction với staleness label (e.g. "Based on training from 6 weeks ago"). Không block UI. Resume uploads + cross threshold → recalculate + clear staleness.
+- **[PRED-04] Prediction history là first-class output**: `predictionHistory[]` thiết kế vào Prediction Engine output schema từ D5, song song với `zenxScoreHistory[]`. Daily resolution cho 1M, weekly median cho 3M/6M. Minimum 2 data points để render trend chart.
 
 ---
 
@@ -544,7 +659,43 @@ firebase deploy --only functions
 
 ## 14. FUTURE ROADMAP (high-level)
 
-| Phase | Focus |
-|-------|-------|
-| D4 | Intelligence maturity: RSI/Prediction/Checklist audit, Prediction v4.0 ML, AI Coach v2.0, Config System full (Permissions + DataLog tabs), Behavior Engine (unblocked). **D4-INT: device-first integration** (Garmin/COROS primary, Strava bootstrap+fallback) — S1 OAuth → S2 Sync+Dedup → S3 Replace-log UX → S4 FIT parser + device adapters |
-| D5+ | GPX Race Plan (D3-F3), PDF Export, Affiliate program, ZenX Trade Alpha, ZenX Core shared packages, Monorepo migration |
+| Phase | Track | Focus |
+|-------|-------|-------|
+| D4 remaining | Product | D4-S4: FIT Parser + Device Adapters. Config System full. Behavior Engine (unblocked). RSI/Prediction/Checklist audit. |
+| D5 — Engine Extensions | Product | APF Engine, Training Block, Injury Prevention (ACWR), Gear TCO + Rotation. ZenX Score data model. |
+| D5 — Product Features | Product | Race-Day Intel Feed, Offline Race Day Mode, Subscription ("Tô Phở"), Race Entry Intelligence, Race Diary. |
+| D5 — Platform | Product | PDF Export, GPX Race Plan, Affiliate tracking CF proxy. |
+| D6 — Network Effects | Product | ZenX Score public, Cohort Benchmark, Elite Coach Base, Copy Ultra. |
+| D6–D7 — Monetization | Product | Elite Monetization + Affiliate Network, ZenX Trade Alpha. |
+| DR-0–DR-2 | Platform | Repository/Workspace runtime, Package & Event runtime, Application runtime (server-state-first). |
+| DR-3 | Platform | Replay Intelligence, Confidence Runtime, Longitudinal Reasoning, AI Governance formalization. |
+| DR-4 | Platform | Operational Agents, Adaptive Intervention, Self-healing, Autonomous Governance. |
+| D7+ | Both | ZenX Core Shared Packages, Monorepo, Governed Autonomous HPE Cognition Ecosystem. |
+
+---
+
+## 15. PLATFORM EVOLUTION ARC
+
+```
+D0–D3:  Human Performance Intelligence System        ← DONE
+D4–D5:  Human Performance Intelligence Platform      ← ACTIVE
+D6:     Human Performance Cognition Platform         ← PLANNED
+D7:     Governed Autonomous HPE Cognition Ecosystem  ← VISION
+```
+
+**Build for the future, not for current scale.** Every engine, schema, and module decision is evaluated against the D7 definition. Correctness over shortcuts.
+
+---
+
+## 16. NON-NEGOTIABLE RULES — EXTENDED
+
+> Rules 1–26 in ZENX_CANONICAL_ARCHITECTURE.md. Extended rules below for MASTER reference.
+
+- **UI is never operational truth** — computation inside UI components forbidden; projections only
+- **Client state is ephemeral only** — useState/Zustand for interaction state only; never for intelligence outputs
+- **Intelligence is replay-derived** — every engine output must be reconstructable from source events; unreplayable = untrustworthy
+- **Confidence is mandatory** — no engine output without uncertainty; fake certainty is forbidden
+- **AI augments, never owns** — AI Coach explains and recommends; never overrides deterministic engines
+- **Governance supersedes autonomy** — all future autonomous systems have human override path; governance cannot be suspended
+- **Build for D7** — architecture decisions evaluated against D7 vision, not current user count
+

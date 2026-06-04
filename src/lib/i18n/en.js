@@ -244,6 +244,12 @@ const en = {
     treadmill:      "Treadmill",
     maxGradient:    "MAX GRADIENT",
     uphillTraining: "UPHILL TRAINING",
+
+    // D4 Training Pipeline fixes
+    noSessionsThisWeek:    "No sessions this week yet — activities will appear after next sync.",
+    saveContext:           "SAVE CONTEXT →",
+    runSyncedFromProvider: "Run sessions sync automatically. Log Strength & Cross-train here.",
+    activityLogLabel:      "ACTIVITY LOG",
   },
 
 // Race
@@ -760,6 +766,8 @@ checklist: {
     shiftEnterHint: "Shift+Enter for new line",
   
   // v2 tabs
+    // v2 tabs
+    tabWeek:      "THIS WEEK",
     tabChat:      "CHAT",
     tabPlan:      "PLAN",
     tabHistory:   "HISTORY",
@@ -784,6 +792,32 @@ checklist: {
     historyWeek:    "Week",
     historyView:    "VIEW",
     historyClose:   "CLOSE",
+
+    // D5 — Coach Plan × Training Loop
+    chatSavePlan:   "Save as Weekly Plan",
+    chatPlanSaved:  "✓ Saved — switch to PLAN tab to finalize",
+    chatViewPlan:   "View PLAN →",
+    planActivate:   "Activate This Plan",
+    planActivated:  "✓ Plan Active",
+    planStructure:  "7-DAY STRUCTURE",
+    planNoItems:    "No structured plan yet. Click GENERATE PLAN to create one.",
+    weekNoActivePlan: "No active plan this week.\nGenerate a plan in the PLAN tab and activate it.",
+    weekGoGenerate:   "Generate Plan →",
+    adherenceTitle: "This week",
+    adherenceOf:    "sessions completed",
+    planDays: {
+      mon: "MON", tue: "TUE", wed: "WED", thu: "THU",
+      fri: "FRI", sat: "SAT", sun: "SUN",
+    },
+    planTypes: {
+      easy:       "Easy",
+      long:       "Long",
+      tempo:      "Tempo",
+      interval:   "Interval",
+      strength:   "Strength",
+      rest:       "Rest",
+      crosstrain: "Cross",
+    },
   },
  
   // Dashboard Monday banner

@@ -241,6 +241,12 @@ const vi = {
     treadmill:      "Máy chạy bộ",
     maxGradient:    "ĐỘ DỐC MAX",
     uphillTraining: "TẬP CHẠY DỐC",
+
+    // D4 Training Pipeline fixes
+    noSessionsThisWeek:    "Tuần này chưa có buổi tập — dữ liệu sẽ hiện sau lần đồng bộ tiếp theo.",
+    saveContext:           "LƯU NGỮ CẢNH →",
+    runSyncedFromProvider: "Buổi chạy được đồng bộ tự động. Nhập Sức mạnh & Cross-train tại đây.",
+    activityLogLabel:      "NHẬT KÝ HOẠT ĐỘNG",
   },
 
   // Race
@@ -748,6 +754,7 @@ checklist: {
     shiftEnterHint: "Shift+Enter để xuống dòng",
 
     // v2 tabs
+    tabWeek:      "TUẦN NÀY",
     tabChat:      "TRÒ CHUYỆN",
     tabPlan:      "KẾ HOẠCH",
     tabHistory:   "LỊCH SỬ",
@@ -770,6 +777,32 @@ checklist: {
     historyWeek:    "Tuần",
     historyView:    "XEM",
     historyClose:   "ĐÓNG",
+
+    // D5 — Coach Plan × Training Loop
+    chatSavePlan:   "Lưu thành Plan tuần",
+    chatPlanSaved:  "✓ Đã lưu — chuyển sang KẾ HOẠCH để tạo plan cuối",
+    chatViewPlan:   "Xem KẾ HOẠCH →",
+    planActivate:   "Kích hoạt Plan tuần này",
+    planActivated:  "✓ Plan đang active",
+    planStructure:  "CẤU TRÚC 7 NGÀY",
+    planNoItems:    "Chưa có plan có cấu trúc. Nhấn TẠO KẾ HOẠCH để bắt đầu.",
+    weekNoActivePlan: "Chưa có kế hoạch nào đang active tuần này.\nTạo plan trong tab KẾ HOẠCH và nhấn Kích hoạt.",
+    weekGoGenerate:   "Tạo Kế hoạch →",
+    adherenceTitle: "Tuần này",
+    adherenceOf:    "sessions hoàn thành",
+    planDays: {
+      mon: "T2", tue: "T3", wed: "T4", thu: "T5",
+      fri: "T6", sat: "T7", sun: "CN",
+    },
+    planTypes: {
+      easy:       "Easy",
+      long:       "Long",
+      tempo:      "Tempo",
+      interval:   "Interval",
+      strength:   "Strength",
+      rest:       "Nghỉ",
+      crosstrain: "Cross",
+    },
   },
 
   // Dashboard Monday banner

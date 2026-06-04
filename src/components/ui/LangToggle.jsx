@@ -5,13 +5,13 @@ export default function LangToggle() {
   return (
     <button onClick={toggleLang} style={{
       background: "transparent",
-      border: "1px solid #2D3A4F",
+      border: "none",
       borderRadius: 6,
       color: "#A0BEB6",
       fontSize: 12,
       fontFamily: "monospace",
       letterSpacing: "0.08em",
-      padding: "3px 10px",
+      padding: "4px 6px",
       cursor: "pointer",
     }}>
       {lang === "vi" ? "EN" : "VI"}

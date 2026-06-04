@@ -1,16 +1,16 @@
 # ZENX_CANONICAL_ARCHITECTURE.md
 ## ZenX Canonical Architecture
-### Version: v1.1
-### Status: Canonical — Updated D3 additions
+### Version: v1.5
+### Status: Canonical — Prediction Engine & APF data principles added
 ### Classification: Source of Truth
 
 ---
 ---
 artifact: ZENX_CANONICAL_ARCHITECTURE
 artifact_id: ZX-D0-001
-version: v1.1
+version: v1.4
 status: canonical
-phase: D3
+phase: D4 complete → D5 planned → D7 vision locked
 order: 01
 
 title: ZenX Canonical Architecture
@@ -43,7 +43,7 @@ tags:
   - ecosystem
   - platform
 
-last_updated: 2026-05-30
+last_updated: 2026-06-04
 ---
 
 # 0. PURPOSE
@@ -121,6 +121,38 @@ This loop governs:
 - endurance intelligence
 - all future ZenX domains
 
+## 1.4 Extended Runtime-Cognition Loop (D5–D7 Vision)
+
+As ZenX evolves from product intelligence toward platform cognition, the loop extends:
+
+```txt
+Events
+→ Replay
+→ Runtime State
+→ Operational Rendering
+→ Intelligence Derivation
+→ Temporal Cognition
+→ Confidence Modeling
+→ Governed AI Augmentation
+→ Adaptive Orchestration
+→ Autonomous Intervention
+→ Feedback
+→ Governance Validation
+```
+
+This extended loop is the long-term architectural target. Each phase (D5–D7) activates one or more layers of this loop. The canonical loop (Section 1.3) remains the operative loop for all current implementation.
+
+## 1.5 ZenX Platform Evolution Arc
+
+```txt
+D0–D3:  Human Performance Intelligence System
+D4–D5:  Human Performance Intelligence Platform
+D6:     Human Performance Cognition Platform
+D7:     Governed Autonomous Human Performance Cognition Ecosystem
+```
+
+ZenX builds for the future, not for current scale. Every architecture decision today must be compatible with the D7 definition without requiring destructive redesign.
+
 ---
 
 # 2. ECOSYSTEM TOPOLOGY
@@ -151,6 +183,9 @@ ZenX Core owns:
 - design systems
 - i18n systems
 - engineering governance
+- **runtime primitives** (D5+)
+- **replay and cognition primitives** (D6+)
+- **autonomous orchestration and governance primitives** (D7+)
 
 ZenX Core must remain domain-agnostic.
 
@@ -182,6 +217,11 @@ Owns:
 - race data platform (curated race registry, checkpoint data, gear registry)
 - admin intelligence system (data quality, audit trail, config governance)
 - checklist intelligence (mandatory gear per race, qualification systems)
+- athlete proficiency modeling (APF tier system, ZenX Score)
+- periodization intelligence (training block detection, block-aware coaching)
+- offline race day intelligence (pre-computed bundle, CP check-in, offline-first)
+- community intelligence (cohort benchmarks, Copy Ultra, Elite Coach platform)
+- subscription & monetization model (Monday billing, Elite attribution, commission chain)
 
 ---
 
@@ -505,7 +545,103 @@ Architecture principle: data governance is a first-class intelligence concern, n
 
 ---
 
-# 4. CANONICAL INTELLIGENCE FLOW
+## Athlete Proficiency Framework Engine — APF (v1.0 — planned D5)
+
+**Purpose:** Model athlete capability tier and progression trajectory across standardized proficiency levels.
+
+Inputs: sessionSignals, weeklySignals, raceHistory, predictionEngine outputs.
+Outputs: APF tier (Beginner → Intermediate → Advanced → Expert → Elite), sub-scores (endurance, speed, elevation tolerance, training consistency), tier progression delta.
+
+Architecture:
+- Pure engine function `apfEngine.js` — no Firestore, no UI logic
+- Tier framework aligned with ITRA Performance Index + UTMB Index as reference anchors
+- Sub-scores are independently computable — APF tier is a weighted composite
+- Foundation engine for: ZenX Score, Copy Ultra, Community Cohort Benchmark, Race Entry Intelligence, Elite Stakeholder attribution
+- Output stored in `users/{uid}/ultraProfile/data` as `apfTier` + `apfSubScores` — updated on sessionSignal write
+
+---
+
+## Training Block Engine (v1.0 — planned D5)
+
+**Purpose:** Detect current periodization phase from training signal patterns; provide block-aware coaching context.
+
+Inputs: weeklySignals (4-week rolling window), race proximity from `users/{uid}/races`.
+Outputs: `currentBlock` (Base | Build | Peak | Taper | Race | Recovery), `blockWeek` (e.g. week 3 of 4), `blockConfidence`.
+
+Architecture:
+- Pure engine function `blockEngine.js` or extension of `signalEngine.js`
+- Output injected into AI Coach system prompt as `currentBlock` context — coach adjusts tone automatically (push harder in Build, protect in Taper)
+- Must be designed before D4-S4 FIT parser lands to ensure clean integration with higher-granularity device data
+- Block phase detection is deterministic; AI Coach layer consumes it, not produces it
+
+---
+
+## ZenX Score Engine (v1.0 — planned D5 data model, D6 public launch)
+
+**Purpose:** Produce a single public-facing performance identity score (0–1000 ELO-inspired) that accumulates across race career and training tenure.
+
+Inputs: APF sub-scores, race completions (weighted by difficulty tier), training consistency, tenure.
+Outputs: `zenxScore` (integer 0–1000), `scoreDelta` (last 30 days), `scoreHistory[]`.
+
+Architecture:
+- Pure engine function `zenxScoreEngine.js`
+- ELO-inspired mechanics: increases on race completion (scaled by difficulty), increases on consistency streaks, slow passive decay when inactive, no decrease on DNF (DNF is a signal, not a penalty)
+- Score stored in `users/{uid}/publicProfile` — the only field exposed publicly without opt-in
+- Data model designed at D5 even if public display is D6 — retroactive score computation is possible from existing raceHistory + weeklySignals
+- Long-term: race organizers may consume ZenX Score via API for wave/seeding assignment
+
+---
+
+## Offline Intelligence Bundle Engine (v1.0 — planned D5)
+
+**Purpose:** Produce a serialized, self-contained race intelligence bundle for offline-first race day operation.
+
+Inputs: `users/{uid}/races/{raceId}` (active race), linked predictions, checklist, environmentSnapshots, CP cutoffs, AI Coach pre-generated scenarios.
+Outputs: offline bundle JSON cached via Service Worker + IndexedDB.
+
+Architecture:
+- Bundle generation is a pure transform — no live Firestore reads at race time
+- Pre-generated AI scenarios: "if you arrive at CP-N behind by X minutes, recommended action is…" — computed at bundle generation time, not on demand
+- Bundle scope: text + pre-rendered elevation SVG only — no binary assets, no real-time dependencies
+- Manual CP check-in writes to IndexedDB locally; syncs to Firestore when connectivity resumes
+- "Race Day Mode" activation: triggered automatically when `raceStartDate - now() <= 24h`
+
+---
+
+## 3.10 Future Engine Map (D5–D7 Vision)
+
+The following engine groups are architectural targets, not current implementation. They define the long-term engine evolution ZenX is designed to support without structural redesign.
+
+### Runtime Engines (D5)
+```txt
+Event Runtime Engine          ← operationalize event-native architecture; replay-ready lineage
+Data Runtime Engine           ← server-state-first; cache/invalidation governance
+State Runtime Engine          ← ephemeral client state only; server-state owns truth
+Rendering Runtime Engine      ← deterministic rendering; visualization never owns computation
+Cross-App Governance Engine   ← auth + locale + event continuity shared across Trade/Ultra/Marketing
+```
+
+### Intelligence & Cognition Engines (D6)
+```txt
+Longitudinal Reasoning Engine ← time-aware cognition; evolution modeled as continuity not snapshot
+Replay Intelligence Engine    ← reconstruct historical state; replay-derived forecasting; explainability infrastructure
+Confidence Runtime Engine     ← uncertainty as first-class runtime object; all intelligence outputs expose confidence
+AI Governance Engine          ← formalized inference boundaries; AI traceability; replay-safe augmentation only
+Adaptive Orchestration Engine ← cross-domain intelligence coordination; confidence-aware adaptive decisions
+```
+
+### Autonomous Engines (D7)
+```txt
+Operational Agent Engine      ← governed cognition continuities; multi-agent coordination; lifecycle governance
+Adaptive Intervention Engine  ← remediation runtime; confidence-gated escalation; intervention traceability
+Closed-loop Cognition Engine  ← feedback-driven evolution; governance-constrained learning
+Self-healing Runtime Engine   ← anomaly detection; deterministic recovery; resilience synchronization
+Autonomous Governance Engine  ← final authority boundary; human override path; audit requirements
+```
+
+**Architecture rule:** Future engines are designed as natural extensions of existing engines — Signal Engine → Event Runtime → Replay Intelligence is continuous evolution, not replacement. No existing engine is deprecated by future engines; they are enriched.
+
+---
 
 ## Shared Flow
 
@@ -639,7 +775,67 @@ This principle applies to all future domains that ingest third-party data under 
 
 ---
 
-# 7. AI GOVERNANCE MODEL
+## 6.6 User Public Profile & Consent Architecture (ZenX Ultra — D5+)
+
+ZenX users may opt-in to publish a subset of their performance data. This creates a two-layer user data model: private intelligence (full fidelity, personal only) and public profile (consent-scoped, anonymization-compatible).
+
+Principles:
+
+- **Consent is granular** — user controls independently: share race history / share training log / share workout plans / enable Copy Ultra. Each dimension is a separate boolean opt-in; no "share all" default.
+- **Public profile is a sub-collection, not a flag** — `users/{uid}/publicProfile` is a separate Firestore document that is explicitly written only when consent is active. Revoking consent deletes or tombstones the document; it does not merely flip a flag on the private profile.
+- **APF tier is the matching primitive** — community features (cohort benchmarks, Copy Ultra follower matching, race recommendations) use APF tier as the comparator, not raw metrics. This preserves privacy while enabling meaningful comparison.
+- **Aggregate cohort data is never personally attributable** — cohort benchmark queries produce aggregate statistics only; no individual can be reverse-identified from cohort output.
+- **Scaled copy, not literal copy** — "Copy Ultra" workouts are re-scaled via APF tier delta before delivery to follower. Copying the exact workout of an Elite runner to a Beginner is architecturally forbidden; the engine must re-scale.
+
+---
+
+## 6.7 Subscription & Monetization Data Model (ZenX Ultra — D5+)
+
+Subscription state is a first-class data concern, not an afterthought bolted onto auth.
+
+Principles:
+
+- **`subscriptionStartDate` is always a Monday** — computed as next Monday after sign-up date, regardless of day of week. `trialEndDate = subscriptionStartDate - 1 day`. This is a product rule with architectural implications: billing system must schedule first charge on `subscriptionStartDate`, not on sign-up date.
+- **Trial status is `"trialing"` with full access** — no feature gates during trial. Gate only on `"expired"` or `"cancelled"` status.
+- **Subscription state lives in Firestore, not client** — `users/{uid}` carries `subscriptionStatus`, `subscriptionStartDate`, `trialEndDate`. Client reads state; never trusts locally-computed trial window.
+- **Elite attribution is tracked at data layer** — when subscription originates from an Elite Coach referral, `referredByEliteUid` is recorded on the subscription doc. This enables commission attribution without requiring the affiliate system to be built yet.
+- **Revenue share computation is server-side only** — commission amounts are never computed client-side. A Cloud Function owns the attribution chain.
+
+---
+
+## 6.8 Prediction Engine & APF Engine Data Principles (ZenX Ultra — D5)
+
+Four non-negotiable design rules derived from analysis of industry ML prediction systems and ZenX Ultra's trail/ultra philosophy.
+
+**PRED-01 — Data threshold gate before activation**
+
+APF Engine and Prediction Engine must define and enforce an explicit data threshold before producing outputs. Below threshold: surface last-valid cached output with `dataFreshness` indicator (`stalenessDays`, `confidence: "low"`). Never suppress output entirely — a stale prediction with labeled confidence is more useful than a blank screen. Threshold definition is a product decision to be locked at D5 sprint start.
+
+**PRED-02 — Road is the foundation of trail; models are not separated**
+
+ZenX Prediction Engine does not split road vs. trail into independent models. Road performance is a required input and aerobic anchor point for projecting ultra trail capability. Road long runs (HM/FM distance and pace) measure aerobic base, fat adaptation, and time-on-feet tolerance in a controlled environment free of terrain variables. Trail sessions add terrain-specific signals but cannot replace road baseline because terrain variables (elevation, footing, concentration demand) obscure pure aerobic signal.
+
+Prediction formula direction:
+```
+Road HM/FM baseline performance
++ vert/km tolerance (from trail sessionSignals)
++ elevation gain capacity
++ terrain hardness history
++ longest time-on-feet session
+→ Ultra Race Prediction
+```
+
+An athlete who cannot comfortably complete a HM training run does not have sufficient aerobic base for a 50K — APF Engine must detect and surface this. Missing road long run data = incomplete fitness picture, not "trail-only athlete". This must be flagged, not silently ignored.
+
+**PRED-03 — Cache under threshold, do not block**
+
+When user is below data threshold, display cached last-valid prediction with explicit staleness label (e.g. "Based on training from 6 weeks ago"). Do not hide prediction section. When user resumes uploads and crosses threshold → recalculate and clear staleness state. Cache strategy applies to both APF tier and race predictions.
+
+**PRED-04 — Prediction history is a first-class output**
+
+`predictionHistory[]` must be designed into Prediction Engine output schema at D5 alongside `zenxScoreHistory[]`. View resolution: daily for 1M window, weekly median for 3M/6M window. Minimum 2 data points required to render trend chart (single-point line is misleading). If no data point exists for a day/week, interpolate display only — do not fabricate a data point.
+
+---
 
 ## 7.1 Hybrid Intelligence Architecture
 
@@ -934,6 +1130,72 @@ where the data is stored. Provider identifies the API pipeline, not the origin d
 
 ---
 
+## User public profile is consent-scoped, not opt-out
+
+No user data is publicly accessible by default. Public profile requires explicit, granular opt-in per data dimension (race history, training log, workout plans). Revoking consent removes the public document — it does not flip a flag. (See Section 6.6.)
+
+---
+
+## Scaled copy, not literal copy
+
+When a follower "copies" an elite's workout, the engine must re-scale intensity and volume according to the APF tier delta between elite and follower. Delivering an unscaled elite workout to a lower-tier follower is architecturally forbidden.
+
+---
+
+## Subscription billing rules are enforced server-side
+
+`subscriptionStartDate` computation (next Monday), trial window, and charge scheduling are server-side logic. Client-side trial state is read-only. Commission attribution is computed by Cloud Function only — never client-side.
+
+---
+
+## UI is never operational truth
+
+UI renders intelligence; it does not own it. Dashboards and charts are projections of engine-derived outputs. Any computation inside a UI component is a violation of this rule.
+
+---
+
+## Rendering is projection, not intelligence ownership
+
+Visualization projects intelligence; it never calculates canonical intelligence. SSR rendering derives from server-state. Client hydration never introduces new truth.
+
+---
+
+## Client state is ephemeral only
+
+Persistent truth belongs to event lineage and server-state. Local state (useState, Zustand, context) is valid only for ephemeral interaction state — UI toggles, form input, animation state. Never for intelligence outputs, predictions, or scoring results.
+
+---
+
+## Intelligence is replay-derived
+
+Every intelligence output must be reconstructable from its source events and engine inputs. An intelligence value that cannot be replayed from its inputs is an untrustworthy value. This applies to predictions, scores, APF tiers, ZenX Score, and coaching outputs.
+
+---
+
+## Confidence and uncertainty are mandatory for every intelligence output
+
+No engine may produce a score, prediction, or recommendation without expressing its confidence or uncertainty. Fake certainty is forbidden. A value without confidence is an incomplete value.
+
+---
+
+## AI augments cognition but never owns truth
+
+AI may explain, summarize, synthesize, recommend, and communicate. AI may never produce a canonical score, override a deterministic engine output, or take autonomous action without human governance boundary. This applies to all current and future AI systems in ZenX.
+
+---
+
+## Governance continuity supersedes autonomous continuity
+
+Any autonomous system — agent, intervention, orchestration, self-healing — must operate within explicit governance boundaries. Human override path must always exist. Governance rules cannot be suspended by autonomous systems, regardless of confidence level.
+
+---
+
+## Build for the future, not for current scale
+
+Architecture decisions are evaluated against the D7 definition, not the current user count or feature set. A technically correct architecture decision that appears over-engineered for current scale is always preferred over a pragmatic shortcut that creates D6/D7 redesign cost.
+
+---
+
 # 15. FINAL ARCHITECTURAL DEFINITION
 
 ```txt
@@ -950,7 +1212,8 @@ under extreme conditions.
 # END OF DOCUMENT
 
 ---
+*v1.3 — D5 product ideas architecture: 4 new domain engines (APF, Block, ZenX Score, Offline Bundle — Section 3.9), User Public Profile & Consent Architecture (Section 6.6), Subscription & Monetization Data Model (Section 6.7), 3 new non-negotiable rules (Section 14), ZenX Ultra domain capabilities expanded (Section 2.3). Session 2026-06-04.*
 *v1.2 — D4-INT additions: External Data Integration & Provider Provenance (Section 6.5), provider-provenance non-negotiable rule (Section 14). Architecture decision session 2026-06-02 (no code).*
-*v1.1 — D3 additions: ZenX Ultra domain capabilities, domain-specific engines (Section 3.9),
-race data as platform asset (Section 6.4), monorepo current vs target state (Section 8.1),
-expanded non-negotiable rules (Section 14). Core architecture unchanged.*
+*v1.1 — D3 additions: ZenX Ultra domain capabilities, domain-specific engines (Section 3.9), race data as platform asset (Section 6.4), monorepo current vs target state (Section 8.1), expanded non-negotiable rules (Section 14). Core architecture unchanged.**v1.4 — D4–D7 vision extraction: Extended Runtime-Cognition Loop (Section 1.4), Platform Evolution Arc (Section 1.5), Future Engine Map — Runtime/Intelligence/Autonomous (Section 3.10), 9 new non-negotiable rules including UI/rendering/client-state/replay/confidence/AI/governance/future-vision rules (Section 14). ZenX Core responsibilities extended. Session 2026-06-04.*
+
+*v1.5 — Prediction Engine & APF Data Principles (Section 6.8): PRED-01 data threshold gate, PRED-02 road-as-trail-foundation model (not separated), PRED-03 cache under threshold, PRED-04 prediction history as first-class output. Session 2026-06-04.*

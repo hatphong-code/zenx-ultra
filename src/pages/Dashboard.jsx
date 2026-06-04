@@ -42,7 +42,23 @@ const Ic = {
   Gauge:    () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>,
   Bolt:     () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>,
   Heart:    () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M19 14c1.5-1.5 3-3.3 3-5.5A4.5 4.5 0 0 0 12 6 4.5 4.5 0 0 0 2 8.5c0 2.2 1.5 4 3 5.5l7 7z"/></svg>,
+  // Sync icon — used in header sync pill
+  Sync:     () => <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>,
 };
+
+const CF_BASE = import.meta.env.VITE_CF_BASE ?? "https://asia-southeast1-zenx-ultra.cloudfunctions.net";
+
+// Format relative time for sync pill ("just now", "5m ago", "2h ago")
+function fmtSyncAge(ts) {
+  if (!ts) return null;
+  const d = ts instanceof Date ? ts : (ts.toDate ? ts.toDate() : new Date(ts));
+  const m = Math.floor((Date.now() - d.getTime()) / 60000);
+  if (m < 1) return "just now";
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  return d.toLocaleDateString();
+}
 
 const NAV_ITEMS = [
   { id: "overview",  key: "home",     Icon: Ic.Activity },
@@ -137,6 +153,114 @@ function normalizeWeekRow(row, index) {
   };
 }
 
+// ── Provider Sync Pill ────────────────────────────────────────────────────────
+// Shows provider logo in header with spinning green ring when syncing.
+// Forward-compatible: add Garmin/COROS logo when those providers go live.
+
+const PROVIDER_LOGO = {
+  strava: {
+    bg: "#FC4C02",
+    svg: (
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="white">
+        <path d="M15.387 17.944l-2.089-4.116h-3.065L15.387 24l5.15-10.172h-3.066m-7.008-5.599l2.836 5.598h4.172L10.463 0l-7 13.828h4.169"/>
+      </svg>
+    ),
+  },
+  garmin: {
+    bg: "#005EB8",
+    svg: <span style={{ fontSize: 10, fontWeight: 700, color: "#fff", lineHeight: 1 }}>G</span>,
+  },
+  coros: {
+    bg: "#E8173A",
+    svg: <span style={{ fontSize: 10, fontWeight: 700, color: "#fff", lineHeight: 1 }}>C</span>,
+  },
+};
+
+function ProviderSyncPill({ syncStatus, onClick }) {
+  if (!syncStatus) return null;
+  const provider = syncStatus.provider ?? "strava";
+  const logo     = PROVIDER_LOGO[provider] ?? PROVIDER_LOGO.strava;
+  const isSyncing = syncStatus.status === "syncing";
+  const isError   = syncStatus.status === "error";
+
+  const pillColor  = isError   ? "#E05555"
+                   : isSyncing ? "#00C896"
+                   : "#00C896";
+  const pillBg     = isError   ? "rgba(224,85,85,0.08)"
+                   : isSyncing ? "rgba(0,200,150,0.06)"
+                   : "rgba(0,200,150,0.06)";
+  const pillBorder = isError   ? "rgba(224,85,85,0.25)"
+                   : isSyncing ? "rgba(0,200,150,0.25)"
+                   : "rgba(0,200,150,0.18)";
+
+  return (
+    <div
+      onClick={onClick}
+      style={{
+        display: "flex", alignItems: "center", gap: 6,
+        padding: "4px 9px 4px 5px",
+        borderRadius: 20,
+        background: pillBg,
+        border: `1px solid ${pillBorder}`,
+        cursor: "pointer",
+        userSelect: "none",
+      }}
+    >
+      {/* Provider logo with optional spinning ring */}
+      <div style={{ position: "relative", width: 18, height: 18, flexShrink: 0 }}>
+        {/* Logo circle */}
+        <div style={{
+          width: 18, height: 18, borderRadius: "50%",
+          background: logo.bg,
+          display: "flex", alignItems: "center", justifyContent: "center",
+        }}>
+          {logo.svg}
+        </div>
+        {/* Spinning green ring — only when syncing */}
+        {isSyncing && (
+          <motion.div
+            style={{
+              position: "absolute", inset: -2,
+              borderRadius: "50%",
+              border: "2px solid transparent",
+              borderTopColor: "#00C896",
+              borderRightColor: "#00C896",
+              pointerEvents: "none",
+            }}
+            animate={{ rotate: 360 }}
+            transition={{ repeat: Infinity, duration: 0.8, ease: "linear" }}
+          />
+        )}
+        {/* Done pulse ring — brief flash after sync */}
+        {syncStatus.status === "done" && (
+          <motion.div
+            style={{
+              position: "absolute", inset: -2,
+              borderRadius: "50%",
+              border: "2px solid #00C896",
+              pointerEvents: "none",
+            }}
+            initial={{ opacity: 1, scale: 1 }}
+            animate={{ opacity: 0, scale: 1.4 }}
+            transition={{ duration: 0.8, ease: "easeOut" }}
+          />
+        )}
+      </div>
+
+      {/* Text */}
+      <span style={{ fontSize: 10, color: pillColor, fontFamily: "monospace", letterSpacing: "0.04em" }}>
+        {isSyncing
+          ? "Syncing"
+          : isError
+          ? "Sync error"
+          : syncStatus.lastAt
+          ? fmtSyncAge(syncStatus.lastAt)
+          : null}
+      </span>
+    </div>
+  );
+}
+
 // ── Root Dashboard ─────────────────────────────────────────────────────────────
 export default function Dashboard({ user, onSignOut }) {
   const { t } = useLang();
@@ -157,7 +281,9 @@ export default function Dashboard({ user, onSignOut }) {
     try { return localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark"; }
     catch { return "dark"; }
   });
-  const menuRef = useRef(null);
+  const menuRef      = useRef(null);
+  const autoSyncedRef = useRef(false);
+  const [syncStatus,  setSyncStatus]  = useState(null); // null | {status,lastAt,count}
   const z = themeTokens(themeMode);
 
   useEffect(() => {
@@ -176,6 +302,47 @@ export default function Dashboard({ user, onSignOut }) {
         setReady(true);
       }
     })();
+  }, [user?.uid]);
+
+  // ── Auto-sync on app open ─────────────────────────────────────────────────
+  // Trigger stravaSync CF automatically when:
+  //   connected + syncEnabled + lastSyncAt > 15 min ago (or never synced)
+  // Guard: runs once per session mount (autoSyncedRef)
+  useEffect(() => {
+    if (!user?.uid || autoSyncedRef.current) return;
+    let cancelled = false;
+    async function autoSync() {
+      try {
+        const snap = await getDoc(doc(db, "users", user.uid, "integrations", "strava"));
+        if (!snap.exists() || cancelled) return;
+        const data = snap.data();
+        if (!data.connected || !data.syncEnabled) return;
+
+        // Show last-sync status in header even if we skip syncing
+        if (data.lastSyncAt) setSyncStatus({ status: "idle", lastAt: data.lastSyncAt, provider: "strava" });
+
+        // Throttle: skip if synced within 15 minutes
+        const lastAt = data.lastSyncAt?.toDate?.() ?? null;
+        const minsAgo = lastAt ? (Date.now() - lastAt.getTime()) / 60000 : Infinity;
+        if (minsAgo < 15) return;
+
+        autoSyncedRef.current = true;
+        setSyncStatus({ status: "syncing", lastAt: data.lastSyncAt, provider: "strava" });
+        const idToken = await auth.currentUser.getIdToken();
+        const res = await fetch(`${CF_BASE}/stravaSync`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+        });
+        const result = await res.json();
+        if (!cancelled) {
+          setSyncStatus({ status: result.ok ? "done" : "error", lastAt: new Date(), count: result.written ?? 0, provider: "strava" });
+        }
+      } catch (e) {
+        console.warn("auto-sync", e);
+      }
+    }
+    autoSync();
+    return () => { cancelled = true; };
   }, [user?.uid]);
 
   // Close menu on outside click
@@ -247,15 +414,8 @@ export default function Dashboard({ user, onSignOut }) {
           {ready && !hasProfile && (
             <div style={S.warnDot} onClick={() => setTab("profile")} title="Setup required"/>
           )}
-          {hasProfile && (
-            <div style={{ ...S.activePill, background: hexToRgba(z.accent, 0.06), borderColor: hexToRgba(z.accent, 0.15) }}>
-              <span style={{ ...S.activeDot, background: z.accent }}/><span style={{ ...S.activeLabel, color: z.accent }}>{t.common.active}</span>
-            </div>
-          )}
-          <div style={{ ...S.modePill, color: "#6C7EF0", background: "rgba(108,126,240,0.06)", borderColor: "rgba(108,126,240,0.18)" }}>
-            <Ic.Gauge />
-            <span>COCKPIT</span>
-          </div>
+
+          <ProviderSyncPill syncStatus={syncStatus} onClick={() => setTab("profile")} />
           <button
             style={{ ...S.themeBtn, color: z.label, borderColor: z.border }}
             onClick={toggleThemeMode}
@@ -1316,11 +1476,11 @@ const S = {
   brandSub:    { display:"block",fontSize:10,letterSpacing:"0.18em",color:"var(--z-dim)",marginTop:-1 },
   headerRight: { display:"flex",alignItems:"center",gap:7 },
   warnDot:     { width:8,height:8,borderRadius:"50%",background:"#EF9F27",boxShadow:"0 0 6px rgba(239,159,39,0.5)",cursor:"pointer",animation:"pulse 2s ease-in-out infinite" },
-  activePill:  { display:"flex",alignItems:"center",gap:4,background:"rgba(0,200,150,0.06)",border:"1px solid rgba(0,200,150,0.15)",borderRadius:12,padding:"3px 8px" },
+  activePill:  { display:"flex",alignItems:"center",gap:4,background:"rgba(0,200,150,0.06)",border:"1px solid rgba(0,200,150,0.15)",borderRadius:20,padding:"4px 10px" },
   activeDot:   { width:4,height:4,borderRadius:"50%",background:"#00C896" },
   activeLabel: { fontSize:11,letterSpacing:"0.12em",color:"#00C896",fontFamily:"monospace" },
-  modePill:    { display:"flex",alignItems:"center",gap:4,border:"1px solid",borderRadius:12,padding:"3px 8px",fontSize:9.5,letterSpacing:"0.12em",fontFamily:"monospace" },
-  themeBtn:    { display:"flex",alignItems:"center",justifyContent:"center",background:"none",border:"1px solid var(--z-border)",borderRadius:6,padding:"5px 7px",cursor:"pointer",minHeight:30 },
+  modePill:    { display:"flex",alignItems:"center",gap:4,border:"1px solid",borderRadius:20,padding:"4px 10px",fontSize:9.5,letterSpacing:"0.12em",fontFamily:"monospace" },
+  themeBtn:    { display:"flex",alignItems:"center",justifyContent:"center",background:"none",border:"none",borderRadius:6,padding:"4px 6px",cursor:"pointer" },
   avatar:      { width:26,height:26,borderRadius:"50%",border:"1px solid rgba(0,200,150,0.2)" },
   iconBtn:     { background:"none",border:"none",cursor:"pointer",color:"#4A5E72",display:"flex",alignItems:"center",padding:4 },
   main:        { flex:1,overflowY:"auto",overflowX:"hidden",paddingBottom:64,WebkitOverflowScrolling:"touch" },

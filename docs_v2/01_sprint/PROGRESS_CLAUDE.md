@@ -47,6 +47,8 @@
 ## [D4 - Config Registry UX Polish] — DONE 2026-06-01
 ## [D4-INT-S1 — Strava OAuth Connect] — DONE 2026-06-03
 ## [D4-INT-S2 — Activity Sync + Dedup] — DONE 2026-06-03
+## [D4 - Training Pipeline Fix] — DONE 2026-06-04
+## [D5 - Coach Plan × Training Loop] — DONE 2026-06-04
 
 ---
 
@@ -930,6 +932,8 @@
 | D4-INT-S2: Activity Sync + Dedup | ✅ DONE 06-03 | stravaSync CF, providerPolicy.js, dedupeKey/duplicateOf, write trainingDb |
 | D4-INT-S3: Replace manual-log UX | 🔲 PLANNED | TrainingPage đọc synced; manual = fallback; syncEnabled toggle |
 | D4-INT-S4: FIT Parser + Device Adapters | 🔲 PLANNED | fitParser.js → Garmin → COROS; Webhooks. Garmin = recommended path |
+| D4 - Training Pipeline Fix | ✅ DONE 2026-06-04 |
+| D4-INT — Admin Integrations Tab | ✅ DONE 2026-06-04 |
 
 
 ## [D4-INT-S1 — Strava OAuth Connect] — DONE 2026-06-03
@@ -1022,6 +1026,87 @@ weeklySignals/{weekId}  _features → Signal Engine → Prediction → AI Coach
 
 ---
 
+## [D4-INT — Admin Integrations Tab] — DONE 2026-06-04
+### Implementation Notes
+- Files: `AdminConfigTab.jsx` — thêm `IntegrationsTab` component + entry trong CONFIG_TABS
+- Firestore: `adminConfig/integrations` doc (self-contained, không qua loadAllAdminConfig)
+- 4 provider cards: Garmin → COROS → Suunto → Strava (theo providerPolicy rank order)
+- Mỗi card: rank badge, AI badge, phase, status, 2 checkboxes (credentialsConfigured + platformEnabled), dev portal link
+- Toggle saves ngay lập tức via setDoc merge:true — no save bar
+- Strava defaults: credentialsConfigured:true, platformEnabled:true
+- `can("config","write")` gated — read-only nếu thiếu permission
+- Firestore rule: `adminConfig/{docId}` đã cover sẵn — không cần thêm rule
+### Lưu ý cho S4
+- Khi Garmin/COROS approval về: check "Credentials configured" → toggle "Platform enabled" tại tab này
+- S4 đọc `adminConfig/integrations` để quyết định show connect button cho user
 
+## [D4-INT — Header Auto-sync + Provider Pill] — DONE 2026-06-04
+### Implementation Notes
+- Files: `Dashboard.jsx`, `LangToggle.jsx`
+- Auto-sync flow: app mount → getDoc integrations/strava → nếu connected + syncEnabled + lastSyncAt > 15 phút → gọi stravaSync CF tự động
+- `autoSyncedRef` guard: 1 lần/session, throttle 15 phút từ Firestore lastSyncAt
+- `ProviderSyncPill` component: shows provider logo (18px circle) + spinning green ring khi syncing + pulse-out ring khi done
+- `PROVIDER_LOGO` map: strava/garmin/coros — forward-compatible, chỉ thêm logo khi provider live
+- Header cleanup: bỏ •ACTIVE pill (redundant), bỏ viền ☀ và VI/EN (ghost controls)
+- Unify header pill borderRadius: 12 → 20, themeBtn border removed
+- Strava logo: 22px → 18px, SVG icon 14px → 12px
+- `fmtSyncAge()` helper: relative time display (just now / Xm ago / Xh ago)
+
+---
+
+## [D4 - Training Pipeline Fix] — DONE 2026-06-04
+### Vấn đề gặp phải
+- Week Log preview = 0 khi chỉ có Strava data (aggregate từ manual sessions only)
+- Manual sessions không vào AI pipeline (trainingSessions ≠ activities collection)
+- Save button disabled khi không có manual session — không thể save sleep/stress context
+- History tab: 2 list riêng biệt cho cùng khái niệm "session lịch sử"
+### Giải pháp đã chọn
+- refreshPreview đọc từ sessionSignals (unified) → fallback manual
+- addTrainingSession ghi song song: trainingSessions + activities/manual_<id> + sessionSignals/manual_<id>
+- saveWeeklyContext() mới cho context-only save (sleep/stress) khi không có session
+- History tab: unified list — synced compact + manual detailed, 1 section
+- Session tab: context banner khi Run + Strava connected
+- Admin: aiAllowedOverride toggle cho Strava (groundwork)
+### Files bị ảnh hưởng
+- activityTransform.js: manualActivityToActivity(), NON_DISTANCE_TYPES filter, manual enrichment fields
+- trainingDb.js: addTrainingSession pipeline write, aggregateWeekFromSessionSignals (Strength support), saveWeeklyContext()
+- TrainingPage.jsx: refreshPreview, doSaveWeek, History unified, Session banner
+- AdminConfigTab.jsx: aiAllowedOverride toggle + INT_DEFAULTS
+- en.js + vi.js: 3 strings mới
+### Lưu ý cho D5
+- Training Plan (planned vs actual loop) là module riêng — mở chat mới
+- Strava aiAllowedOverride: CF stravaSync cần đọc adminConfig/integrations.strava.aiAllowedOverride trước khi write activities
+
+---
+
+# PHASE D5
+| Module | Status | Notes |
+|--------|--------|-------|
+| D5 — Engine Extensions | Product | APF Engine, Training Block, Injury Prevention (ACWR), Gear TCO + Rotation. ZenX Score data model. |
+| D5 — Product Features | Product | Race-Day Intel Feed, Offline Race Day Mode, Subscription ("Tô Phở"), Race Entry Intelligence, Race Diary. |
+| D5 — Platform | Product | PDF Export, GPX Race Plan, Affiliate tracking CF proxy. |
+
+## [D5 — Coach Plan × Training Loop] — DONE 2026-06-04
+### Vấn đề gặp phải
+- coachPlans chỉ lưu text blob, không có cấu trúc → loop bất khả thi
+- Silent keyword auto-save (send()) không báo UI, dễ miss → "lưu nhưng không thấy"
+- generatePlan() bỏ qua chat hoàn toàn → bridge Chat→Plan chưa tồn tại
+- Không có active plan store → Training Plan không có gì để đọc
+### Giải pháp đã chọn
+- buildPlanSystem ép AI output <PLAN_JSON> block; client parse + validate; graceful fallback
+- Xóa keyword auto-save; thêm explicit "Lưu thành Plan tuần" button (≥4 messages)
+- generatePlan() inject last 6 chat messages làm context
+- coachPlans schema mới: planItems[], weekTargets, status, source
+- saveActivePlan() + getActivePlan() trong trainingDb
+- planEngine.js pure: parsePlanItems, stripPlanJson, matchPlanToActuals
+### Implementation Notes
+- Files bị ảnh hưởng: CoachPage.jsx, trainingDb.js, vi.js, en.js + NEW planEngine.js
+- Logic quan trọng: PLAN_JSON block stripped trước khi display (stripPlanJson); full response lưu cho re-parse
+- Edge cases: parse fail → planItems:null, text plan vẫn save bình thường
+- adherence tự tính khi có planItems + sessionSignals trong ctx
+### Lưu ý cho Phase tiếp theo
+- Export plan vào Garmin/COROS = D4-INT-S4 (còn blocked chờ approval)
+- D5.x Training Block Engine: blockEngine.js, input weeklySignals 4-week, no APF dep
+- TrainingPage cần đọc getActivePlan() để hiển thị plan active
 
 ---

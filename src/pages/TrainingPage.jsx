@@ -3,11 +3,11 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useLang } from "../lib/i18n";
 import {
   addTrainingSession, getRecentSessions,
-  saveWeeklySignal, getRecentWeeklySignals,
-  aggregateWeekFromSessions,
+  saveWeeklySignal, saveWeeklyContext, getRecentWeeklySignals,
+  aggregateWeekFromSessions, aggregateWeekFromSessionSignals,
   writeWeeklySignalsFromSessionSignals,
 } from "../lib/db/trainingDb";
-import { getActivitiesForDisplay, writeSessionSignals, getStravaIntegration } from "../lib/db/integrationDb";
+import { getActivitiesForDisplay, writeSessionSignals, getStravaIntegration, getSessionSignalsRecent } from "../lib/db/integrationDb";
 import { db } from "../firebase";
 import { computeWeeklyFeatures } from "../lib/engines/signalEngine";
 import { getWeekId, toNum } from "../lib/utils";
@@ -432,11 +432,16 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
     return () => { cancelled = true; };
   }, [uid]);
 
-  // ── Live preview: aggregate current week sessions + context ───────────────
+  // ── Live preview: aggregate from sessionSignals (unified: Strava + manual) ──
+  // Falls back to manual sessions if no sessionSignals exist yet.
   const refreshPreview = useCallback(async () => {
     if (!uid) return;
     try {
-      const agg = await aggregateWeekFromSessions(uid, getWeekId());
+      const weekId = getWeekId();
+      // Primary: sessionSignals (includes Strava + manual via pipeline)
+      let agg = await aggregateWeekFromSessionSignals(uid, weekId);
+      // Fallback: legacy manual sessions only
+      if (!agg) agg = await aggregateWeekFromSessions(uid, weekId);
       if (agg) {
         const features = computeWeeklyFeatures({
           ...agg,
@@ -444,6 +449,9 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
           avgStressLevel: toNum(context.avgStressLevel),
         });
         setPreview({ ...agg, ...features });
+      } else {
+        // No sessions at all — still show context sliders (preview null = save context only)
+        setPreview(null);
       }
     } catch (e) { console.error(e); }
   }, [uid, context]);
@@ -523,24 +531,30 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
     } finally { setSaving(false); }
   }
 
-  // ── Save weekly signal (context + auto-aggregated) ─────────────────────────
+  // ── Save weekly signal ───────────────────────────────────────────────────────
+  // When sessions exist: aggregate + context → full weeklySignal
+  // When no sessions:    context-only save (sleep/stress still valuable for Coach)
   async function doSaveWeek() {
     setSaving(true); setError(null);
     try {
       const weekId = getWeekId();
-      const agg    = await aggregateWeekFromSessions(uid, weekId);
 
-      if (!agg) {
-        setError(t.training.noSessionsToAggregate); setSaving(false); return;
+      if (preview) {
+        // Full save: aggregated sessions + context
+        await saveWeeklySignal(uid, weekId, {
+          weekId,
+          weekStartDate: new Date(),
+          ...preview,
+          avgSleepHours:  toNum(context.avgSleepHours),
+          avgStressLevel: toNum(context.avgStressLevel),
+        });
+      } else {
+        // Context-only save: no sessions yet, but sleep/stress still matters
+        await saveWeeklyContext(uid, weekId, {
+          avgSleepHours:  context.avgSleepHours,
+          avgStressLevel: context.avgStressLevel,
+        });
       }
-
-      await saveWeeklySignal(uid, weekId, {
-        weekId,
-        weekStartDate: new Date(),
-        ...agg,
-        avgSleepHours:  toNum(context.avgSleepHours),
-        avgStressLevel: toNum(context.avgStressLevel),
-      });
 
       const fresh = await getRecentWeeklySignals(uid, 6);
       setWeeks(fresh);
@@ -696,9 +710,9 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
               </div>
             </div>
           ) : (
-            <div style={{ ...F.histCard, marginBottom: 16, textAlign: "center" }}>
+            <div style={{ ...F.histCard, marginBottom: 16, textAlign: "center", padding: "18px 16px" }}>
               <p style={{ fontSize: 12, color: "#7FA898", fontFamily: "monospace", margin: 0 }}>
-                {t.training.noSessionsYet}
+                {stravaConnected ? t.training.noSessionsThisWeek : t.training.noSessionsYet}
               </p>
             </div>
           )}
@@ -741,8 +755,9 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
             </motion.div>
           )}
 
-          <SaveButton onClick={doSaveWeek} disabled={!preview} saving={saving} saved={saved}
-            label={t.training.saveSignal} savedLabel={t.training.signalSaved}/>
+          <SaveButton onClick={doSaveWeek} saving={saving} saved={saved}
+            label={preview ? t.training.saveSignal : t.training.saveContext}
+            savedLabel={t.training.signalSaved}/>
 
           <AnimatePresence>
             {showCoachTrigger && onCoachTrigger && (
@@ -767,6 +782,18 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
           {/* Activity type */}
           <label style={{ ...F.lbl, marginBottom: 8, display: "block" }}>{t.training.activityType}</label>
           <ActivityTypeSelector/>
+
+          {/* Context banner: Run sessions sync from device — manual still valuable for Strength/Cross */}
+          {sess.activityType === "run" && stravaConnected && (
+            <div style={{ marginBottom: 14, padding: "9px 12px",
+              background: "#FC4C0208", border: "1px solid #FC4C0230",
+              borderRadius: 7, display: "flex", alignItems: "center", gap: 8 }}>
+              <SourceBadge provider="strava" />
+              <span style={{ fontSize: 11, color: "#7FA898", fontFamily: "monospace", letterSpacing: "0.04em" }}>
+                {t.training.runSyncedFromProvider}
+              </span>
+            </div>
+          )}
 
           {/* Date */}
           <div style={{ marginBottom: 14 }}>
@@ -923,7 +950,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
               ))
           }
 
-          {/* ── Activity History ─────────────────────────────────────── */}
+          {/* ── Activity Log — unified (synced + manual), chronological ─── */}
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center",
             marginTop: 28, marginBottom: 10 }}>
             <SectionLabel style={{ margin: 0 }}>
@@ -955,152 +982,174 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
             )}
           </div>
 
-          {syncedActivities.length === 0 ? (
-            <p style={F.empty}>
-              {stravaConnected ? t.training.noActivities : t.training.connectToSync}
-            </p>
-          ) : (() => {
-            // Filter activities by selected window
-            const now   = Date.now();
-            const MS    = { "7d": 7 * 86400000, "4w": 28 * 86400000, "all": Infinity };
+          {(() => {
+            // Build unified activity list: synced activities + manual sessions
+            // Manual sessions from trainingSessions are displayed with full detail
+            // Synced activities from activities collection displayed as compact rows
+            // All sorted by date desc, filtered by window
+
+            const now    = Date.now();
+            const MS     = { "7d": 7 * 86400000, "4w": 28 * 86400000, "all": Infinity };
             const cutoff = now - (MS[activityFilter] ?? MS["7d"]);
-            const filtered = syncedActivities.filter(act => {
-              const d = act.startDateLocal ?? act.startDate;
-              return d ? new Date(d).getTime() >= cutoff : true;
+
+            // Synced activities (Strava/Garmin/etc) — compact display
+            const filteredSynced = syncedActivities
+              .filter(act => act.provider !== "manual")  // manual are in sessions list
+              .filter(act => {
+                const d = act.startDateLocal ?? act.startDate;
+                return d ? new Date(d).getTime() >= cutoff : true;
+              });
+
+            // Manual sessions — detailed display, convert date for sorting
+            const filteredManual = sessions.filter(s => {
+              const d = s.date?.toDate ? s.date.toDate() : s.date ? new Date(s.date) : null;
+              return d ? d.getTime() >= cutoff : true;
             });
 
-            if (filtered.length === 0) {
-              return <p style={F.empty}>{t.training.noActivities}</p>;
+            const hasAnything = filteredSynced.length > 0 || filteredManual.length > 0;
+
+            if (!hasAnything) {
+              return (
+                <p style={F.empty}>
+                  {stravaConnected || sessions.length > 0
+                    ? t.training.noActivities
+                    : t.training.connectToSync}
+                </p>
+              );
             }
 
-            return filtered.slice(0, 60).map(act => {
-              const srcProvider = act.provider ?? "manual";
-              const d = act.startDateLocal ?? act.startDate ?? "";
-              const dateLabel = d ? new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "short" }) : "—";
-              const durStr = fmtDuration(act.movingTimeSec ?? 0);
-              const distStr = act.distanceKm ? `${act.distanceKm.toFixed(1)}km` : null;
-              const vertStr = (act.elevationGainM ?? 0) > 0 ? `D+${Math.round(act.elevationGainM)}m` : null;
-              const hrStr   = act.avgHr ? `♡ ${Math.round(act.avgHr)}` : null;
+            return (
+              <>
+                {/* Synced activities (compact rows) */}
+                {filteredSynced.slice(0, 60).map(act => {
+                  const srcProvider = act.provider ?? "manual";
+                  const d = act.startDateLocal ?? act.startDate ?? "";
+                  const dateLabel = d ? new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "short" }) : "—";
+                  const durStr  = fmtDuration(act.movingTimeSec ?? 0);
+                  const distStr = act.distanceKm ? `${act.distanceKm.toFixed(1)}km` : null;
+                  const vertStr = (act.elevationGainM ?? 0) > 0 ? `D+${Math.round(act.elevationGainM)}m` : null;
+                  const hrStr   = act.avgHr ? `♡ ${Math.round(act.avgHr)}` : null;
 
-              return (
-                <div key={act.id} style={{ ...F.histCard, marginBottom: 6, padding: "11px 14px" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", minWidth: 0 }}>
-                      <span style={{ fontSize: 12, color: "#7FA898", fontFamily: "monospace",
-                        flexShrink: 0 }}>{dateLabel}</span>
-                      <span style={{ fontSize: 12, color: "#A8C4BC", fontFamily: "monospace",
-                        letterSpacing: "0.06em", flexShrink: 0 }}>
-                        {act.activityType ?? "Run"}
-                      </span>
-                      {[distStr, vertStr, durStr, hrStr].filter(Boolean).map((v, idx) => (
-                        <span key={idx} style={{ fontSize: 12, color: "#7FA898",
-                          fontFamily: "monospace" }}>{v}</span>
-                      ))}
+                  return (
+                    <div key={act.id} style={{ ...F.histCard, marginBottom: 6, padding: "11px 14px" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", minWidth: 0 }}>
+                          <span style={{ fontSize: 12, color: "#7FA898", fontFamily: "monospace", flexShrink: 0 }}>{dateLabel}</span>
+                          <span style={{ fontSize: 12, color: "#A8C4BC", fontFamily: "monospace", letterSpacing: "0.06em", flexShrink: 0 }}>
+                            {act.activityType ?? "Run"}
+                          </span>
+                          {[distStr, vertStr, durStr, hrStr].filter(Boolean).map((v, idx) => (
+                            <span key={idx} style={{ fontSize: 12, color: "#7FA898", fontFamily: "monospace" }}>{v}</span>
+                          ))}
+                        </div>
+                        <div style={{ flexShrink: 0, marginLeft: 8 }}>
+                          <SourceBadge provider={srcProvider} showDisplayOnly={false} />
+                        </div>
+                      </div>
+                      {act.name && (
+                        <div style={{ marginTop: 4, fontSize: 11, color: "#5A7A72",
+                          fontFamily: "monospace", overflow: "hidden", textOverflow: "ellipsis",
+                          whiteSpace: "nowrap" }}>
+                          {act.name}
+                        </div>
+                      )}
                     </div>
-                    <div style={{ flexShrink: 0, marginLeft: 8 }}>
-                      <SourceBadge provider={srcProvider} showDisplayOnly={false} />
-                    </div>
-                  </div>
-                  {act.name && (
-                    <div style={{ marginTop: 4, fontSize: 11, color: "#5A7A72",
-                      fontFamily: "monospace", overflow: "hidden", textOverflow: "ellipsis",
-                      whiteSpace: "nowrap" }}>
-                      {act.name}
-                    </div>
-                  )}
-                </div>
-              );
-            });
+                  );
+                })}
+
+                {/* Manual sessions (detailed rows) */}
+                {filteredManual.length > 0 && (
+                  <>
+                    {syncedActivities.filter(a => a.provider !== "manual").length > 0 && (
+                      <div style={{ borderTop: "1px solid #1E2D42", margin: "14px 0 10px",
+                        paddingTop: 10, display: "flex", alignItems: "center", gap: 8 }}>
+                        <span style={{ fontSize: 11, color: "#5A7A72", fontFamily: "monospace",
+                          letterSpacing: "0.1em" }}>{t.training.manualSessionsLabel}</span>
+                        <SourceBadge provider="manual" />
+                      </div>
+                    )}
+                    {filteredManual.map(s => {
+                      const act     = s.activityType ?? "run";
+                      const actCfg  = ACTIVITY_TYPES[act] ?? ACTIVITY_TYPES.run;
+                      const surface = s.runSurface ?? "road";
+                      const rpe     = toNum(s.perceivedEffort);
+                      const rpeCol  = rpe >= 8 ? "#E05555" : rpe >= 6 ? "#EF9F27" : "#00C896";
+
+                      let runIcon = "🏃", runLabel = "RUN", runColor = "#00C896";
+                      if (act === "run") {
+                        if (surface === "trail") {
+                          const tc = TRAIL_TERRAINS.find(([k]) => k === (s.trailTerrain ?? "trail_easy")) ?? TRAIL_TERRAINS[0];
+                          runIcon = tc[1]; runLabel = tc[3].toUpperCase(); runColor = tc[2];
+                        } else {
+                          const rc = ROAD_SUBTYPES.find(([k]) => k === (s.roadSubType ?? "easy")) ?? ROAD_SUBTYPES[0];
+                          runIcon = rc[1]; runLabel = rc[3].toUpperCase(); runColor = rc[2];
+                        }
+                      }
+
+                      return (
+                        <div key={s.id} style={{ ...F.histCard, marginBottom: 6 }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+                              <span style={{ fontSize: 15 }}>{act === "run" ? runIcon : actCfg.icon}</span>
+                              <span style={{ fontSize: 13, color: act === "run" ? runColor : actCfg.color, fontFamily: "monospace", letterSpacing: "0.06em" }}>
+                                {act === "run" ? runLabel : actCfg.label.toUpperCase()}
+                              </span>
+                              <SourceBadge provider="manual" />
+                              {act === "run" && surface === "trail" && s.backToBack  && <Badge label="B2B" color="#EF9F27"/>}
+                              {act === "run" && surface === "trail" && s.nightRunning && <Badge label={s.nightDurationHours > 0 ? `🌙 ${s.nightDurationHours}h` : "🌙"} color="#8B6FD4"/>}
+                            </div>
+                            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                              {rpe > 0 && <span style={{ fontSize: 12, color: rpeCol, fontFamily: "monospace" }}>RPE {s.perceivedEffort}</span>}
+                              <span style={{ fontSize: 12, color: "#7FA898", fontFamily: "monospace" }}>{fmtDate(s.date)}</span>
+                            </div>
+                          </div>
+
+                          {act === "run" && (
+                            <div style={{ display: "flex", gap: 20, marginBottom: s.fuelingUsed ? 8 : 0 }}>
+                              <Stat v={safeVal(s.distance, "km")}  l={t.training.statDist}/>
+                              <Stat v={safeVal(s.duration, "min")} l={t.training.statTime}/>
+                              {(surface === "trail" || s.roadSubType === "vert") && s.verticalGain
+                                ? <Stat v={`${s.verticalGain}m`} l="D+"/> : null}
+                              {s.roadSubType === "treadmill" && s.maxGradient
+                                ? <Stat v={`${s.maxGradient}%`} l="GRAD"/> : null}
+                              {s.roadSubType === "treadmill" && s.verticalGainEquiv
+                                ? <Stat v={`~${s.verticalGainEquiv}m`} l="D+ eq."/> : null}
+                            </div>
+                          )}
+                          {act === "strength" && (
+                            <div style={{ display: "flex", gap: 20 }}>
+                              <Stat v={safeVal(s.duration, "min")} l={t.training.statTime}/>
+                              <Stat v={s.strengthFocus?.join(", ") || "—"} l={t.training.strengthFocus}/>
+                            </div>
+                          )}
+                          {act === "cross_train" && (
+                            <div style={{ display: "flex", gap: 20 }}>
+                              <Stat v={safeVal(s.duration, "min")} l={t.training.statTime}/>
+                            </div>
+                          )}
+                          {s.fuelingUsed && (
+                            <div style={{ marginTop: 6, display: "flex", gap: 8 }}>
+                              <Badge label={`GEL ${s.gelRatio}%`} color="#EF9F27"/>
+                              <Badge label={`REAL ${100 - s.gelRatio}%`} color="#00C896"/>
+                              {s.fuelingFrequency && s.fuelingFrequency !== "adhoc" && (
+                                <Badge label={`/${s.fuelingFrequency}min`} color="#7FA898"/>
+                              )}
+                            </div>
+                          )}
+                          {s.notes && (
+                            <div style={{ marginTop: 8, fontSize: 12, color: "#7FA898", fontFamily: "monospace",
+                              fontStyle: "italic", borderTop: "1px solid #2D3A4F", paddingTop: 6 }}>
+                              {s.notes}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </>
+                )}
+              </>
+            );
           })()}
-
-          {/* ── Manual Sessions ──────────────────────────────────────── */}
-          <SectionLabel style={{ marginTop: 20 }}>{t.training.manualSessionsLabel}</SectionLabel>
-          {sessions.length === 0
-            ? <p style={F.empty}>{t.training.noSessions}</p>
-            : sessions.map(s => {
-                const act     = s.activityType ?? "run";
-                const actCfg  = ACTIVITY_TYPES[act] ?? ACTIVITY_TYPES.run;
-                const surface = s.runSurface ?? "road";
-                const rpe     = toNum(s.perceivedEffort);
-                const rpeCol  = rpe >= 8 ? "#E05555" : rpe >= 6 ? "#EF9F27" : "#00C896";
-
-                // Determine display label for run
-                let runIcon = "🏃", runLabel = "RUN", runColor = "#00C896";
-                if (act === "run") {
-                  if (surface === "trail") {
-                    const tc = TRAIL_TERRAINS.find(([k]) => k === (s.trailTerrain ?? "trail_easy")) ?? TRAIL_TERRAINS[0];
-                    runIcon = tc[1]; runLabel = tc[3].toUpperCase(); runColor = tc[2];
-                  } else {
-                    const rc = ROAD_SUBTYPES.find(([k]) => k === (s.roadSubType ?? "easy")) ?? ROAD_SUBTYPES[0];
-                    runIcon = rc[1]; runLabel = rc[3].toUpperCase(); runColor = rc[2];
-                  }
-                }
-
-                return (
-                  <div key={s.id} style={{ ...F.histCard, marginBottom: 6 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
-                        <span style={{ fontSize: 15 }}>{act === "run" ? runIcon : actCfg.icon}</span>
-                        <span style={{ fontSize: 13, color: act === "run" ? runColor : actCfg.color, fontFamily: "monospace", letterSpacing: "0.06em" }}>
-                          {act === "run" ? runLabel : actCfg.label.toUpperCase()}
-                        </span>
-                        {/* treadmill label already in runLabel */}
-                        {act === "run" && surface === "trail" && s.backToBack  && <Badge label="B2B" color="#EF9F27"/>}
-                        {act === "run" && surface === "trail" && s.nightRunning && <Badge label={s.nightDurationHours > 0 ? `🌙 ${s.nightDurationHours}h` : "🌙"} color="#8B6FD4"/>}
-                      </div>
-                      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                        <span style={{ fontSize: 12, color: rpeCol, fontFamily: "monospace" }}>RPE {s.perceivedEffort ?? "—"}</span>
-                        <span style={{ fontSize: 12, color: "#7FA898", fontFamily: "monospace" }}>{fmtDate(s.date)}</span>
-                      </div>
-                    </div>
-
-                    {act === "run" && (
-                      <div style={{ display: "flex", gap: 20, marginBottom: s.fuelingUsed ? 8 : 0 }}>
-                        <Stat v={safeVal(s.distance, "km")}  l={t.training.statDist}/>
-                        <Stat v={safeVal(s.duration, "min")} l={t.training.statTime}/>
-                        {(surface === "trail" || s.roadSubType === "vert") && s.verticalGain
-                          ? <Stat v={`${s.verticalGain}m`} l="D+"/>
-                          : null}
-                        {s.roadSubType === "treadmill" && s.maxGradient
-                          ? <Stat v={`${s.maxGradient}%`} l="GRAD"/>
-                          : null}
-                        {s.roadSubType === "treadmill" && s.verticalGainEquiv
-                          ? <Stat v={`~${s.verticalGainEquiv}m`} l="D+ eq."/>
-                          : null}
-                      </div>
-                    )}
-                    {act === "strength" && (
-                      <div style={{ display: "flex", gap: 20 }}>
-                        <Stat v={safeVal(s.duration, "min")} l={t.training.statTime}/>
-                        <Stat v={s.strengthFocus?.join(", ") || "—"} l={t.training.strengthFocus}/>
-                      </div>
-                    )}
-                    {act === "cross_train" && (
-                      <div style={{ display: "flex", gap: 20 }}>
-                        <Stat v={safeVal(s.duration, "min")} l={t.training.statTime}/>
-                      </div>
-                    )}
-
-                    {/* Fueling summary in history */}
-                    {s.fuelingUsed && (
-                      <div style={{ marginTop: 6, display: "flex", gap: 8 }}>
-                        <Badge label={`GEL ${s.gelRatio}%`} color="#EF9F27"/>
-                        <Badge label={`REAL ${100 - s.gelRatio}%`} color="#00C896"/>
-                        {s.fuelingFrequency && s.fuelingFrequency !== "adhoc" && (
-                          <Badge label={`/${s.fuelingFrequency}min`} color="#7FA898"/>
-                        )}
-                      </div>
-                    )}
-
-                    {s.notes ? (
-                      <div style={{ marginTop: 8, fontSize: 12, color: "#7FA898", fontFamily: "monospace", fontStyle: "italic", borderTop: "1px solid #2D3A4F", paddingTop: 6 }}>
-                        {s.notes}
-                      </div>
-                    ) : null}
-                  </div>
-                );
-              })
-          }
         </motion.div>
       )}
     </div>

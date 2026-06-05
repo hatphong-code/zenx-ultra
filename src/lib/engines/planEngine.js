@@ -121,15 +121,18 @@ export function matchPlanToActuals(planItems, weekId, sessionSignals) {
   let completedCount     = 0;
   let plannedActiveCount = 0;
 
+  const todayMidnight = new Date();
+  todayMidnight.setHours(0, 0, 0, 0);
+
   const dayResults = planItems.map(item => {
     const offset  = DAY_INDEX[item.day] ?? 0;
     const dayDate = new Date(monday);
     dayDate.setDate(monday.getDate() + offset);
     const key     = isoDate(dayDate);
     const actuals = sigMap[key] ?? [];
+    const isFuture = dayDate > todayMidnight;
 
     if (item.type === "rest") {
-      // Even on rest day, show any actual activity as "bonus" (unplanned run)
       if (actuals.length > 0) {
         const best = actuals.reduce((a, b) =>
           (b.distanceKm ?? 0) > (a.distanceKm ?? 0) ? b : a
@@ -143,7 +146,9 @@ export function matchPlanToActuals(planItems, weekId, sessionSignals) {
     plannedActiveCount++;
 
     if (!actuals.length) {
-      return { ...item, actuals, status: "missed", deviation: null, actualKm: null };
+      const isToday  = dayDate.getTime() === todayMidnight.getTime();
+      const status   = isFuture ? "upcoming" : isToday ? "today" : "missed";
+      return { ...item, actuals, status, deviation: null, actualKm: null };
     }
 
     // Best match: prefer type-compatible activity, break ties by distance

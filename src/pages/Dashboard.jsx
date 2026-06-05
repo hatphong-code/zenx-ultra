@@ -6,7 +6,7 @@ import { useLang } from "../lib/i18n";
 import { getAthleteProfile, saveAthleteProfile } from "../lib/db/profileDb";
 import { ensureUserDoc } from "../lib/db/userDb";
 import { getRaces } from "../lib/db/userRaceDb";
-import { getRecentWeeklySignals, aggregateWeekFromSessionSignals } from "../lib/db/trainingDb";
+import { getRecentWeeklySignals, aggregateWeekFromSessionSignals, getActivePlan } from "../lib/db/trainingDb";
 import { computeAthleteFeatures } from "../lib/engines/athleteEngine";
 import { computeWeeklyFeatures } from "../lib/engines/signalEngine";
 import { aggregateAthleteQuals, QUAL_SYSTEMS, getQualBadges, UTMB_CAT_COLOR } from "../lib/engines/qualificationSystems.js";
@@ -550,7 +550,8 @@ function OverviewPage({ user, profile, ready, goTo }) {
     : { label: "AT RISK", color: "#E05555" };
   const [lastWeek,    setLastWeek]    = useState(null);
   const [recentWeeks, setRecentWeeks] = useState([]);
-  const [liveWeekAgg, setLiveWeekAgg] = useState(null); // live aggregate for current week
+  const [liveWeekAgg, setLiveWeekAgg] = useState(null);
+  const [todayPlan,   setTodayPlan]   = useState(null); // today's planItem from active plan
 
   // Monday banner: show if today is Mon + profile exists + no plan this week
   const isMonday    = new Date().getDay() === 1;
@@ -558,7 +559,7 @@ function OverviewPage({ user, profile, ready, goTo }) {
 
   useEffect(() => {
     if (!user?.uid || !profile) return;
-    getRecentWeeklySignals(user.uid, 8)
+    getRecentWeeklySignals(user.uid, 12)
       .then(rows => {
         setRecentWeeks(rows);
         if (rows.length) setLastWeek(rows[0]);
@@ -567,6 +568,16 @@ function OverviewPage({ user, profile, ready, goTo }) {
     // Live aggregate for current week — always up-to-date regardless of saved signal
     aggregateWeekFromSessionSignals(user.uid, getWeekId())
       .then(agg => { if (agg) setLiveWeekAgg(agg); })
+      .catch(() => {});
+    // Today's planned activity from active plan
+    getActivePlan(user.uid)
+      .then(plan => {
+        if (!plan?.planItems?.length) return;
+        const JS_TO_KEY = ["sun","mon","tue","wed","thu","fri","sat"];
+        const todayKey  = JS_TO_KEY[new Date().getDay()];
+        const item      = plan.planItems.find(i => i.day === todayKey);
+        if (item) setTodayPlan(item);
+      })
       .catch(() => {});
   }, [user?.uid, profile]);
 
@@ -716,6 +727,62 @@ function OverviewPage({ user, profile, ready, goTo }) {
             </div>
           </motion.section>
 
+          {/* Today's Activity — from active training plan */}
+          {todayPlan && todayPlan.type !== "rest" && (() => {
+            const TYPE_COL = {
+              easy:"#4A8E7B", long:"#00C896", tempo:"#F4A340",
+              interval:"#9B6FD4", strength:"#7FA898", crosstrain:"#5E7FA8",
+            };
+            const col = TYPE_COL[todayPlan.type] ?? "#4A5E72";
+            const typeLabel = t.coach?.planTypes?.[todayPlan.type] ?? todayPlan.type;
+            return (
+              <motion.section style={P.card}
+                initial={{ opacity:0, y:6 }} animate={{ opacity:1, y:0 }}>
+                <div style={{ display:"flex", justifyContent:"space-between",
+                  alignItems:"center", marginBottom:10 }}>
+                  <p style={P.focusKicker}>{t.overview?.todayActivity ?? "TODAY'S ACTIVITY"}</p>
+                  <span style={{ fontSize:11, color:col, fontFamily:"monospace",
+                    letterSpacing:"0.08em", background:`${col}18`,
+                    border:`1px solid ${col}40`, borderRadius:4, padding:"2px 8px" }}>
+                    {typeLabel.toUpperCase()}
+                  </span>
+                </div>
+                <div style={{ display:"flex", gap:16, flexWrap:"wrap" }}>
+                  {todayPlan.targetKm > 0 && (
+                    <div>
+                      <span style={{ fontSize:22, fontFamily:"'DM Serif Display',serif",
+                        color:"var(--z-t1)" }}>{todayPlan.targetKm}</span>
+                      <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace",
+                        marginLeft:3 }}>km</span>
+                    </div>
+                  )}
+                  {todayPlan.targetDurationMin > 0 && (
+                    <div>
+                      <span style={{ fontSize:22, fontFamily:"'DM Serif Display',serif",
+                        color:"var(--z-t1)" }}>{todayPlan.targetDurationMin}</span>
+                      <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace",
+                        marginLeft:3 }}>min</span>
+                    </div>
+                  )}
+                  {todayPlan.targetVertM > 0 && (
+                    <div>
+                      <span style={{ fontSize:22, fontFamily:"'DM Serif Display',serif",
+                        color:"var(--z-t1)" }}>+{todayPlan.targetVertM}</span>
+                      <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace",
+                        marginLeft:3 }}>m D+</span>
+                    </div>
+                  )}
+                </div>
+                {todayPlan.note && (
+                  <p style={{ fontSize:12, color:"#7FA898", fontFamily:"monospace",
+                    marginTop:8, lineHeight:1.65, margin:"8px 0 0" }}>
+                    {todayPlan.note}
+                  </p>
+                )}
+              </motion.section>
+            );
+          })()}
+
           <SectionLabel>{t.profile.engineScores}</SectionLabel>
           <div style={P.scoreGrid}>
             <SCard
@@ -749,7 +816,7 @@ function OverviewPage({ user, profile, ready, goTo }) {
           </div>
 
           <section style={P.loadSection}>
-            <SectionLabel>{t.overview.trainingLoad8}</SectionLabel>
+            <SectionLabel>{(t.overview.trainingLoad8 || "TRAINING LOAD · 8 WEEKS").replace(/\b8\b/, "12")}</SectionLabel>
             <motion.div
               style={P.loadCard}
               initial={{ opacity: 0, y: 6 }}
@@ -811,7 +878,7 @@ function WeekStat({ value, unit, label, valueCol }) {
   return (
     <div style={P.weekStat}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 2 }}>
-        <span style={{ ...P.weekStatVal, color: valueCol ?? "#E8F2EE" }}>{value}</span>
+        <span style={{ ...P.weekStatVal, color: valueCol ?? "var(--z-t1)" }}>{value}</span>
         <span style={P.weekStatUnit}>{unit}</span>
       </div>
       <span style={P.weekStatLabel}>{label}</span>
@@ -1450,44 +1517,76 @@ function Legend({ color, label, bar = false }) {
 }
 
 function ZLoadChart({ weeks }) {
+  const YLABEL_W = 18;          // tight left padding for Y labels
   const W = 312;
   const H = 96;
-  const pad = 6;
-  const max = Math.max(...weeks.map(w => w.km), 1) * 1.12;
-  const bw = (W - pad * 2) / weeks.length;
-  const barW = 18;
-  const x = i => pad + i * bw + bw / 2;
-  const barH = v => Math.max(4, (v / max) * 70);
-  const ry = v => H - (v / 100) * (H - 12) - 4;
+  const CHART_H = 76;
+  const pad = 4;
+  const chartW = W - YLABEL_W;
+
+  const rawMax = Math.max(...weeks.map(w => w.km), 1);
+  // Finer ticks so user sees 20/40/60/80 granularity
+  const tickStep = rawMax <= 20 ? 5 : rawMax <= 50 ? 10 : rawMax <= 100 ? 20 : rawMax <= 200 ? 40 : 60;
+  const maxTick  = Math.ceil((rawMax * 1.1) / tickStep) * tickStep;
+
+  const ticks = [];
+  for (let v = tickStep; v <= maxTick; v += tickStep) ticks.push(v);
+
+  const barH  = v => Math.max(4, (v / maxTick) * CHART_H);
+  const bw    = (chartW - pad * 2) / weeks.length;
+  const barW  = Math.min(18, bw * 0.65);
+  const x     = i => YLABEL_W + pad + i * bw + bw / 2;
+  const yBar  = v => H - barH(v);
+  const yTick = v => H - (v / maxTick) * CHART_H;
+  const ry    = v => H - (v / 100) * (H - 12) - 4;
   const linePts = weeks.map((w, i) => `${x(i)},${ry(w.readiness)}`).join(" ");
 
   return (
     <svg width="100%" viewBox={`0 0 ${W} ${H + 22}`} style={P.loadChart} aria-label="Training load chart">
-      {[0.25, 0.5, 0.75].map(level => (
-        <line key={level} x1="0" x2={W} y1={H - level * 76} y2={H - level * 76} stroke="var(--z-border-muted)" strokeWidth="1" opacity="0.65" />
+      {/* Y-axis grid lines + km labels */}
+      {ticks.map(v => (
+        <g key={`ytick-${v}`}>
+          <line
+            x1={YLABEL_W} x2={W}
+            y1={yTick(v)} y2={yTick(v)}
+            stroke="var(--z-border-muted)" strokeWidth="1" opacity="0.5"
+          />
+          <text
+            x={YLABEL_W - 2} y={yTick(v) + 3}
+            textAnchor="end" fill="var(--z-dim)"
+            fontSize="7" fontFamily="'DM Mono', ui-monospace, monospace">
+            {v}
+          </text>
+        </g>
       ))}
+
+      {/* Bars */}
       {weeks.map((w, i) => {
-        const h = barH(w.km);
+        const h       = barH(w.km);
         const current = i === weeks.length - 1;
         return (
           <g key={`${w.label}-${i}`}>
             <rect
-              x={x(i) - barW / 2}
-              y={H - h}
-              width={barW}
-              height={h}
-              rx="2"
+              x={x(i) - barW / 2} y={yBar(w.km)}
+              width={barW} height={h} rx="2"
               fill={current ? "#00C896" : "rgba(0,200,150,0.22)"}
             />
-            <text x={x(i)} y={H + 17} textAnchor="middle" fill={current ? "#00C896" : "var(--z-dim)"} fontSize="8.5" fontFamily="'DM Mono', ui-monospace, monospace">
+            <text
+              x={x(i)} y={H + 17} textAnchor="middle"
+              fill={current ? "#00C896" : "var(--z-dim)"}
+              fontSize="8.5" fontFamily="'DM Mono', ui-monospace, monospace">
               {w.label}
             </text>
           </g>
         );
       })}
-      <polyline points={linePts} fill="none" stroke="#6C7EF0" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+
+      {/* Readiness line */}
+      <polyline points={linePts} fill="none" stroke="#6C7EF0"
+        strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
       {weeks.map((w, i) => (
-        <circle key={`dot-${w.label}-${i}`} cx={x(i)} cy={ry(w.readiness)} r="2.1" fill="#6C7EF0" />
+        <circle key={`dot-${w.label}-${i}`}
+          cx={x(i)} cy={ry(w.readiness)} r="2.1" fill="#6C7EF0" />
       ))}
     </svg>
   );

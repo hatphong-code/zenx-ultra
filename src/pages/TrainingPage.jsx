@@ -317,10 +317,15 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
   const [mode,    setMode]    = useState("log");
 
   // Refresh weekly signals from Firestore whenever user opens the History tab.
-  // Ensures data is always current after Strava syncs or context saves.
+  // Also re-aggregates current week's metrics so data is never stale after Strava sync.
   useEffect(() => {
     if (mode !== "history" || !uid) return;
-    getRecentWeeklySignals(uid, 6).then(setWeeks).catch(() => {});
+    const currentWeekId = getWeekId();
+    writeWeeklySignalsFromSessionSignals(uid, currentWeekId)
+      .catch(() => {})
+      .finally(() => {
+        getRecentWeeklySignals(uid, 6).then(setWeeks).catch(() => {});
+      });
   }, [mode, uid]);
   const [saving,  setSaving]  = useState(false);
   const [saved,   setSaved]   = useState(false);

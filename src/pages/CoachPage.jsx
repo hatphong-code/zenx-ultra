@@ -250,60 +250,143 @@ function PlanCard({ plan, t, s }) {
 
 // ── Plan item row (used in Plan tab + History) ────────────────────────────────
 const TYPE_COLORS = {
-  easy: "#4A8E7B", long: "#00C896", tempo: "#F4A340",
-  interval: "#E05555", strength: "#7FA898", rest: "#2D3A4F", crosstrain: "#5E7FA8",
+  easy:      "#4A8E7B", long:      "#00C896", tempo:     "#F4A340",
+  interval:  "#9B6FD4", strength:  "#7FA898", rest:      "#2D3A4F",
+  crosstrain:"#5E7FA8",
 };
 const STATUS_COLORS = {
-  done:  "#00C896", short: "#F4A340", over:  "#7FB8A8",
-  missed:"#E05555", rest:  "#2D3A4F", no_data:"#4A5E72",
-  bonus: "#5E9E8A",  // ran on rest day — neutral teal
+  done:     "#00C896", short:    "#F4A340", over:     "#7FB8A8",
+  missed:   "#E05555", rest:     "#2D3A4F", no_data:  "#4A5E72",
+  bonus:    "#5E9E8A", upcoming: "#4A6E8A", today:    "#00C896",
 };
 
-function PlanItemRow({ item, status, actualKm, s }) {
+function PlanItemRow({ item, status, actualKm, actual, s, expanded, onToggle }) {
   const col    = TYPE_COLORS[item.type] ?? "#4A5E72";
   const stCol  = status ? STATUS_COLORS[status] : null;
   const dayLbl = s.planDays[item.day] ?? item.day.toUpperCase();
   const typLbl = s.planTypes[item.type] ?? item.type;
 
+  const statusLabel = status === "missed"   ? "MISSED"
+    : status === "done"     ? `✓ ${actualKm}km`
+    : status === "short"    ? `↓ ${actualKm}km`
+    : status === "over"     ? `↑ ${actualKm}km`
+    : status === "bonus"    ? `+ ${actualKm}km`
+    : status === "today"    ? "TODAY"
+    : status === "upcoming" ? "—"
+    : null;
+
+  const isToday = status === "today";
+  const dotEl = isToday ? (
+    <motion.span
+      style={{ width:7, height:7, borderRadius:"50%", background:"#00C896",
+        display:"inline-block", flexShrink:0 }}
+      animate={{ opacity:[1, 0.35, 1], scale:[1, 1.35, 1] }}
+      transition={{ duration:1.6, repeat:Infinity, ease:"easeInOut" }}/>
+  ) : (
+    <span style={{ width:6, height:6, borderRadius:"50%", background:col,
+      display:"inline-block", flexShrink:0 }}/>
+  );
+
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "5px 0",
-      borderBottom: "1px solid rgba(30,45,66,0.6)" }}>
-      {/* Day */}
-      <span style={{ width: 28, fontSize: 10, color: "#4A5E72", fontFamily: "monospace",
-        letterSpacing: "0.1em", flexShrink: 0 }}>{dayLbl}</span>
-      {/* Type dot + label */}
-      <span style={{ width: 6, height: 6, borderRadius: "50%", background: col, flexShrink: 0 }}/>
-      <span style={{ width: 68, fontSize: 11, color: col, fontFamily: "monospace",
-        letterSpacing: "0.05em", flexShrink: 0 }}>{typLbl}</span>
-      {/* Target */}
-      {item.type !== "rest" && item.targetKm > 0 && (
-        <span style={{ fontSize: 11, color: "#7FA898", fontFamily: "monospace", minWidth: 40 }}>
-          {item.targetKm}km
-        </span>
-      )}
-      {item.type !== "rest" && item.targetDurationMin > 0 && (
-        <span style={{ fontSize: 11, color: "#4A5E72", fontFamily: "monospace", minWidth: 40 }}>
-          {item.targetDurationMin}′
-        </span>
-      )}
-      {/* Note */}
-      {item.note && (
-        <span style={{ fontSize: 11, color: "#4A5E72", fontFamily: "monospace",
-          flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-          {item.note}
-        </span>
-      )}
-      {/* Actual km + status (when reconcile data present) */}
-      {status && status !== "no_data" && status !== "rest" && (
-        <span style={{ marginLeft: "auto", fontSize: 11, color: stCol, fontFamily: "monospace",
-          letterSpacing: "0.06em", flexShrink: 0 }}>
-          {status === "missed" ? "MISSED"
-            : status === "done"  ? `✓ ${actualKm}km`
-            : status === "short" ? `↓ ${actualKm}km`
-            : status === "over"  ? `↑ ${actualKm}km`
-            : status === "bonus" ? `+ ${actualKm}km`
-            : null}
-        </span>
+    <div
+      onClick={onToggle}
+      style={{ cursor: onToggle ? "pointer" : "default",
+        borderBottom: "1px solid rgba(30,45,66,0.6)" }}>
+      {/* Main row */}
+      <div style={{ display:"flex", alignItems:"center", gap:8, padding:"6px 0" }}>
+        <span style={{ width:28, fontSize:10, color: isToday ? "#00C896" : "#4A5E72",
+          fontFamily:"monospace", letterSpacing:"0.1em", flexShrink:0,
+          fontWeight: isToday ? 700 : 400 }}>{dayLbl}</span>
+        {dotEl}
+        <span style={{ width:68, fontSize:11, color:col, fontFamily:"monospace",
+          letterSpacing:"0.05em", flexShrink:0 }}>{typLbl}</span>
+        {item.type !== "rest" && item.targetKm > 0 && (
+          <span style={{ fontSize:11, color:"#7FA898", fontFamily:"monospace", minWidth:40 }}>
+            {item.targetKm}km
+          </span>
+        )}
+        {item.type !== "rest" && item.targetDurationMin > 0 && (
+          <span style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace", minWidth:40 }}>
+            {item.targetDurationMin}′
+          </span>
+        )}
+        {item.note && (
+          <span style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace",
+            flex:1, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
+            {item.note}
+          </span>
+        )}
+        {statusLabel && (
+          <span style={{ marginLeft:"auto", fontSize:11, color:stCol,
+            fontFamily:"monospace", letterSpacing:"0.06em", flexShrink:0 }}>
+            {statusLabel}
+          </span>
+        )}
+        {onToggle && (
+          <span style={{ fontSize:9, color:"#2D3A4F", flexShrink:0, marginLeft:2 }}>
+            {expanded ? "▲" : "▼"}
+          </span>
+        )}
+      </div>
+      {/* Expanded detail */}
+      {expanded && (
+        <div style={{ padding:"8px 0 10px 36px", display:"flex",
+          flexDirection:"column", gap:5 }}>
+          {/* Full note */}
+          {item.note && (
+            <span style={{ fontSize:12, color:"#C8DED8", fontFamily:"monospace",
+              lineHeight:1.6 }}>{item.note}</span>
+          )}
+          {/* Targets */}
+          <div style={{ display:"flex", gap:12, flexWrap:"wrap" }}>
+            {item.targetKm > 0 && (
+              <span style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace" }}>
+                Target: {item.targetKm}km
+              </span>
+            )}
+            {item.targetDurationMin > 0 && (
+              <span style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace" }}>
+                {item.targetDurationMin}min
+              </span>
+            )}
+            {item.targetVertM > 0 && (
+              <span style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace" }}>
+                D+{item.targetVertM}m
+              </span>
+            )}
+            {item.intensity && item.intensity !== "none" && (
+              <span style={{ fontSize:10, color:"#4A6E8A", fontFamily:"monospace",
+                background:"rgba(74,110,138,0.12)", border:"1px solid rgba(74,110,138,0.25)",
+                borderRadius:3, padding:"1px 6px", letterSpacing:"0.08em" }}>
+                {item.intensity.toUpperCase()}
+              </span>
+            )}
+          </div>
+          {/* Actual (if done) */}
+          {actual && (
+            <div style={{ display:"flex", gap:12, paddingTop:4,
+              borderTop:"1px solid rgba(30,45,66,0.5)", flexWrap:"wrap" }}>
+              <span style={{ fontSize:11, color:"#00C896", fontFamily:"monospace" }}>
+                Actual: {actual.distanceKm}km
+              </span>
+              {actual.movingTimeSec > 0 && (
+                <span style={{ fontSize:11, color:"#7FA898", fontFamily:"monospace" }}>
+                  {Math.round(actual.movingTimeSec / 60)}min
+                </span>
+              )}
+              {actual.avgHr > 0 && (
+                <span style={{ fontSize:11, color:"#7FA898", fontFamily:"monospace" }}>
+                  HR {actual.avgHr}
+                </span>
+              )}
+              {actual.elevationGainM > 0 && (
+                <span style={{ fontSize:11, color:"#7FA898", fontFamily:"monospace" }}>
+                  D+{actual.elevationGainM}m
+                </span>
+              )}
+            </div>
+          )}
+        </div>
       )}
     </div>
   );
@@ -414,6 +497,7 @@ export default function CoachPage({ uid, initialTab }) {
   const [activePlan,    setActivePlan]    = useState(null);
   const [weekLoading,   setWeekLoading]   = useState(false);
   const [weekExpanded,  setWeekExpanded]  = useState(false);
+  const [expandedDay,   setExpandedDay]   = useState(null); // day key of expanded row
 
   // Plan tab state
   const [planText,      setPlanText]      = useState(null);   // display text (JSON stripped)
@@ -769,7 +853,11 @@ export default function CoachPage({ uid, initialTab }) {
                       const dr = weekAdherence?.dayResults?.find(d => d.day === item.day);
                       return (
                         <PlanItemRow key={item.day} item={item}
-                          status={dr?.status} actualKm={dr?.actualKm} s={s} />
+                          status={dr?.status} actualKm={dr?.actualKm}
+                          actual={dr?.actuals?.[0] ?? null}
+                          expanded={expandedDay === item.day}
+                          onToggle={() => setExpandedDay(p => p === item.day ? null : item.day)}
+                          s={s} />
                       );
                     })}
                     {wp.weekTargets && (
@@ -1030,7 +1118,11 @@ export default function CoachPage({ uid, initialTab }) {
                     const dr = adherence?.dayResults?.find(d => d.day === item.day);
                     return (
                       <PlanItemRow key={item.day} item={item}
-                        status={dr?.status} actualKm={dr?.actualKm} s={s}/>
+                        status={dr?.status} actualKm={dr?.actualKm}
+                        actual={dr?.actuals?.[0] ?? null}
+                        expanded={expandedDay === item.day}
+                        onToggle={() => setExpandedDay(p => p === item.day ? null : item.day)}
+                        s={s}/>
                     );
                   })}
                   {weekTargets && (

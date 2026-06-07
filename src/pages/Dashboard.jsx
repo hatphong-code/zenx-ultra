@@ -6,7 +6,9 @@ import { useLang } from "../lib/i18n";
 import { getAthleteProfile, saveAthleteProfile } from "../lib/db/profileDb";
 import { ensureUserDoc } from "../lib/db/userDb";
 import { getRaces } from "../lib/db/userRaceDb";
-import { getRecentWeeklySignals, aggregateWeekFromSessionSignals, getActivePlan } from "../lib/db/trainingDb";
+import { getRecentWeeklySignals, aggregateWeekFromSessionSignals, getActivePlan, getWeeklySignalsRecent } from "../lib/db/trainingDb";
+import { detectTrainingBlock } from "../lib/engines/blockEngine";
+import BlockBadge from "../components/ui/BlockBadge";
 import { computeAthleteFeatures } from "../lib/engines/athleteEngine";
 import { computeWeeklyFeatures } from "../lib/engines/signalEngine";
 import { aggregateAthleteQuals, QUAL_SYSTEMS, getQualBadges, UTMB_CAT_COLOR } from "../lib/engines/qualificationSystems.js";
@@ -20,6 +22,9 @@ import RacePage      from "./RacePage";
 import GearPage      from "./GearPage";
 import CoachPage     from "./CoachPage";
 import StravaConnect from "../components/StravaConnect";
+import { buildTokens } from "../lib/theme/tokens";
+import { applyThemeVars } from "../lib/theme/applyThemeVars";
+import { useTheme } from "../lib/theme/ThemeProvider";
 
 // ── Icons ─────────────────────────────────────────────────────────────────────
 const Ic = {
@@ -64,49 +69,19 @@ function fmtSyncAge(ts) {
 const NAV_ITEMS = [
   { id: "overview",  key: "home",     Icon: Ic.Activity },
   { id: "training",  key: "training", Icon: Ic.Mountain },
-  { id: "race",      key: "race",     Icon: Ic.Target   },
   { id: "coach",     key: "coach",    Icon: Ic.Brain    },
+  { id: "race",      key: "race",     Icon: Ic.Target   },
   { id: "gear",      key: "gear",     Icon: Ic.Shoe     },
   { id: "profile",   key: "profile",  Icon: Ic.User     },
 ];
 
 const THEME_KEY = "zenx-ultra-theme";
 
+// Shell token reads come from the canonical COOL palette (tokens.js). Child
+// pages read the same values as CSS vars (set globally via applyThemeVars).
 function themeTokens(mode) {
-  if (mode === "light") {
-    return {
-      mode: "light",
-      accent: "#C7531C",
-      bg: "#F3ECDE",
-      card: "#FCF8F0",
-      panel: "#F7F0E2",
-      border: "#E2D5BD",
-      borderMuted: "#ECE2CE",
-      t1: "#201910",
-      t2: "#443A28",
-      label: "#5E4F36",
-      muted: "#6A5B41",
-      dim: "#8A7A58",
-      navDim: "#A8946F",
-      bodyBg: "radial-gradient(1100px 700px at 50% -10%, #faf3e6 0%, #efe5d2 60%, #e6d9c0 100%)",
-    };
-  }
-  return {
-    mode: "dark",
-    accent: "#00C896",
-    bg: "#080C14",
-    card: "#1A2335",
-    panel: "#1E2535",
-    border: "#1E2D42",
-    borderMuted: "#2D3A4F",
-    t1: "#E8F2EE",
-    t2: "#CFE3DC",
-    label: "#AECEC4",
-    muted: "#90B5AA",
-    dim: "#728E84",
-    navDim: "#3A5A52",
-    bodyBg: "radial-gradient(1100px 700px at 50% -10%, #10161f 0%, #06080d 55%, #04060a 100%)",
-  };
+  const tk = buildTokens("cool", mode);
+  return { ...tk, mode, navDim: mode === "light" ? "#A8946F" : "var(--z-dim)" };
 }
 
 function hexToRgba(hex, alpha) {
@@ -184,15 +159,15 @@ function ProviderSyncPill({ syncStatus, onClick }) {
   const isSyncing = syncStatus.status === "syncing";
   const isError   = syncStatus.status === "error";
 
-  const pillColor  = isError   ? "#E05555"
-                   : isSyncing ? "#00C896"
-                   : "#00C896";
-  const pillBg     = isError   ? "rgba(224,85,85,0.08)"
-                   : isSyncing ? "rgba(0,200,150,0.06)"
-                   : "rgba(0,200,150,0.06)";
-  const pillBorder = isError   ? "rgba(224,85,85,0.25)"
-                   : isSyncing ? "rgba(0,200,150,0.25)"
-                   : "rgba(0,200,150,0.18)";
+  const pillColor  = isError   ? "var(--z-red)"
+                   : isSyncing ? "var(--z-accent)"
+                   : "var(--z-accent)";
+  const pillBg     = isError   ? "rgba(var(--z-red-rgb), 0.08)"
+                   : isSyncing ? "rgba(var(--z-accent-rgb), 0.06)"
+                   : "rgba(var(--z-accent-rgb), 0.06)";
+  const pillBorder = isError   ? "rgba(var(--z-red-rgb), 0.25)"
+                   : isSyncing ? "rgba(var(--z-accent-rgb), 0.25)"
+                   : "rgba(var(--z-accent-rgb), 0.18)";
 
   return (
     <div
@@ -224,8 +199,8 @@ function ProviderSyncPill({ syncStatus, onClick }) {
               position: "absolute", inset: -2,
               borderRadius: "50%",
               border: "2px solid transparent",
-              borderTopColor: "#00C896",
-              borderRightColor: "#00C896",
+              borderTopColor: "var(--z-accent)",
+              borderRightColor: "var(--z-accent)",
               pointerEvents: "none",
             }}
             animate={{ rotate: 360 }}
@@ -238,7 +213,7 @@ function ProviderSyncPill({ syncStatus, onClick }) {
             style={{
               position: "absolute", inset: -2,
               borderRadius: "50%",
-              border: "2px solid #00C896",
+              border: "2px solid var(--z-accent)",
               pointerEvents: "none",
             }}
             initial={{ opacity: 1, scale: 1 }}
@@ -266,6 +241,7 @@ function ProviderSyncPill({ syncStatus, onClick }) {
 export default function Dashboard({ user, onSignOut }) {
   const { t } = useLang();
   const [tab,          setTab]          = useState("overview");
+  const [coachInitialTab, setCoachInitialTab] = useState("week");
   const [profile,      setProfile]      = useState(null);
 
   // On Strava OAuth return (?strava=...), open the Profile tab where the
@@ -278,10 +254,7 @@ export default function Dashboard({ user, onSignOut }) {
   const [ready,        setReady]        = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [userRole,     setUserRole]     = useState(null);
-  const [themeMode,    setThemeMode]    = useState(() => {
-    try { return localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark"; }
-    catch { return "dark"; }
-  });
+  const { mode: themeMode, toggle: toggleThemeMode } = useTheme();
   const menuRef      = useRef(null);
   const autoSyncedRef = useRef(false);
   const [syncStatus,  setSyncStatus]  = useState(null); // null | {status,lastAt,count}
@@ -358,14 +331,16 @@ export default function Dashboard({ user, onSignOut }) {
   }, [showUserMenu]);
 
   useEffect(() => {
-    document.body.style.background = z.bodyBg;
-    document.documentElement.style.colorScheme = z.mode;
-  }, [z.bodyBg, z.mode]);
+    // ThemeProvider owns mode + persistence; mirror to :root so EVERY child
+    // page gets the full --z-* (+ --z-*-rgb) set, incl amber/red/purple/indigo.
+    applyThemeVars(themeMode);
+  }, [themeMode]);
 
-  function toggleThemeMode() {
-    const next = themeMode === "dark" ? "light" : "dark";
-    setThemeMode(next);
-    try { localStorage.setItem(THEME_KEY, next); } catch {}
+  // toggleThemeMode is provided by useTheme() above (persists to localStorage).
+
+  function goToTab(nextTab, coachTab = "week") {
+    if (nextTab === "coach") setCoachInitialTab(coachTab);
+    setTab(nextTab);
   }
 
   async function handleSwitchAccount() {
@@ -413,10 +388,10 @@ export default function Dashboard({ user, onSignOut }) {
         </div>
         <div style={S.headerRight}>
           {ready && !hasProfile && (
-            <div style={S.warnDot} onClick={() => setTab("profile")} title="Setup required"/>
+            <div style={S.warnDot} onClick={() => goToTab("profile")} title="Setup required"/>
           )}
 
-          <ProviderSyncPill syncStatus={syncStatus} onClick={() => setTab("profile")} />
+          <ProviderSyncPill syncStatus={syncStatus} onClick={() => goToTab("profile")} />
           <button
             style={{ ...S.themeBtn, color: z.label, borderColor: z.border }}
             onClick={toggleThemeMode}
@@ -446,7 +421,7 @@ export default function Dashboard({ user, onSignOut }) {
             <AnimatePresence>
               {showUserMenu && (
                 <motion.div
-                  style={{ ...S.userMenu, background: z.mode === "light" ? "#FCF8F0" : "#0D1622", borderColor: z.border }}
+                  style={{ ...S.userMenu, background: z.mode === "light" ? "#FCF8F0" : "var(--z-bg)", borderColor: z.border }}
                   initial={{ opacity: 0, y: -6, scale: 0.96 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -4, scale: 0.97 }}
@@ -454,11 +429,11 @@ export default function Dashboard({ user, onSignOut }) {
                 >
                   <p style={{ ...S.menuEmail, color: z.dim }}>{user?.email}</p>
                   <div style={{ ...S.menuDivider, background: z.border }}/>
-                  <button style={S.menuItem} onClick={() => { setShowUserMenu(false); setTab("profile"); }}>
+                  <button style={S.menuItem} onClick={() => { setShowUserMenu(false); goToTab("profile"); }}>
                     <Ic.User /><span>{t.userMenu.profile}</span>
                   </button>
                   {userRole === "admin" && (
-                    <button style={{ ...S.menuItem, color:"#8B6FD4" }} onClick={() => { window.location.href = "/admin"; }}>
+                    <button style={{ ...S.menuItem, color:"var(--z-purple)" }} onClick={() => { window.location.href = "/admin"; }}>
                       <Ic.Shield /><span>Admin</span>
                     </button>
                   )}
@@ -466,7 +441,7 @@ export default function Dashboard({ user, onSignOut }) {
                     <Ic.Switch /><span>{t.userMenu.switchAccount}</span>
                   </button>
                   <div style={{ ...S.menuDivider, background: z.border }}/>
-                  <button style={{ ...S.menuItem, color: "#E05555" }} onClick={() => { setShowUserMenu(false); onSignOut(); }}>
+                  <button style={{ ...S.menuItem, color: "var(--z-red)" }} onClick={() => { setShowUserMenu(false); onSignOut(); }}>
                     <Ic.LogOut /><span>{t.userMenu.signOut}</span>
                   </button>
                 </motion.div>
@@ -483,18 +458,22 @@ export default function Dashboard({ user, onSignOut }) {
             initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -3 }} transition={{ duration: 0.16 }}
             style={{ minHeight: "100%" }}>
-            {tab === "overview" && <OverviewPage user={user} profile={profile} ready={ready} goTo={setTab}/>}
-            {tab === "training" && (hasProfile ? <TrainingPage uid={user?.uid} onCoachTrigger={() => setTab("coach")}/> : <Gate label="Signal Engine" goTo={setTab}/>)}
-            {tab === "race"     && (hasProfile ? <RacePage     uid={user?.uid}/> : <Gate label="Race Intelligence" goTo={setTab}/>)}
-            {tab === "coach"    && (hasProfile ? <CoachPage    uid={user?.uid}/> : <Gate label="AI Coach" goTo={setTab}/>)}
-            {tab === "gear"     && (hasProfile ? <GearPage     uid={user?.uid} athleteProfile={profile}/> : <Gate label="Gear Engine" goTo={setTab}/>)}
+            {tab === "overview" && <OverviewPage user={user} profile={profile} ready={ready} goTo={goToTab}/>}
+            {tab === "training" && (hasProfile ? <TrainingPage uid={user?.uid} onCoachTrigger={() => goToTab("coach", "plan")}/> : <Gate label="Signal Engine" goTo={goToTab}/>)}
+            {tab === "race"     && (hasProfile ? <RacePage     uid={user?.uid}/> : <Gate label="Race Intelligence" goTo={goToTab}/>)}
+            {tab === "coach"    && (hasProfile ? <CoachPage    uid={user?.uid} initialTab={coachInitialTab}/> : <Gate label="AI Coach" goTo={goToTab}/>)}
+            {tab === "gear"     && (hasProfile ? <GearPage     uid={user?.uid} athleteProfile={profile}/> : <Gate label="Gear Engine" goTo={goToTab}/>)}
             {tab === "profile"  && (
               <>
-                <ProfilePage
-                  uid={user?.uid}
-                  existing={profile}
-                  onSaved={p => { setProfile(p); setTab("overview"); }}
-                />
+                {ready ? (
+                  <ProfilePage
+                    uid={user?.uid}
+                    existing={profile}
+                    onSaved={p => { setProfile(p); setTab("overview"); }}
+                  />
+                ) : (
+                  <SplashPanel />
+                )}
                 <div style={{ marginTop: 24 }}>
                   <SectionLabel>{t.integrations?.title ?? "Integrations"}</SectionLabel>
                   <StravaConnect uid={user?.uid} />
@@ -510,10 +489,10 @@ export default function Dashboard({ user, onSignOut }) {
         {NAV_ITEMS.map(({ id, key, Icon }) => {
           const active = tab === id;
           const dim    = !hasProfile && id !== "overview" && id !== "profile";
-          const col    = active ? "#00C896" : dim ? z.navDim : z.muted;
+          const col    = active ? "var(--z-accent)" : dim ? z.navDim : z.muted;
           return (
-            <button key={id} style={S.navBtn} onClick={() => setTab(id)}>
-              {active && <span style={{ ...S.navMarker, background: "#00C896" }} />}
+            <button key={id} style={S.navBtn} onClick={() => goToTab(id)}>
+              {active && <span style={{ ...S.navMarker, background: "var(--z-accent)" }} />}
               <span style={{ color: col }}><Icon /></span>
               <span style={{ ...S.navLabel, color: col }}>{t.nav[key]}</span>
             </button>
@@ -528,9 +507,9 @@ export default function Dashboard({ user, onSignOut }) {
 function scoreStatus(val, invert = false) {
   const high = invert ? val <= 30 : val >= 75;
   const mid  = invert ? val <= 55 : val >= 45;
-  if (high) return { label: "OPTIMAL", col: "#00C896" };
-  if (mid)  return { label: "WATCH",   col: "#EF9F27" };
-  return      { label: "CRITICAL",  col: "#E05555" };
+  if (high) return { label: "OPTIMAL", col: "var(--z-accent)" };
+  if (mid)  return { label: "WATCH",   col: "var(--z-amber)" };
+  return      { label: "CRITICAL",  col: "var(--z-red)" };
 }
 
 // ── Overview ──────────────────────────────────────────────────────────────────
@@ -545,13 +524,14 @@ function OverviewPage({ user, profile, ready, goTo }) {
     : null;
   const readinessBand = readiness == null
     ? null
-    : readiness >= 70 ? { label: "READY", color: "#00C896" }
-    : readiness >= 45 ? { label: "WATCH", color: "#F7C940" }
-    : { label: "AT RISK", color: "#E05555" };
+    : readiness >= 70 ? { label: "READY", color: "var(--z-accent)" }
+    : readiness >= 45 ? { label: "WATCH", color: "var(--z-yellow)" }
+    : { label: "AT RISK", color: "var(--z-red)" };
   const [lastWeek,    setLastWeek]    = useState(null);
   const [recentWeeks, setRecentWeeks] = useState([]);
   const [liveWeekAgg, setLiveWeekAgg] = useState(null);
   const [todayPlan,   setTodayPlan]   = useState(null); // today's planItem from active plan
+  const [blockResult,  setBlockResult]  = useState(null); // Training Block Engine output
 
   // Monday banner: show if today is Mon + profile exists + no plan this week
   const isMonday    = new Date().getDay() === 1;
@@ -577,6 +557,12 @@ function OverviewPage({ user, profile, ready, goTo }) {
         const todayKey  = JS_TO_KEY[new Date().getDay()];
         const item      = plan.planItems.find(i => i.day === todayKey);
         if (item) setTodayPlan(item);
+      })
+      .catch(() => {});
+    // Training Block Engine
+    getWeeklySignalsRecent(user.uid, 4)
+      .then(weeks => {
+        if (weeks.length >= 1) setBlockResult(detectTrainingBlock(weeks, null));
       })
       .catch(() => {});
   }, [user?.uid, profile]);
@@ -619,10 +605,10 @@ function OverviewPage({ user, profile, ready, goTo }) {
   } : HOME_SUMMARY_FALLBACK;
   const homeReadiness = Math.round(weekSummary.readiness);
   const homeReadinessBand = homeReadiness >= 70
-    ? { label: t.overview.readyBand, color: "#00C896" }
+    ? { label: t.overview.readyBand, color: "var(--z-accent)" }
     : homeReadiness >= 45
-      ? { label: t.overview.watchBand, color: "#D4A000" }
-      : { label: t.overview.atRiskBand, color: "#E05555" };
+      ? { label: t.overview.watchBand, color: "var(--z-amber)" }
+      : { label: t.overview.atRiskBand, color: "var(--z-red)" };
   const weekSeries = recentWeeks.length >= 2
     ? recentWeeks.slice(0, 8).reverse().map(normalizeWeekRow)
     : HOME_WEEK_FALLBACK;
@@ -647,6 +633,11 @@ function OverviewPage({ user, profile, ready, goTo }) {
           <p style={P.greetSub}>{hi}</p>
           <h1 style={P.greetName}>{name}</h1>
           <p style={P.greetMeta}>{profile ? t.overview.synced : t.common.setup} · {t.overview.weekLabel(weekSummary.weekId)}</p>
+          {blockResult && (
+            <motion.div style={{ marginTop: 10 }} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}>
+              <BlockBadge blockResult={blockResult} t={t} />
+            </motion.div>
+          )}
         </div>
         <div style={P.dateBadge}>
           <span style={P.dateText}>
@@ -679,23 +670,23 @@ function OverviewPage({ user, profile, ready, goTo }) {
             <div style={{ display:"flex", alignItems:"flex-start", justifyContent:"space-between", gap:8 }}>
               <div style={{ flex:1 }}>
                 <div style={{ display:"flex", alignItems:"center", gap:6, marginBottom:5 }}>
-                  <span style={{ width:5, height:5, borderRadius:"50%", background:"#8B6FD4", display:"inline-block" }}/>
-                  <span style={{ fontSize:11, letterSpacing:"0.14em", color:"#8B6FD4", fontFamily:"monospace", fontWeight:700 }}>
+                  <span style={{ width:5, height:5, borderRadius:"50%", background:"var(--z-purple)", display:"inline-block" }}/>
+                  <span style={{ fontSize:11, letterSpacing:"0.14em", color:"var(--z-purple)", fontFamily:"monospace", fontWeight:700 }}>
                     {t.mondayBanner.title}
                   </span>
                 </div>
-                <p style={{ fontSize:12, color:"#7FA898", fontFamily:"monospace", lineHeight:1.6, margin:0, marginBottom:10 }}>
+                <p style={{ fontSize:12, color:"var(--z-muted)", fontFamily:"monospace", lineHeight:1.6, margin:0, marginBottom:10 }}>
                   {t.mondayBanner.desc}
                 </p>
                 <button
-                  style={{ padding:"8px 12px", background:"rgba(139,111,212,0.1)", border:"1px solid rgba(139,111,212,0.25)", borderRadius:6, color:"#8B6FD4", fontSize:12, letterSpacing:"0.08em", fontFamily:"monospace", fontWeight:700, cursor:"pointer" }}
+                  style={{ padding:"8px 12px", background:"rgba(var(--z-purple-rgb), 0.1)", border:"1px solid rgba(var(--z-purple-rgb), 0.25)", borderRadius:6, color:"var(--z-purple)", fontSize:12, letterSpacing:"0.08em", fontFamily:"monospace", fontWeight:700, cursor:"pointer" }}
                   onClick={() => goTo("coach")}
                 >
                   {t.mondayBanner.cta}
                 </button>
               </div>
               <button
-                style={{ background:"none", border:"none", color:"#4A5E72", cursor:"pointer", fontSize:16, padding:0, lineHeight:1, flexShrink:0 }}
+                style={{ background:"none", border:"none", color:"var(--z-dim)", cursor:"pointer", fontSize:16, padding:0, lineHeight:1, flexShrink:0 }}
                 onClick={() => setShowBanner(false)}
               >✕</button>
             </div>
@@ -720,20 +711,22 @@ function OverviewPage({ user, profile, ready, goTo }) {
               </div>
             </div>
             <div style={P.signalStrip}>
-              <SignalMini icon={<Ic.Mountain />} label={t.overview.longRunReady} value={Math.round(weekSummary.longRunReady)} color="#00C896" />
-              <SignalMini icon={<Ic.Bolt />} label={t.overview.verticalStress} value={Math.round(weekSummary.verticalStress)} color="#EF9F27" />
-              <SignalMini icon={<Ic.Moon />} label={t.overview.avgSleep} value={weekSummary.avgSleep} unit="h" color="#6C7EF0" />
-              <SignalMini icon={<Ic.Heart />} label={t.overview.recovery} value={weekSummary.recoveryQuality} unit="/10" color="#8B6FD4" />
+              <SignalMini icon={<Ic.Mountain />} label={t.overview.longRunReady} value={Math.round(weekSummary.longRunReady)} color="var(--z-accent)" />
+              <SignalMini icon={<Ic.Bolt />} label={t.overview.verticalStress} value={Math.round(weekSummary.verticalStress)} color="var(--z-amber)" />
+              <SignalMini icon={<Ic.Moon />} label={t.overview.avgSleep} value={weekSummary.avgSleep} unit="h" color="var(--z-indigo)" />
+              <SignalMini icon={<Ic.Heart />} label={t.overview.recovery} value={weekSummary.recoveryQuality} unit="/10" color="var(--z-purple)" />
             </div>
           </motion.section>
+
+
 
           {/* Today's Activity — from active training plan */}
           {todayPlan && todayPlan.type !== "rest" && (() => {
             const TYPE_COL = {
-              easy:"#4A8E7B", long:"#00C896", tempo:"#F4A340",
-              interval:"#9B6FD4", strength:"#7FA898", crosstrain:"#5E7FA8",
+              easy:"#4A8E7B", long:"var(--z-accent)", tempo:"var(--z-amber)",
+              interval:"var(--z-purple)", strength:"var(--z-muted)", crosstrain:"#5E7FA8",
             };
-            const col = TYPE_COL[todayPlan.type] ?? "#4A5E72";
+            const col = TYPE_COL[todayPlan.type] ?? "var(--z-dim)";
             const typeLabel = t.coach?.planTypes?.[todayPlan.type] ?? todayPlan.type;
             return (
               <motion.section style={P.card}
@@ -742,8 +735,8 @@ function OverviewPage({ user, profile, ready, goTo }) {
                   alignItems:"center", marginBottom:10 }}>
                   <p style={P.focusKicker}>{t.overview?.todayActivity ?? "TODAY'S ACTIVITY"}</p>
                   <span style={{ fontSize:11, color:col, fontFamily:"monospace",
-                    letterSpacing:"0.08em", background:`${col}18`,
-                    border:`1px solid ${col}40`, borderRadius:4, padding:"2px 8px" }}>
+                    letterSpacing:"0.08em", background:`color-mix(in srgb, ${col} 9%, transparent)`,
+                    border:`1px solid color-mix(in srgb, ${col} 25%, transparent)`, borderRadius:4, padding:"2px 8px" }}>
                     {typeLabel.toUpperCase()}
                   </span>
                 </div>
@@ -774,7 +767,7 @@ function OverviewPage({ user, profile, ready, goTo }) {
                   )}
                 </div>
                 {todayPlan.note && (
-                  <p style={{ fontSize:12, color:"#7FA898", fontFamily:"monospace",
+                  <p style={{ fontSize:12, color:"var(--z-muted)", fontFamily:"monospace",
                     marginTop:8, lineHeight:1.65, margin:"8px 0 0" }}>
                     {todayPlan.note}
                   </p>
@@ -788,28 +781,28 @@ function OverviewPage({ user, profile, ready, goTo }) {
             <SCard
               label={t.profile.adaptation}
               val={f.adaptationCapacityScore}
-              col="#00C896"
+              col="var(--z-accent)"
               status={scoreStatus(f.adaptationCapacityScore)}
               hint={t.overview.hintAdaptation}
             />
             <SCard
               label={t.profile.fatigueTol}
               val={f.fatigueTolerance}
-              col="#6C7EF0"
+              col="var(--z-indigo)"
               status={scoreStatus(f.fatigueTolerance)}
               hint={t.overview.hintFatigue}
             />
             <SCard
               label={t.profile.expFactor}
               val={Math.round(f.experienceWeightFactor * 100)}
-              col="#8B6FD4"
+              col="var(--z-purple)"
               status={scoreStatus(Math.round(f.experienceWeightFactor * 100))}
               hint={t.overview.hintExp}
             />
             <SCard
               label={t.profile.injRisk}
               val={f.injuryRiskSensitivity}
-              col={f.injuryRiskSensitivity > 50 ? "#E05555" : "#EF9F27"}
+              col={f.injuryRiskSensitivity > 50 ? "var(--z-red)" : "var(--z-amber)"}
               status={scoreStatus(f.injuryRiskSensitivity, true)}
               hint={t.overview.hintInjury}
             />
@@ -824,8 +817,8 @@ function OverviewPage({ user, profile, ready, goTo }) {
               transition={{ duration: 0.3, delay: 0.1 }}
             >
               <div style={P.loadLegend}>
-                <Legend color="#00C896" label={t.overview.weeklyKm} bar />
-                <Legend color="#6C7EF0" label={t.overview.readinessLine} />
+                <Legend color="var(--z-accent)" label={t.overview.weeklyKm} bar />
+                <Legend color="var(--z-indigo)" label={t.overview.readinessLine} />
               </div>
               <ZLoadChart weeks={weekSeries} />
               <div style={P.weekStats}>
@@ -837,7 +830,7 @@ function OverviewPage({ user, profile, ready, goTo }) {
                   value={Number(weekSummary.acwr).toFixed(2)}
                   unit=""
                   label={t.overview.acwr}
-                  valueCol={Number(weekSummary.acwr) > 1.3 ? "#EF9F27" : "#00C896"}
+                  valueCol={Number(weekSummary.acwr) > 1.3 ? "var(--z-amber)" : "var(--z-accent)"}
                 />
               </div>
               <p style={P.loadNote}>{t.overview.baseBuildNote}</p>
@@ -847,14 +840,14 @@ function OverviewPage({ user, profile, ready, goTo }) {
           <SectionLabel>{t.overview.quickActions}</SectionLabel>
           <div style={P.actionList}>
             {[
-              { label: t.overview.logTraining, hint: "Signal Engine",   tab: "training", Icon: Ic.PenLine,        accentCol: "#00C896" },
-              { label: t.overview.calcRSI,     hint: "RSI v1.0",        tab: "race",     Icon: Ic.Flag,           accentCol: "#6C7EF0" },
-              { label: t.overview.askCoach,    hint: "Claude Sonnet 4", tab: "coach",    Icon: Ic.MessageCircle,  accentCol: "#8B6FD4" },
-              { label: t.overview.checkGear,   hint: "Gear Engine",     tab: "gear",     Icon: Ic.Shield,         accentCol: "#EF9F27" },
+              { label: t.overview.logTraining, hint: "Signal Engine",   tab: "training", Icon: Ic.PenLine,        accentCol: "var(--z-accent)" },
+              { label: t.overview.calcRSI,     hint: "RSI v1.0",        tab: "race",     Icon: Ic.Flag,           accentCol: "var(--z-indigo)" },
+              { label: t.overview.askCoach,    hint: "Claude Sonnet 4", tab: "coach",    Icon: Ic.MessageCircle,  accentCol: "var(--z-purple)" },
+              { label: t.overview.checkGear,   hint: "Gear Engine",     tab: "gear",     Icon: Ic.Shield,         accentCol: "var(--z-amber)" },
             ].map(a => (
               <motion.button key={a.tab} style={P.actionBtn} onClick={() => goTo(a.tab)} whileTap={{ scale: 0.98 }}>
                 <div style={P.actionLeft}>
-                  <div style={{ ...P.actionIconWrap, background: `${a.accentCol}12`, color: a.accentCol }}>
+                  <div style={{ ...P.actionIconWrap, background: `color-mix(in srgb, ${a.accentCol} 7%, transparent)`, color: a.accentCol }}>
                     <a.Icon />
                   </div>
                   <div>
@@ -886,7 +879,7 @@ function WeekStat({ value, unit, label, valueCol }) {
   );
 }
 function WeekStatDivider() {
-  return <div style={{ width: 1, height: 32, background: "#2D3A4F", flexShrink: 0 }} />;
+  return <div style={{ width: 1, height: 32, background: "var(--z-border-muted)", flexShrink: 0 }} />;
 }
 
 function SCard({ label, val, col, status, hint }) {
@@ -894,7 +887,7 @@ function SCard({ label, val, col, status, hint }) {
     <div style={P.sCard}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 2 }}>
         <span style={{ ...P.sVal, color: col }}>{val}</span>
-        <span style={{ ...P.sStatus, color: status.col, borderColor: `${status.col}30`, background: `${status.col}0d` }}>
+        <span style={{ ...P.sStatus, color: status.col, borderColor: `color-mix(in srgb, ${status.col} 19%, transparent)`, background: `color-mix(in srgb, ${status.col} 5%, transparent)` }}>
           {status.label}
         </span>
       </div>
@@ -914,20 +907,29 @@ function Gate({ label, goTo }) {
   const { t } = useLang();
   return (
     <div style={{ display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", minHeight:"55vh", gap:16, padding:"0 32px" }}>
-      <p style={{ fontSize:13, color:"#4A5E72", letterSpacing:"0.16em", fontFamily:"monospace" }}>{t.overview.engineLocked}</p>
-      <p style={{ fontSize:20, color:"#3A4A5E", fontFamily:"'DM Serif Display',serif", textAlign:"center" }}>{label}</p>
-      <p style={{ fontSize:13, color:"#4A5E72", fontFamily:"monospace", textAlign:"center" }}>{t.overview.requiresProfile}</p>
+      <p style={{ fontSize:13, color:"var(--z-dim)", letterSpacing:"0.16em", fontFamily:"monospace" }}>{t.overview.engineLocked}</p>
+      <p style={{ fontSize:20, color:"var(--z-dim)", fontFamily:"'DM Serif Display',serif", textAlign:"center" }}>{label}</p>
+      <p style={{ fontSize:13, color:"var(--z-dim)", fontFamily:"monospace", textAlign:"center" }}>{t.overview.requiresProfile}</p>
       <button style={gateBtn} onClick={() => goTo("profile")}>
         <span>{t.overview.setupBtn}</span><Ic.Chevron/>
       </button>
     </div>
   );
 }
+function SplashPanel() {
+  return (
+    <div style={{ display:"flex", alignItems:"center", justifyContent:"center", minHeight:"45vh" }}>
+      <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.16em" }}>
+        LOADING PROFILE
+      </span>
+    </div>
+  );
+}
 const gateBtn = {
   display:"flex", alignItems:"center", justifyContent:"space-between",
-  padding:"11px 16px", background:"rgba(0,200,150,0.06)",
-  border:"1px solid rgba(0,200,150,0.2)", borderRadius:8,
-  color:"#00C896", fontSize:13, letterSpacing:"0.08em",
+  padding:"11px 16px", background:"rgba(var(--z-accent-rgb), 0.06)",
+  border:"1px solid rgba(var(--z-accent-rgb), 0.2)", borderRadius:8,
+  color:"var(--z-accent)", fontSize:13, letterSpacing:"0.08em",
   cursor:"pointer", fontFamily:"monospace", fontWeight:600,
   width:"100%", maxWidth:280,
 };
@@ -957,19 +959,19 @@ function RaceQualificationsPanel({ uid, t }) {
 
   if (loading) return (
     <div style={{ textAlign:"center", padding:"16px 0",
-      fontSize:11, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.1em" }}>
+      fontSize:11, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.1em" }}>
       ...
     </div>
   );
 
   if (!quals || quals.completedRaceCount === 0) return (
-    <div style={{ background:"rgba(0,0,0,0.15)", border:"1px dashed #2D3A4F",
+    <div style={{ background:"rgba(0,0,0,0.15)", border:"1px dashed var(--z-border-muted)",
       borderRadius:8, padding:"14px", marginBottom:16, textAlign:"center" }}>
-      <div style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace",
+      <div style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace",
         letterSpacing:"0.07em", marginBottom:4 }}>
         {t.profile.noQuals ?? "No qualification data yet"}
       </div>
-      <div style={{ fontSize:10, color:"#3A5A52", fontFamily:"monospace", letterSpacing:"0.05em" }}>
+      <div style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.05em" }}>
         {t.profile.qualsHint ?? "Complete races linked to registry to track qualifications"}
       </div>
     </div>
@@ -1016,7 +1018,7 @@ function RaceQualificationsPanel({ uid, t }) {
     cards.push({
       system: "ATM",
       icon:   "▲",
-      color:  "#EF9F27",
+      color:  "var(--z-amber)",
       main:   quals.atm.pointsTotal,
       unit:   "Asia Trail Master pts",
       sub:    `${quals.atm.races.length} race${quals.atm.races.length > 1 ? "s" : ""}`,
@@ -1024,7 +1026,7 @@ function RaceQualificationsPanel({ uid, t }) {
         label:  r.name,
         detail: `${r.points}pts${r.tier ? ` · ${r.tier}` : ""}`,
         year:   r.year,
-        color:  "#EF9F27",
+        color:  "var(--z-amber)",
       })),
     });
   }
@@ -1033,7 +1035,7 @@ function RaceQualificationsPanel({ uid, t }) {
     cards.push({
       system: "TOR",
       icon:   "◉",
-      color:  "#8B6FD4",
+      color:  "var(--z-purple)",
       main:   quals.tor.pointsTotal,
       unit:   "Tor des Géants pts",
       sub:    `${quals.tor.races.length} qualifier${quals.tor.races.length > 1 ? "s" : ""}`,
@@ -1041,7 +1043,7 @@ function RaceQualificationsPanel({ uid, t }) {
         label:  r.name,
         detail: `${r.series ?? "TOR"} · ${r.points}pts`,
         year:   r.year,
-        color:  "#8B6FD4",
+        color:  "var(--z-purple)",
       })),
     });
   }
@@ -1073,7 +1075,7 @@ function RaceQualificationsPanel({ uid, t }) {
         <QualCard key={card.system} card={card}/>
       ))}
 
-      <div style={{ fontSize:10, color:"#3A5A52", fontFamily:"monospace",
+      <div style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"monospace",
         letterSpacing:"0.05em", textAlign:"center", marginTop:6 }}>
         {t.profile.qualsFooter ?? `${quals.completedRaceCount} completed race${quals.completedRaceCount > 1 ? "s" : ""} tracked`}
       </div>
@@ -1085,7 +1087,7 @@ function QualCard({ card }) {
   const [expanded, setExpanded] = useState(false);
   return (
     <motion.div
-      style={{ background:"#1E2535", border:`1px solid ${card.color}25`,
+      style={{ background:"var(--z-panel)", border:`1px solid color-mix(in srgb, ${card.color} 15%, transparent)`,
         borderRadius:8, padding:"12px 14px", marginBottom:8,
         cursor: card.races.length > 0 ? "pointer" : "default" }}
       onClick={() => card.races.length > 0 && setExpanded(p => !p)}
@@ -1094,7 +1096,7 @@ function QualCard({ card }) {
       <div style={{ display:"flex", alignItems:"center", gap:10 }}>
         {/* Icon */}
         <div style={{ width:36, height:36, borderRadius:8, flexShrink:0,
-          background:`${card.color}15`, border:`1px solid ${card.color}30`,
+          background:`color-mix(in srgb, ${card.color} 8%, transparent)`, border:`1px solid color-mix(in srgb, ${card.color} 19%, transparent)`,
           display:"flex", alignItems:"center", justifyContent:"center",
           fontSize:18, color:card.color }}>
           {card.icon}
@@ -1106,12 +1108,12 @@ function QualCard({ card }) {
               color:card.color, lineHeight:1 }}>
               {card.main}
             </span>
-            <span style={{ fontSize:10, color:`${card.color}99`, fontFamily:"monospace",
+            <span style={{ fontSize:10, color:`color-mix(in srgb, ${card.color} 60%, transparent)`, fontFamily:"monospace",
               letterSpacing:"0.06em" }}>
               {card.unit}
             </span>
           </div>
-          <div style={{ fontSize:10, color:"#4A5E72", fontFamily:"monospace",
+          <div style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"monospace",
             letterSpacing:"0.05em", marginTop:1 }}>
             {card.sub}
           </div>
@@ -1121,7 +1123,7 @@ function QualCard({ card }) {
           letterSpacing:"0.12em", fontWeight:700, flexShrink:0 }}>
           {card.system}
           {card.races.length > 0 && (
-            <span style={{ fontSize:9, color:"#4A5E72", marginLeft:4 }}>
+            <span style={{ fontSize:9, color:"var(--z-dim)", marginLeft:4 }}>
               {expanded ? "▲" : "▼"}
             </span>
           )}
@@ -1133,17 +1135,17 @@ function QualCard({ card }) {
         {expanded && (
           <motion.div initial={{ opacity:0, height:0 }} animate={{ opacity:1, height:"auto" }}
             exit={{ opacity:0, height:0 }} style={{ overflow:"hidden" }}>
-            <div style={{ borderTop:`1px solid ${card.color}20`, marginTop:10, paddingTop:8 }}>
+            <div style={{ borderTop:`1px solid color-mix(in srgb, ${card.color} 13%, transparent)`, marginTop:10, paddingTop:8 }}>
               {card.races.map((r, i) => (
                 <div key={i} style={{ display:"flex", justifyContent:"space-between",
                   alignItems:"center", padding:"4px 0",
                   borderBottom: i < card.races.length-1 ? "1px solid #1E2D3A" : "none" }}>
                   <div>
-                    <span style={{ fontSize:11, color:"#C8DED8", fontFamily:"monospace" }}>
+                    <span style={{ fontSize:11, color:"var(--z-t2)", fontFamily:"monospace" }}>
                       {r.label}
                     </span>
                     {r.year && (
-                      <span style={{ fontSize:10, color:"#4A5E72", fontFamily:"monospace",
+                      <span style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"monospace",
                         marginLeft:6 }}>
                         {r.year}
                       </span>
@@ -1222,19 +1224,19 @@ function ProfileSummary({ profile: p, uid, onEdit, t }) {
           <div style={SUM.grid}>
             <div style={SUM.cell}>
               <span style={SUM.cellLabel}>{t.profile.adaptation}</span>
-              <span style={{ ...SUM.cellVal, color:"#00C896" }}>{p._features.adaptationCapacityScore}</span>
+              <span style={{ ...SUM.cellVal, color:"var(--z-accent)" }}>{p._features.adaptationCapacityScore}</span>
             </div>
             <div style={SUM.cell}>
               <span style={SUM.cellLabel}>{t.profile.fatigueTol}</span>
-              <span style={{ ...SUM.cellVal, color:"#6C7EF0" }}>{p._features.fatigueTolerance}</span>
+              <span style={{ ...SUM.cellVal, color:"var(--z-indigo)" }}>{p._features.fatigueTolerance}</span>
             </div>
             <div style={SUM.cell}>
               <span style={SUM.cellLabel}>{t.profile.expFactor}</span>
-              <span style={{ ...SUM.cellVal, color:"#8B6FD4" }}>{Math.round(p._features.experienceWeightFactor * 100)}</span>
+              <span style={{ ...SUM.cellVal, color:"var(--z-purple)" }}>{Math.round(p._features.experienceWeightFactor * 100)}</span>
             </div>
             <div style={SUM.cell}>
               <span style={SUM.cellLabel}>{t.profile.injRisk}</span>
-              <span style={{ ...SUM.cellVal, color: p._features.injuryRiskSensitivity > 50 ? "#E05555" : "#EF9F27" }}>
+              <span style={{ ...SUM.cellVal, color: p._features.injuryRiskSensitivity > 50 ? "var(--z-red)" : "var(--z-amber)" }}>
                 {p._features.injuryRiskSensitivity}
               </span>
             </div>
@@ -1250,12 +1252,12 @@ function ProfileSummary({ profile: p, uid, onEdit, t }) {
 
 const SUM = {
   block:        { marginBottom:20 },
-  sectionLabel: { fontSize:11, letterSpacing:"0.16em", color:"#4A5E72", fontFamily:"monospace", marginBottom:8, fontWeight:700 },
+  sectionLabel: { fontSize:11, letterSpacing:"0.16em", color:"var(--z-dim)", fontFamily:"monospace", marginBottom:8, fontWeight:700 },
   grid:         { display:"grid", gridTemplateColumns:"1fr 1fr", gap:6 },
-  cell:         { background:"#1E2535", border:"1px solid #2D3A4F", borderRadius:7, padding:"10px 12px" },
-  cellLabel:    { display:"block", fontSize:11, letterSpacing:"0.1em", color:"#4A5E72", fontFamily:"monospace", marginBottom:4 },
-  cellVal:      { display:"block", fontSize:14, color:"#E8F2EE", fontFamily:"monospace", fontWeight:600, textTransform:"capitalize" },
-  editBtn:      { display:"flex", alignItems:"center", gap:5, padding:"7px 12px", background:"rgba(0,200,150,0.06)", border:"1px solid rgba(0,200,150,0.2)", borderRadius:6, color:"#00C896", fontSize:11, letterSpacing:"0.12em", fontFamily:"monospace", fontWeight:700, cursor:"pointer" },
+  cell:         { background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:7, padding:"10px 12px" },
+  cellLabel:    { display:"block", fontSize:11, letterSpacing:"0.1em", color:"var(--z-dim)", fontFamily:"monospace", marginBottom:4 },
+  cellVal:      { display:"block", fontSize:14, color:"var(--z-t1)", fontFamily:"monospace", fontWeight:600, textTransform:"capitalize" },
+  editBtn:      { display:"flex", alignItems:"center", gap:5, padding:"7px 12px", background:"rgba(var(--z-accent-rgb), 0.06)", border:"1px solid rgba(var(--z-accent-rgb), 0.2)", borderRadius:6, color:"var(--z-accent)", fontSize:11, letterSpacing:"0.12em", fontFamily:"monospace", fontWeight:700, cursor:"pointer" },
 };
 
 // ── Profile Page ──────────────────────────────────────────────────────────────
@@ -1263,6 +1265,7 @@ function ProfilePage({ uid, existing, onSaved }) {
   const { t } = useLang();
   // If profile exists → show summary; only enter wizard on explicit edit
   const [editMode, setEditMode] = useState(!existing);
+  const profileHydratedRef = useRef(!!existing);
   const [step,     setStep]     = useState(0);
   const [saving,   setSaving]   = useState(false);
   const [error,    setError]    = useState(null);
@@ -1281,6 +1284,29 @@ function ProfilePage({ uid, existing, onSaved }) {
     avgSleep:        existing?.sleepBaseline?.avgHours        ?? "7",
     recoveryQuality: existing?.sleepBaseline?.recoveryQuality ?? "7",
   });
+
+  useEffect(() => {
+    if (!existing) return;
+    if (!profileHydratedRef.current) {
+      setEditMode(false);
+      profileHydratedRef.current = true;
+    }
+    setForm({
+      height: existing?.physiology?.height ?? "",
+      weight: existing?.physiology?.weight ?? "",
+      sex:    existing?.physiology?.sex    ?? "",
+      age:    existing?.physiology?.age    ?? "",
+      level:       existing?.experience?.level       ?? "",
+      ultraCount:  existing?.experience?.ultraCount  ?? "0",
+      longestRace: existing?.experience?.longestRace ?? "0",
+      trainingAge: existing?.experience?.trainingAge ?? "1",
+      footWidth:  existing?.footMorphology?.footWidth ?? "",
+      archType:   existing?.footMorphology?.archType  ?? "",
+      pronation:  existing?.footMorphology?.pronation ?? "",
+      avgSleep:        existing?.sleepBaseline?.avgHours        ?? "7",
+      recoveryQuality: existing?.sleepBaseline?.recoveryQuality ?? "7",
+    });
+  }, [existing]);
 
   const u = (k, v) => setForm(p => ({ ...p, [k]: v }));
 
@@ -1324,9 +1350,9 @@ function ProfilePage({ uid, existing, onSaved }) {
       {/* Edit mode header — show cancel if editing existing */}
       {existing && editMode && (
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:16 }}>
-          <span style={{ fontSize:11, letterSpacing:"0.14em", color:"#EF9F27", fontFamily:"monospace", fontWeight:700 }}>{t.profile.editingProfile}</span>
+          <span style={{ fontSize:11, letterSpacing:"0.14em", color:"var(--z-amber)", fontFamily:"monospace", fontWeight:700 }}>{t.profile.editingProfile}</span>
           <button
-            style={{ background:"none", border:"1px solid #2D3A4F", borderRadius:6, color:"#7FA898", fontSize:11, letterSpacing:"0.1em", fontFamily:"monospace", padding:"5px 10px", cursor:"pointer" }}
+            style={{ background:"none", border:"1px solid var(--z-border-muted)", borderRadius:6, color:"var(--z-muted)", fontSize:11, letterSpacing:"0.1em", fontFamily:"monospace", padding:"5px 10px", cursor:"pointer" }}
             onClick={() => setEditMode(false)}
           >
             {t.profile.cancelEdit}
@@ -1338,18 +1364,18 @@ function ProfilePage({ uid, existing, onSaved }) {
       <div style={PR.steps}>
         {STEPS.map((label, i) => (
           <div key={i} style={PR.stepItem}>
-            <div style={{ ...PR.dot, background: i < step ? "#00C896" : "transparent", borderColor: i <= step ? "#00C896" : "#2D3A4F" }}>
+            <div style={{ ...PR.dot, background: i < step ? "var(--z-accent)" : "transparent", borderColor: i <= step ? "var(--z-accent)" : "var(--z-border-muted)" }}>
               {i < step
-                ? <span style={{ color:"#080C14", fontSize:11, fontWeight:700 }}>✓</span>
-                : <span style={{ fontSize:11, color: i === step ? "#00C896" : "#4A5E72", fontFamily:"monospace" }}>{String(i+1).padStart(2,"0")}</span>
+                ? <span style={{ color:"var(--z-bg)", fontSize:11, fontWeight:700 }}>✓</span>
+                : <span style={{ fontSize:11, color: i === step ? "var(--z-accent)" : "var(--z-dim)", fontFamily:"monospace" }}>{String(i+1).padStart(2,"0")}</span>
               }
             </div>
-            <span style={{ fontSize:12, fontFamily:"monospace", letterSpacing:"0.08em", color: i===step?"#E8F2EE":i<step?"#00C896":"#4A5E72" }}>{label}</span>
+            <span style={{ fontSize:12, fontFamily:"monospace", letterSpacing:"0.08em", color: i===step?"var(--z-t1)":i<step?"var(--z-accent)":"var(--z-dim)" }}>{label}</span>
           </div>
         ))}
       </div>
 
-      {error && <div style={{ background:"rgba(224,85,85,0.12)", border:"1px solid rgba(224,85,85,0.3)", borderRadius:7, padding:"10px 14px", marginBottom:12, fontSize:13, color:"#E05555", fontFamily:"monospace" }}>{error}</div>}
+      {error && <div style={{ background:"rgba(var(--z-red-rgb), 0.12)", border:"1px solid rgba(var(--z-red-rgb), 0.3)", borderRadius:7, padding:"10px 14px", marginBottom:12, fontSize:13, color:"var(--z-red)", fontFamily:"monospace" }}>{error}</div>}
 
       <AnimatePresence mode="wait">
         {step === 0 && (
@@ -1438,7 +1464,7 @@ const OG = ({label,val,set,opts,labels,sm}) => (
     <label style={PR.lbl}>{label}</label>
     <div style={{display:"grid",gridTemplateColumns:`repeat(${opts.length<=3?opts.length:2},1fr)`,gap:6,marginTop:6}}>
       {opts.map((o,i)=>(
-        <button key={o} style={{...PR.optBtn,fontSize:sm?12:13,borderColor:val===o?"rgba(0,200,150,0.3)":"#2D3A4F",color:val===o?"#00C896":"#A0BEB6",background:val===o?"rgba(0,200,150,0.06)":"transparent"}} onClick={()=>set(o)}>
+        <button key={o} style={{...PR.optBtn,fontSize:sm?12:13,borderColor:val===o?"rgba(var(--z-accent-rgb), 0.3)":"var(--z-border-muted)",color:val===o?"var(--z-accent)":"var(--z-label)",background:val===o?"rgba(var(--z-accent-rgb), 0.06)":"transparent"}} onClick={()=>set(o)}>
           {labels?.[i]??(o.charAt(0).toUpperCase()+o.slice(1))}
         </button>
       ))}
@@ -1449,9 +1475,9 @@ const SLR = ({label,min,max,step=1,val,set,display}) => (
   <div style={{marginBottom:16}}>
     <div style={{display:"flex",justifyContent:"space-between",marginBottom:5}}>
       <label style={PR.lbl}>{label}</label>
-      <span style={{fontSize:13,color:"#00C896",fontFamily:"monospace"}}>{display}</span>
+      <span style={{fontSize:13,color:"var(--z-accent)",fontFamily:"monospace"}}>{display}</span>
     </div>
-    <input type="range" min={min} max={max} step={step} value={val} onChange={e=>set(e.target.value)} style={{width:"100%",accentColor:"#00C896"}}/>
+    <input type="range" min={min} max={max} step={step} value={val} onChange={e=>set(e.target.value)} style={{width:"100%",accentColor:"var(--z-accent)"}}/>
   </div>
 );
 const PNav = ({onBack,onNext,ok,t,label}) => (
@@ -1464,7 +1490,7 @@ const PNav = ({onBack,onNext,ok,t,label}) => (
 );
 
 // ── ZenX Logo mark ────────────────────────────────────────────────────────────
-function ZMark({ color = "#00C896" }) {
+function ZMark({ color = "var(--z-accent)" }) {
   return (
     <svg width="26" height="26" viewBox="0 0 28 28" fill="none">
       <rect width="28" height="28" rx="3" fill={color} fillOpacity="0.08" stroke={color} strokeWidth="1"/>
@@ -1569,11 +1595,11 @@ function ZLoadChart({ weeks }) {
             <rect
               x={x(i) - barW / 2} y={yBar(w.km)}
               width={barW} height={h} rx="2"
-              fill={current ? "#00C896" : "rgba(0,200,150,0.22)"}
+              fill={current ? "var(--z-accent)" : "rgba(var(--z-accent-rgb), 0.22)"}
             />
             <text
               x={x(i)} y={H + 17} textAnchor="middle"
-              fill={current ? "#00C896" : "var(--z-dim)"}
+              fill={current ? "var(--z-accent)" : "var(--z-dim)"}
               fontSize="8.5" fontFamily="'DM Mono', ui-monospace, monospace">
               {w.label}
             </text>
@@ -1582,11 +1608,11 @@ function ZLoadChart({ weeks }) {
       })}
 
       {/* Readiness line */}
-      <polyline points={linePts} fill="none" stroke="#6C7EF0"
+      <polyline points={linePts} fill="none" stroke="var(--z-indigo)"
         strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
       {weeks.map((w, i) => (
         <circle key={`dot-${w.label}-${i}`}
-          cx={x(i)} cy={ry(w.readiness)} r="2.1" fill="#6C7EF0" />
+          cx={x(i)} cy={ry(w.readiness)} r="2.1" fill="var(--z-indigo)" />
       ))}
     </svg>
   );
@@ -1594,30 +1620,30 @@ function ZLoadChart({ weeks }) {
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 const S = {
-  root:        { height:"100vh",display:"flex",flexDirection:"column",background:"#080C14",color:"#E8F2EE",fontFamily:"'Hanken Grotesk', system-ui, sans-serif",maxWidth:480,margin:"0 auto",boxShadow:"0 18px 70px rgba(0,0,0,0.28)" },
-  header:      { display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 16px 10px",borderBottom:"1px solid var(--z-border)",background:"rgba(8,12,20,0.96)",backdropFilter:"blur(10px)",position:"sticky",top:0,zIndex:50,flexShrink:0 },
+  root:        { height:"100vh",display:"flex",flexDirection:"column",background:"var(--z-bg)",color:"var(--z-t1)",fontFamily:"'Hanken Grotesk', system-ui, sans-serif",maxWidth:480,margin:"0 auto",boxShadow:"0 18px 70px rgba(0,0,0,0.28)" },
+  header:      { display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 16px 10px",borderBottom:"1px solid var(--z-border)",background:"rgba(var(--z-bg-rgb), 0.96)",backdropFilter:"blur(10px)",position:"sticky",top:0,zIndex:50,flexShrink:0 },
   wordmarkRow: { display:"flex",alignItems:"center",gap:8 },
   brand:       { fontSize:14,fontWeight:600,letterSpacing:"0.14em",color:"var(--z-t1)" },
   brandSub:    { display:"block",fontSize:10,letterSpacing:"0.18em",color:"var(--z-dim)",marginTop:-1 },
   headerRight: { display:"flex",alignItems:"center",gap:7 },
-  warnDot:     { width:8,height:8,borderRadius:"50%",background:"#EF9F27",boxShadow:"0 0 6px rgba(239,159,39,0.5)",cursor:"pointer",animation:"pulse 2s ease-in-out infinite" },
-  activePill:  { display:"flex",alignItems:"center",gap:4,background:"rgba(0,200,150,0.06)",border:"1px solid rgba(0,200,150,0.15)",borderRadius:20,padding:"4px 10px" },
-  activeDot:   { width:4,height:4,borderRadius:"50%",background:"#00C896" },
-  activeLabel: { fontSize:11,letterSpacing:"0.12em",color:"#00C896",fontFamily:"monospace" },
+  warnDot:     { width:8,height:8,borderRadius:"50%",background:"var(--z-amber)",boxShadow:"0 0 6px rgba(var(--z-amber-rgb), 0.5)",cursor:"pointer",animation:"pulse 2s ease-in-out infinite" },
+  activePill:  { display:"flex",alignItems:"center",gap:4,background:"rgba(var(--z-accent-rgb), 0.06)",border:"1px solid rgba(var(--z-accent-rgb), 0.15)",borderRadius:20,padding:"4px 10px" },
+  activeDot:   { width:4,height:4,borderRadius:"50%",background:"var(--z-accent)" },
+  activeLabel: { fontSize:11,letterSpacing:"0.12em",color:"var(--z-accent)",fontFamily:"monospace" },
   modePill:    { display:"flex",alignItems:"center",gap:4,border:"1px solid",borderRadius:20,padding:"4px 10px",fontSize:9.5,letterSpacing:"0.12em",fontFamily:"monospace" },
   themeBtn:    { display:"flex",alignItems:"center",justifyContent:"center",background:"none",border:"none",borderRadius:6,padding:"4px 6px",cursor:"pointer" },
-  avatar:      { width:26,height:26,borderRadius:"50%",border:"1px solid rgba(0,200,150,0.2)" },
-  iconBtn:     { background:"none",border:"none",cursor:"pointer",color:"#4A5E72",display:"flex",alignItems:"center",padding:4 },
+  avatar:      { width:26,height:26,borderRadius:"50%",border:"1px solid rgba(var(--z-accent-rgb), 0.2)" },
+  iconBtn:     { background:"none",border:"none",cursor:"pointer",color:"var(--z-dim)",display:"flex",alignItems:"center",padding:4 },
   main:        { flex:1,overflowY:"auto",overflowX:"hidden",paddingBottom:64,WebkitOverflowScrolling:"touch" },
-  nav:         { position:"fixed",bottom:0,left:"50%",transform:"translateX(-50%)",width:"100%",maxWidth:480,background:"rgba(8,12,20,0.97)",backdropFilter:"blur(12px)",borderTop:"1px solid var(--z-border)",display:"flex",padding:"6px 0 calc(6px + env(safe-area-inset-bottom))",zIndex:100 },
+  nav:         { position:"fixed",bottom:0,left:"50%",transform:"translateX(-50%)",width:"100%",maxWidth:480,background:"rgba(var(--z-bg-rgb), 0.97)",backdropFilter:"blur(12px)",borderTop:"1px solid var(--z-border)",display:"flex",padding:"6px 0 calc(6px + env(safe-area-inset-bottom))",zIndex:100 },
   navBtn:      { flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:3,padding:"7px 2px",background:"none",border:"none",cursor:"pointer",position:"relative" },
   navMarker:   { position:"absolute",top:0,width:20,height:2,borderRadius:1 },
   navLabel:    { fontSize:10,letterSpacing:"0.06em",fontFamily:"monospace",fontWeight:500,textTransform:"uppercase" },
   // Account menu
-  userMenu:    { position:"absolute",top:"calc(100% + 8px)",right:0,width:200,background:"#0D1622",border:"1px solid var(--z-border)",borderRadius:9,padding:"6px 0",zIndex:200,boxShadow:"0 8px 24px rgba(0,0,0,0.35)" },
-  menuEmail:   { fontSize:11,color:"#4A5E72",fontFamily:"monospace",letterSpacing:"0.06em",padding:"6px 14px 8px",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" },
-  menuDivider: { height:1,background:"#1E2D42",margin:"2px 0" },
-  menuItem:    { display:"flex",alignItems:"center",gap:8,width:"100%",padding:"9px 14px",background:"none",border:"none",color:"#A0BEB6",fontSize:12,letterSpacing:"0.08em",fontFamily:"monospace",cursor:"pointer",textAlign:"left" },
+  userMenu:    { position:"absolute",top:"calc(100% + 8px)",right:0,width:200,background:"var(--z-bg)",border:"1px solid var(--z-border)",borderRadius:9,padding:"6px 0",zIndex:200,boxShadow:"0 8px 24px rgba(0,0,0,0.35)" },
+  menuEmail:   { fontSize:11,color:"var(--z-dim)",fontFamily:"monospace",letterSpacing:"0.06em",padding:"6px 14px 8px",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" },
+  menuDivider: { height:1,background:"var(--z-border)",margin:"2px 0" },
+  menuItem:    { display:"flex",alignItems:"center",gap:8,width:"100%",padding:"9px 14px",background:"none",border:"none",color:"var(--z-label)",fontSize:12,letterSpacing:"0.08em",fontFamily:"monospace",cursor:"pointer",textAlign:"left" },
 };
 
 const P = {
@@ -1628,14 +1654,14 @@ const P = {
   greetMeta:   { fontSize:10,color:"var(--z-dim)",letterSpacing:"0.08em",fontFamily:"monospace",marginTop:8 },
   dateBadge:   { background:"var(--z-panel)",border:"1px solid var(--z-border-muted)",borderRadius:8,padding:"8px 12px" },
   dateText:    { fontSize:12,color:"var(--z-muted)",letterSpacing:"0.1em",fontFamily:"monospace" },
-  setupCard:   { background:"var(--z-panel)",border:"1px solid rgba(239,159,39,0.25)",borderRadius:10,padding:16,marginBottom:4 },
+  setupCard:   { background:"var(--z-panel)",border:"1px solid rgba(var(--z-amber-rgb), 0.25)",borderRadius:10,padding:16,marginBottom:4 },
   setupTop:    { display:"flex",alignItems:"center",gap:8,marginBottom:10 },
-  pulse:       { width:6,height:6,borderRadius:"50%",background:"#EF9F27",display:"inline-block",animation:"pulse 2s ease-in-out infinite" },
-  setupLabel:  { fontSize:13,letterSpacing:"0.14em",color:"#EF9F27",fontFamily:"monospace",fontWeight:700 },
+  pulse:       { width:6,height:6,borderRadius:"50%",background:"var(--z-amber)",display:"inline-block",animation:"pulse 2s ease-in-out infinite" },
+  setupLabel:  { fontSize:13,letterSpacing:"0.14em",color:"var(--z-amber)",fontFamily:"monospace",fontWeight:700 },
   setupDesc:   { fontSize:13,color:"var(--z-muted)",lineHeight:1.6,marginBottom:14,fontFamily:"monospace" },
-  setupBtn:    { display:"flex",alignItems:"center",justifyContent:"space-between",width:"100%",padding:"11px 14px",background:"rgba(0,200,150,0.06)",border:"1px solid rgba(0,200,150,0.2)",borderRadius:7,color:"#00C896",fontSize:13,letterSpacing:"0.08em",cursor:"pointer",fontFamily:"monospace",fontWeight:700 },
+  setupBtn:    { display:"flex",alignItems:"center",justifyContent:"space-between",width:"100%",padding:"11px 14px",background:"rgba(var(--z-accent-rgb), 0.06)",border:"1px solid rgba(var(--z-accent-rgb), 0.2)",borderRadius:7,color:"var(--z-accent)",fontSize:13,letterSpacing:"0.08em",cursor:"pointer",fontFamily:"monospace",fontWeight:700 },
   focusCard:   { background:"var(--z-card)",border:"1px solid var(--z-border)",borderRadius:9,padding:16,position:"relative",overflow:"hidden" },
-  focusAccentLine:{ position:"absolute",top:0,left:0,width:132,height:2,background:"linear-gradient(90deg, #D4A000, rgba(212,160,0,0))",borderRadius:2 },
+  focusAccentLine:{ position:"absolute",top:0,left:0,width:132,height:2,background:"linear-gradient(90deg, var(--z-amber), rgba(var(--z-amber-rgb), 0))",borderRadius:2 },
   focusTop:    { display:"flex",alignItems:"center",gap:16 },
   focusText:   { flex:1,minWidth:0 },
   focusSub:    { fontSize:11,color:"var(--z-muted)",letterSpacing:"0.06em",marginBottom:4 },
@@ -1687,7 +1713,7 @@ const P = {
   actionLabel: { display:"block",fontSize:13,color:"var(--z-t1)",fontFamily:"monospace",marginBottom:2 },
   actionHint:  { display:"block",fontSize:11,color:"var(--z-muted)",letterSpacing:"0.08em",fontFamily:"monospace" },
   motto:       { textAlign:"center",fontSize:10,color:"var(--z-dim)",letterSpacing:"0.08em",fontFamily:"monospace",paddingTop:8,paddingBottom:4 },
-  mondayBanner:{ background:"rgba(139,111,212,0.06)",border:"1px solid rgba(139,111,212,0.2)",borderRadius:10,padding:"12px 14px",marginBottom:16 },
+  mondayBanner:{ background:"rgba(var(--z-purple-rgb), 0.06)",border:"1px solid rgba(var(--z-purple-rgb), 0.2)",borderRadius:10,padding:"12px 14px",marginBottom:16 },
 };
 
 const PR = {
@@ -1695,13 +1721,13 @@ const PR = {
   steps:   { display:"flex",marginBottom:24 },
   stepItem:{ flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:5 },
   dot:     { width:24,height:24,borderRadius:"50%",border:"1px solid",display:"flex",alignItems:"center",justifyContent:"center",transition:"all 0.3s" },
-  title:   { fontSize:22,fontFamily:"'DM Serif Display',serif",fontWeight:400,color:"#E8F2EE",marginBottom:6 },
-  sub:     { fontSize:13,color:"#7FA898",lineHeight:1.6,fontFamily:"monospace",marginBottom:20 },
-  lbl:     { fontSize:12,letterSpacing:"0.12em",color:"#A0BEB6",fontFamily:"monospace",fontWeight:600 },
+  title:   { fontSize:22,fontFamily:"'DM Serif Display',serif",fontWeight:400,color:"var(--z-t1)",marginBottom:6 },
+  sub:     { fontSize:13,color:"var(--z-muted)",lineHeight:1.6,fontFamily:"monospace",marginBottom:20 },
+  lbl:     { fontSize:12,letterSpacing:"0.12em",color:"var(--z-label)",fontFamily:"monospace",fontWeight:600 },
   g2:      { display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:14 },
-  inp:     { width:"100%",background:"#1E2535",border:"1px solid #2D3A4F",borderRadius:7,color:"#E8F2EE",fontSize:14,padding:"10px 12px",outline:"none",fontFamily:"monospace",boxSizing:"border-box" },
+  inp:     { width:"100%",background:"var(--z-panel)",border:"1px solid var(--z-border-muted)",borderRadius:7,color:"var(--z-t1)",fontSize:14,padding:"10px 12px",outline:"none",fontFamily:"monospace",boxSizing:"border-box" },
   optBtn:  { padding:"10px 8px",background:"transparent",border:"1px solid",borderRadius:7,cursor:"pointer",letterSpacing:"0.04em",fontFamily:"monospace",transition:"all 0.15s",textAlign:"center" },
-  nav:     { display:"flex",gap:8,marginTop:24,paddingTop:16,borderTop:"1px solid #1E2D42" },
-  backBtn: { padding:"11px 16px",background:"transparent",border:"1px solid #2D3A4F",borderRadius:7,color:"#7FA898",fontSize:13,letterSpacing:"0.1em",cursor:"pointer",fontFamily:"monospace" },
-  nextBtn: { flex:1,padding:"11px",background:"rgba(0,200,150,0.08)",border:"1px solid rgba(0,200,150,0.25)",borderRadius:7,color:"#00C896",fontSize:13,letterSpacing:"0.1em",fontFamily:"monospace",fontWeight:700,transition:"opacity 0.2s" },
+  nav:     { display:"flex",gap:8,marginTop:24,paddingTop:16,borderTop:"1px solid var(--z-border)" },
+  backBtn: { padding:"11px 16px",background:"transparent",border:"1px solid var(--z-border-muted)",borderRadius:7,color:"var(--z-muted)",fontSize:13,letterSpacing:"0.1em",cursor:"pointer",fontFamily:"monospace" },
+  nextBtn: { flex:1,padding:"11px",background:"rgba(var(--z-accent-rgb), 0.08)",border:"1px solid rgba(var(--z-accent-rgb), 0.25)",borderRadius:7,color:"var(--z-accent)",fontSize:13,letterSpacing:"0.1em",fontFamily:"monospace",fontWeight:700,transition:"opacity 0.2s" },
 };

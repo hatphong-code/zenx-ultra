@@ -23,8 +23,8 @@ const STRAVA_SCOPE       = "read,activity:read_all";
 const STRAVA_AUTH_URL    = "https://www.strava.com/oauth/authorize";
 const STRAVA_TOKEN_URL   = "https://www.strava.com/oauth/token";
 const STRAVA_DEAUTH_URL  = "https://www.strava.com/oauth/deauthorize";
-// App base + callback (callback domain registered on Strava = zenx.asia)
-const APP_BASE           = "https://zenx.asia";
+// App base + callback (callback domain registered on Strava = ultra.zenx.asia)
+const APP_BASE           = "https://ultra.zenx.asia";
 const STRAVA_REDIRECT_URI = `${APP_BASE}/strava/callback`;
 const STRAVA_STATE_TTL_MS = 10 * 60 * 1000; // 10 min
 
@@ -32,6 +32,7 @@ const STRAVA_STATE_TTL_MS = 10 * 60 * 1000; // 10 min
 const ALLOWED_ORIGINS = [
   "https://zenx-ultra.web.app",
   "https://zenx.asia",
+  "https://ultra.zenx.asia",
   "http://localhost:5173",
   "http://localhost:3000",
 ];

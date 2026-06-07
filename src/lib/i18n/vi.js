@@ -141,6 +141,7 @@ const vi = {
 
   // Training
   training: {
+    tabOverview:  "TỔNG QUAN",
     weekLog:      "NHẬT KÝ TUẦN",
     session:      "BUỔI",
     history:      "LỊCH SỬ",
@@ -805,6 +806,13 @@ checklist: {
     },
   },
 
+   // D5.x — Training Overview tab
+    tabOverview:   "Tập luyện",
+    statHours:     "giờ",
+    today:         "Hôm nay",
+    yesterday:     "Hôm qua",
+    loadTrend:     "Load trend",
+    
   // Dashboard Monday banner
   mondayBanner: {
     title:  "ĐẦU TUẦN MỚI",
@@ -854,6 +862,22 @@ checklist: {
       error:     "Kết nối Strava thất bại. Vui lòng thử lại.",
     },
   },
+
+  // ============================================================
+  // PATCH: vi.js — thêm block strings vào object t.coach
+  // Tìm key "coach:" và append các key sau:
+  // ============================================================
+
+  // Trong t.coach (hoặc tạo t.block nếu coach đã quá dài):
+  blockBase:      "Nền tảng",
+  blockBuild:     "Tăng tải",
+  blockPeak:      "Đỉnh điểm",
+  blockTaper:     "Giảm tải",
+  blockRace:      "Race day",
+  blockRecovery:  "Hồi phục",
+  blockWeekLabel: "Tuần",
+  blockConfLow:   "Dữ liệu chưa đủ",
+  blockBadgeLabel:"Chu kỳ luyện tập",
 
   // Errors
   errors: {

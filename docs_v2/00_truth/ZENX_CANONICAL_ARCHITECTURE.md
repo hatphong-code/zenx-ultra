@@ -1,7 +1,7 @@
 # ZENX_CANONICAL_ARCHITECTURE.md
 ## ZenX Canonical Architecture
-### Version: v1.5
-### Status: Canonical — Prediction Engine & APF data principles added
+### Version: v1.6
+### Status: Canonical -- Coach Plan -> Training Execution architecture added
 ### Classification: Source of Truth
 
 ---
@@ -1196,7 +1196,176 @@ Architecture decisions are evaluated against the D7 definition, not the current 
 
 ---
 
-# 15. FINAL ARCHITECTURAL DEFINITION
+# 15. D5.1 COACH PLAN -> TRAINING EXECUTION ARCHITECTURE
+
+Status: Canonical as of 2026-06-07.
+
+## Purpose
+
+Define the weekly planning loop between Coach and Training.
+
+This loop separates plan authoring from plan execution:
+
+- Coach creates, explains, and owns the weekly training plan.
+- Training executes the active weekly plan and records actuals.
+
+---
+
+## Surface Responsibilities
+
+| Surface | Responsibility |
+|---------|----------------|
+| Coach / This Week | Full 7-day weekly structure, plan explanation, adherence reasoning, plan status |
+| Coach / Chat | Optional context for plan generation; not required for plan creation |
+| Coach / Plan | Structured plan generation and activation |
+| Training / Overview | Execution state only: today/next workout, adherence, plan target, recent actuals |
+| Training / Session | Manual non-provider session input only: Strength and Cross-train |
+| Training / History | Activity/session history and weekly signal review |
+
+Training must not become a second full plan viewer. The canonical full weekly plan view belongs to Coach.
+
+---
+
+## Canonical Loop
+
+```txt
+athlete profile
+  + provider/manual training data
+  + weeklySignals
+  + optional chat context
+        |
+        v
+Coach plan generation
+        |
+        v
+users/{uid}/coachPlans/{planId}
+  weekId
+  status
+  planItems[]
+  weekTargets
+        |
+        v
+Training active-week execution
+        |
+        v
+actuals from sessionSignals
+        |
+        v
+plan adherence + day status
+```
+
+---
+
+## Data Path
+
+```txt
+Provider APIs
+  Strava now
+  Garmin/COROS later
+        |
+        v
+activities
+        |
+        v
+sessionSignals
+        |
+        v
+weeklySignals
+        |
+        v
+Coach context
+        |
+        v
+coachPlans
+        |
+        v
+Training execution UI
+```
+
+Manual sessions enter the same normalized path only for non-provider work:
+
+```txt
+Training manual Session
+  activityType: strength | cross_train
+        |
+        v
+trainingSessions + manual activity + sessionSignal
+```
+
+Run/GPS activities are not manually entered in the canonical flow.
+
+---
+
+## Plan Eligibility Rules
+
+Plan creation must pass the following gate:
+
+- Target week must not already have an active/draft weekly plan.
+- If today is Sunday, next week's plan can be generated only after the final workout of the current active plan is completed.
+- If today is Monday 00:00 or later, the current week's plan can be generated if no active/draft plan exists for that week.
+- The same gate applies whether plan generation uses AI output, chat context, or no chat context.
+
+These rules prevent stale-week plans, duplicate weekly plans, and premature next-week generation.
+
+---
+
+## Coach Plan Schema
+
+```txt
+users/{uid}/coachPlans/{planId}
+  weekId: string
+  status: "draft" | "active" | "archived"
+  source: "plan_tab" | "chat_plan"
+  planItems[]:
+    day
+    type
+    targetKm
+    targetDurationMin
+    targetVertM
+    intensity
+    note
+  weekTargets:
+    totalKm
+    sessionCount
+    longRunKm
+```
+
+Only one active weekly plan should be treated as executable at a time; older active plans are archived when a new active plan is saved.
+
+---
+
+## Device Export Boundary
+
+Device workout export is not part of the current execution loop.
+
+Future phase:
+
+```txt
+Coach plan
+    |
+    v
+Garmin/COROS/provider workout export
+    |
+    v
+athlete device/watch
+    |
+    v
+activity sync back into activities/sessionSignals
+```
+
+---
+
+## Non-Negotiable Rule Additions
+
+- Coach authors weekly structure; Training executes it.
+- Training manual input is limited to Strength and Cross-train.
+- GPS/run actuals must come from provider sync.
+- Training Overview must not duplicate the Coach full 7-day plan surface.
+- Plan generation must be week-gated and duplicate-protected.
+
+---
+
+# 16. FINAL ARCHITECTURAL DEFINITION
 
 ```txt
 ZenX is a modular intelligence ecosystem
@@ -1217,3 +1386,5 @@ under extreme conditions.
 *v1.1 — D3 additions: ZenX Ultra domain capabilities, domain-specific engines (Section 3.9), race data as platform asset (Section 6.4), monorepo current vs target state (Section 8.1), expanded non-negotiable rules (Section 14). Core architecture unchanged.**v1.4 — D4–D7 vision extraction: Extended Runtime-Cognition Loop (Section 1.4), Platform Evolution Arc (Section 1.5), Future Engine Map — Runtime/Intelligence/Autonomous (Section 3.10), 9 new non-negotiable rules including UI/rendering/client-state/replay/confidence/AI/governance/future-vision rules (Section 14). ZenX Core responsibilities extended. Session 2026-06-04.*
 
 *v1.5 — Prediction Engine & APF Data Principles (Section 6.8): PRED-01 data threshold gate, PRED-02 road-as-trail-foundation model (not separated), PRED-03 cache under threshold, PRED-04 prediction history as first-class output. Session 2026-06-04.*
+
+*v1.6 -- Coach Plan -> Training Execution Architecture (Section 15): Coach authors weekly plans, Training executes active plans, manual sessions restricted to Strength/Cross-train, provider sync owns GPS/run actuals, weekly plan eligibility gate locked. Session 2026-06-07.*

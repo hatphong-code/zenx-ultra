@@ -699,3 +699,86 @@ D7:     Governed Autonomous HPE Cognition Ecosystem  ← VISION
 - **Governance supersedes autonomy** — all future autonomous systems have human override path; governance cannot be suspended
 - **Build for D7** — architecture decisions evaluated against D7 vision, not current user count
 
+---
+
+## 13. D5.1 CANONICAL UPDATE -- Coach Plan -> Training Execution Loop
+
+Status: DONE 2026-06-07.
+
+### Product Contract
+
+- Coach is the weekly plan-authoring surface.
+- Training is the weekly execution surface.
+- Coach/This Week owns the full 7-day plan explanation, adherence detail, and structure.
+- Training/Overview must not duplicate the full Coach plan viewer. It shows execution state only: today/next planned session, completed/planned adherence, plan target summary, and recent actuals.
+- Manual Training sessions are limited to Strength and Cross-train.
+- Run/GPS activities must come from provider sync: Strava now; Garmin/COROS later.
+- Device export is a later phase: Coach plan -> provider/device app -> athlete watch.
+
+### Canonical Data Flow
+
+```
+Provider APIs
+  Strava now; Garmin/COROS later
+        |
+        v
+users/{uid}/activities/{activityId}
+        |
+        v
+users/{uid}/sessionSignals/{signalId}
+        |
+        v
+users/{uid}/weeklySignals/{weekId}
+        |
+        v
+Coach context + plan generation
+        |
+        v
+users/{uid}/coachPlans/{planId}
+  weekId, status, planItems[], weekTargets, source
+        |
+        v
+Training Overview execution state
+```
+
+### Firestore Additions / Clarifications
+
+```
+users/{uid}/coachPlans/{planId}
+  weekId: "YYYY-Www"
+  status: "draft" | "active" | "archived"
+  source: "plan_tab" | "chat_plan"
+  planItems[]:
+    day, type, targetKm, targetDurationMin, targetVertM,
+    intensity, note
+  weekTargets:
+    totalKm, sessionCount, longRunKm
+
+users/{uid}/trainingSessions/{sessionId}
+  Manual non-provider sessions only:
+    activityType: "strength" | "cross_train"
+```
+
+### Plan Eligibility Rules
+
+- A week can have only one active/draft weekly plan.
+- If today is Sunday, next week's plan can be created only after the final workout of the current active plan is completed.
+- If it is Monday 00:00 or later, the current week's plan can be created if no active/draft plan exists for that week.
+- Eligibility applies whether the plan uses AI chat context or no chat context.
+
+### Updated Component Roles
+
+| Component | Canonical Role |
+|-----------|----------------|
+| `CoachPage.jsx` | Plan authoring, plan explanation, full 7-day structure, weekly eligibility gate |
+| `TrainingPage.jsx` | Execution dashboard, manual Strength/Cross-train logging, provider actuals display |
+| `trainingDb.js` | Plan persistence, active-plan archive, week lookup, weekly signal rollup |
+| `planEngine.js` | Pure plan parsing/matching helpers; no Firestore or UI dependency |
+| `Dashboard.jsx` | Shell/nav order HOME -> TRAINING -> COACH -> RACE -> GEAR -> PROFILE |
+
+### Architecture History Addendum
+
+| Version | Date | Milestone |
+|---------|------|-----------|
+| v4.4 / D5.1 | 2026-06-07 | Coach Plan -> Training Execution Loop locked. Manual sessions restricted to Strength/Cross-train. Training Overview converted to execution dashboard. Weekly plan eligibility gate added. |
+

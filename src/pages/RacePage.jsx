@@ -93,7 +93,7 @@ function getPrimaryRace(races) {
 // ── RSI Gauge ──────────────────────────────────────────────────────────────────
 function RSIGauge({ rsi }) {
   const score = rsi?.raceSeverityIndex ?? 0;
-  const color = score >= 80 ? "#E05555" : score >= 60 ? "#EF9F27" : score >= 40 ? "#F7C940" : "#00C896";
+  const color = score >= 80 ? "var(--z-red)" : score >= 60 ? "var(--z-amber)" : score >= 40 ? "var(--z-yellow)" : "var(--z-accent)";
   const label = score >= 80 ? "EXTREME" : score >= 60 ? "SEVERE" : score >= 40 ? "MODERATE" : "MANAGEABLE";
   const R = 54, CX = 64, CY = 64;
   const angle = (score / 100) * 180 - 180;
@@ -103,13 +103,13 @@ function RSIGauge({ rsi }) {
   return (
     <div style={{ display:"flex", flexDirection:"column", alignItems:"center", margin:"8px 0 12px" }}>
       <svg width="128" height="74" viewBox="0 0 128 74">
-        <path d="M 10 64 A 54 54 0 0 1 118 64" fill="none" stroke="#2D3A4F" strokeWidth="6" strokeLinecap="round"/>
+        <path d="M 10 64 A 54 54 0 0 1 118 64" fill="none" stroke="var(--z-border-muted)" strokeWidth="6" strokeLinecap="round"/>
         <motion.path d={`M 10 64 A 54 54 0 0 1 ${x.toFixed(1)} ${y.toFixed(1)}`}
           fill="none" stroke={color} strokeWidth="6" strokeLinecap="round"
           initial={{ pathLength:0 }} animate={{ pathLength:1 }}
           transition={{ duration:1.2, ease:[0.16,1,0.3,1] }}/>
         <circle cx={x} cy={y} r="4" fill={color}/>
-        <text x="64" y="52" textAnchor="middle" fill="#E8F2EE" fontSize="22" fontFamily="'DM Serif Display',serif">{score}</text>
+        <text x="64" y="52" textAnchor="middle" fill="var(--z-t1)" fontSize="22" fontFamily="'DM Serif Display',serif">{score}</text>
         <text x="64" y="66" textAnchor="middle" fill={color} fontSize="7" fontFamily="monospace" letterSpacing="2">{label}</text>
       </svg>
     </div>
@@ -185,15 +185,15 @@ function WeatherPanel({ raceDate, onEnvFeatures, savedSnapshot }) {
   }
 
   const bandColor = {
-    low: "#00C896", moderate: "#F7C940", high: "#EF9F27", extreme: "#E05555"
+    low: "var(--z-accent)", moderate: "var(--z-yellow)", high: "var(--z-amber)", extreme: "var(--z-red)"
   };
 
   return (
-    <div style={{ background:"#1A2030", border:"1px solid #2D3A4F", borderRadius:10, padding:"14px", marginBottom:14 }}>
+    <div style={{ background:"#1A2030", border:"1px solid var(--z-border-muted)", borderRadius:10, padding:"14px", marginBottom:14 }}>
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:10 }}>
         <SectionLabel style={{ marginBottom:0 }}>{t.race.envIntel}</SectionLabel>
         {envFeat && (
-          <span style={{ fontSize:11, color:bandColor[envFeat.thermalRiskBand], border:`1px solid ${bandColor[envFeat.thermalRiskBand]}40`, padding:"2px 7px", borderRadius:3, fontFamily:"monospace", letterSpacing:"0.1em" }}>
+          <span style={{ fontSize:11, color:bandColor[envFeat.thermalRiskBand], border:`1px solid color-mix(in srgb, ${bandColor[envFeat.thermalRiskBand]} 25%, transparent)`, padding:"2px 7px", borderRadius:3, fontFamily:"monospace", letterSpacing:"0.1em" }}>
             {envFeat.thermalRiskBand.toUpperCase()}
           </span>
         )}
@@ -214,7 +214,7 @@ function WeatherPanel({ raceDate, onEnvFeatures, savedSnapshot }) {
       </div>
 
       {error && (
-        <div style={{ fontSize:12, color:"#E05555", fontFamily:"monospace", marginBottom:8, padding:"6px 10px", background:"rgba(224,85,85,0.08)", borderRadius:5 }}>
+        <div style={{ fontSize:12, color:"var(--z-red)", fontFamily:"monospace", marginBottom:8, padding:"6px 10px", background:"rgba(var(--z-red-rgb), 0.08)", borderRadius:5 }}>
           ⚠ {error}
         </div>
       )}
@@ -222,7 +222,7 @@ function WeatherPanel({ raceDate, onEnvFeatures, savedSnapshot }) {
       {/* Mode badge — context-aware based on daysUntil */}
       {mode && !loading && (
         <div style={{ fontSize:11, fontFamily:"monospace", letterSpacing:"0.08em", marginBottom:8,
-          color: mode === "forecast" ? "#00C896" : daysUntil === null || Math.abs(daysUntil) <= 1 ? "#7FA898" : "#EF9F27"
+          color: mode === "forecast" ? "var(--z-accent)" : daysUntil === null || Math.abs(daysUntil) <= 1 ? "var(--z-muted)" : "var(--z-amber)"
         }}>
           {mode === "forecast"
             ? `↑ FORECAST · ${daysUntil} ngày tới · dùng cho race`
@@ -240,28 +240,28 @@ function WeatherPanel({ raceDate, onEnvFeatures, savedSnapshot }) {
             {/* Temp row */}
             <div style={{ display:"flex", gap:6, marginBottom:10 }}>
               {[
-                [t.race.temp,      `${weather.tempCelsius}°C`,            "#E8F2EE"],
-                [t.race.feelsLike, `${envFeat.apparentTempCelsius}°C`,    weather.tempCelsius > 28 ? "#EF9F27" : "#7FA898"],
-                ["HUMIDITY",       `${weather.humidityPercent}%`,          weather.humidityPercent > 75 ? "#EF9F27" : "#7FA898"],
-                ["WIND",           `${weather.windSpeedKph}kph`,           "#7FA898"],
+                [t.race.temp,      `${weather.tempCelsius}°C`,            "var(--z-t1)"],
+                [t.race.feelsLike, `${envFeat.apparentTempCelsius}°C`,    weather.tempCelsius > 28 ? "var(--z-amber)" : "var(--z-muted)"],
+                ["HUMIDITY",       `${weather.humidityPercent}%`,          weather.humidityPercent > 75 ? "var(--z-amber)" : "var(--z-muted)"],
+                ["WIND",           `${weather.windSpeedKph}kph`,           "var(--z-muted)"],
               ].map(([lbl, val, col]) => (
                 <div key={lbl} style={{ flex:1, background:"rgba(0,0,0,0.2)", borderRadius:6, padding:"8px 6px", textAlign:"center" }}>
-                  <div style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.08em", marginBottom:3 }}>{lbl}</div>
+                  <div style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.08em", marginBottom:3 }}>{lbl}</div>
                   <div style={{ fontSize:16, color:col, fontFamily:"'DM Serif Display',serif" }}>{val}</div>
                 </div>
               ))}
             </div>
 
             {/* Env scores */}
-            <ScoreBar label={t.race.heatStressLoad} value={envFeat.heatStressLoad}  color="#EF9F27"/>
-            <ScoreBar label={t.race.humidityLoad}   value={envFeat.humidityLoad}    color="#6C7EF0"/>
+            <ScoreBar label={t.race.heatStressLoad} value={envFeat.heatStressLoad}  color="var(--z-amber)"/>
+            <ScoreBar label={t.race.humidityLoad}   value={envFeat.humidityLoad}    color="var(--z-indigo)"/>
             <div style={{ display:"flex", justifyContent:"space-between", marginBottom:4 }}>
-              <span style={{ fontSize:12, color:"#A0BEB6", fontFamily:"monospace", letterSpacing:"0.06em" }}>{t.race.hydrationDemand}</span>
-              <span style={{ fontSize:13, color:"#00C896", fontFamily:"monospace", fontWeight:600 }}>×{envFeat.hydrationDemandMultiplier}</span>
+              <span style={{ fontSize:12, color:"var(--z-label)", fontFamily:"monospace", letterSpacing:"0.06em" }}>{t.race.hydrationDemand}</span>
+              <span style={{ fontSize:13, color:"var(--z-accent)", fontFamily:"monospace", fontWeight:600 }}>×{envFeat.hydrationDemandMultiplier}</span>
             </div>
             <div style={{ display:"flex", justifyContent:"space-between" }}>
-              <span style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.06em" }}>{t.race.dataConfidence}</span>
-              <span style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace" }}>{envFeat.environmentalConfidence}%</span>
+              <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.06em" }}>{t.race.dataConfidence}</span>
+              <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace" }}>{envFeat.environmentalConfidence}%</span>
             </div>
           </motion.div>
         )}
@@ -269,7 +269,7 @@ function WeatherPanel({ raceDate, onEnvFeatures, savedSnapshot }) {
 
       {/* First time hint */}
       {!envFeat && !loading && (
-        <p style={{ fontSize:12, color:"#4A5E72", fontFamily:"monospace", textAlign:"center", margin:"4px 0 0", letterSpacing:"0.06em" }}>
+        <p style={{ fontSize:12, color:"var(--z-dim)", fontFamily:"monospace", textAlign:"center", margin:"4px 0 0", letterSpacing:"0.06em" }}>
           {t.race.weatherHint}
         </p>
       )}
@@ -365,7 +365,7 @@ function WeatherPanelAuto({ city, raceDate, onEnvFeatures, savedSnapshot }) {
     }
   }
 
-  const bandColor = { low:"#00C896", moderate:"#F7C940", high:"#EF9F27", extreme:"#E05555" };
+  const bandColor = { low:"var(--z-accent)", moderate:"var(--z-yellow)", high:"var(--z-amber)", extreme:"var(--z-red)" };
 
   // Format fetched time
   let fetchedStr = "";
@@ -378,13 +378,13 @@ function WeatherPanelAuto({ city, raceDate, onEnvFeatures, savedSnapshot }) {
   } catch {}
 
   return (
-    <div style={{ background:"#1A2030", border:"1px solid #2D3A4F", borderRadius:10, padding:"14px", marginBottom:14 }}>
+    <div style={{ background:"#1A2030", border:"1px solid var(--z-border-muted)", borderRadius:10, padding:"14px", marginBottom:14 }}>
       {/* Header row */}
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:10 }}>
         <div>
           <SectionLabel style={{ marginBottom:0 }}>{t.race.envIntel}</SectionLabel>
           {city && (
-            <div style={{ fontSize:10, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.06em", marginTop:2 }}>
+            <div style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.06em", marginTop:2 }}>
               📍 {city}
             </div>
           )}
@@ -392,15 +392,15 @@ function WeatherPanelAuto({ city, raceDate, onEnvFeatures, savedSnapshot }) {
         <div style={{ display:"flex", gap:6, alignItems:"center" }}>
           {envFeat && (
             <span style={{ fontSize:11, color:bandColor[envFeat.thermalRiskBand],
-              border:`1px solid ${bandColor[envFeat.thermalRiskBand]}40`,
+              border:`1px solid color-mix(in srgb, ${bandColor[envFeat.thermalRiskBand]} 25%, transparent)`,
               padding:"2px 7px", borderRadius:3, fontFamily:"monospace", letterSpacing:"0.1em" }}>
               {envFeat.thermalRiskBand.toUpperCase()}
             </span>
           )}
           <button onClick={fetchWeather} disabled={loading || !city} style={{
-            padding:"4px 10px", background:"rgba(0,200,150,0.06)",
-            border:"1px solid rgba(0,200,150,0.25)", borderRadius:5,
-            color: loading ? "#4A5E72" : "#00C896", fontSize:10,
+            padding:"4px 10px", background:"rgba(var(--z-accent-rgb), 0.06)",
+            border:"1px solid rgba(var(--z-accent-rgb), 0.25)", borderRadius:5,
+            color: loading ? "var(--z-dim)" : "var(--z-accent)", fontSize:10,
             fontFamily:"monospace", letterSpacing:"0.08em", cursor: loading ? "wait" : "pointer",
           }}>
             {loading ? "..." : "↻ REFRESH"}
@@ -410,8 +410,8 @@ function WeatherPanelAuto({ city, raceDate, onEnvFeatures, savedSnapshot }) {
 
       {/* Error */}
       {error && (
-        <div style={{ fontSize:11, color:"#E05555", fontFamily:"monospace", marginBottom:8,
-          padding:"6px 10px", background:"rgba(224,85,85,0.08)", borderRadius:5 }}>
+        <div style={{ fontSize:11, color:"var(--z-red)", fontFamily:"monospace", marginBottom:8,
+          padding:"6px 10px", background:"rgba(var(--z-red-rgb), 0.08)", borderRadius:5 }}>
           ⚠ {error}
         </div>
       )}
@@ -419,7 +419,7 @@ function WeatherPanelAuto({ city, raceDate, onEnvFeatures, savedSnapshot }) {
       {/* Loading skeleton */}
       {loading && !envFeat && (
         <div style={{ textAlign:"center", padding:"20px 0",
-          fontSize:11, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.08em" }}>
+          fontSize:11, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.08em" }}>
           {t.race.fetching ?? "FETCHING..."}
         </div>
       )}
@@ -430,44 +430,44 @@ function WeatherPanelAuto({ city, raceDate, onEnvFeatures, savedSnapshot }) {
           <motion.div initial={{ opacity:0, y:4 }} animate={{ opacity:1, y:0 }} exit={{ opacity:0 }}>
             {/* Mode + fetch time */}
             <div style={{ fontSize:10, fontFamily:"monospace", letterSpacing:"0.07em", marginBottom:8,
-              color: mode === "forecast" ? "#00C896" : "#7FA898" }}>
+              color: mode === "forecast" ? "var(--z-accent)" : "var(--z-muted)" }}>
               {mode === "forecast"
                 ? `↑ FORECAST${daysUntil != null ? ` · ${daysUntil} ${t.race.daysUntil ?? "days away"}` : ""}`
                 : `↑ CURRENT WEATHER`}
               {fetchedStr && (
-                <span style={{ color:"#4A5E72", marginLeft:8 }}>· {fetchedStr}</span>
+                <span style={{ color:"var(--z-dim)", marginLeft:8 }}>· {fetchedStr}</span>
               )}
             </div>
 
             {/* Temp tiles */}
             <div style={{ display:"flex", gap:6, marginBottom:10 }}>
               {[
-                [t.race.temp,      `${weather.tempCelsius}°C`,           "#E8F2EE"],
-                [t.race.feelsLike, `${envFeat.apparentTempCelsius}°C`,   weather.tempCelsius > 28 ? "#EF9F27" : "#7FA898"],
-                ["HUMIDITY",       `${weather.humidityPercent}%`,         weather.humidityPercent > 75 ? "#EF9F27" : "#7FA898"],
-                ["WIND",           `${weather.windSpeedKph}kph`,          "#7FA898"],
+                [t.race.temp,      `${weather.tempCelsius}°C`,           "var(--z-t1)"],
+                [t.race.feelsLike, `${envFeat.apparentTempCelsius}°C`,   weather.tempCelsius > 28 ? "var(--z-amber)" : "var(--z-muted)"],
+                ["HUMIDITY",       `${weather.humidityPercent}%`,         weather.humidityPercent > 75 ? "var(--z-amber)" : "var(--z-muted)"],
+                ["WIND",           `${weather.windSpeedKph}kph`,          "var(--z-muted)"],
               ].map(([lbl, val, col]) => (
                 <div key={lbl} style={{ flex:1, background:"rgba(0,0,0,0.2)", borderRadius:6, padding:"8px 6px", textAlign:"center" }}>
-                  <div style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.08em", marginBottom:3 }}>{lbl}</div>
+                  <div style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.08em", marginBottom:3 }}>{lbl}</div>
                   <div style={{ fontSize:16, color:col, fontFamily:"'DM Serif Display',serif" }}>{val}</div>
                 </div>
               ))}
             </div>
 
-            <ScoreBar label={t.race.heatStressLoad} value={envFeat.heatStressLoad}  color="#EF9F27"/>
-            <ScoreBar label={t.race.humidityLoad}   value={envFeat.humidityLoad}    color="#6C7EF0"/>
+            <ScoreBar label={t.race.heatStressLoad} value={envFeat.heatStressLoad}  color="var(--z-amber)"/>
+            <ScoreBar label={t.race.humidityLoad}   value={envFeat.humidityLoad}    color="var(--z-indigo)"/>
             <div style={{ display:"flex", justifyContent:"space-between", marginBottom:4 }}>
-              <span style={{ fontSize:12, color:"#A0BEB6", fontFamily:"monospace", letterSpacing:"0.06em" }}>{t.race.hydrationDemand}</span>
-              <span style={{ fontSize:13, color:"#00C896", fontFamily:"monospace", fontWeight:600 }}>×{envFeat.hydrationDemandMultiplier}</span>
+              <span style={{ fontSize:12, color:"var(--z-label)", fontFamily:"monospace", letterSpacing:"0.06em" }}>{t.race.hydrationDemand}</span>
+              <span style={{ fontSize:13, color:"var(--z-accent)", fontFamily:"monospace", fontWeight:600 }}>×{envFeat.hydrationDemandMultiplier}</span>
             </div>
             <div style={{ display:"flex", justifyContent:"space-between" }}>
-              <span style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.06em" }}>{t.race.dataConfidence}</span>
-              <span style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace" }}>{envFeat.environmentalConfidence}%</span>
+              <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.06em" }}>{t.race.dataConfidence}</span>
+              <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace" }}>{envFeat.environmentalConfidence}%</span>
             </div>
 
             {/* Refresh nudge — show if fetched > 7 days ago or not yet forecast-range */}
             {mode !== "forecast" && daysUntil != null && daysUntil > 7 && (
-              <div style={{ marginTop:8, fontSize:10, color:"#EF9F27", fontFamily:"monospace",
+              <div style={{ marginTop:8, fontSize:10, color:"var(--z-amber)", fontFamily:"monospace",
                 letterSpacing:"0.06em", textAlign:"center" }}>
                 ⚠ {t.race.refreshNearRaceDay ?? "Refresh closer to race day for accurate forecast"}
               </div>
@@ -478,7 +478,7 @@ function WeatherPanelAuto({ city, raceDate, onEnvFeatures, savedSnapshot }) {
 
       {/* No city available */}
       {!city && !loading && (
-        <p style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace", textAlign:"center",
+        <p style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace", textAlign:"center",
           margin:"4px 0 0", letterSpacing:"0.06em" }}>
           {t.race.noLocationInRegistry ?? "No location data in registry — use manual form below"}
         </p>
@@ -498,9 +498,9 @@ function EnvSnapshotReadOnly({ snapshot, onEditClick }) {
   const ef = snapshot.envFeatures;
   const w  = snapshot.weatherData;
   const bandColor = {
-    low: "#00C896", moderate: "#F7C940", high: "#EF9F27", extreme: "#E05555"
+    low: "var(--z-accent)", moderate: "var(--z-yellow)", high: "var(--z-amber)", extreme: "var(--z-red)"
   };
-  const bc = bandColor[ef.thermalRiskBand] ?? "#7FA898";
+  const bc = bandColor[ef.thermalRiskBand] ?? "var(--z-muted)";
 
   // Format snapshot date
   let snapDateStr = "";
@@ -512,16 +512,16 @@ function EnvSnapshotReadOnly({ snapshot, onEditClick }) {
 
   return (
     <motion.div initial={{ opacity:0, y:4 }} animate={{ opacity:1, y:0 }}
-      style={{ background:"#1A2030", border:`1px solid ${bc}25`, borderRadius:10, padding:"14px", marginBottom:14 }}>
+      style={{ background:"#1A2030", border:`1px solid color-mix(in srgb, ${bc} 15%, transparent)`, borderRadius:10, padding:"14px", marginBottom:14 }}>
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:10 }}>
         <SectionLabel style={{ marginBottom:0 }}>{t.race.thermalEnv}</SectionLabel>
         <div style={{ display:"flex", gap:6, alignItems:"center" }}>
           {snapDateStr && (
-            <span style={{ fontSize:10, color:"#4A5E72", fontFamily:"monospace" }}>
+            <span style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"monospace" }}>
               {snapDateStr}
             </span>
           )}
-          <span style={{ fontSize:11, color:bc, border:`1px solid ${bc}40`, padding:"2px 7px", borderRadius:3, fontFamily:"monospace", letterSpacing:"0.1em" }}>
+          <span style={{ fontSize:11, color:bc, border:`1px solid color-mix(in srgb, ${bc} 25%, transparent)`, padding:"2px 7px", borderRadius:3, fontFamily:"monospace", letterSpacing:"0.1em" }}>
             {ef.thermalRiskBand.toUpperCase()}
           </span>
         </div>
@@ -531,30 +531,30 @@ function EnvSnapshotReadOnly({ snapshot, onEditClick }) {
       {w && (
         <div style={{ display:"flex", gap:6, marginBottom:10 }}>
           {[
-            [t.race.temp,      `${w.tempCelsius}°C`,           "#E8F2EE"],
-            [t.race.feelsLike, `${ef.apparentTempCelsius}°C`,  w.tempCelsius > 28 ? "#EF9F27" : "#7FA898"],
-            ["HUMIDITY",       `${w.humidityPercent}%`,         w.humidityPercent > 75 ? "#EF9F27" : "#7FA898"],
-            ["WIND",           `${w.windSpeedKph}kph`,          "#7FA898"],
+            [t.race.temp,      `${w.tempCelsius}°C`,           "var(--z-t1)"],
+            [t.race.feelsLike, `${ef.apparentTempCelsius}°C`,  w.tempCelsius > 28 ? "var(--z-amber)" : "var(--z-muted)"],
+            ["HUMIDITY",       `${w.humidityPercent}%`,         w.humidityPercent > 75 ? "var(--z-amber)" : "var(--z-muted)"],
+            ["WIND",           `${w.windSpeedKph}kph`,          "var(--z-muted)"],
           ].map(([lbl, val, col]) => (
             <div key={lbl} style={{ flex:1, background:"rgba(0,0,0,0.2)", borderRadius:6, padding:"8px 6px", textAlign:"center" }}>
-              <div style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.08em", marginBottom:3 }}>{lbl}</div>
+              <div style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.08em", marginBottom:3 }}>{lbl}</div>
               <div style={{ fontSize:15, color:col, fontFamily:"'DM Serif Display',serif" }}>{val}</div>
             </div>
           ))}
         </div>
       )}
 
-      <ScoreBar label={t.race.heatStressLoad} value={ef.heatStressLoad}  color="#EF9F27"/>
-      <ScoreBar label={t.race.humidityLoad}   value={ef.humidityLoad}    color="#6C7EF0"/>
+      <ScoreBar label={t.race.heatStressLoad} value={ef.heatStressLoad}  color="var(--z-amber)"/>
+      <ScoreBar label={t.race.humidityLoad}   value={ef.humidityLoad}    color="var(--z-indigo)"/>
 
       <div style={{ display:"flex", justifyContent:"space-between", marginTop:8, alignItems:"center" }}>
-        <span style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.06em" }}>
+        <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.06em" }}>
           ×{ef.hydrationDemandMultiplier} {t.race.hydrationDemand}
         </span>
         {onEditClick && (
           <button onClick={onEditClick} style={{
-            fontSize:10, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.08em",
-            background:"transparent", border:"1px solid #2D3A4F", borderRadius:4,
+            fontSize:10, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.08em",
+            background:"transparent", border:"1px solid var(--z-border-muted)", borderRadius:4,
             padding:"3px 8px", cursor:"pointer",
           }}>
             ↻ {t.race.refreshWeather ?? "REFRESH"}
@@ -578,8 +578,8 @@ function ProbDisplay({ pred }) {
     estimatedPaceMinPerKm, effectiveCutoff,
   } = pred;
 
-  const col    = p >= 70 ? "#00C896" : p >= 50 ? "#EF9F27" : "#E05555";
-  const sigCol = { none:"#00C896", watch:"#F7C940", warning:"#EF9F27", critical:"#E05555" }[riskEscalationSignal] ?? "#7FA898";
+  const col    = p >= 70 ? "var(--z-accent)" : p >= 50 ? "var(--z-amber)" : "var(--z-red)";
+  const sigCol = { none:"var(--z-accent)", watch:"var(--z-yellow)", warning:"var(--z-amber)", critical:"var(--z-red)" }[riskEscalationSignal] ?? "var(--z-muted)";
 
   function fmtHrs(h) {
     if (h == null) return "—";
@@ -588,25 +588,25 @@ function ProbDisplay({ pred }) {
     return mm > 0 ? `${hh}h ${mm}m` : `${hh}h`;
   }
 
-  const marginCol = cutoffSafetyMargin == null ? "#4A5E72"
-    : cutoffSafetyMargin > 5  ? "#00C896"
-    : cutoffSafetyMargin > 2  ? "#F7C940"
-    : cutoffSafetyMargin > 0  ? "#EF9F27"
-    : "#E05555";
+  const marginCol = cutoffSafetyMargin == null ? "var(--z-dim)"
+    : cutoffSafetyMargin > 5  ? "var(--z-accent)"
+    : cutoffSafetyMargin > 2  ? "var(--z-yellow)"
+    : cutoffSafetyMargin > 0  ? "var(--z-amber)"
+    : "var(--z-red)";
 
   return (
     <motion.div style={S.predCard} initial={{ opacity:0, y:8 }} animate={{ opacity:1, y:0 }}>
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:10 }}>
         <SectionLabel style={{ marginBottom:0 }}>{t.race.finishProb}</SectionLabel>
-        <span style={{ fontSize:11, letterSpacing:"0.1em", color:sigCol, border:`1px solid ${sigCol}40`, padding:"2px 7px", borderRadius:3, fontFamily:"monospace" }}>
+        <span style={{ fontSize:11, letterSpacing:"0.1em", color:sigCol, border:`1px solid color-mix(in srgb, ${sigCol} 25%, transparent)`, padding:"2px 7px", borderRadius:3, fontFamily:"monospace" }}>
           {riskEscalationSignal.toUpperCase()}
         </span>
       </div>
       <div style={{ display:"flex", alignItems:"baseline", gap:10, marginBottom:10 }}>
         <span style={{ fontSize:44, fontFamily:"'DM Serif Display',serif", color:col, lineHeight:1 }}>{p}%</span>
-        <span style={{ fontSize:13, color:"#7FA898", fontFamily:"monospace", letterSpacing:"0.06em" }}>{finishProbabilityBand.replace("_"," ").toUpperCase()}</span>
+        <span style={{ fontSize:13, color:"var(--z-muted)", fontFamily:"monospace", letterSpacing:"0.06em" }}>{finishProbabilityBand.replace("_"," ").toUpperCase()}</span>
       </div>
-      <div style={{ height:4, background:"#2D3A4F", borderRadius:2, marginBottom:14, overflow:"hidden" }}>
+      <div style={{ height:4, background:"var(--z-border-muted)", borderRadius:2, marginBottom:14, overflow:"hidden" }}>
         <motion.div style={{ height:"100%", borderRadius:2, background:col }} initial={{ width:0 }} animate={{ width:`${p}%` }} transition={{ duration:1 }}/>
       </div>
 
@@ -614,12 +614,12 @@ function ProbDisplay({ pred }) {
         <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:6, marginBottom:12,
           background:"rgba(0,0,0,0.2)", borderRadius:7, padding:"8px 6px" }}>
           {[
-            [t.race.estFinishTime, fmtHrs(estimatedFinishHrs), "#E8F2EE"],
+            [t.race.estFinishTime, fmtHrs(estimatedFinishHrs), "var(--z-t1)"],
             [t.race.cutoffBuffer,  cutoffSafetyMargin != null ? fmtHrs(cutoffSafetyMargin) : "—", marginCol],
-            [t.race.paceRequired,  estimatedPaceMinPerKm ? `${estimatedPaceMinPerKm}'/km` : "—", "#7FA898"],
+            [t.race.paceRequired,  estimatedPaceMinPerKm ? `${estimatedPaceMinPerKm}'/km` : "—", "var(--z-muted)"],
           ].map(([lbl, val, c]) => (
             <div key={lbl} style={{ textAlign:"center" }}>
-              <div style={{ fontSize:10, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.07em", marginBottom:3 }}>{lbl}</div>
+              <div style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.07em", marginBottom:3 }}>{lbl}</div>
               <div style={{ fontSize:14, color:c, fontFamily:"'DM Serif Display',serif" }}>{val}</div>
             </div>
           ))}
@@ -628,22 +628,22 @@ function ProbDisplay({ pred }) {
 
       <div style={{ display:"flex", marginBottom:12 }}>
         {[
-          [t.race.currentFatigue, fatigueTrajectoryCurrent, fatigueTrajectoryCurrent > 70 ? "#EF9F27" : "#7FA898"],
-          [t.race.raceDayProj,    fatigueTrajectoryRaceDay, fatigueTrajectoryRaceDay  > 80 ? "#E05555" : fatigueTrajectoryCurrent > 60 ? "#EF9F27" : "#7FA898"],
-          [t.race.confidence,     confidenceScore + "%",    "#7FA898"],
+          [t.race.currentFatigue, fatigueTrajectoryCurrent, fatigueTrajectoryCurrent > 70 ? "var(--z-amber)" : "var(--z-muted)"],
+          [t.race.raceDayProj,    fatigueTrajectoryRaceDay, fatigueTrajectoryRaceDay  > 80 ? "var(--z-red)" : fatigueTrajectoryCurrent > 60 ? "var(--z-amber)" : "var(--z-muted)"],
+          [t.race.confidence,     confidenceScore + "%",    "var(--z-muted)"],
         ].map(([label, val, c]) => (
-          <div key={label} style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", gap:3, borderRight:label!==t.race.confidence?"1px solid #2D3A4F":"none" }}>
-            <span style={{ fontSize:10, color:"#4A5E72", letterSpacing:"0.1em", fontFamily:"monospace", textAlign:"center" }}>{label}</span>
+          <div key={label} style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", gap:3, borderRight:label!==t.race.confidence?"1px solid var(--z-border-muted)":"none" }}>
+            <span style={{ fontSize:10, color:"var(--z-dim)", letterSpacing:"0.1em", fontFamily:"monospace", textAlign:"center" }}>{label}</span>
             <span style={{ fontSize:20, fontFamily:"'DM Serif Display',serif", color:c }}>{val}</span>
           </div>
         ))}
       </div>
       {riskFactors.length > 0 && (
-        <div style={{ borderTop:"1px solid #2D3A4F", paddingTop:10 }}>
-          <span style={{ fontSize:11, color:"#7FA898", letterSpacing:"0.12em", fontFamily:"monospace", display:"block", marginBottom:6 }}>{t.race.riskFactors}</span>
+        <div style={{ borderTop:"1px solid var(--z-border-muted)", paddingTop:10 }}>
+          <span style={{ fontSize:11, color:"var(--z-muted)", letterSpacing:"0.12em", fontFamily:"monospace", display:"block", marginBottom:6 }}>{t.race.riskFactors}</span>
           <div style={{ display:"flex", flexWrap:"wrap", gap:5 }}>
             {riskFactors.map(rf => (
-              <span key={rf} style={{ fontSize:11, color:"#E05555", border:"1px solid rgba(224,85,85,0.3)", padding:"2px 6px", borderRadius:3, fontFamily:"monospace", letterSpacing:"0.06em" }}>
+              <span key={rf} style={{ fontSize:11, color:"var(--z-red)", border:"1px solid rgba(var(--z-red-rgb), 0.3)", padding:"2px 6px", borderRadius:3, fontFamily:"monospace", letterSpacing:"0.06em" }}>
                 {rf.replace(/_/g," ")}
               </span>
             ))}
@@ -656,8 +656,8 @@ function ProbDisplay({ pred }) {
 
 // ── Carry Panel ────────────────────────────────────────────────────────────────
 const CAT_ICON = { gel:"🧃", liquid:"💧", solid:"🍫", hot_food:"🍜", supplement:"💊" };
-const CAT_COL  = { gel:"#6C7EF0", liquid:"#00C896", solid:"#F7C940", hot_food:"#EF9F27", supplement:"#8B6FD4" };
-const MEAL_COL = { main:"#00C896", snack:"#F7C940", gel_only:"#6C7EF0" };
+const CAT_COL  = { gel:"var(--z-indigo)", liquid:"var(--z-accent)", solid:"var(--z-yellow)", hot_food:"var(--z-amber)", supplement:"var(--z-purple)" };
+const MEAL_COL = { main:"var(--z-accent)", snack:"var(--z-yellow)", gel_only:"var(--z-indigo)" };
 
 function CarryPanel({ carry }) {
   const { t } = useLang();
@@ -668,21 +668,21 @@ function CarryPanel({ carry }) {
 
   function ItemList({ items }) {
     if (!items || items.length === 0)
-      return <div style={{ fontSize:12, color:"#4A5E72", fontFamily:"monospace", padding:"8px 0" }}>—</div>;
+      return <div style={{ fontSize:12, color:"var(--z-dim)", fontFamily:"monospace", padding:"8px 0" }}>—</div>;
     return items.map((item, i) => (
       <div key={i} style={{ display:"flex", alignItems:"flex-start", gap:10,
-        padding:"8px 0", borderBottom: i < items.length-1 ? "1px solid #1E2D3A" : "none" }}>
+        padding:"8px 0", borderBottom: i < items.length-1 ? "1px solid var(--z-border)" : "none" }}>
         <span style={{ fontSize:16, minWidth:22 }}>{CAT_ICON[item.category] ?? "📦"}</span>
         <div style={{ flex:1 }}>
           <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
-            <span style={{ fontSize:12, color:"#E8F2EE", fontFamily:"monospace" }}>{item.nameVi ?? item.name}</span>
-            <span style={{ fontSize:13, color: CAT_COL[item.category] ?? "#E8F2EE",
+            <span style={{ fontSize:12, color:"var(--z-t1)", fontFamily:"monospace" }}>{item.nameVi ?? item.name}</span>
+            <span style={{ fontSize:13, color: CAT_COL[item.category] ?? "var(--z-t1)",
               fontFamily:"monospace", fontWeight:700, minWidth:28, textAlign:"right" }}>
               ×{item.qty}
             </span>
           </div>
           {item.note && (
-            <div style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace", marginTop:2, letterSpacing:"0.04em" }}>
+            <div style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace", marginTop:2, letterSpacing:"0.04em" }}>
               {item.note}
             </div>
           )}
@@ -693,10 +693,10 @@ function CarryPanel({ carry }) {
 
   return (
     <motion.div initial={{ opacity:0, y:8 }} animate={{ opacity:1, y:0 }}
-      style={{ background:"#1A2030", border:"1px solid rgba(139,111,212,0.2)", borderRadius:10, padding:"14px", marginTop:10 }}>
+      style={{ background:"#1A2030", border:"1px solid rgba(var(--z-purple-rgb), 0.2)", borderRadius:10, padding:"14px", marginTop:10 }}>
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:12 }}>
         <SectionLabel style={{ marginBottom:0 }}>{t.carry.title}</SectionLabel>
-        <span style={{ fontSize:11, color:"#7FA898", fontFamily:"monospace" }}>
+        <span style={{ fontSize:11, color:"var(--z-muted)", fontFamily:"monospace" }}>
           ~{(totalCarriedWeightG / 1000).toFixed(1)}kg {t.carry.carried}
         </span>
       </div>
@@ -705,10 +705,10 @@ function CarryPanel({ carry }) {
         <div style={{ marginBottom:10 }}>
           {packingNotes.map((n, i) => (
             <div key={i} style={{
-              background: n.type === "warning" ? "rgba(239,159,39,0.08)" : "rgba(108,126,240,0.08)",
-              border:`1px solid ${n.type === "warning" ? "#EF9F2730" : "#6C7EF030"}`,
+              background: n.type === "warning" ? "rgba(var(--z-amber-rgb), 0.08)" : "rgba(var(--z-indigo-rgb), 0.08)",
+              border:`1px solid ${n.type === "warning" ? "rgba(var(--z-amber-rgb), 0.19)" : "rgba(var(--z-indigo-rgb), 0.19)"}`,
               borderRadius:6, padding:"7px 10px", marginBottom:5,
-              fontSize:11, color: n.type === "warning" ? "#EF9F27" : "#6C7EF0",
+              fontSize:11, color: n.type === "warning" ? "var(--z-amber)" : "var(--z-indigo)",
               fontFamily:"monospace", lineHeight:1.5,
             }}>
               {n.type === "warning" ? "⚠ " : "ℹ "}{n.text}
@@ -726,15 +726,15 @@ function CarryPanel({ carry }) {
           <button key={id} onClick={() => setTab(id)} style={{
             flex:1, padding:"5px 0", borderRadius:5, border:"none", cursor:"pointer",
             fontSize:11, fontFamily:"monospace", letterSpacing:"0.07em", transition:"all 0.15s",
-            background: tab === id ? "#8B6FD4" : "transparent",
-            color:      tab === id ? "#fff"    : "#7FA898",
+            background: tab === id ? "var(--z-purple)" : "transparent",
+            color:      tab === id ? "#fff"    : "var(--z-muted)",
           }}>{lbl}</button>
         ))}
       </div>
 
       {tab === "vest" && (
         <div>
-          <div style={{ fontSize:10, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.1em", marginBottom:8 }}>
+          <div style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.1em", marginBottom:8 }}>
             {t.carry.vestNote}
           </div>
           <ItemList items={vest}/>
@@ -743,7 +743,7 @@ function CarryPanel({ carry }) {
 
       {tab === "dropbag" && (
         <div>
-          <div style={{ fontSize:10, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.1em", marginBottom:8 }}>
+          <div style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.1em", marginBottom:8 }}>
             {t.carry.dropBagNote} {carry.dropBagCpKm ? `· km ${carry.dropBagCpKm}` : ""}
           </div>
           <ItemList items={dropBag}/>
@@ -753,18 +753,18 @@ function CarryPanel({ carry }) {
       {tab === "cpplan" && (
         <div>
           <div style={{ display:"grid", gridTemplateColumns:"44px 48px 1fr auto", gap:4,
-            marginBottom:6, paddingBottom:6, borderBottom:"1px solid #2D3A4F" }}>
+            marginBottom:6, paddingBottom:6, borderBottom:"1px solid var(--z-border-muted)" }}>
             {["CP","KM","ACTION","COT"].map(h => (
-              <span key={h} style={{ fontSize:10, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.1em" }}>{h}</span>
+              <span key={h} style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.1em" }}>{h}</span>
             ))}
           </div>
           {cpStrategy.map((cp, i) => {
             const statusCol = {
-              safe:     "#00C896",
-              watch:    "#F7C940",
-              critical: "#EF9F27",
-              dnf_risk: "#E05555",
-            }[cp.cutoffStatus] ?? "#4A5E72";
+              safe:     "var(--z-accent)",
+              watch:    "var(--z-yellow)",
+              critical: "var(--z-amber)",
+              dnf_risk: "var(--z-red)",
+            }[cp.cutoffStatus] ?? "var(--z-dim)";
 
             const hasCot = cp.cotHrsFromStart !== null;
 
@@ -772,17 +772,17 @@ function CarryPanel({ carry }) {
               <motion.div key={cp.cpLabel}
                 initial={{ opacity:0, x:-4 }} animate={{ opacity:1, x:0 }} transition={{ delay:i*0.03 }}
                 style={{ display:"grid", gridTemplateColumns:"44px 48px 1fr auto", gap:4,
-                  padding:"8px 0", borderBottom: i < cpStrategy.length-1 ? "1px solid #1E2D3A" : "none",
+                  padding:"8px 0", borderBottom: i < cpStrategy.length-1 ? "1px solid var(--z-border)" : "none",
                   alignItems:"start" }}>
                 <div>
                   <span style={{ fontSize:12, color: MEAL_COL[cp.mealType], fontFamily:"monospace", fontWeight:700 }}>
                     {cp.cpLabel}
                   </span>
                   {cp.isDropBagCP && (
-                    <div style={{ fontSize:9, color:"#8B6FD4", fontFamily:"monospace" }}>📦</div>
+                    <div style={{ fontSize:9, color:"var(--z-purple)", fontFamily:"monospace" }}>📦</div>
                   )}
                 </div>
-                <span style={{ fontSize:12, color:"#7FA898", fontFamily:"monospace", paddingTop:1 }}>
+                <span style={{ fontSize:12, color:"var(--z-muted)", fontFamily:"monospace", paddingTop:1 }}>
                   {cp.kmMark}km
                 </span>
                 <div>
@@ -791,17 +791,17 @@ function CarryPanel({ carry }) {
                     {cp.mealType === "main" ? "🍽 MAIN" : cp.mealType === "snack" ? "🥨 SNACK" : "🧃 GEL"}
                     {" "}~{cp.kcalTarget}kcal
                   </div>
-                  <div style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace", lineHeight:1.4 }}>
+                  <div style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace", lineHeight:1.4 }}>
                     {cp.action}
                   </div>
                 </div>
                 <div style={{ textAlign:"right", minWidth:56 }}>
                   {hasCot ? (
                     <>
-                      <div style={{ fontSize:11, color:"#A0BEB6", fontFamily:"monospace" }}>
+                      <div style={{ fontSize:11, color:"var(--z-label)", fontFamily:"monospace" }}>
                         {cp.estimatedVnTime ?? "—"}
                         {cp.dayOffset > 0 && (
-                          <span style={{ fontSize:9, color:"#8B6FD4" }}> +{cp.dayOffset}d</span>
+                          <span style={{ fontSize:9, color:"var(--z-purple)" }}> +{cp.dayOffset}d</span>
                         )}
                       </div>
                       <div style={{ fontSize:10, color: statusCol, fontFamily:"monospace", letterSpacing:"0.05em" }}>
@@ -811,15 +811,15 @@ function CarryPanel({ carry }) {
                       </div>
                     </>
                   ) : (
-                    <span style={{ fontSize:10, color:"#2D3A4F", fontFamily:"monospace" }}>—</span>
+                    <span style={{ fontSize:10, color:"var(--z-border-muted)", fontFamily:"monospace" }}>—</span>
                   )}
                 </div>
               </motion.div>
             );
           })}
           <div style={{ marginTop:8, display:"flex", gap:10, flexWrap:"wrap" }}>
-            {[["safe","#00C896",">2h buffer"],["watch","#F7C940","0.5-2h"],
-              ["critical","#EF9F27","<0.5h"],["dnf_risk","#E05555","DNF risk"]].map(([k,c,lbl]) => (
+            {[["safe","var(--z-accent)",">2h buffer"],["watch","var(--z-yellow)","0.5-2h"],
+              ["critical","var(--z-amber)","<0.5h"],["dnf_risk","var(--z-red)","DNF risk"]].map(([k,c,lbl]) => (
               <span key={k} style={{ fontSize:10, color:c, fontFamily:"monospace", letterSpacing:"0.06em" }}>
                 ● {lbl}
               </span>
@@ -858,14 +858,14 @@ function FuelingOutcomeForm({ uid, raceId, existing, autoOpen = false, onSaved }
     finally { setSaving(false); }
   }
 
-  const gutCol = { none:"#00C896", mild:"#F7C940", severe:"#E05555" };
+  const gutCol = { none:"var(--z-accent)", mild:"var(--z-yellow)", severe:"var(--z-red)" };
 
   return (
     <div style={{ marginTop:8 }}>
       <button onClick={() => setOpen(p => !p)} style={{
-        width:"100%", padding:"7px 0", background:"rgba(139,111,212,0.06)",
-        border:"1px solid rgba(139,111,212,0.25)", borderRadius:7,
-        color:"#8B6FD4", fontSize:11, fontFamily:"monospace", letterSpacing:"0.1em",
+        width:"100%", padding:"7px 0", background:"rgba(var(--z-purple-rgb), 0.06)",
+        border:"1px solid rgba(var(--z-purple-rgb), 0.25)", borderRadius:7,
+        color:"var(--z-purple)", fontSize:11, fontFamily:"monospace", letterSpacing:"0.1em",
         cursor:"pointer", transition:"all 0.15s",
       }}>
         {open ? `▲ ${t.fueling.hideOutcome}` : `▼ ${t.fueling.logOutcome}`}
@@ -874,32 +874,32 @@ function FuelingOutcomeForm({ uid, raceId, existing, autoOpen = false, onSaved }
       <AnimatePresence>
         {open && (
           <motion.div initial={{ opacity:0, height:0 }} animate={{ opacity:1, height:"auto" }} exit={{ opacity:0, height:0 }}
-            style={{ overflow:"hidden", background:"#1A2030", border:"1px solid rgba(139,111,212,0.2)", borderRadius:8, padding:"12px", marginTop:6 }}>
-            <div style={{ fontSize:11, color:"#8B6FD4", fontFamily:"monospace", letterSpacing:"0.1em", marginBottom:10 }}>
+            style={{ overflow:"hidden", background:"#1A2030", border:"1px solid rgba(var(--z-purple-rgb), 0.2)", borderRadius:8, padding:"12px", marginTop:6 }}>
+            <div style={{ fontSize:11, color:"var(--z-purple)", fontFamily:"monospace", letterSpacing:"0.1em", marginBottom:10 }}>
               {t.fueling.outcomeTitle}
             </div>
 
             <div style={{ marginBottom:10 }}>
               <div style={{ display:"flex", justifyContent:"space-between", marginBottom:4 }}>
-                <span style={{ fontSize:11, color:"#A0BEB6", fontFamily:"monospace", letterSpacing:"0.07em" }}>{t.fueling.actualGelRatio}</span>
-                <span style={{ fontSize:12, color:"#E8F2EE", fontFamily:"monospace" }}>🧃 {form.gelRatioPct}% gel · 🍌 {100-form.gelRatioPct}% real</span>
+                <span style={{ fontSize:11, color:"var(--z-label)", fontFamily:"monospace", letterSpacing:"0.07em" }}>{t.fueling.actualGelRatio}</span>
+                <span style={{ fontSize:12, color:"var(--z-t1)", fontFamily:"monospace" }}>🧃 {form.gelRatioPct}% gel · 🍌 {100-form.gelRatioPct}% real</span>
               </div>
               <input type="range" min={0} max={100} step={5} value={form.gelRatioPct}
-                onChange={e=>fo("gelRatioPct",e.target.value)} style={{ width:"100%", accentColor:"#8B6FD4" }}/>
+                onChange={e=>fo("gelRatioPct",e.target.value)} style={{ width:"100%", accentColor:"var(--z-purple)" }}/>
             </div>
 
             <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8, marginBottom:10 }}>
               <div>
-                <label style={{ fontSize:11, color:"#A0BEB6", fontFamily:"monospace", letterSpacing:"0.07em", display:"block", marginBottom:4 }}>{t.fueling.gelUnitsUsed}</label>
+                <label style={{ fontSize:11, color:"var(--z-label)", fontFamily:"monospace", letterSpacing:"0.07em", display:"block", marginBottom:4 }}>{t.fueling.gelUnitsUsed}</label>
                 <input type="number" inputMode="numeric" value={form.gelUnitsUsed}
                   onChange={e=>fo("gelUnitsUsed",e.target.value)}
-                  style={{ width:"100%", background:"#1E2535", border:"1px solid #2D3A4F", borderRadius:6, color:"#E8F2EE", fontSize:13, padding:"8px 10px", outline:"none", fontFamily:"monospace", boxSizing:"border-box" }}
+                  style={{ width:"100%", background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:6, color:"var(--z-t1)", fontSize:13, padding:"8px 10px", outline:"none", fontFamily:"monospace", boxSizing:"border-box" }}
                   placeholder="6"/>
               </div>
               <div>
-                <label style={{ fontSize:11, color:"#A0BEB6", fontFamily:"monospace", letterSpacing:"0.07em", display:"block", marginBottom:4 }}>{t.fueling.gutIssues}</label>
+                <label style={{ fontSize:11, color:"var(--z-label)", fontFamily:"monospace", letterSpacing:"0.07em", display:"block", marginBottom:4 }}>{t.fueling.gutIssues}</label>
                 <select value={form.gutIssues} onChange={e=>fo("gutIssues",e.target.value)}
-                  style={{ width:"100%", background:"#1E2535", border:`1px solid ${gutCol[form.gutIssues]}40`, borderRadius:6, color:gutCol[form.gutIssues], fontSize:13, padding:"8px 10px", outline:"none", fontFamily:"monospace", boxSizing:"border-box" }}>
+                  style={{ width:"100%", background:"var(--z-panel)", border:`1px solid color-mix(in srgb, ${gutCol[form.gutIssues]} 25%, transparent)`, borderRadius:6, color:gutCol[form.gutIssues], fontSize:13, padding:"8px 10px", outline:"none", fontFamily:"monospace", boxSizing:"border-box" }}>
                   <option value="none">{t.fueling.gutNone}</option>
                   <option value="mild">{t.fueling.gutMild}</option>
                   <option value="severe">{t.fueling.gutSevere}</option>
@@ -915,17 +915,17 @@ function FuelingOutcomeForm({ uid, raceId, existing, autoOpen = false, onSaved }
                 <button key={k} onClick={() => fo(k, !form[k])} style={{
                   flex:1, padding:"6px 0", border:"1px solid", borderRadius:6, cursor:"pointer",
                   fontSize:11, letterSpacing:"0.08em", fontFamily:"monospace", transition:"all 0.15s",
-                  borderColor: form[k] ? "rgba(0,200,150,0.4)" : "#2D3A4F",
-                  color:       form[k] ? "#00C896" : "#A0BEB6",
-                  background:  form[k] ? "rgba(0,200,150,0.08)" : "transparent",
+                  borderColor: form[k] ? "rgba(var(--z-accent-rgb), 0.4)" : "var(--z-border-muted)",
+                  color:       form[k] ? "var(--z-accent)" : "var(--z-label)",
+                  background:  form[k] ? "rgba(var(--z-accent-rgb), 0.08)" : "transparent",
                 }}>{lbl}</button>
               ))}
             </div>
 
             <textarea value={form.fuelingNotes} onChange={e=>fo("fuelingNotes",e.target.value)}
               placeholder={t.fueling.notesPlaceholder}
-              rows={2} style={{ width:"100%", background:"#1E2535", border:"1px solid #2D3A4F", borderRadius:6,
-                color:"#E8F2EE", fontSize:12, padding:"8px 10px", outline:"none", fontFamily:"monospace",
+              rows={2} style={{ width:"100%", background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:6,
+                color:"var(--z-t1)", fontSize:12, padding:"8px 10px", outline:"none", fontFamily:"monospace",
                 boxSizing:"border-box", resize:"none", marginBottom:8 }}/>
 
             <SaveButton onClick={doSave} disabled={false} saving={saving} saved={saved}
@@ -964,10 +964,10 @@ function RaceActionPanel({ race, uid, onStatusChanged }) {
 
   // ── Terminal status badge ──────────────────────────────────────────────────
   const terminalStyle = {
-    completed: { color:"#7FA898", border:"1px solid rgba(127,168,152,0.3)", bg:"rgba(127,168,152,0.06)", label:"✓ COMPLETED" },
-    cancelled: { color:"#E05555", border:"1px solid rgba(224,85,85,0.25)", bg:"rgba(224,85,85,0.06)",  label:"✕ CANCELLED" },
-    dnf:       { color:"#EF9F27", border:"1px solid rgba(239,159,39,0.3)",  bg:"rgba(239,159,39,0.06)", label:"◐ DNF" },
-    dns:       { color:"#4A5E72", border:"1px solid rgba(74,94,114,0.4)",   bg:"rgba(74,94,114,0.06)",  label:"— DNS" },
+    completed: { color:"var(--z-muted)", border:"1px solid rgba(var(--z-muted-rgb), 0.3)", bg:"rgba(var(--z-muted-rgb), 0.06)", label:"✓ COMPLETED" },
+    cancelled: { color:"var(--z-red)", border:"1px solid rgba(var(--z-red-rgb), 0.25)", bg:"rgba(var(--z-red-rgb), 0.06)",  label:"✕ CANCELLED" },
+    dnf:       { color:"var(--z-amber)", border:"1px solid rgba(var(--z-amber-rgb), 0.3)",  bg:"rgba(var(--z-amber-rgb), 0.06)", label:"◐ DNF" },
+    dns:       { color:"var(--z-dim)", border:"1px solid rgba(var(--z-dim-rgb), 0.4)",   bg:"rgba(var(--z-dim-rgb), 0.06)",  label:"— DNS" },
   };
 
   if (TERMINAL_STATUSES.includes(status)) {
@@ -978,10 +978,10 @@ function RaceActionPanel({ race, uid, onStatusChanged }) {
           fontSize:11, color:ts.color, fontFamily:"monospace", letterSpacing:"0.1em", textAlign:"center" }}>
           {ts.label}
           {status === "cancelled" && race.cancelledReason && (
-            <span style={{ color:"#4A5E72", marginLeft:8 }}>· {race.cancelledReason.replace(/_/g," ")}</span>
+            <span style={{ color:"var(--z-dim)", marginLeft:8 }}>· {race.cancelledReason.replace(/_/g," ")}</span>
           )}
           {status === "dnf" && race.dnfAtCp && (
-            <span style={{ color:"#4A5E72", marginLeft:8 }}>· at {race.dnfAtCp}</span>
+            <span style={{ color:"var(--z-dim)", marginLeft:8 }}>· at {race.dnfAtCp}</span>
           )}
         </div>
         {/* Fueling outcome for completed races */}
@@ -1073,9 +1073,9 @@ function RaceActionPanel({ race, uid, onStatusChanged }) {
         <button onClick={() => { setCancelOpen(p => !p); setDnfOpen(false); setDnsOpen(false); }}
           style={{
             width:"100%", padding:"7px 0",
-            background: cancelOpen ? "rgba(224,85,85,0.1)" : "rgba(224,85,85,0.04)",
+            background: cancelOpen ? "rgba(var(--z-red-rgb), 0.1)" : "rgba(var(--z-red-rgb), 0.04)",
             border: `1px solid rgba(224,85,85,${cancelOpen ? "0.4" : "0.2"})`,
-            borderRadius:7, color:"#E05555", fontSize:11, fontFamily:"monospace",
+            borderRadius:7, color:"var(--z-red)", fontSize:11, fontFamily:"monospace",
             letterSpacing:"0.1em", cursor:"pointer", transition:"all 0.15s",
           }}>
           {cancelOpen ? `▲ ${t.race.cancelRace ?? "CANCEL RACE"}` : `✕ ${t.race.cancelRace ?? "CANCEL RACE"}`}
@@ -1085,9 +1085,9 @@ function RaceActionPanel({ race, uid, onStatusChanged }) {
           {cancelOpen && (
             <motion.div initial={{ opacity:0, height:0 }} animate={{ opacity:1, height:"auto" }} exit={{ opacity:0, height:0 }}
               style={{ overflow:"hidden" }}>
-              <div style={{ background:"rgba(224,85,85,0.04)", border:"1px solid rgba(224,85,85,0.15)",
+              <div style={{ background:"rgba(var(--z-red-rgb), 0.04)", border:"1px solid rgba(var(--z-red-rgb), 0.15)",
                 borderTop:"none", borderRadius:"0 0 7px 7px", padding:"12px" }}>
-                <div style={{ fontSize:11, color:"#A0BEB6", fontFamily:"monospace", letterSpacing:"0.07em", marginBottom:6 }}>
+                <div style={{ fontSize:11, color:"var(--z-label)", fontFamily:"monospace", letterSpacing:"0.07em", marginBottom:6 }}>
                   {t.race.cancelReasonLabel ?? "REASON"}
                 </div>
                 <div style={{ display:"flex", flexDirection:"column", gap:5, marginBottom:10 }}>
@@ -1095,9 +1095,9 @@ function RaceActionPanel({ race, uid, onStatusChanged }) {
                     <button key={val} onClick={() => setCancelReason(val)} style={{
                       padding:"7px 10px", textAlign:"left", borderRadius:6, cursor:"pointer",
                       fontSize:11, fontFamily:"monospace", letterSpacing:"0.06em", transition:"all 0.12s",
-                      background: cancelReason === val ? "rgba(224,85,85,0.1)"  : "transparent",
-                      border:     cancelReason === val ? "1px solid rgba(224,85,85,0.4)" : "1px solid #2D3A4F",
-                      color:      cancelReason === val ? "#E05555" : "#7FA898",
+                      background: cancelReason === val ? "rgba(var(--z-red-rgb), 0.1)"  : "transparent",
+                      border:     cancelReason === val ? "1px solid rgba(var(--z-red-rgb), 0.4)" : "1px solid var(--z-border-muted)",
+                      color:      cancelReason === val ? "var(--z-red)" : "var(--z-muted)",
                     }}>
                       {cancelReason === val ? "● " : "○ "}{lbl}
                     </button>
@@ -1105,13 +1105,13 @@ function RaceActionPanel({ race, uid, onStatusChanged }) {
                 </div>
                 <textarea value={cancelNotes} onChange={e => setCancelNotes(e.target.value)}
                   placeholder={t.race.cancelNotesPlaceholder ?? "Optional notes..."}
-                  rows={2} style={{ width:"100%", background:"#1E2535", border:"1px solid #2D3A4F",
-                    borderRadius:6, color:"#E8F2EE", fontSize:12, padding:"8px 10px", outline:"none",
+                  rows={2} style={{ width:"100%", background:"var(--z-panel)", border:"1px solid var(--z-border-muted)",
+                    borderRadius:6, color:"var(--z-t1)", fontSize:12, padding:"8px 10px", outline:"none",
                     fontFamily:"monospace", boxSizing:"border-box", resize:"none", marginBottom:8 }}/>
                 <button onClick={doCancel} disabled={busy} style={{
-                  width:"100%", padding:"8px 0", background:"rgba(224,85,85,0.12)",
-                  border:"1px solid rgba(224,85,85,0.35)", borderRadius:6,
-                  color:"#E05555", fontSize:11, fontFamily:"monospace",
+                  width:"100%", padding:"8px 0", background:"rgba(var(--z-red-rgb), 0.12)",
+                  border:"1px solid rgba(var(--z-red-rgb), 0.35)", borderRadius:6,
+                  color:"var(--z-red)", fontSize:11, fontFamily:"monospace",
                   letterSpacing:"0.1em", cursor:busy ? "wait" : "pointer",
                 }}>
                   {busy ? "..." : `✕ ${t.race.confirmCancel ?? "CONFIRM CANCEL"}`}
@@ -1131,8 +1131,8 @@ function RaceActionPanel({ race, uid, onStatusChanged }) {
       {!dnfOpen && !dnsOpen && (
         <button onClick={doComplete} disabled={busy} style={{
           width:"100%", padding:"7px 0", marginBottom:6,
-          background:"rgba(0,200,150,0.06)", border:"1px solid rgba(0,200,150,0.25)",
-          borderRadius:7, color:"#00C896", fontSize:11, fontFamily:"monospace",
+          background:"rgba(var(--z-accent-rgb), 0.06)", border:"1px solid rgba(var(--z-accent-rgb), 0.25)",
+          borderRadius:7, color:"var(--z-accent)", fontSize:11, fontFamily:"monospace",
           letterSpacing:"0.1em", cursor:busy ? "wait" : "pointer", transition:"all 0.15s",
         }}>
           ✓ {t.race.markCompleted}
@@ -1144,14 +1144,14 @@ function RaceActionPanel({ race, uid, onStatusChanged }) {
         <div style={{ display:"flex", gap:6 }}>
           <button onClick={() => { setDnfOpen(true); setDnsOpen(false); }} style={{
             flex:1, padding:"6px 0",
-            background:"rgba(239,159,39,0.04)", border:"1px solid rgba(239,159,39,0.2)",
-            borderRadius:7, color:"#EF9F27", fontSize:11, fontFamily:"monospace",
+            background:"rgba(var(--z-amber-rgb), 0.04)", border:"1px solid rgba(var(--z-amber-rgb), 0.2)",
+            borderRadius:7, color:"var(--z-amber)", fontSize:11, fontFamily:"monospace",
             letterSpacing:"0.1em", cursor:"pointer",
           }}>◐ DNF</button>
           <button onClick={() => { setDnsOpen(true); setDnfOpen(false); }} style={{
             flex:1, padding:"6px 0",
-            background:"rgba(74,94,114,0.04)", border:"1px solid rgba(74,94,114,0.25)",
-            borderRadius:7, color:"#4A5E72", fontSize:11, fontFamily:"monospace",
+            background:"rgba(var(--z-dim-rgb), 0.04)", border:"1px solid rgba(var(--z-dim-rgb), 0.25)",
+            borderRadius:7, color:"var(--z-dim)", fontSize:11, fontFamily:"monospace",
             letterSpacing:"0.1em", cursor:"pointer",
           }}>— DNS</button>
         </div>
@@ -1162,37 +1162,37 @@ function RaceActionPanel({ race, uid, onStatusChanged }) {
         {dnfOpen && (
           <motion.div initial={{ opacity:0, height:0 }} animate={{ opacity:1, height:"auto" }} exit={{ opacity:0, height:0 }}
             style={{ overflow:"hidden" }}>
-            <div style={{ background:"rgba(239,159,39,0.04)", border:"1px solid rgba(239,159,39,0.2)",
+            <div style={{ background:"rgba(var(--z-amber-rgb), 0.04)", border:"1px solid rgba(var(--z-amber-rgb), 0.2)",
               borderRadius:8, padding:"12px" }}>
               <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:8 }}>
-                <span style={{ fontSize:11, color:"#EF9F27", fontFamily:"monospace", letterSpacing:"0.1em" }}>
+                <span style={{ fontSize:11, color:"var(--z-amber)", fontFamily:"monospace", letterSpacing:"0.1em" }}>
                   ◐ {t.race.dnfTitle ?? "DID NOT FINISH"}
                 </span>
-                <button onClick={() => setDnfOpen(false)} style={{ background:"none", border:"none", color:"#4A5E72", fontSize:14, cursor:"pointer" }}>✕</button>
+                <button onClick={() => setDnfOpen(false)} style={{ background:"none", border:"none", color:"var(--z-dim)", fontSize:14, cursor:"pointer" }}>✕</button>
               </div>
-              <div style={{ fontSize:11, color:"#A0BEB6", fontFamily:"monospace", letterSpacing:"0.07em", marginBottom:6 }}>
+              <div style={{ fontSize:11, color:"var(--z-label)", fontFamily:"monospace", letterSpacing:"0.07em", marginBottom:6 }}>
                 {t.race.dnfReasonLabel ?? "ROOT CAUSE"}
               </div>
               <select value={dnfReason} onChange={e => setDnfReason(e.target.value)}
-                style={{ width:"100%", background:"#1E2535", border:"1px solid rgba(239,159,39,0.3)", borderRadius:6,
-                  color:"#EF9F27", fontSize:12, padding:"8px 10px", outline:"none",
+                style={{ width:"100%", background:"var(--z-panel)", border:"1px solid rgba(var(--z-amber-rgb), 0.3)", borderRadius:6,
+                  color:"var(--z-amber)", fontSize:12, padding:"8px 10px", outline:"none",
                   fontFamily:"monospace", marginBottom:8, boxSizing:"border-box" }}>
                 {DNF_REASONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </select>
               <div style={{ marginBottom:8 }}>
-                <label style={{ fontSize:11, color:"#A0BEB6", fontFamily:"monospace", letterSpacing:"0.07em", display:"block", marginBottom:4 }}>
+                <label style={{ fontSize:11, color:"var(--z-label)", fontFamily:"monospace", letterSpacing:"0.07em", display:"block", marginBottom:4 }}>
                   {t.race.dnfAtCpLabel ?? "STOPPED AT (optional)"}
                 </label>
                 <input value={dnfAtCp} onChange={e => setDnfAtCp(e.target.value)}
                   placeholder="e.g. CP3"
-                  style={{ width:"100%", background:"#1E2535", border:"1px solid #2D3A4F", borderRadius:6,
-                    color:"#E8F2EE", fontSize:13, padding:"8px 10px", outline:"none",
+                  style={{ width:"100%", background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:6,
+                    color:"var(--z-t1)", fontSize:13, padding:"8px 10px", outline:"none",
                     fontFamily:"monospace", boxSizing:"border-box" }}/>
               </div>
               <button onClick={doDNF} disabled={busy} style={{
-                width:"100%", padding:"8px 0", background:"rgba(239,159,39,0.1)",
-                border:"1px solid rgba(239,159,39,0.35)", borderRadius:6,
-                color:"#EF9F27", fontSize:11, fontFamily:"monospace",
+                width:"100%", padding:"8px 0", background:"rgba(var(--z-amber-rgb), 0.1)",
+                border:"1px solid rgba(var(--z-amber-rgb), 0.35)", borderRadius:6,
+                color:"var(--z-amber)", fontSize:11, fontFamily:"monospace",
                 letterSpacing:"0.1em", cursor:busy ? "wait" : "pointer",
               }}>
                 {busy ? "..." : `◐ ${t.race.confirmDNF ?? "RECORD DNF"}`}
@@ -1207,15 +1207,15 @@ function RaceActionPanel({ race, uid, onStatusChanged }) {
         {dnsOpen && (
           <motion.div initial={{ opacity:0, height:0 }} animate={{ opacity:1, height:"auto" }} exit={{ opacity:0, height:0 }}
             style={{ overflow:"hidden" }}>
-            <div style={{ background:"rgba(74,94,114,0.04)", border:"1px solid rgba(74,94,114,0.25)",
+            <div style={{ background:"rgba(var(--z-dim-rgb), 0.04)", border:"1px solid rgba(var(--z-dim-rgb), 0.25)",
               borderRadius:8, padding:"12px" }}>
               <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:8 }}>
-                <span style={{ fontSize:11, color:"#7FA898", fontFamily:"monospace", letterSpacing:"0.1em" }}>
+                <span style={{ fontSize:11, color:"var(--z-muted)", fontFamily:"monospace", letterSpacing:"0.1em" }}>
                   — {t.race.dnsTitle ?? "DID NOT START"}
                 </span>
-                <button onClick={() => setDnsOpen(false)} style={{ background:"none", border:"none", color:"#4A5E72", fontSize:14, cursor:"pointer" }}>✕</button>
+                <button onClick={() => setDnsOpen(false)} style={{ background:"none", border:"none", color:"var(--z-dim)", fontSize:14, cursor:"pointer" }}>✕</button>
               </div>
-              <div style={{ fontSize:11, color:"#A0BEB6", fontFamily:"monospace", letterSpacing:"0.07em", marginBottom:6 }}>
+              <div style={{ fontSize:11, color:"var(--z-label)", fontFamily:"monospace", letterSpacing:"0.07em", marginBottom:6 }}>
                 {t.race.dnsReasonLabel ?? "REASON"}
               </div>
               <div style={{ display:"flex", flexDirection:"column", gap:5, marginBottom:10 }}>
@@ -1223,18 +1223,18 @@ function RaceActionPanel({ race, uid, onStatusChanged }) {
                   <button key={val} onClick={() => setDnsReason(val)} style={{
                     padding:"7px 10px", textAlign:"left", borderRadius:6, cursor:"pointer",
                     fontSize:11, fontFamily:"monospace", letterSpacing:"0.06em", transition:"all 0.12s",
-                    background: dnsReason === val ? "rgba(74,94,114,0.15)" : "transparent",
-                    border:     dnsReason === val ? "1px solid rgba(74,94,114,0.5)"  : "1px solid #2D3A4F",
-                    color:      dnsReason === val ? "#A0BEB6" : "#7FA898",
+                    background: dnsReason === val ? "rgba(var(--z-dim-rgb), 0.15)" : "transparent",
+                    border:     dnsReason === val ? "1px solid rgba(var(--z-dim-rgb), 0.5)"  : "1px solid var(--z-border-muted)",
+                    color:      dnsReason === val ? "var(--z-label)" : "var(--z-muted)",
                   }}>
                     {dnsReason === val ? "● " : "○ "}{lbl}
                   </button>
                 ))}
               </div>
               <button onClick={doDNS} disabled={busy} style={{
-                width:"100%", padding:"8px 0", background:"rgba(74,94,114,0.08)",
-                border:"1px solid rgba(74,94,114,0.35)", borderRadius:6,
-                color:"#7FA898", fontSize:11, fontFamily:"monospace",
+                width:"100%", padding:"8px 0", background:"rgba(var(--z-dim-rgb), 0.08)",
+                border:"1px solid rgba(var(--z-dim-rgb), 0.35)", borderRadius:6,
+                color:"var(--z-muted)", fontSize:11, fontFamily:"monospace",
                 letterSpacing:"0.1em", cursor:busy ? "wait" : "pointer",
               }}>
                 {busy ? "..." : `— ${t.race.confirmDNS ?? "RECORD DNS"}`}
@@ -1260,31 +1260,31 @@ function FuelingPanel({ plan }) {
     fuelingSource, fuelingSrcNote } = plan;
 
   const srcBadge = {
-    race_history:          { label:"RACE HISTORY", color:"#00C896" },
-    athlete_preference:    { label:"ATHLETE PREF", color:"#8B6FD4" },
-    gut_constraint:        { label:"GUT: NO GEL",  color:"#E05555" },
-    cp_constraint:         { label:"CP SUPPLY",    color:"#EF9F27" },
-    first_timer_recommend: { label:"FIRST TIMER",  color:"#6C7EF0" },
-    gut_tolerance:         { label:"GUT LIMIT",    color:"#F7C940" },
-    default:               { label:"DEFAULT",      color:"#4A5E72" },
-  }[fuelingSource] ?? { label:"DEFAULT", color:"#4A5E72" };
+    race_history:          { label:"RACE HISTORY", color:"var(--z-accent)" },
+    athlete_preference:    { label:"ATHLETE PREF", color:"var(--z-purple)" },
+    gut_constraint:        { label:"GUT: NO GEL",  color:"var(--z-red)" },
+    cp_constraint:         { label:"CP SUPPLY",    color:"var(--z-amber)" },
+    first_timer_recommend: { label:"FIRST TIMER",  color:"var(--z-indigo)" },
+    gut_tolerance:         { label:"GUT LIMIT",    color:"var(--z-yellow)" },
+    default:               { label:"DEFAULT",      color:"var(--z-dim)" },
+  }[fuelingSource] ?? { label:"DEFAULT", color:"var(--z-dim)" };
 
-  const deficitCol = deficitPercent > 30 ? "#E05555" : deficitPercent > 15 ? "#EF9F27" : "#00C896";
-  const confCol    = confidenceScore >= 60 ? "#00C896" : confidenceScore >= 40 ? "#F7C940" : "#7FA898";
+  const deficitCol = deficitPercent > 30 ? "var(--z-red)" : deficitPercent > 15 ? "var(--z-amber)" : "var(--z-accent)";
+  const confCol    = confidenceScore >= 60 ? "var(--z-accent)" : confidenceScore >= 40 ? "var(--z-yellow)" : "var(--z-muted)";
 
   return (
     <motion.div initial={{ opacity:0, y:8 }} animate={{ opacity:1, y:0 }}
-      style={{ background:"#1A2030", border:"1px solid rgba(0,200,150,0.15)", borderRadius:10, padding:"14px", marginTop:12 }}>
+      style={{ background:"#1A2030", border:"1px solid rgba(var(--z-accent-rgb), 0.15)", borderRadius:10, padding:"14px", marginTop:12 }}>
 
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:12 }}>
         <SectionLabel style={{ marginBottom:0 }}>{t.fueling.title}</SectionLabel>
         <div style={{ display:"flex", gap:6 }}>
           <span style={{ fontSize:10, color:srcBadge.color, fontFamily:"monospace", letterSpacing:"0.1em",
-            background:"#1E2535", border:`1px solid ${srcBadge.color}40`, padding:"2px 7px", borderRadius:3 }}>
+            background:"var(--z-panel)", border:`1px solid color-mix(in srgb, ${srcBadge.color} 25%, transparent)`, padding:"2px 7px", borderRadius:3 }}>
             {srcBadge.label}
           </span>
-          <span style={{ fontSize:10, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.1em",
-            background:"#1E2535", border:"1px solid #2D3A4F", padding:"2px 7px", borderRadius:3 }}>
+          <span style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.1em",
+            background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", padding:"2px 7px", borderRadius:3 }}>
             PHASE 1
           </span>
         </div>
@@ -1292,12 +1292,12 @@ function FuelingPanel({ plan }) {
 
       <div style={{ display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:6, marginBottom:12 }}>
         {[
-          [t.fueling.totalDemand,   `${totalEnergyDemand} kcal`, "#E8F2EE"],
-          [t.fueling.absorbable,    `${absorbableKcal} kcal`,    "#00C896"],
+          [t.fueling.totalDemand,   `${totalEnergyDemand} kcal`, "var(--z-t1)"],
+          [t.fueling.absorbable,    `${absorbableKcal} kcal`,    "var(--z-accent)"],
           [t.fueling.deficit,       `${deficitPercent}%`,        deficitCol],
         ].map(([lbl, val, col]) => (
           <div key={lbl} style={{ background:"rgba(0,0,0,0.2)", borderRadius:7, padding:"8px 6px", textAlign:"center" }}>
-            <div style={{ fontSize:10, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.07em", marginBottom:3 }}>{lbl}</div>
+            <div style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.07em", marginBottom:3 }}>{lbl}</div>
             <div style={{ fontSize:15, color:col, fontFamily:"'DM Serif Display',serif" }}>{val}</div>
           </div>
         ))}
@@ -1305,27 +1305,27 @@ function FuelingPanel({ plan }) {
 
       <div style={{ marginBottom:12 }}>
         <div style={{ display:"flex", justifyContent:"space-between", marginBottom:5 }}>
-          <span style={{ fontSize:11, color:"#A0BEB6", fontFamily:"monospace", letterSpacing:"0.07em" }}>{t.fueling.splitLabel}</span>
-          <span style={{ fontSize:12, color:"#E8F2EE", fontFamily:"monospace" }}>
+          <span style={{ fontSize:11, color:"var(--z-label)", fontFamily:"monospace", letterSpacing:"0.07em" }}>{t.fueling.splitLabel}</span>
+          <span style={{ fontSize:12, color:"var(--z-t1)", fontFamily:"monospace" }}>
             🧃 {gelRatioPct}% gel · 🍌 {realFoodRatioPct}% real
           </span>
         </div>
-        <div style={{ height:6, background:"#2D3A4F", borderRadius:3, overflow:"hidden", display:"flex" }}>
-          <motion.div style={{ height:"100%", background:"#6C7EF0", borderRadius:"3px 0 0 3px" }}
+        <div style={{ height:6, background:"var(--z-border-muted)", borderRadius:3, overflow:"hidden", display:"flex" }}>
+          <motion.div style={{ height:"100%", background:"var(--z-indigo)", borderRadius:"3px 0 0 3px" }}
             initial={{ width:0 }} animate={{ width:`${gelRatioPct}%` }} transition={{ duration:0.8 }}/>
-          <motion.div style={{ height:"100%", background:"#00C896", borderRadius:"0 3px 3px 0" }}
+          <motion.div style={{ height:"100%", background:"var(--z-accent)", borderRadius:"0 3px 3px 0" }}
             initial={{ width:0 }} animate={{ width:`${realFoodRatioPct}%` }} transition={{ duration:0.8, delay:0.1 }}/>
         </div>
         <div style={{ display:"flex", justifyContent:"space-between", marginTop:5 }}>
-          <span style={{ fontSize:11, color:"#7FA898", fontFamily:"monospace" }}>
+          <span style={{ fontSize:11, color:"var(--z-muted)", fontFamily:"monospace" }}>
             {gelUnitsTotal} {t.fueling.gelUnits}
           </span>
-          <span style={{ fontSize:11, color:"#7FA898", fontFamily:"monospace" }}>
+          <span style={{ fontSize:11, color:"var(--z-muted)", fontFamily:"monospace" }}>
             {realFoodGramsTotal}g {t.fueling.realFood}
           </span>
         </div>
         {fuelingSrcNote && (
-          <div style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace", marginTop:5, letterSpacing:"0.04em" }}>
+          <div style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace", marginTop:5, letterSpacing:"0.04em" }}>
             ↳ {fuelingSrcNote}
           </div>
         )}
@@ -1333,10 +1333,10 @@ function FuelingPanel({ plan }) {
 
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center",
         background:"rgba(0,0,0,0.15)", borderRadius:7, padding:"8px 12px", marginBottom:12 }}>
-        <span style={{ fontSize:12, color:"#A0BEB6", fontFamily:"monospace", letterSpacing:"0.07em" }}>
+        <span style={{ fontSize:12, color:"var(--z-label)", fontFamily:"monospace", letterSpacing:"0.07em" }}>
           {t.fueling.cadence}
         </span>
-        <span style={{ fontSize:13, color:"#E8F2EE", fontFamily:"monospace" }}>
+        <span style={{ fontSize:13, color:"var(--z-t1)", fontFamily:"monospace" }}>
           every {fuelingFrequencyMin}min · {fuelingEvents}× total
         </span>
       </div>
@@ -1344,14 +1344,14 @@ function FuelingPanel({ plan }) {
       {riskFlags.length > 0 && (
         <div style={{ marginBottom:12 }}>
           {riskFlags.map(rf => {
-            const col = rf.severity === "warning" ? "#EF9F27" : "#6C7EF0";
+            const col = rf.severity === "warning" ? "var(--z-amber)" : "var(--z-indigo)";
             return (
-              <div key={rf.flag} style={{ background:`${col}10`, border:`1px solid ${col}30`,
+              <div key={rf.flag} style={{ background:`color-mix(in srgb, ${col} 6%, transparent)`, border:`1px solid color-mix(in srgb, ${col} 19%, transparent)`,
                 borderRadius:7, padding:"8px 10px", marginBottom:6 }}>
                 <div style={{ fontSize:11, color:col, fontFamily:"monospace", letterSpacing:"0.08em", marginBottom:3 }}>
                   ⚠ {rf.flag.replace(/_/g," ")}
                 </div>
-                <div style={{ fontSize:12, color:"#A0BEB6", fontFamily:"monospace", lineHeight:1.5 }}>
+                <div style={{ fontSize:12, color:"var(--z-label)", fontFamily:"monospace", lineHeight:1.5 }}>
                   {rf.detail}
                 </div>
               </div>
@@ -1361,9 +1361,9 @@ function FuelingPanel({ plan }) {
       )}
 
       <button onClick={() => setExpanded(p => !p)} style={{
-        width:"100%", padding:"8px 0", background:"rgba(0,200,150,0.05)",
-        border:"1px solid rgba(0,200,150,0.2)", borderRadius:7,
-        color:"#00C896", fontSize:12, fontFamily:"monospace", letterSpacing:"0.1em",
+        width:"100%", padding:"8px 0", background:"rgba(var(--z-accent-rgb), 0.05)",
+        border:"1px solid rgba(var(--z-accent-rgb), 0.2)", borderRadius:7,
+        color:"var(--z-accent)", fontSize:12, fontFamily:"monospace", letterSpacing:"0.1em",
         cursor:"pointer", marginBottom: expanded ? 10 : 0, transition:"all 0.15s",
       }}>
         {expanded ? `▲ ${t.fueling.hideCP}` : `▼ ${t.fueling.showCP}`}
@@ -1373,9 +1373,9 @@ function FuelingPanel({ plan }) {
         {expanded && (
           <motion.div initial={{ opacity:0, height:0 }} animate={{ opacity:1, height:"auto" }} exit={{ opacity:0, height:0 }} style={{ overflow:"hidden" }}>
             <div style={{ display:"grid", gridTemplateColumns:"56px 1fr 1fr 1fr 1fr",
-              gap:4, marginBottom:6, paddingBottom:6, borderBottom:"1px solid #2D3A4F" }}>
+              gap:4, marginBottom:6, paddingBottom:6, borderBottom:"1px solid var(--z-border-muted)" }}>
               {["CP", "KM", "KCAL", "GEL", "WATER"].map(h => (
-                <span key={h} style={{ fontSize:10, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.1em", textAlign:"center" }}>{h}</span>
+                <span key={h} style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.1em", textAlign:"center" }}>{h}</span>
               ))}
             </div>
             {checkpoints.map((cp, i) => {
@@ -1383,21 +1383,21 @@ function FuelingPanel({ plan }) {
               return (
                 <motion.div key={cp.cp} initial={{ opacity:0, x:-4 }} animate={{ opacity:1, x:0 }} transition={{ delay: i * 0.04 }}
                   style={{ display:"grid", gridTemplateColumns:"56px 1fr 1fr 1fr 1fr", gap:4,
-                    padding:"7px 0", borderBottom: i < checkpoints.length-1 ? "1px solid #1E2D3A" : "none" }}>
-                  <span style={{ fontSize:12, color: isFinish ? "#00C896" : "#E8F2EE", fontFamily:"monospace",
+                    padding:"7px 0", borderBottom: i < checkpoints.length-1 ? "1px solid var(--z-border)" : "none" }}>
+                  <span style={{ fontSize:12, color: isFinish ? "var(--z-accent)" : "var(--z-t1)", fontFamily:"monospace",
                     fontWeight: isFinish ? 700 : 400, textAlign:"center", alignSelf:"center" }}>
                     {cp.cp}
                   </span>
-                  <span style={{ fontSize:12, color:"#7FA898", fontFamily:"monospace", textAlign:"center", alignSelf:"center" }}>
+                  <span style={{ fontSize:12, color:"var(--z-muted)", fontFamily:"monospace", textAlign:"center", alignSelf:"center" }}>
                     {cp.kmMark}km
                   </span>
-                  <span style={{ fontSize:12, color:"#A0BEB6", fontFamily:"monospace", textAlign:"center", alignSelf:"center" }}>
+                  <span style={{ fontSize:12, color:"var(--z-label)", fontFamily:"monospace", textAlign:"center", alignSelf:"center" }}>
                     {cp.kcalNeeded}
                   </span>
-                  <span style={{ fontSize:12, color:"#6C7EF0", fontFamily:"monospace", textAlign:"center", alignSelf:"center" }}>
+                  <span style={{ fontSize:12, color:"var(--z-indigo)", fontFamily:"monospace", textAlign:"center", alignSelf:"center" }}>
                     {cp.gelUnits}×
                   </span>
-                  <span style={{ fontSize:12, color:"#00C896", fontFamily:"monospace", textAlign:"center", alignSelf:"center" }}>
+                  <span style={{ fontSize:12, color:"var(--z-accent)", fontFamily:"monospace", textAlign:"center", alignSelf:"center" }}>
                     {cp.hydrationMl >= 1000 ? `${(cp.hydrationMl/1000).toFixed(1)}L` : `${cp.hydrationMl}ml`}
                   </span>
                 </motion.div>
@@ -1408,7 +1408,7 @@ function FuelingPanel({ plan }) {
       </AnimatePresence>
 
       <div style={{ marginTop:10, display:"flex", justifyContent:"space-between", alignItems:"center" }}>
-        <span style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.06em" }}>
+        <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.06em" }}>
           {t.fueling.confidence}
         </span>
         <span style={{ fontSize:12, color:confCol, fontFamily:"monospace" }}>
@@ -1438,9 +1438,9 @@ const SL = ({ label, min, max, value, onChange, display }) => (
   <div style={{ marginBottom:12 }}>
     <div style={{ display:"flex", justifyContent:"space-between", marginBottom:5 }}>
       <label style={S.lbl}>{label}</label>
-      <span style={{ fontSize:13, color:"#00C896", fontFamily:"monospace" }}>{display}</span>
+      <span style={{ fontSize:13, color:"var(--z-accent)", fontFamily:"monospace" }}>{display}</span>
     </div>
-    <input type="range" min={min} max={max} value={value} onChange={e=>onChange(e.target.value)} style={{ width:"100%", accentColor:"#00C896" }}/>
+    <input type="range" min={min} max={max} value={value} onChange={e=>onChange(e.target.value)} style={{ width:"100%", accentColor:"var(--z-accent)" }}/>
   </div>
 );
 
@@ -1466,8 +1466,8 @@ function QualificationBadges({ qualifications, size = "sm" }) {
         <div key={b.system} style={{
           display:"flex", alignItems:"center", gap:3,
           padding:px, borderRadius:4,
-          background:`${b.color}12`,
-          border:`1px solid ${b.color}35`,
+          background:`color-mix(in srgb, ${b.color} 7%, transparent)`,
+          border:`1px solid color-mix(in srgb, ${b.color} 21%, transparent)`,
         }}>
           <span style={{ fontSize: size === "md" ? 12 : 10, lineHeight:1 }}>{b.icon}</span>
           <div style={{ display:"flex", flexDirection:"column", lineHeight:1.2 }}>
@@ -1476,7 +1476,7 @@ function QualificationBadges({ qualifications, size = "sm" }) {
               {b.label}
             </span>
             {b.subLabel && (
-              <span style={{ fontSize: fs - 1, color:`${b.color}CC`, fontFamily:"monospace",
+              <span style={{ fontSize: fs - 1, color:`color-mix(in srgb, ${b.color} 80%, transparent)`, fontFamily:"monospace",
                 letterSpacing:"0.05em" }}>
                 {b.subLabel}
               </span>
@@ -1519,21 +1519,21 @@ function StaleFlagsBanner({ race, uid, onRecomputed }) {
 
   return (
     <motion.div initial={{ opacity:0, height:0 }} animate={{ opacity:1, height:"auto" }}
-      style={{ background:"rgba(239,159,39,0.06)", border:"1px solid rgba(239,159,39,0.25)",
+      style={{ background:"rgba(var(--z-amber-rgb), 0.06)", border:"1px solid rgba(var(--z-amber-rgb), 0.25)",
         borderRadius:7, padding:"9px 12px", marginTop:8, marginBottom:4 }}>
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
         <div>
-          <div style={{ fontSize:11, color:"#EF9F27", fontFamily:"monospace", letterSpacing:"0.08em", marginBottom:2 }}>
+          <div style={{ fontSize:11, color:"var(--z-amber)", fontFamily:"monospace", letterSpacing:"0.08em", marginBottom:2 }}>
             ⚠ {t.race.staleData ?? "RACE DATA UPDATED"}
           </div>
-          <div style={{ fontSize:10, color:"#7FA898", fontFamily:"monospace", letterSpacing:"0.05em" }}>
+          <div style={{ fontSize:10, color:"var(--z-muted)", fontFamily:"monospace", letterSpacing:"0.05em" }}>
             {staleLabels} · {t.race.staleMayBeOutdated ?? "results may be outdated"}
           </div>
         </div>
         <button onClick={handleRecompute} disabled={busy} style={{
-          padding:"5px 10px", background:"rgba(239,159,39,0.1)",
-          border:"1px solid rgba(239,159,39,0.35)", borderRadius:5,
-          color:"#EF9F27", fontSize:10, fontFamily:"monospace",
+          padding:"5px 10px", background:"rgba(var(--z-amber-rgb), 0.1)",
+          border:"1px solid rgba(var(--z-amber-rgb), 0.35)", borderRadius:5,
+          color:"var(--z-amber)", fontSize:10, fontFamily:"monospace",
           letterSpacing:"0.08em", cursor:busy?"wait":"pointer", whiteSpace:"nowrap",
         }}>
           {busy ? "..." : t.race.staleAck ?? "ACKNOWLEDGE"}
@@ -1655,7 +1655,7 @@ function RacePickerForm({ onPicked, onCustom, t, S }) {
     });
   }
 
-  const DIFF_COLOR = { B:"#00C896", A:"#F7C940", S:"#EF9F27", SS:"#E05555" };
+  const DIFF_COLOR = { B:"var(--z-accent)", A:"var(--z-yellow)", S:"var(--z-amber)", SS:"var(--z-red)" };
 
   const filteredEvents = events.filter(e => {
     if (!search.trim()) return true;
@@ -1669,26 +1669,26 @@ function RacePickerForm({ onPicked, onCustom, t, S }) {
     <div>
       {/* Breadcrumb */}
       <div style={{ display:"flex", gap:4, alignItems:"center", marginBottom:12,
-        fontSize:10, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.1em" }}>
-        <span style={{ color: step >= 1 ? "#00C896" : "#4A5E72", cursor: step > 1 ? "pointer" : "default" }}
+        fontSize:10, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.1em" }}>
+        <span style={{ color: step >= 1 ? "var(--z-accent)" : "var(--z-dim)", cursor: step > 1 ? "pointer" : "default" }}
           onClick={() => { if (step > 1) { setStep(1); setSelEdition(null); } }}>
           {t.race.pickEvent ?? "EVENT"}
         </span>
         <span>›</span>
-        <span style={{ color: step >= 2 ? (step === 2 ? "#00C896" : "#7FA898") : "#4A5E72",
+        <span style={{ color: step >= 2 ? (step === 2 ? "var(--z-accent)" : "var(--z-muted)") : "var(--z-dim)",
           cursor: step > 2 ? "pointer" : "default" }}
           onClick={() => { if (step > 2) { setStep(2); } }}>
           {step >= 2 && selEvent ? (selEvent.nameShort ?? selEvent.nameLong) : (t.race.pickEdition ?? "EDITION")}
         </span>
         <span>›</span>
-        <span style={{ color: step === 3 ? "#00C896" : "#4A5E72" }}>
+        <span style={{ color: step === 3 ? "var(--z-accent)" : "var(--z-dim)" }}>
           {step === 3 && selEdition ? (selEdition.displayName ?? selEdition.id) : (t.race.pickDistance ?? "DISTANCE")}
         </span>
       </div>
 
       {error && (
-        <div style={{ fontSize:11, color:"#E05555", fontFamily:"monospace", marginBottom:8,
-          padding:"6px 10px", background:"rgba(224,85,85,0.08)", borderRadius:5 }}>
+        <div style={{ fontSize:11, color:"var(--z-red)", fontFamily:"monospace", marginBottom:8,
+          padding:"6px 10px", background:"rgba(var(--z-red-rgb), 0.08)", borderRadius:5 }}>
           ⚠ {error}
         </div>
       )}
@@ -1704,32 +1704,32 @@ function RacePickerForm({ onPicked, onCustom, t, S }) {
           />
           {loading && (
             <div style={{ textAlign:"center", padding:"20px 0",
-              fontSize:11, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.1em" }}>
+              fontSize:11, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.1em" }}>
               {t.race.loading ?? "LOADING..."}
             </div>
           )}
           {!loading && filteredEvents.length === 0 && (
             <div style={{ textAlign:"center", padding:"16px 0",
-              fontSize:11, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.1em" }}>
+              fontSize:11, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.1em" }}>
               {search ? (t.race.noResults ?? "No races found.") : (t.race.noRacesInRegistry ?? "Registry empty.")}
             </div>
           )}
           {!loading && filteredEvents.map(evt => (
             <button key={evt.id} onClick={() => pickEvent(evt)} style={{
               width:"100%", padding:"10px 12px", marginBottom:6, textAlign:"left",
-              background:"#1E2535", border:"1px solid #2D3A4F", borderRadius:8, cursor:"pointer",
+              background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:8, cursor:"pointer",
               display:"flex", justifyContent:"space-between", alignItems:"center",
               transition:"border-color 0.15s",
             }}>
               <div>
-                <div style={{ fontSize:13, color:"#E8F2EE", fontFamily:"monospace", marginBottom:2 }}>
+                <div style={{ fontSize:13, color:"var(--z-t1)", fontFamily:"monospace", marginBottom:2 }}>
                   {evt.nameLong ?? evt.nameShort}
                 </div>
-                <div style={{ fontSize:11, color:"#7FA898", fontFamily:"monospace" }}>
+                <div style={{ fontSize:11, color:"var(--z-muted)", fontFamily:"monospace" }}>
                   {evt.location} {evt.countryCode ? `· ${evt.countryCode}` : ""}
                 </div>
               </div>
-              <span style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace" }}>›</span>
+              <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace" }}>›</span>
             </button>
           ))}
         </div>
@@ -1740,28 +1740,28 @@ function RacePickerForm({ onPicked, onCustom, t, S }) {
         <div>
           {loading && (
             <div style={{ textAlign:"center", padding:"20px 0",
-              fontSize:11, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.1em" }}>
+              fontSize:11, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.1em" }}>
               {t.race.loading ?? "LOADING..."}
             </div>
           )}
           {!loading && editions.map(ed => {
-            const statusCol = { active:"#00C896", announced:"#6C7EF0", completed:"#4A5E72", cancelled:"#E05555" }[ed.status] ?? "#7FA898";
+            const statusCol = { active:"var(--z-accent)", announced:"var(--z-indigo)", completed:"var(--z-dim)", cancelled:"var(--z-red)" }[ed.status] ?? "var(--z-muted)";
             return (
               <button key={ed.id} onClick={() => pickEdition(ed)} style={{
                 width:"100%", padding:"10px 12px", marginBottom:6, textAlign:"left",
-                background:"#1E2535", border:"1px solid #2D3A4F", borderRadius:8, cursor:"pointer",
+                background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:8, cursor:"pointer",
                 display:"flex", justifyContent:"space-between", alignItems:"center",
               }}>
                 <div>
-                  <div style={{ fontSize:13, color:"#E8F2EE", fontFamily:"monospace", marginBottom:2 }}>
+                  <div style={{ fontSize:13, color:"var(--z-t1)", fontFamily:"monospace", marginBottom:2 }}>
                     {ed.displayName ?? ed.id}
                   </div>
-                  <div style={{ fontSize:11, color:"#7FA898", fontFamily:"monospace" }}>
+                  <div style={{ fontSize:11, color:"var(--z-muted)", fontFamily:"monospace" }}>
                     {ed.eventStartDate ?? ""} {ed.organizer ? `· ${ed.organizer}` : ""}
                   </div>
                 </div>
                 <span style={{ fontSize:10, color:statusCol, fontFamily:"monospace",
-                  border:`1px solid ${statusCol}40`, padding:"2px 6px", borderRadius:3,
+                  border:`1px solid color-mix(in srgb, ${statusCol} 25%, transparent)`, padding:"2px 6px", borderRadius:3,
                   letterSpacing:"0.08em" }}>
                   {(ed.status ?? "").toUpperCase()}
                 </span>
@@ -1776,36 +1776,36 @@ function RacePickerForm({ onPicked, onCustom, t, S }) {
         <div>
           {loading && (
             <div style={{ textAlign:"center", padding:"20px 0",
-              fontSize:11, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.1em" }}>
+              fontSize:11, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.1em" }}>
               {t.race.loading ?? "LOADING..."}
             </div>
           )}
           {!loading && races.map(race => {
-            const diffCol = DIFF_COLOR[race.difficultyTier] ?? "#7FA898";
+            const diffCol = DIFF_COLOR[race.difficultyTier] ?? "var(--z-muted)";
             return (
               <button key={race.id} onClick={() => pickRace(race)} style={{
                 width:"100%", padding:"10px 12px", marginBottom:6, textAlign:"left",
-                background:"#1E2535", border:"1px solid #2D3A4F", borderRadius:8, cursor:"pointer",
+                background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:8, cursor:"pointer",
                 display:"flex", justifyContent:"space-between", alignItems:"center",
               }}>
                 <div style={{ flex:1 }}>
-                  <div style={{ fontSize:13, color:"#E8F2EE", fontFamily:"monospace", marginBottom:2 }}>
+                  <div style={{ fontSize:13, color:"var(--z-t1)", fontFamily:"monospace", marginBottom:2 }}>
                     {race.name ?? `${race.distanceKm}K`}
                   </div>
-                  <div style={{ fontSize:11, color:"#7FA898", fontFamily:"monospace" }}>
+                  <div style={{ fontSize:11, color:"var(--z-muted)", fontFamily:"monospace" }}>
                     {race.distanceKm}km · {race.elevationGain}m D+
                     {race.totalCutoffHrs ? ` · ${race.totalCutoffHrs}h COT` : ""}
                   </div>
                 </div>
                 <div style={{ display:"flex", gap:6, alignItems:"center", flexShrink:0, marginLeft:10 }}>
                   {race.difficultyTier && (
-                    <span style={{ fontSize:10, color:diffCol, border:`1px solid ${diffCol}40`,
+                    <span style={{ fontSize:10, color:diffCol, border:`1px solid color-mix(in srgb, ${diffCol} 25%, transparent)`,
                       padding:"2px 6px", borderRadius:3, fontFamily:"monospace", letterSpacing:"0.1em" }}>
                       {race.difficultyTier}
                     </span>
                   )}
                   {race.runningStones && (
-                    <span style={{ fontSize:10, color:"#4A5E72", fontFamily:"monospace" }}>
+                    <span style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"monospace" }}>
                       ◈{race.runningStones}
                     </span>
                   )}
@@ -1819,8 +1819,8 @@ function RacePickerForm({ onPicked, onCustom, t, S }) {
       {/* Custom race fallback */}
       <button onClick={onCustom} style={{
         width:"100%", marginTop:10, padding:"8px 0", background:"transparent",
-        border:"1px dashed #2D3A4F", borderRadius:7,
-        color:"#4A5E72", fontSize:11, fontFamily:"monospace",
+        border:"1px dashed var(--z-border-muted)", borderRadius:7,
+        color:"var(--z-dim)", fontSize:11, fontFamily:"monospace",
         letterSpacing:"0.08em", cursor:"pointer",
       }}>
         + {t.race.customRace ?? "ENTER CUSTOM RACE"}
@@ -1842,7 +1842,7 @@ function RaceForm({ form, f, t, S, liveRSI, envFeatures, handleEnvFeatures, save
       <div style={{ marginBottom:10 }}>
         <label style={S.lbl}>{t.race.raceOrg ?? "RACE ORG (BTC)"}</label>
         <input style={{ ...S.inp, marginTop:4 }} value={form.raceOrg ?? ""} onChange={e=>f("raceOrg",e.target.value)} placeholder="e.g. Topas, VietTrail..."/>
-        <div style={{ fontSize:10, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.06em", marginTop:2 }}>
+        <div style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.06em", marginTop:2 }}>
           {t.race.raceOrgHint ?? "Optional — used to identify race organizer"}
         </div>
       </div>
@@ -1850,17 +1850,17 @@ function RaceForm({ form, f, t, S, liveRSI, envFeatures, handleEnvFeatures, save
       {isRegistryRace && form._snapshot?.location && (
         <div style={{ display:"flex", alignItems:"center", gap:6, marginBottom:10,
           padding:"7px 10px", background:"rgba(0,0,0,0.15)",
-          border:"1px solid #2D3A4F", borderRadius:7 }}>
+          border:"1px solid var(--z-border-muted)", borderRadius:7 }}>
           <span style={{ fontSize:13 }}>📍</span>
           <div>
-            <div style={{ fontSize:12, color:"#C8DED8", fontFamily:"monospace" }}>
+            <div style={{ fontSize:12, color:"var(--z-t2)", fontFamily:"monospace" }}>
               {form._snapshot.location}
               {form._snapshot.countryCode && (
-                <span style={{ color:"#4A5E72", marginLeft:6 }}>· {form._snapshot.countryCode}</span>
+                <span style={{ color:"var(--z-dim)", marginLeft:6 }}>· {form._snapshot.countryCode}</span>
               )}
             </div>
             {form._snapshot.startLocation && form._snapshot.startLocation !== form._snapshot.location && (
-              <div style={{ fontSize:10, color:"#7FA898", fontFamily:"monospace", marginTop:1, letterSpacing:"0.04em" }}>
+              <div style={{ fontSize:10, color:"var(--z-muted)", fontFamily:"monospace", marginTop:1, letterSpacing:"0.04em" }}>
                 ↑ {t.race.startLocation ?? "Start"}: {form._snapshot.startLocation}
               </div>
             )}
@@ -1882,10 +1882,10 @@ function RaceForm({ form, f, t, S, liveRSI, envFeatures, handleEnvFeatures, save
         <NI label={t.totalCutoffHrs} value={form.totalCutoffHrs} onChange={v=>f("totalCutoffHrs",v)} ph="49"/>
         <div>
           <label style={S.lbl}>{t.race.startTime}</label>
-          <div style={{ marginTop:4, background:"#1E2535", border:"1px solid #2D3A4F", borderRadius:7,
+          <div style={{ marginTop:4, background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:7,
             padding:"10px 12px", display:"flex", alignItems:"center", justifyContent:"space-between" }}>
             <input type="time" value={form.startTime} onChange={e=>f("startTime",e.target.value)}
-              style={{ background:"transparent", border:"none", color:"#00C896", fontSize:13,
+              style={{ background:"transparent", border:"none", color:"var(--z-accent)", fontSize:13,
                 fontFamily:"monospace", outline:"none", colorScheme:"dark", cursor:"pointer", width:"100%" }}/>
           </div>
         </div>
@@ -1895,21 +1895,21 @@ function RaceForm({ form, f, t, S, liveRSI, envFeatures, handleEnvFeatures, save
       {liveRSI?.cutoffStructureAuto && (
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between",
           padding:"8px 12px", background:"rgba(0,0,0,0.15)", borderRadius:7, marginBottom:10 }}>
-          <span style={{ fontSize:11, color:"#A0BEB6", fontFamily:"monospace", letterSpacing:"0.07em" }}>
+          <span style={{ fontSize:11, color:"var(--z-label)", fontFamily:"monospace", letterSpacing:"0.07em" }}>
             {t.race.cutoffAuto}
           </span>
           <div style={{ display:"flex", gap:8, alignItems:"center" }}>
             {liveRSI.paceRequiredMinPerKm != null && !isNaN(liveRSI.paceRequiredMinPerKm) && (
-              <span style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace" }}>
+              <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace" }}>
                 {liveRSI.paceRequiredMinPerKm}'/km
               </span>
             )}
             <span style={{ fontSize:11, fontFamily:"monospace", letterSpacing:"0.1em", padding:"3px 8px", borderRadius:4,
               ...({
-                relaxed: { color:"#00C896", background:"rgba(0,200,150,0.1)",  border:"1px solid rgba(0,200,150,0.3)"  },
-                moderate:{ color:"#F7C940", background:"rgba(247,201,64,0.1)", border:"1px solid rgba(247,201,64,0.3)" },
-                strict:  { color:"#EF9F27", background:"rgba(239,159,39,0.1)", border:"1px solid rgba(239,159,39,0.3)" },
-                extreme: { color:"#E05555", background:"rgba(224,85,85,0.1)",  border:"1px solid rgba(224,85,85,0.3)"  },
+                relaxed: { color:"var(--z-accent)", background:"rgba(var(--z-accent-rgb), 0.1)",  border:"1px solid rgba(var(--z-accent-rgb), 0.3)"  },
+                moderate:{ color:"var(--z-yellow)", background:"rgba(var(--z-yellow-rgb), 0.1)", border:"1px solid rgba(var(--z-yellow-rgb), 0.3)" },
+                strict:  { color:"var(--z-amber)", background:"rgba(var(--z-amber-rgb), 0.1)", border:"1px solid rgba(var(--z-amber-rgb), 0.3)" },
+                extreme: { color:"var(--z-red)", background:"rgba(var(--z-red-rgb), 0.1)",  border:"1px solid rgba(var(--z-red-rgb), 0.3)"  },
               }[liveRSI.cutoffStructureAuto] ?? {}),
             }}>
               {liveRSI.cutoffStructureAuto.toUpperCase()}
@@ -1925,15 +1925,15 @@ function RaceForm({ form, f, t, S, liveRSI, envFeatures, handleEnvFeatures, save
             padding:"8px 12px", background:"rgba(0,0,0,0.15)", borderRadius:7, marginBottom:10 }}>
             <div>
               <span style={S.lbl}>{t.race.multiDay ?? "MULTI-DAY"}</span>
-              <div style={{ fontSize:10, color:"#4A5E72", fontFamily:"monospace", marginTop:2, letterSpacing:"0.04em" }}>
+              <div style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"monospace", marginTop:2, letterSpacing:"0.04em" }}>
                 {t.race.multiDayHint ?? "Auto-derived from start time + COT"}
               </div>
             </div>
             <span style={{
               fontSize:11, fontFamily:"monospace", letterSpacing:"0.1em", padding:"3px 10px", borderRadius:4,
-              color:       isMultiDay ? "#6C7EF0" : "#4A5E72",
-              border:      isMultiDay ? "1px solid rgba(108,126,240,0.4)" : "1px solid #2D3A4F",
-              background:  isMultiDay ? "rgba(108,126,240,0.08)" : "transparent",
+              color:       isMultiDay ? "var(--z-indigo)" : "var(--z-dim)",
+              border:      isMultiDay ? "1px solid rgba(var(--z-indigo-rgb), 0.4)" : "1px solid var(--z-border-muted)",
+              background:  isMultiDay ? "rgba(var(--z-indigo-rgb), 0.08)" : "transparent",
             }}>
               {isMultiDay ? "MULTI-NIGHT" : "SINGLE NIGHT"}
             </span>
@@ -1950,25 +1950,25 @@ function RaceForm({ form, f, t, S, liveRSI, envFeatures, handleEnvFeatures, save
       {/* ── 10. Drop Bags ── */}
       <div style={{ background:"rgba(0,0,0,0.15)", borderRadius:7, padding:"10px 12px", marginBottom:10 }}>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:8 }}>
-          <span style={{ fontSize:11, color:"#A0BEB6", fontFamily:"monospace", letterSpacing:"0.07em" }}>{t.race.hasDropBag}</span>
+          <span style={{ fontSize:11, color:"var(--z-label)", fontFamily:"monospace", letterSpacing:"0.07em" }}>{t.race.hasDropBag}</span>
           <button onClick={() => { const b={id:Date.now().toString(),kmMark:"",label:`Drop Bag ${form.dropBags.length+1}`}; f("dropBags",[...form.dropBags,b]); }}
-            style={{ padding:"4px 10px", borderRadius:5, border:"1px solid rgba(0,200,150,0.3)", color:"#00C896",
-              background:"rgba(0,200,150,0.06)", fontSize:11, fontFamily:"monospace", cursor:"pointer" }}>+ ADD</button>
+            style={{ padding:"4px 10px", borderRadius:5, border:"1px solid rgba(var(--z-accent-rgb), 0.3)", color:"var(--z-accent)",
+              background:"rgba(var(--z-accent-rgb), 0.06)", fontSize:11, fontFamily:"monospace", cursor:"pointer" }}>+ ADD</button>
         </div>
         {form.dropBags.length === 0 && (
-          <div style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace" }}>{t.race.noDropBag}</div>
+          <div style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace" }}>{t.race.noDropBag}</div>
         )}
         {form.dropBags.map((bag, i) => (
           <div key={bag.id} style={{ display:"flex", gap:6, alignItems:"center", marginBottom:6 }}>
             <input value={bag.label} onChange={e=>{const u=form.dropBags.map((b,j)=>j===i?{...b,label:e.target.value}:b);f("dropBags",u);}}
               placeholder={`Drop Bag ${i+1}`}
-              style={{ flex:1.5, background:"#1E2535", border:"1px solid #2D3A4F", borderRadius:6, color:"#E8F2EE", fontSize:12, padding:"6px 8px", outline:"none", fontFamily:"monospace" }}/>
+              style={{ flex:1.5, background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:6, color:"var(--z-t1)", fontSize:12, padding:"6px 8px", outline:"none", fontFamily:"monospace" }}/>
             <input type="number" inputMode="numeric" value={bag.kmMark} onChange={e=>{const u=form.dropBags.map((b,j)=>j===i?{...b,kmMark:e.target.value}:b);f("dropBags",u);}}
               placeholder="km"
-              style={{ flex:1, background:"#1E2535", border:"1px solid #2D3A4F", borderRadius:6, color:"#00C896", fontSize:12, padding:"6px 8px", outline:"none", fontFamily:"monospace" }}/>
-            <span style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace" }}>km</span>
+              style={{ flex:1, background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:6, color:"var(--z-accent)", fontSize:12, padding:"6px 8px", outline:"none", fontFamily:"monospace" }}/>
+            <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace" }}>km</span>
             <button onClick={()=>f("dropBags",form.dropBags.filter((_,j)=>j!==i))}
-              style={{ padding:"4px 8px", borderRadius:5, border:"1px solid rgba(224,85,85,0.3)", color:"#E05555", background:"transparent", fontSize:11, cursor:"pointer" }}>✕</button>
+              style={{ padding:"4px 8px", borderRadius:5, border:"1px solid rgba(var(--z-red-rgb), 0.3)", color:"var(--z-red)", background:"transparent", fontSize:11, cursor:"pointer" }}>✕</button>
           </div>
         ))}
       </div>
@@ -1999,19 +1999,19 @@ function RaceForm({ form, f, t, S, liveRSI, envFeatures, handleEnvFeatures, save
       )}
       {envFeatures && (
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:8 }}>
-          <span style={{ fontSize:11, color:"#00C896", fontFamily:"monospace", letterSpacing:"0.06em" }}>
+          <span style={{ fontSize:11, color:"var(--z-accent)", fontFamily:"monospace", letterSpacing:"0.06em" }}>
             ✓ {t.race.fromWeather}
           </span>
           {form.weatherCity && (
-            <span style={{ fontSize:11, color:"#7FA898", fontFamily:"monospace", letterSpacing:"0.06em",
-              background:"#1E2535", border:"1px solid #2D3A4F", padding:"2px 8px", borderRadius:4 }}>
+            <span style={{ fontSize:11, color:"var(--z-muted)", fontFamily:"monospace", letterSpacing:"0.06em",
+              background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", padding:"2px 8px", borderRadius:4 }}>
               📍 {form.weatherCity}
             </span>
           )}
         </div>
       )}
       {/* Manual temp override — shown as fallback/override */}
-      <div style={{ fontSize:10, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.08em", marginBottom:6 }}>
+      <div style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.08em", marginBottom:6 }}>
         {t.race.manualTempOverride ?? "MANUAL OVERRIDE (auto-filled from weather fetch)"}
       </div>
       <div style={S.grid2}>
@@ -2020,14 +2020,14 @@ function RaceForm({ form, f, t, S, liveRSI, envFeatures, handleEnvFeatures, save
         <NI label={t.race.humidity} value={form.humidityPercent} onChange={v=>f("humidityPercent",v)} ph="75"/>
       </div>
       {/* ── 12. Status ─ admin field, bottom of form ── */}
-      <div style={{ borderTop:"1px solid #2D3A4F", paddingTop:10, marginTop:4 }}>
+      <div style={{ borderTop:"1px solid var(--z-border-muted)", paddingTop:10, marginTop:4 }}>
         <SI label={t.race.status} value={form.status} onChange={v=>f("status",v)}
           options={[
             ["target",     t.race.statusTarget     ?? "Target — chưa đăng ký"],
             ["registered", t.race.statusRegistered ?? "Registered — đã đăng ký"],
             ["cancelled",  t.race.statusCancelled  ?? "Cancelled"],
           ]}/>
-        <div style={{ fontSize:10, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.06em", marginTop:-6, marginBottom:8 }}>
+        <div style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.06em", marginTop:-6, marginBottom:8 }}>
           {t.race.statusHint ?? "Completed / DNF / DNS are set automatically after race day"}
         </div>
       </div>
@@ -2152,30 +2152,30 @@ function CourseProfile({ profile, cps, totalKm, showDetail, onToggleDetail, grad
           preserveAspectRatio="none">
           <defs>
             <linearGradient id={`eg${gradientId}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#EF9F27" stopOpacity="0.5"/>
-              <stop offset="100%" stopColor="#EF9F27" stopOpacity="0.03"/>
+              <stop offset="0%" stopColor="var(--z-amber)" stopOpacity="0.5"/>
+              <stop offset="100%" stopColor="var(--z-amber)" stopOpacity="0.03"/>
             </linearGradient>
           </defs>
           <polygon points={elevFill} fill={`url(#eg${gradientId})`}/>
-          <polyline points={elevPath} fill="none" stroke="#EF9F27"
+          <polyline points={elevPath} fill="none" stroke="var(--z-amber)"
             strokeWidth="1.5" strokeLinejoin="round"/>
           {/* CP vertical dashed lines only -- dots shown in track below */}
           {cpPos.map((cp, i) => {
             const x = (cp.pct / 100) * W;
             return (
               <line key={i} x1={x} y1={0} x2={x} y2={H_ELEV}
-                stroke={cp.hasFood ? "rgba(0,200,150,0.3)" : "rgba(74,94,114,0.3)"}
+                stroke={cp.hasFood ? "rgba(var(--z-accent-rgb), 0.3)" : "rgba(var(--z-dim-rgb), 0.3)"}
                 strokeWidth="0.8" strokeDasharray="2,3"/>
             );
           })}
           {/* Start */}
           <circle cx={0}
             cy={hasElev ? H_ELEV - ((profile[0]-minE)/(maxE-minE||1))*(H_ELEV-6)-3 : H_ELEV/2}
-            r="3.5" fill="#00C896"/>
+            r="3.5" fill="var(--z-accent)"/>
           {/* Finish */}
           <circle cx={W}
             cy={hasElev ? H_ELEV - ((profile[profile.length-1]-minE)/(maxE-minE||1))*(H_ELEV-6)-3 : H_ELEV/2}
-            r="3.5" fill="#E05555"/>
+            r="3.5" fill="var(--z-red)"/>
         </svg>
       )}
 
@@ -2183,28 +2183,28 @@ function CourseProfile({ profile, cps, totalKm, showDetail, onToggleDetail, grad
       {hasCps && (
         <div style={{ position:"relative", height:22, marginTop:2 }}>
           <div style={{ position:"absolute", top:7, left:6, right:6,
-            height:1, background:"#2D3A4F" }}/>
+            height:1, background:"var(--z-border-muted)" }}/>
           {/* Start dot */}
           <div style={{ position:"absolute", top:3, left:2,
-            width:9, height:9, borderRadius:"50%", background:"#00C896" }}/>
+            width:9, height:9, borderRadius:"50%", background:"var(--z-accent)" }}/>
           {/* CP dots */}
           {cpPos.map((cp, i) => (
             <div key={i} title={`${cp.cpLabel} - ${cp._km}km`}
               style={{ position:"absolute", top:2,
                 left:`calc(${cp.pct}% - 4px)`,
                 width:10, height:10, borderRadius:"50%",
-                background: cp.hasFood ? "#00C896" : "#1A2030",
-                border:`2px solid ${cp.hasFood ? "#00C896" : "#4A5E72"}` }}>
+                background: cp.hasFood ? "var(--z-accent)" : "#1A2030",
+                border:`2px solid ${cp.hasFood ? "var(--z-accent)" : "var(--z-dim)"}` }}>
               {cp.hasDroppingBag && (
                 <div style={{ position:"absolute", top:-3, right:-3,
                   width:5, height:5, borderRadius:1,
-                  background:"#8B6FD4", border:"1px solid #8B6FD4" }}/>
+                  background:"var(--z-purple)", border:"1px solid var(--z-purple)" }}/>
               )}
             </div>
           ))}
           {/* Finish */}
           <div style={{ position:"absolute", top:3, right:2,
-            width:9, height:9, borderRadius:2, background:"#E05555" }}/>
+            width:9, height:9, borderRadius:2, background:"var(--z-red)" }}/>
         </div>
       )}
 
@@ -2212,12 +2212,12 @@ function CourseProfile({ profile, cps, totalKm, showDetail, onToggleDetail, grad
       {hasCps && (
         <button onClick={onToggleDetail}
           style={{ marginTop:6, width:"100%", padding:"5px 0",
-            background:"transparent", border:"1px solid #2D3A4F",
-            borderRadius:5, color:"#4A5E72", fontSize:9,
+            background:"transparent", border:"1px solid var(--z-border-muted)",
+            borderRadius:5, color:"var(--z-dim)", fontSize:9,
             fontFamily:"monospace", letterSpacing:"0.12em",
             cursor:"pointer", display:"flex", alignItems:"center",
             justifyContent:"center", gap:5 }}>
-          <span style={{ color: showDetail ? "#00C896" : "#4A5E72" }}>
+          <span style={{ color: showDetail ? "var(--z-accent)" : "var(--z-dim)" }}>
             {showDetail ? "^" : "v"}
           </span>
           {showDetail ? "HIDE" : "COURSE DETAIL"} - {cps.length} CPs
@@ -2226,30 +2226,30 @@ function CourseProfile({ profile, cps, totalKm, showDetail, onToggleDetail, grad
 
       {/* ── Layer 2: Full CP detail table ── */}
       {hasCps && showDetail && (
-        <div style={{ marginTop:6, borderTop:"1px solid #1E2D42", paddingTop:6 }}>
+        <div style={{ marginTop:6, borderTop:"1px solid var(--z-border)", paddingTop:6 }}>
           <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}>
             <table style={{ borderCollapse:"collapse", fontSize:9,
               fontFamily:"monospace",
               minWidth: cpPos.length * 48 + 52 }}>
             <thead>
               <tr>
-                <td style={{ width:44, color:"#4A5E72",
+                <td style={{ width:44, color:"var(--z-dim)",
                   letterSpacing:"0.08em", paddingBottom:4,
                   paddingRight:4, position:"sticky", left:0,
                   background:"#1A2030" }}></td>
                 {cpPos.map((cp, i) => (
                   <td key={i} style={{ width:48, textAlign:"center",
-                    color: cp.hasFood ? "#00C896" : "#7FA898",
+                    color: cp.hasFood ? "var(--z-accent)" : "var(--z-muted)",
                     fontWeight:700, letterSpacing:"0.04em",
                     paddingBottom:4,
-                    borderLeft:"1px solid #1E2D42",
+                    borderLeft:"1px solid var(--z-border)",
                     paddingLeft:3, paddingRight:3 }}>
                     {cp.cpLabel}
                   </td>
                 ))}
                 <td style={{ width:48, textAlign:"center",
-                  color:"#E05555", fontWeight:700,
-                  borderLeft:"1px solid #1E2D42",
+                  color:"var(--z-red)", fontWeight:700,
+                  borderLeft:"1px solid var(--z-border)",
                   paddingLeft:3, paddingBottom:4 }}>FIN</td>
               </tr>
             </thead>
@@ -2259,44 +2259,44 @@ function CourseProfile({ profile, cps, totalKm, showDetail, onToggleDetail, grad
                   label:"KM",
                   vals: cpPos.map(cp => cp._km),
                   fin: km,
-                  color:"#C8DED8",
+                  color:"var(--z-t2)",
                 },
                 {
                   label:"SEG",
                   vals: segs.map(s => `+${s}`),
                   fin: `+${lastSeg}`,
-                  color:"#7FA898",
+                  color:"var(--z-muted)",
                 },
                 ...(hasSegmentGain ? [{
                   label:"D+",
                   vals: segGains.map(g => g ?? "-"),
                   fin: lastSegGain ?? "-",
-                  color:"#EF9F27",
+                  color:"var(--z-amber)",
                   dimFn: v => v === "-",
                 }] : []),
                 {
                   label:"COT",
                   vals: cpPos.map(cp => cotDisplay(cp.cotHrsFromStart) ?? "-"),
                   fin: totalCutoffHrs ? fmtCutoff(totalCutoffHrs) : "-",
-                  color:"#EF9F27",
-                  finColor:"#EF9F27",
+                  color:"var(--z-amber)",
+                  finColor:"var(--z-amber)",
                   dimFn: v => v === "-",
                 },
               ].map(({ label, vals, fin, color, finColor, dimFn }) => (
                 <tr key={label}>
-                  <td style={{ color:"#4A5E72", letterSpacing:"0.08em",
+                  <td style={{ color:"var(--z-dim)", letterSpacing:"0.08em",
                     padding:"3px 4px 3px 0",
                     position:"sticky", left:0,
                     background:"#1A2030" }}>{label}</td>
                   {vals.map((v, i) => (
                     <td key={i} style={{ textAlign:"center",
-                      color: dimFn?.(v) ? "#2D3A4F" : color,
-                      borderLeft:"1px solid #1E2D42",
+                      color: dimFn?.(v) ? "var(--z-border-muted)" : color,
+                      borderLeft:"1px solid var(--z-border)",
                       padding:"3px" }}>{v}</td>
                   ))}
                   <td style={{ textAlign:"center",
-                    color: dimFn?.(fin) ? "#2D3A4F" : (finColor ?? color),
-                    borderLeft:"1px solid #1E2D42",
+                    color: dimFn?.(fin) ? "var(--z-border-muted)" : (finColor ?? color),
+                    borderLeft:"1px solid var(--z-border)",
                     padding:"3px" }}>{fin}</td>
                 </tr>
               ))}
@@ -2304,12 +2304,12 @@ function CourseProfile({ profile, cps, totalKm, showDetail, onToggleDetail, grad
             </table>
           </div>
 
-          <div style={{ marginTop:8, fontSize:9, color:"#4A5E72",
+          <div style={{ marginTop:8, fontSize:9, color:"var(--z-dim)",
             fontFamily:"monospace", letterSpacing:"0.08em" }}>
             CHECKPOINT TABLE
           </div>
           <div style={{ maxHeight:220, overflowY:"auto", overflowX:"hidden",
-            border:"1px solid #1E2D42", borderRadius:5, marginTop:5 }}>
+            border:"1px solid var(--z-border)", borderRadius:5, marginTop:5 }}>
             <table style={{ width:"100%", tableLayout:"fixed", borderCollapse:"collapse",
               fontSize:8.5, fontFamily:"monospace" }}>
               <colgroup>
@@ -2322,10 +2322,10 @@ function CourseProfile({ profile, cps, totalKm, showDetail, onToggleDetail, grad
                 <col style={{ width:"16%" }} />
               </colgroup>
               <thead>
-                <tr style={{ color:"#4A5E72", letterSpacing:"0.08em" }}>
+                <tr style={{ color:"var(--z-dim)", letterSpacing:"0.08em" }}>
                   {["CP", "NAME", "KM", "D+", "COT", "CUT-OFF", "SERVICE"].map(h => (
                     <th key={h} style={{ padding:"5px 4px", textAlign:h === "NAME" ? "left" : "center",
-                      borderBottom:"1px solid #1E2D42", fontWeight:700 }}>
+                      borderBottom:"1px solid var(--z-border)", fontWeight:700 }}>
                       {h}
                     </th>
                   ))}
@@ -2337,22 +2337,22 @@ function CourseProfile({ profile, cps, totalKm, showDetail, onToggleDetail, grad
                     ? `+${Math.round(cp.segmentElevGain)}`
                     : (typeof cp.segmentElevGain === "string" ? cp.segmentElevGain : "-");
                   return (
-                    <tr key={`${cp.cpLabel}-${i}`} style={{ borderBottom:"1px solid rgba(30,45,66,0.75)" }}>
-                      <td style={{ padding:"5px 4px", color:"#E8F2EE", fontWeight:700, textAlign:"left",
+                    <tr key={`${cp.cpLabel}-${i}`} style={{ borderBottom:"1px solid rgba(var(--z-border-rgb), 0.75)" }}>
+                      <td style={{ padding:"5px 4px", color:"var(--z-t1)", fontWeight:700, textAlign:"left",
                         whiteSpace:"nowrap" }}>{cp.cpLabel}</td>
-                      <td title={cp.cpName ?? cp.cpLabel} style={{ padding:"5px 4px", color:"#7FA898",
+                      <td title={cp.cpName ?? cp.cpLabel} style={{ padding:"5px 4px", color:"var(--z-muted)",
                         whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>
                         {cp.cpName ?? cp.cpLabel}
                       </td>
-                      <td style={{ padding:"5px 4px", color:"#C8DED8", fontWeight:700, textAlign:"center",
+                      <td style={{ padding:"5px 4px", color:"var(--z-t2)", fontWeight:700, textAlign:"center",
                         whiteSpace:"nowrap" }}>{Number(cp.kmMark ?? 0).toFixed(Number(cp.kmMark ?? 0) % 1 ? 1 : 0)}</td>
-                      <td style={{ padding:"5px 4px", color:dPlus === "-" ? "#4A5E72" : "#EF9F27", fontWeight:700,
+                      <td style={{ padding:"5px 4px", color:dPlus === "-" ? "var(--z-dim)" : "var(--z-amber)", fontWeight:700,
                         textAlign:"center", whiteSpace:"nowrap" }}>{dPlus}</td>
-                      <td style={{ padding:"5px 4px", color:cp.cotHrsFromStart ? "#EF9F27" : "#4A5E72", fontWeight:700,
+                      <td style={{ padding:"5px 4px", color:cp.cotHrsFromStart ? "var(--z-amber)" : "var(--z-dim)", fontWeight:700,
                         textAlign:"center", whiteSpace:"nowrap" }}>{cotDisplay(cp.cotHrsFromStart) ?? "-"}</td>
-                      <td style={{ padding:"5px 4px", color:cp.cutoffArrivalDatetime ? "#E8F2EE" : "#4A5E72",
+                      <td style={{ padding:"5px 4px", color:cp.cutoffArrivalDatetime ? "var(--z-t1)" : "var(--z-dim)",
                         textAlign:"center", whiteSpace:"nowrap" }}>{officialCutoffDisplay(cp.cutoffArrivalDatetime) ?? "-"}</td>
-                      <td style={{ padding:"5px 4px", color:serviceLabel(cp) === "-" ? "#4A5E72" : "#00C896",
+                      <td style={{ padding:"5px 4px", color:serviceLabel(cp) === "-" ? "var(--z-dim)" : "var(--z-accent)",
                         fontWeight:700, textAlign:"center", whiteSpace:"nowrap" }}>{serviceLabel(cp)}</td>
                     </tr>
                   );
@@ -2363,18 +2363,18 @@ function CourseProfile({ profile, cps, totalKm, showDetail, onToggleDetail, grad
 
           {/* Legend */}
           <div style={{ display:"flex", gap:10, marginTop:6,
-            paddingTop:4, borderTop:"1px solid #1E2D42" }}>
-            {[[true,"#00C896","SERVICES"],[false,"#4A5E72","WATER ONLY"]].map(([f,c,l]) => (
+            paddingTop:4, borderTop:"1px solid var(--z-border)" }}>
+            {[[true,"var(--z-accent)","SERVICES"],[false,"var(--z-dim)","WATER ONLY"]].map(([f,c,l]) => (
               <div key={l} style={{ display:"flex", alignItems:"center", gap:3 }}>
                 <div style={{ width:7, height:7, borderRadius:"50%",
-                  background: f ? "#00C896" : "#1A2030",
+                  background: f ? "var(--z-accent)" : "#1A2030",
                   border:`1.5px solid ${c}` }}/>
-                <span style={{ fontSize:8, color:"#4A5E72", fontFamily:"monospace" }}>{l}</span>
+                <span style={{ fontSize:8, color:"var(--z-dim)", fontFamily:"monospace" }}>{l}</span>
               </div>
             ))}
             <div style={{ display:"flex", alignItems:"center", gap:3 }}>
-              <div style={{ width:6, height:6, borderRadius:1, background:"#8B6FD4" }}/>
-              <span style={{ fontSize:8, color:"#4A5E72", fontFamily:"monospace" }}>DROP BAG</span>
+              <div style={{ width:6, height:6, borderRadius:1, background:"var(--z-purple)" }}/>
+              <span style={{ fontSize:8, color:"var(--z-dim)", fontFamily:"monospace" }}>DROP BAG</span>
             </div>
           </div>
         </div>
@@ -2898,7 +2898,7 @@ export default function RacePage({ uid }) {
       <div style={S.tabs}>
         {[["races", t.race.myRaces], ["rsi", t.race.rsiCalc], ["predict", t.race.prediction], ["checklist", t.race.checklist ?? "CHECKLIST"]].map(([id, label]) => (
           <button key={id}
-            style={{ ...S.tab, borderBottomColor:mode===id?"#00C896":"transparent", color:mode===id?"#00C896":"#7FA898" }}
+            style={{ ...S.tab, borderBottomColor:mode===id?"var(--z-accent)":"transparent", color:mode===id?"var(--z-accent)":"var(--z-muted)" }}
             onClick={() => {
                 setMode(id);
                 setError(null);
@@ -2925,13 +2925,13 @@ export default function RacePage({ uid }) {
             const pickable = races.filter(r => !TERMINAL_STATUSES.includes(r.status));
             if (pickable.length === 0) return (
               <div style={{ textAlign:"center", padding:"40px 0" }}>
-                <div style={{ fontSize:12, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.1em", marginBottom:16 }}>
+                <div style={{ fontSize:12, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.1em", marginBottom:16 }}>
                   {t.race.selectRaceFirst ?? "No active races. Add a race first."}
                 </div>
                 <button onClick={() => setMode("races")} style={{
-                  padding:"8px 20px", background:"rgba(0,200,150,0.08)",
-                  border:"1px solid rgba(0,200,150,0.3)", borderRadius:7,
-                  color:"#00C896", fontSize:12, fontFamily:"monospace",
+                  padding:"8px 20px", background:"rgba(var(--z-accent-rgb), 0.08)",
+                  border:"1px solid rgba(var(--z-accent-rgb), 0.3)", borderRadius:7,
+                  color:"var(--z-accent)", fontSize:12, fontFamily:"monospace",
                   letterSpacing:"0.1em", cursor:"pointer",
                 }}>← {t.race.myRaces}</button>
               </div>
@@ -2939,20 +2939,20 @@ export default function RacePage({ uid }) {
             // If >1 race and none selected yet, show compact picker
             if (pickable.length > 1 && !activeRaceId) return (
               <div style={{ marginBottom:12 }}>
-                <div style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.1em", marginBottom:8 }}>
+                <div style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.1em", marginBottom:8 }}>
                   {t.race.selectRace ?? "SELECT RACE"}
                 </div>
                 {pickable.map(r => {
                   const rsi = r._rsi?.raceSeverityIndex ?? 0;
-                  const col = rsi >= 80?"#E05555":rsi >= 60?"#EF9F27":rsi >= 40?"#F7C940":"#00C896";
+                  const col = rsi >= 80?"var(--z-red)":rsi >= 60?"var(--z-amber)":rsi >= 40?"var(--z-yellow)":"var(--z-accent)";
                   return (
                     <button key={r.id} onClick={() => { loadRaceToForm(r); }}
                       style={{ width:"100%", padding:"10px 14px", marginBottom:6, textAlign:"left",
-                        background:"#1E2535", border:"1px solid #2D3A4F", borderRadius:8, cursor:"pointer",
+                        background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:8, cursor:"pointer",
                         display:"flex", justifyContent:"space-between", alignItems:"center" }}>
                       <div>
-                        <div style={{ fontSize:13, color:"#E8F2EE", fontFamily:"monospace", marginBottom:2 }}>{r.name}</div>
-                        <div style={{ fontSize:11, color:"#7FA898", fontFamily:"monospace" }}>
+                        <div style={{ fontSize:13, color:"var(--z-t1)", fontFamily:"monospace", marginBottom:2 }}>{r.name}</div>
+                        <div style={{ fontSize:11, color:"var(--z-muted)", fontFamily:"monospace" }}>
                           {r.structure?.distanceKm}km · {r.totalCutoffHrs ? r.totalCutoffHrs+"h COT" : ""}
                         </div>
                       </div>
@@ -2975,13 +2975,13 @@ export default function RacePage({ uid }) {
             if (!activeRace) return null;
             const s = activeRace.structure ?? {};
             const rsiScore = activeRace._rsi?.raceSeverityIndex ?? liveRSI?.raceSeverityIndex;
-            const rsiCol = rsiScore >= 80 ? "#E05555" : rsiScore >= 60 ? "#EF9F27" : rsiScore >= 40 ? "#F7C940" : "#00C896";
+            const rsiCol = rsiScore >= 80 ? "var(--z-red)" : rsiScore >= 60 ? "var(--z-amber)" : rsiScore >= 40 ? "var(--z-yellow)" : "var(--z-accent)";
             const cutoffLabel = activeRace._rsi?.cutoffStructureAuto ?? liveRSI?.cutoffStructureAuto;
             const cutoffStyle = {
-              relaxed: { color:"#00C896", border:"1px solid rgba(0,200,150,0.3)", background:"rgba(0,200,150,0.08)" },
-              moderate:{ color:"#F7C940", border:"1px solid rgba(247,201,64,0.3)", background:"rgba(247,201,64,0.08)" },
-              strict:  { color:"#EF9F27", border:"1px solid rgba(239,159,39,0.3)", background:"rgba(239,159,39,0.08)" },
-              extreme: { color:"#E05555", border:"1px solid rgba(224,85,85,0.3)",  background:"rgba(224,85,85,0.08)"  },
+              relaxed: { color:"var(--z-accent)", border:"1px solid rgba(var(--z-accent-rgb), 0.3)", background:"rgba(var(--z-accent-rgb), 0.08)" },
+              moderate:{ color:"var(--z-yellow)", border:"1px solid rgba(var(--z-yellow-rgb), 0.3)", background:"rgba(var(--z-yellow-rgb), 0.08)" },
+              strict:  { color:"var(--z-amber)", border:"1px solid rgba(var(--z-amber-rgb), 0.3)", background:"rgba(var(--z-amber-rgb), 0.08)" },
+              extreme: { color:"var(--z-red)", border:"1px solid rgba(var(--z-red-rgb), 0.3)",  background:"rgba(var(--z-red-rgb), 0.08)"  },
             }[cutoffLabel] ?? {};
 
             let raceDateStr = "";
@@ -2992,30 +2992,30 @@ export default function RacePage({ uid }) {
 
             return <>
               {/* Race info card — READ ONLY */}
-              <div style={{ background:"#1A2030", border:"1px solid rgba(0,200,150,0.2)", borderRadius:10, padding:"16px", marginBottom:16 }}>
+              <div style={{ background:"#1A2030", border:"1px solid rgba(var(--z-accent-rgb), 0.2)", borderRadius:10, padding:"16px", marginBottom:16 }}>
                 <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:12 }}>
                   <div style={{ flex:1 }}>
-                    <div style={{ fontSize:17, color:"#E8F2EE", fontFamily:"monospace", fontWeight:700, marginBottom:4 }}>{activeRace.name}</div>
-                    <div style={{ fontSize:12, color:"#7FA898", fontFamily:"monospace", marginBottom:6 }}>
+                    <div style={{ fontSize:17, color:"var(--z-t1)", fontFamily:"monospace", fontWeight:700, marginBottom:4 }}>{activeRace.name}</div>
+                    <div style={{ fontSize:12, color:"var(--z-muted)", fontFamily:"monospace", marginBottom:6 }}>
                       {raceDateStr && <span style={{ marginRight:10 }}>📅 {raceDateStr}</span>}
                       <span style={{ marginRight:10 }}>🏔 {s.distanceKm}km · {s.verticalGainM}m D+</span>
                     </div>
                     <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
                       {activeRace.totalCutoffHrs && (
-                        <span style={{ fontSize:11, color:"#A0BEB6", fontFamily:"monospace",
-                          background:"#1E2535", border:"1px solid #2D3A4F", padding:"2px 7px", borderRadius:4 }}>
+                        <span style={{ fontSize:11, color:"var(--z-label)", fontFamily:"monospace",
+                          background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", padding:"2px 7px", borderRadius:4 }}>
                           ⏱ {activeRace.totalCutoffHrs}h COT
                         </span>
                       )}
                       {activeRace.startTime && (
-                        <span style={{ fontSize:11, color:"#A0BEB6", fontFamily:"monospace",
-                          background:"#1E2535", border:"1px solid #2D3A4F", padding:"2px 7px", borderRadius:4 }}>
+                        <span style={{ fontSize:11, color:"var(--z-label)", fontFamily:"monospace",
+                          background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", padding:"2px 7px", borderRadius:4 }}>
                           🕗 {activeRace.startTime}
                         </span>
                       )}
                       {s.checkpointCount && (
-                        <span style={{ fontSize:11, color:"#A0BEB6", fontFamily:"monospace",
-                          background:"#1E2535", border:"1px solid #2D3A4F", padding:"2px 7px", borderRadius:4 }}>
+                        <span style={{ fontSize:11, color:"var(--z-label)", fontFamily:"monospace",
+                          background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", padding:"2px 7px", borderRadius:4 }}>
                           📍 {s.checkpointCount} CPs
                         </span>
                       )}
@@ -3025,8 +3025,8 @@ export default function RacePage({ uid }) {
                         </span>
                       )}
                       {s.dropBags?.length > 0 && (
-                        <span style={{ fontSize:11, color:"#8B6FD4", fontFamily:"monospace",
-                          background:"rgba(139,111,212,0.08)", border:"1px solid rgba(139,111,212,0.3)", padding:"2px 7px", borderRadius:4 }}>
+                        <span style={{ fontSize:11, color:"var(--z-purple)", fontFamily:"monospace",
+                          background:"rgba(var(--z-purple-rgb), 0.08)", border:"1px solid rgba(var(--z-purple-rgb), 0.3)", padding:"2px 7px", borderRadius:4 }}>
                           📦 {s.dropBags.length} DROP BAG{s.dropBags.length>1?"S":""}
                         </span>
                       )}
@@ -3045,15 +3045,15 @@ export default function RacePage({ uid }) {
                     loadRaceToForm(activeRace);
                     setTimeout(() => setMode("predict"), 80);
                   }} style={{
-                    flex:1, padding:"7px 0", background:"rgba(0,200,150,0.08)",
-                    border:"1px solid rgba(0,200,150,0.3)", borderRadius:6,
-                    color:"#00C896", fontSize:11, fontFamily:"monospace",
+                    flex:1, padding:"7px 0", background:"rgba(var(--z-accent-rgb), 0.08)",
+                    border:"1px solid rgba(var(--z-accent-rgb), 0.3)", borderRadius:6,
+                    color:"var(--z-accent)", fontSize:11, fontFamily:"monospace",
                     letterSpacing:"0.1em", cursor:"pointer",
                   }}>→ {t.race.prediction}</button>
                   <button onClick={() => { loadRaceToForm(activeRace); setFormMode("edit"); setMode("races"); }} style={{
                     padding:"7px 14px", background:"transparent",
-                    border:"1px solid #2D3A4F", borderRadius:6,
-                    color:"#7FA898", fontSize:11, fontFamily:"monospace",
+                    border:"1px solid var(--z-border-muted)", borderRadius:6,
+                    color:"var(--z-muted)", fontSize:11, fontFamily:"monospace",
                     letterSpacing:"0.1em", cursor:"pointer",
                   }}>✎ {t.race.editRace}</button>
                 </div>
@@ -3062,7 +3062,7 @@ export default function RacePage({ uid }) {
                   <button onClick={() => setActiveRaceId(null)} style={{
                     width:"100%", marginTop:8, padding:"5px 0",
                     background:"transparent", border:"none",
-                    color:"#4A5E72", fontSize:10, fontFamily:"monospace",
+                    color:"var(--z-dim)", fontSize:10, fontFamily:"monospace",
                     letterSpacing:"0.08em", cursor:"pointer", textDecoration:"underline",
                   }}>
                     ↩ {t.race.changeRace ?? "CHANGE RACE"}
@@ -3071,19 +3071,19 @@ export default function RacePage({ uid }) {
               </div>
 
               {/* RSI gauge */}
-              <div style={{ background:"#1E2535", border:"1px solid #2D3A4F", borderRadius:10, padding:"14px", marginBottom:16 }}>
+              <div style={{ background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:10, padding:"14px", marginBottom:16 }}>
                 <SectionLabel>{t.race.rsiTitle}</SectionLabel>
                 {liveRSI ? <>
                   <RSIGauge rsi={liveRSI}/>
-                  <ScoreBar label={t.race.rsiTerrain}    value={liveRSI.terrainTechnicalityIndex}           color="#6C7EF0"/>
-                  <ScoreBar label={t.race.rsiThermal}    value={liveRSI.thermalStressIndex}                 color="#EF9F27"/>
-                  <ScoreBar label={t.race.rsiAltitude}   value={liveRSI.altitudeStressIndex}                color="#8B6FD4"/>
-                  <ScoreBar label={t.race.rsiCutoff}     value={liveRSI.cutoffPressureIndex}                color="#E05555"/>
+                  <ScoreBar label={t.race.rsiTerrain}    value={liveRSI.terrainTechnicalityIndex}           color="var(--z-indigo)"/>
+                  <ScoreBar label={t.race.rsiThermal}    value={liveRSI.thermalStressIndex}                 color="var(--z-amber)"/>
+                  <ScoreBar label={t.race.rsiAltitude}   value={liveRSI.altitudeStressIndex}                color="var(--z-purple)"/>
+                  <ScoreBar label={t.race.rsiCutoff}     value={liveRSI.cutoffPressureIndex}                color="var(--z-red)"/>
                   <ScoreBar label={t.race.rsiNight}      value={Math.round(liveRSI.nightExposureRatio*100)} color="#4A5A9E"/>
-                  <ScoreBar label={t.race.rsiCheckpoint} value={liveRSI.checkpointComplexityIndex}          color="#00C896"/>
+                  <ScoreBar label={t.race.rsiCheckpoint} value={liveRSI.checkpointComplexityIndex}          color="var(--z-accent)"/>
                 </> : (
                   <div style={{ height:74, display:"flex", alignItems:"center", justifyContent:"center" }}>
-                    <span style={{ fontSize:12, color:"#4A5E72", letterSpacing:"0.1em", fontFamily:"monospace" }}>{t.race.enterData}</span>
+                    <span style={{ fontSize:12, color:"var(--z-dim)", letterSpacing:"0.1em", fontFamily:"monospace" }}>{t.race.enterData}</span>
                   </div>
                 )}
               </div>
@@ -3096,15 +3096,15 @@ export default function RacePage({ uid }) {
                 />
               ) : (
                 // No snapshot yet — nudge user to edit race to fetch weather
-                <div style={{ background:"rgba(0,0,0,0.15)", border:"1px dashed #2D3A4F",
+                <div style={{ background:"rgba(0,0,0,0.15)", border:"1px dashed var(--z-border-muted)",
                   borderRadius:8, padding:"12px 14px", marginBottom:14, textAlign:"center" }}>
-                  <div style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.07em", marginBottom:8 }}>
+                  <div style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.07em", marginBottom:8 }}>
                     {t.race.noEnvSnapshot ?? "No weather data for this race."}
                   </div>
                   <button onClick={() => { loadRaceToForm(activeRace); setFormMode("edit"); setMode("races"); }} style={{
-                    padding:"6px 14px", background:"rgba(0,200,150,0.06)",
-                    border:"1px solid rgba(0,200,150,0.3)", borderRadius:6,
-                    color:"#00C896", fontSize:11, fontFamily:"monospace",
+                    padding:"6px 14px", background:"rgba(var(--z-accent-rgb), 0.06)",
+                    border:"1px solid rgba(var(--z-accent-rgb), 0.3)", borderRadius:6,
+                    color:"var(--z-accent)", fontSize:11, fontFamily:"monospace",
                     letterSpacing:"0.1em", cursor:"pointer",
                   }}>✎ {t.race.editToAddWeather ?? "EDIT RACE TO ADD WEATHER"}</button>
                 </div>
@@ -3120,12 +3120,12 @@ export default function RacePage({ uid }) {
 
           {formMode === "new" && (
             <motion.div initial={{ opacity:0, y:-8 }} animate={{ opacity:1, y:0 }}
-              style={{ background:"#1A2030", border:"1px solid rgba(0,200,150,0.2)", borderRadius:10, padding:"16px", marginBottom:14 }}>
+              style={{ background:"#1A2030", border:"1px solid rgba(var(--z-accent-rgb), 0.2)", borderRadius:10, padding:"16px", marginBottom:14 }}>
               <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:12 }}>
                 <SectionLabel style={{ marginBottom:0 }}>
                   {pickerMode === "picker" ? (t.race.addRace ?? "ADD RACE") : t.race.newRace}
                 </SectionLabel>
-                <button onClick={resetForm} style={{ background:"none", border:"none", color:"#4A5E72", fontSize:18, cursor:"pointer" }}>✕</button>
+                <button onClick={resetForm} style={{ background:"none", border:"none", color:"var(--z-dim)", fontSize:18, cursor:"pointer" }}>✕</button>
               </div>
 
               {pickerMode === "picker" ? (
@@ -3160,27 +3160,27 @@ export default function RacePage({ uid }) {
                   {form.eventId && (
                     <div style={{ display:"flex", alignItems:"center", gap:6, marginBottom:10,
                       padding:"6px 10px", background:"rgba(0,0,0,0.15)",
-                      border:"1px solid #2D3A4F", borderRadius:6 }}>
+                      border:"1px solid var(--z-border-muted)", borderRadius:6 }}>
                       <div style={{ display:"flex", gap:5, flex:1, flexWrap:"wrap" }}>
                         {form._snapshot?.raceCategory && (
-                          <span style={{ fontSize:10, color:"#6C7EF0", fontFamily:"monospace",
-                            background:"rgba(108,126,240,0.08)", border:"1px solid rgba(108,126,240,0.25)",
+                          <span style={{ fontSize:10, color:"var(--z-indigo)", fontFamily:"monospace",
+                            background:"rgba(var(--z-indigo-rgb), 0.08)", border:"1px solid rgba(var(--z-indigo-rgb), 0.25)",
                             padding:"2px 7px", borderRadius:3, letterSpacing:"0.1em" }}>
                             {form._snapshot.raceCategory}
                           </span>
                         )}
                         {form._snapshot?.difficultyTier && (() => {
-                          const dc = { B:"#00C896", A:"#F7C940", S:"#EF9F27", SS:"#E05555" }[form._snapshot.difficultyTier] ?? "#7FA898";
+                          const dc = { B:"var(--z-accent)", A:"var(--z-yellow)", S:"var(--z-amber)", SS:"var(--z-red)" }[form._snapshot.difficultyTier] ?? "var(--z-muted)";
                           return (
                             <span style={{ fontSize:10, color:dc, fontFamily:"monospace",
-                              background:`${dc}10`, border:`1px solid ${dc}40`,
+                              background:`color-mix(in srgb, ${dc} 6%, transparent)`, border:`1px solid color-mix(in srgb, ${dc} 25%, transparent)`,
                               padding:"2px 7px", borderRadius:3, letterSpacing:"0.1em" }}>
                               TIER {form._snapshot.difficultyTier}
                             </span>
                           );
                         })()}
                         {form._snapshot?.runningStones && (
-                          <span style={{ fontSize:10, color:"#4A5E72", fontFamily:"monospace",
+                          <span style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"monospace",
                             padding:"2px 7px", borderRadius:3, letterSpacing:"0.08em" }}>
                             ◈ {form._snapshot.runningStones} pts
                           </span>
@@ -3194,7 +3194,7 @@ export default function RacePage({ uid }) {
                         setForm(prev => ({ ...prev, eventId:"", editionId:"", raceId:"", _snapshot:null }));
                         setPickerMode("picker");
                       }} style={{ background:"none", border:"none",
-                        color:"#4A5E72", fontSize:10, fontFamily:"monospace",
+                        color:"var(--z-dim)", fontSize:10, fontFamily:"monospace",
                         cursor:"pointer", letterSpacing:"0.07em", whiteSpace:"nowrap" }}>
                         ↩ {t.race.changePick ?? "CHANGE"}
                       </button>
@@ -3215,10 +3215,10 @@ export default function RacePage({ uid }) {
 
           {formMode === "edit" && (
             <motion.div initial={{ opacity:0, y:-8 }} animate={{ opacity:1, y:0 }}
-              style={{ background:"#1A2030", border:"1px solid rgba(139,111,212,0.25)", borderRadius:10, padding:"16px", marginBottom:14 }}>
+              style={{ background:"#1A2030", border:"1px solid rgba(var(--z-purple-rgb), 0.25)", borderRadius:10, padding:"16px", marginBottom:14 }}>
               <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:12 }}>
                 <SectionLabel style={{ marginBottom:0 }}>{t.race.editRace} · {form.name}</SectionLabel>
-                <button onClick={resetForm} style={{ background:"none", border:"none", color:"#4A5E72", fontSize:18, cursor:"pointer" }}>✕</button>
+                <button onClick={resetForm} style={{ background:"none", border:"none", color:"var(--z-dim)", fontSize:18, cursor:"pointer" }}>✕</button>
               </div>
               <RaceForm form={form} f={f} t={t} S={S} liveRSI={liveRSI} envFeatures={envFeatures}
                 handleEnvFeatures={handleEnvFeatures} savedSnapshot={savedSnapshot}
@@ -3234,8 +3234,8 @@ export default function RacePage({ uid }) {
           {!formMode && (
             <button onClick={() => { resetForm(); setFormMode("new"); setPickerMode("picker"); }} style={{
               width:"100%", padding:"11px 0", marginBottom:14,
-              background:"rgba(0,200,150,0.06)", border:"1px dashed rgba(0,200,150,0.3)",
-              borderRadius:8, color:"#00C896", fontSize:12,
+              background:"rgba(var(--z-accent-rgb), 0.06)", border:"1px dashed rgba(var(--z-accent-rgb), 0.3)",
+              borderRadius:8, color:"var(--z-accent)", fontSize:12,
               fontFamily:"monospace", letterSpacing:"0.12em", cursor:"pointer",
             }}>+ {t.race.newRace}</button>
           )}
@@ -3251,7 +3251,7 @@ export default function RacePage({ uid }) {
               const isPrimary = i === primaryIdx;
               const isExpanded = expandedRaceId === race.id;
               const rsi = race._rsi?.raceSeverityIndex ?? 0;
-              const col = rsi >= 80?"#E05555":rsi >= 60?"#EF9F27":rsi >= 40?"#F7C940":"#00C896";
+              const col = rsi >= 80?"var(--z-red)":rsi >= 60?"var(--z-amber)":rsi >= 40?"var(--z-yellow)":"var(--z-accent)";
               const sevLabel = rsi >= 80 ? t.race.sevExtreme : rsi >= 60 ? t.race.sevSevere : rsi >= 40 ? t.race.sevModerate : t.race.sevManageable;
 
               let dateLabel = t.race.raceCardNoDt;
@@ -3269,9 +3269,9 @@ export default function RacePage({ uid }) {
               const vertM  = race.structure?.verticalGainM != null ? race.structure.verticalGainM : "—";
 
               const statusCol = {
-                target:"#6C7EF0", registered:"#00C896", completed:"#7FA898",
-                cancelled:"#E05555", dnf:"#EF9F27", dns:"#4A5E72",
-              }[race.status] ?? "#7FA898";
+                target:"var(--z-indigo)", registered:"var(--z-accent)", completed:"var(--z-muted)",
+                cancelled:"var(--z-red)", dnf:"var(--z-amber)", dns:"var(--z-dim)",
+              }[race.status] ?? "var(--z-muted)";
 
               const isTerminal = TERMINAL_STATUSES.includes(race.status);
 
@@ -3286,22 +3286,22 @@ export default function RacePage({ uid }) {
                 const hasGpx    = elevProf.length > 0;
                 const terrain   = snap.terrainType ?? race.structure?.terrainType ?? null;
                 const diffTier  = snap.difficultyTier ?? null;
-                const DIFF_COL  = { B:"#00C896", A:"#F7C940", S:"#EF9F27", SS:"#E05555" };
-                const diffCol   = DIFF_COL[diffTier] ?? "#7FA898";
+                const DIFF_COL  = { B:"var(--z-accent)", A:"var(--z-yellow)", S:"var(--z-amber)", SS:"var(--z-red)" };
+                const diffCol   = DIFF_COL[diffTier] ?? "var(--z-muted)";
                 const cutStr    = rsiData.cutoffStructureAuto;
                 const cutStyle  = {
-                  relaxed: {color:"#00C896",bg:"rgba(0,200,150,0.08)",border:"rgba(0,200,150,0.3)"},
-                  moderate:{color:"#F7C940",bg:"rgba(247,201,64,0.08)",border:"rgba(247,201,64,0.3)"},
-                  strict:  {color:"#EF9F27",bg:"rgba(239,159,39,0.08)",border:"rgba(239,159,39,0.3)"},
-                  extreme: {color:"#E05555",bg:"rgba(224,85,85,0.08)",border:"rgba(224,85,85,0.3)"},
+                  relaxed: {color:"var(--z-accent)",bg:"rgba(var(--z-accent-rgb), 0.08)",border:"rgba(var(--z-accent-rgb), 0.3)"},
+                  moderate:{color:"var(--z-yellow)",bg:"rgba(var(--z-yellow-rgb), 0.08)",border:"rgba(var(--z-yellow-rgb), 0.3)"},
+                  strict:  {color:"var(--z-amber)",bg:"rgba(var(--z-amber-rgb), 0.08)",border:"rgba(var(--z-amber-rgb), 0.3)"},
+                  extreme: {color:"var(--z-red)",bg:"rgba(var(--z-red-rgb), 0.08)",border:"rgba(var(--z-red-rgb), 0.3)"},
                 }[cutStr] ?? null;
 
                 // RSI sub-scores for mini bars
                 const rsiSubs = [
-                  { label:"TERRAIN",    value: rsiData.terrainTechnicalityIndex ?? 0, color:"#6C7EF0" },
-                  { label:"THERMAL",    value: rsiData.thermalStressIndex ?? 0,        color:"#EF9F27" },
-                  { label:"CUTOFF",     value: rsiData.cutoffPressureIndex ?? 0,       color:"#E05555" },
-                  { label:"ALTITUDE",   value: rsiData.altitudeStressIndex ?? 0,       color:"#8B6FD4" },
+                  { label:"TERRAIN",    value: rsiData.terrainTechnicalityIndex ?? 0, color:"var(--z-indigo)" },
+                  { label:"THERMAL",    value: rsiData.thermalStressIndex ?? 0,        color:"var(--z-amber)" },
+                  { label:"CUTOFF",     value: rsiData.cutoffPressureIndex ?? 0,       color:"var(--z-red)" },
+                  { label:"ALTITUDE",   value: rsiData.altitudeStressIndex ?? 0,       color:"var(--z-purple)" },
                 ];
 
                 // CP timeline + elevation profile data prep
@@ -3312,44 +3312,44 @@ export default function RacePage({ uid }) {
                 return (
                   <motion.div key={race.id}
                     initial={{ opacity:0, y:6 }} animate={{ opacity:1, y:0 }}
-                    style={{ background:"#1A2030", border:"1px solid rgba(0,200,150,0.2)",
+                    style={{ background:"#1A2030", border:"1px solid rgba(var(--z-accent-rgb), 0.2)",
                       borderRadius:10, marginBottom:10, overflow:"hidden" }}>
 
                     {/* ── TOP BAND: identity + countdown ── */}
-                    <div style={{ padding:"14px 16px 10px", borderBottom:"1px solid #1E2D42" }}>
+                    <div style={{ padding:"14px 16px 10px", borderBottom:"1px solid var(--z-border)" }}>
                       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start" }}>
                         <div style={{ flex:1, marginRight:12 }}>
                           {/* Status + countdown */}
                           <div style={{ display:"flex", alignItems:"center", gap:6, marginBottom:5 }}>
                             <span style={{ fontSize:9, fontWeight:700, letterSpacing:"0.14em",
-                              color: isTerminal ? "#4A5E72" : "#00C896",
-                              background: isTerminal ? "rgba(74,94,114,0.1)" : "rgba(0,200,150,0.1)",
-                              border:`1px solid ${isTerminal ? "rgba(74,94,114,0.25)" : "rgba(0,200,150,0.25)"}`,
+                              color: isTerminal ? "var(--z-dim)" : "var(--z-accent)",
+                              background: isTerminal ? "rgba(var(--z-dim-rgb), 0.1)" : "rgba(var(--z-accent-rgb), 0.1)",
+                              border:`1px solid ${isTerminal ? "rgba(var(--z-dim-rgb), 0.25)" : "rgba(var(--z-accent-rgb), 0.25)"}`,
                               borderRadius:3, padding:"1px 6px", fontFamily:"monospace" }}>
                               {isTerminal ? race.status.toUpperCase() : "● ACTIVE"}
                             </span>
                             <span style={{ fontSize:10, color:statusCol, fontFamily:"monospace",
-                              background:`${statusCol}10`, border:`1px solid ${statusCol}30`,
+                              background:`color-mix(in srgb, ${statusCol} 6%, transparent)`, border:`1px solid color-mix(in srgb, ${statusCol} 19%, transparent)`,
                               borderRadius:3, padding:"1px 6px", letterSpacing:"0.06em" }}>
                               {race.status.toUpperCase()}
                             </span>
                             {daysUntil != null && daysUntil > 0 && (
-                              <span style={{ fontSize:11, color:"#E8F2EE", fontFamily:"'DM Serif Display',serif",
+                              <span style={{ fontSize:11, color:"var(--z-t1)", fontFamily:"'DM Serif Display',serif",
                                 marginLeft:"auto" }}>
-                                {daysUntil}<span style={{ fontSize:9, color:"#4A5E72", fontFamily:"monospace", marginLeft:2 }}>D</span>
+                                {daysUntil}<span style={{ fontSize:9, color:"var(--z-dim)", fontFamily:"monospace", marginLeft:2 }}>D</span>
                               </span>
                             )}
                           </div>
                           {/* Name */}
-                          <div style={{ fontSize:17, color:"#E8F2EE", fontFamily:"monospace",
+                          <div style={{ fontSize:17, color:"var(--z-t1)", fontFamily:"monospace",
                             fontWeight:700, letterSpacing:"0.02em", marginBottom:3 }}>
                             {race.name}
                           </div>
                           {/* Date + location */}
-                          <div style={{ fontSize:11, color:"#7FA898", fontFamily:"monospace" }}>
+                          <div style={{ fontSize:11, color:"var(--z-muted)", fontFamily:"monospace" }}>
                             📅 {dateLabel}
                             {snap.location && (
-                              <span style={{ color:"#4A5E72", marginLeft:8 }}>📍 {snap.location}</span>
+                              <span style={{ color:"var(--z-dim)", marginLeft:8 }}>📍 {snap.location}</span>
                             )}
                           </div>
                         </div>
@@ -3367,16 +3367,16 @@ export default function RacePage({ uid }) {
 
                     {/* ── RACE SPECS GRID ── */}
                     <div style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)",
-                      borderBottom:"1px solid #1E2D42" }}>
+                      borderBottom:"1px solid var(--z-border)" }}>
                       {[
-                        { label:"DIST",    value:`${distKm}km`,               color:"#E8F2EE" },
-                        { label:"D+",      value:`${vertM}m`,                 color:"#EF9F27" },
-                        { label:"COT",     value: fmtCutoff(race.totalCutoffHrs), color:"#E05555" },
-                        { label:"START",   value: race.startTime ?? "—",    color:"#A0BEB6" },
+                        { label:"DIST",    value:`${distKm}km`,               color:"var(--z-t1)" },
+                        { label:"D+",      value:`${vertM}m`,                 color:"var(--z-amber)" },
+                        { label:"COT",     value: fmtCutoff(race.totalCutoffHrs), color:"var(--z-red)" },
+                        { label:"START",   value: race.startTime ?? "—",    color:"var(--z-label)" },
                       ].map(({ label, value, color }) => (
                         <div key={label} style={{ padding:"8px 0", textAlign:"center",
-                          borderRight:"1px solid #1E2D42" }}>
-                          <div style={{ fontSize:9, color:"#4A5E72", fontFamily:"monospace",
+                          borderRight:"1px solid var(--z-border)" }}>
+                          <div style={{ fontSize:9, color:"var(--z-dim)", fontFamily:"monospace",
                             letterSpacing:"0.12em", marginBottom:3 }}>{label}</div>
                           <div style={{ fontSize:14, color, fontFamily:"'DM Serif Display',serif" }}>{value}</div>
                         </div>
@@ -3386,22 +3386,22 @@ export default function RacePage({ uid }) {
                     {/* Altitude range row */}
                     {_elevationProfile.length > 1 && (
                       <div style={{ display:"flex", justifyContent:"center", alignItems:"center",
-                        gap:4, padding:"5px 16px", borderBottom:"1px solid #1E2D42" }}>
-                        <span style={{ fontSize:9, color:"#4A5E72", fontFamily:"monospace",
+                        gap:4, padding:"5px 16px", borderBottom:"1px solid var(--z-border)" }}>
+                        <span style={{ fontSize:9, color:"var(--z-dim)", fontFamily:"monospace",
                           letterSpacing:"0.1em" }}>ALT</span>
-                        <span style={{ fontSize:10, color:"#8B6FD4", fontFamily:"monospace" }}>
+                        <span style={{ fontSize:10, color:"var(--z-purple)", fontFamily:"monospace" }}>
                           {Math.round(Math.min(..._elevationProfile))}–{Math.round(Math.max(..._elevationProfile))} m
                         </span>
                       </div>
                     )}
                     {/* -- COURSE PROFILE: elevation + CP timeline -- */}
                     {(hasGpx || cpCount > 0) && (
-                      <div style={{ borderBottom:"1px solid #1E2D42", padding:"10px 12px 8px" }}>
-                        <div style={{ fontSize:9, color:"#4A5E72", fontFamily:"monospace",
+                      <div style={{ borderBottom:"1px solid var(--z-border)", padding:"10px 12px 8px" }}>
+                        <div style={{ fontSize:9, color:"var(--z-dim)", fontFamily:"monospace",
                           letterSpacing:"0.12em", marginBottom:6,
                           display:"flex", justifyContent:"space-between" }}>
                           <span>COURSE{cpCount > 0 ? ` · ${cpCount} CPs` : ""}{hasGpx ? " · GPX" : ""}</span>
-                          <span style={{ color:"#4A5E72", fontFamily:"monospace", fontSize:9 }}>
+                          <span style={{ color:"var(--z-dim)", fontFamily:"monospace", fontSize:9 }}>
                             {_elevationProfile.length > 1
                               ? `${Math.round(Math.min(..._elevationProfile))}–${Math.round(Math.max(..._elevationProfile))}m`
                               : (snap.gpxElevationGain ?? vertM) + "m D+"}
@@ -3420,15 +3420,15 @@ export default function RacePage({ uid }) {
                     )}
                     {/* -- RSI SUB-SCORES -- */}                    {/* ── RSI SUB-SCORES ── */}
                     {rsi > 0 && (
-                      <div style={{ padding:"10px 16px 8px", borderBottom:"1px solid #1E2D42" }}>
-                        <div style={{ fontSize:9, color:"#4A5E72", fontFamily:"monospace",
+                      <div style={{ padding:"10px 16px 8px", borderBottom:"1px solid var(--z-border)" }}>
+                        <div style={{ fontSize:9, color:"var(--z-dim)", fontFamily:"monospace",
                           letterSpacing:"0.12em", marginBottom:6 }}>RACE SEVERITY BREAKDOWN</div>
                         <div style={{ display:"grid", gridTemplateColumns:"repeat(2,1fr)", gap:"4px 12px" }}>
                           {rsiSubs.map(({ label, value, color }) => (
                             <div key={label} style={{ display:"flex", alignItems:"center", gap:6 }}>
-                              <span style={{ fontSize:9, color:"#4A5E72", fontFamily:"monospace",
+                              <span style={{ fontSize:9, color:"var(--z-dim)", fontFamily:"monospace",
                                 letterSpacing:"0.08em", minWidth:50 }}>{label}</span>
-                              <div style={{ flex:1, height:3, background:"#2D3A4F", borderRadius:2, overflow:"hidden" }}>
+                              <div style={{ flex:1, height:3, background:"var(--z-border-muted)", borderRadius:2, overflow:"hidden" }}>
                                 <div style={{ width:`${value}%`, height:"100%",
                                   background:color, borderRadius:2 }}/>
                               </div>
@@ -3441,18 +3441,18 @@ export default function RacePage({ uid }) {
                     )}
 
                     {/* ── TAGS ROW: terrain · difficulty · cutoff · multi-night ── */}
-                    <div style={{ padding:"8px 16px", borderBottom:"1px solid #1E2D42",
+                    <div style={{ padding:"8px 16px", borderBottom:"1px solid var(--z-border)",
                       display:"flex", gap:5, flexWrap:"wrap", alignItems:"center" }}>
                       {terrain && (
-                        <span style={{ fontSize:10, color:"#6C7EF0", background:"rgba(108,126,240,0.08)",
-                          border:"1px solid rgba(108,126,240,0.2)", padding:"2px 7px",
+                        <span style={{ fontSize:10, color:"var(--z-indigo)", background:"rgba(var(--z-indigo-rgb), 0.08)",
+                          border:"1px solid rgba(var(--z-indigo-rgb), 0.2)", padding:"2px 7px",
                           borderRadius:3, fontFamily:"monospace", letterSpacing:"0.08em" }}>
                           {terrain.toUpperCase()}
                         </span>
                       )}
                       {diffTier && (
-                        <span style={{ fontSize:10, color:diffCol, background:`${diffCol}10`,
-                          border:`1px solid ${diffCol}40`, padding:"2px 7px",
+                        <span style={{ fontSize:10, color:diffCol, background:`color-mix(in srgb, ${diffCol} 6%, transparent)`,
+                          border:`1px solid color-mix(in srgb, ${diffCol} 25%, transparent)`, padding:"2px 7px",
                           borderRadius:3, fontFamily:"monospace", letterSpacing:"0.08em" }}>
                           TIER {diffTier}
                         </span>
@@ -3465,13 +3465,13 @@ export default function RacePage({ uid }) {
                         </span>
                       )}
                       {deriveIsMultiDay(race.startTime, race.totalCutoffHrs) && (
-                        <span style={{ fontSize:10, color:"#8B6FD4", background:"rgba(139,111,212,0.08)",
-                          border:"1px solid rgba(139,111,212,0.2)", padding:"2px 7px",
+                        <span style={{ fontSize:10, color:"var(--z-purple)", background:"rgba(var(--z-purple-rgb), 0.08)",
+                          border:"1px solid rgba(var(--z-purple-rgb), 0.2)", padding:"2px 7px",
                           borderRadius:3, fontFamily:"monospace" }}>MULTI-NIGHT</span>
                       )}
                       {snap.runningStones && (
-                        <span style={{ fontSize:10, color:"#4A5E72", fontFamily:"monospace",
-                          background:"rgba(0,0,0,0.2)", border:"1px solid #2D3A4F",
+                        <span style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"monospace",
+                          background:"rgba(0,0,0,0.2)", border:"1px solid var(--z-border-muted)",
                           padding:"2px 7px", borderRadius:3 }}>
                           ◈ {snap.runningStones} pts
                         </span>
@@ -3485,41 +3485,41 @@ export default function RacePage({ uid }) {
                     <div style={{ padding:"10px 16px", display:"flex", gap:6 }}>
                       {!isTerminal ? (<>
                         <button onClick={() => { loadRaceToForm(race); setFormMode(null); setMode("rsi"); }}
-                          style={{ flex:1, padding:"7px 0", background:"rgba(108,126,240,0.08)",
-                            border:"1px solid rgba(108,126,240,0.25)", borderRadius:6, color:"#6C7EF0",
+                          style={{ flex:1, padding:"7px 0", background:"rgba(var(--z-indigo-rgb), 0.08)",
+                            border:"1px solid rgba(var(--z-indigo-rgb), 0.25)", borderRadius:6, color:"var(--z-indigo)",
                             fontSize:11, fontFamily:"monospace", letterSpacing:"0.1em", cursor:"pointer" }}>
                           RSI
                         </button>
                         <button onClick={() => { loadRaceToForm(race); setFormMode(null); setTimeout(() => setMode("predict"), 80); }}
-                          style={{ flex:2, padding:"7px 0", background:"rgba(0,200,150,0.08)",
-                            border:"1px solid rgba(0,200,150,0.25)", borderRadius:6, color:"#00C896",
+                          style={{ flex:2, padding:"7px 0", background:"rgba(var(--z-accent-rgb), 0.08)",
+                            border:"1px solid rgba(var(--z-accent-rgb), 0.25)", borderRadius:6, color:"var(--z-accent)",
                             fontSize:11, fontFamily:"monospace", letterSpacing:"0.1em", cursor:"pointer" }}>
                           → {t.race.prediction}
                         </button>
                         <button onClick={() => { loadRaceToForm(race); setFormMode("edit"); }}
                           style={{ padding:"7px 12px", background:"transparent",
-                            border:"1px solid #2D3A4F", borderRadius:6, color:"#7FA898",
+                            border:"1px solid var(--z-border-muted)", borderRadius:6, color:"var(--z-muted)",
                             fontSize:11, fontFamily:"monospace", letterSpacing:"0.06em", cursor:"pointer" }}>
                           ✎
                         </button>
                         <button onClick={e => { e.stopPropagation();
                           if (window.confirm(t.race?.deleteConfirm ?? `Xóa "${race.name}"?`)) doDeleteRace(race.id); }}
                           style={{ padding:"7px 12px", background:"transparent",
-                            border:"1px solid rgba(224,85,85,0.2)", borderRadius:6, color:"#E05555",
+                            border:"1px solid rgba(var(--z-red-rgb), 0.2)", borderRadius:6, color:"var(--z-red)",
                             fontSize:11, fontFamily:"monospace", cursor:"pointer" }}>
                           🗑
                         </button>
                       </>) : (<>
                         <button onClick={() => { loadRaceToForm(race); setFormMode("edit"); }}
                           style={{ flex:1, padding:"7px 0", background:"transparent",
-                            border:"1px solid #2D3A4F", borderRadius:6, color:"#7FA898",
+                            border:"1px solid var(--z-border-muted)", borderRadius:6, color:"var(--z-muted)",
                             fontSize:11, fontFamily:"monospace", letterSpacing:"0.08em", cursor:"pointer" }}>
                           ✎ {t.race.editBtn ?? "EDIT"}
                         </button>
                         <button onClick={e => { e.stopPropagation();
                           if (window.confirm(t.race?.deleteConfirm ?? `Xóa "${race.name}"?`)) doDeleteRace(race.id); }}
                           style={{ flex:1, padding:"7px 0", background:"transparent",
-                            border:"1px solid rgba(224,85,85,0.25)", borderRadius:6, color:"#E05555",
+                            border:"1px solid rgba(var(--z-red-rgb), 0.25)", borderRadius:6, color:"var(--z-red)",
                             fontSize:11, fontFamily:"monospace", letterSpacing:"0.06em", cursor:"pointer" }}>
                           🗑 {t.race.deleteBtn ?? "DELETE"}
                         </button>
@@ -3547,8 +3547,8 @@ export default function RacePage({ uid }) {
                   {/* Collapsed row — always visible */}
                   <div onClick={() => setExpandedRaceId(isExpanded ? null : race.id)}
                     style={{ display:"flex", alignItems:"center", gap:10, padding:"10px 14px",
-                      background: isExpanded ? "#1A2030" : "#1E2535",
-                      border:`1px solid ${isExpanded ? "rgba(108,126,240,0.25)" : "#2D3A4F"}`,
+                      background: isExpanded ? "#1A2030" : "var(--z-panel)",
+                      border:`1px solid ${isExpanded ? "rgba(var(--z-indigo-rgb), 0.25)" : "var(--z-border-muted)"}`,
                       borderRadius: isExpanded ? "9px 9px 0 0" : 9,
                       cursor:"pointer", marginBottom: isExpanded ? 0 : 6,
                       transition:"all 0.15s" }}>
@@ -3557,11 +3557,11 @@ export default function RacePage({ uid }) {
                       background: statusCol, flexShrink:0 }}/>
                     {/* Name + date */}
                     <div style={{ flex:1, minWidth:0 }}>
-                      <div style={{ fontSize:13, color: isTerminal ? "#4A5E72" : "#C8DED8",
+                      <div style={{ fontSize:13, color: isTerminal ? "var(--z-dim)" : "var(--z-t2)",
                         fontFamily:"monospace", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
                         {race.name}
                       </div>
-                      <div style={{ fontSize:10, color:"#4A5E72", fontFamily:"monospace", marginTop:1 }}>
+                      <div style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"monospace", marginTop:1 }}>
                         {distKm}km · {vertM}m D+
                         {daysUntil != null && daysUntil > 0 && ` · ${daysUntil}D`}
                       </div>
@@ -3571,7 +3571,7 @@ export default function RacePage({ uid }) {
                       {rsi > 0 && (
                         <span style={{ fontSize:14, fontFamily:"'DM Serif Display',serif", color:col }}>{rsi}</span>
                       )}
-                      <span style={{ fontSize:10, color:"#4A5E72", transition:"transform 0.2s",
+                      <span style={{ fontSize:10, color:"var(--z-dim)", transition:"transform 0.2s",
                         transform: isExpanded ? "rotate(180deg)" : "rotate(0deg)" }}>▼</span>
                     </div>
                   </div>
@@ -3582,11 +3582,11 @@ export default function RacePage({ uid }) {
                       <motion.div initial={{ height:0, opacity:0 }} animate={{ height:"auto", opacity:1 }}
                         exit={{ height:0, opacity:0 }} transition={{ duration:0.2 }}
                         style={{ overflow:"hidden", background:"#1A2030",
-                          border:"1px solid rgba(108,126,240,0.25)", borderTop:"none",
+                          border:"1px solid rgba(var(--z-indigo-rgb), 0.25)", borderTop:"none",
                           borderRadius:"0 0 9px 9px", padding:"12px 14px", marginBottom:6 }}>
 
                         {/* Date + stats */}
-                        <div style={{ fontSize:11, color:"#7FA898", fontFamily:"monospace", marginBottom:8 }}>
+                        <div style={{ fontSize:11, color:"var(--z-muted)", fontFamily:"monospace", marginBottom:8 }}>
                           📅 {dateLabel}
                           {race.totalCutoffHrs && ` · ⏱ ${race.totalCutoffHrs}h COT`}
                           {race.startTime && ` · 🕗 ${race.startTime}`}
@@ -3594,23 +3594,23 @@ export default function RacePage({ uid }) {
 
                         {/* Badges */}
                         <div style={{ display:"flex", gap:5, flexWrap:"wrap", marginBottom:10 }}>
-                          <span style={{ fontSize:10, color:statusCol, border:`1px solid ${statusCol}40`,
-                            background:`${statusCol}10`, padding:"2px 6px", borderRadius:3,
+                          <span style={{ fontSize:10, color:statusCol, border:`1px solid color-mix(in srgb, ${statusCol} 25%, transparent)`,
+                            background:`color-mix(in srgb, ${statusCol} 6%, transparent)`, padding:"2px 6px", borderRadius:3,
                             fontFamily:"monospace", letterSpacing:"0.06em" }}>
                             {race.status.toUpperCase()}
                           </span>
                           {race._rsi?.cutoffStructureAuto && (
                             <span style={{ fontSize:10, fontFamily:"monospace", padding:"2px 6px", borderRadius:3,
-                              ...({relaxed:{color:"#00C896",border:"1px solid rgba(0,200,150,0.3)",background:"rgba(0,200,150,0.08)"},
-                                   moderate:{color:"#F7C940",border:"1px solid rgba(247,201,64,0.3)",background:"rgba(247,201,64,0.08)"},
-                                   strict:{color:"#EF9F27",border:"1px solid rgba(239,159,39,0.3)",background:"rgba(239,159,39,0.08)"},
-                                   extreme:{color:"#E05555",border:"1px solid rgba(224,85,85,0.3)",background:"rgba(224,85,85,0.08)"},
+                              ...({relaxed:{color:"var(--z-accent)",border:"1px solid rgba(var(--z-accent-rgb), 0.3)",background:"rgba(var(--z-accent-rgb), 0.08)"},
+                                   moderate:{color:"var(--z-yellow)",border:"1px solid rgba(var(--z-yellow-rgb), 0.3)",background:"rgba(var(--z-yellow-rgb), 0.08)"},
+                                   strict:{color:"var(--z-amber)",border:"1px solid rgba(var(--z-amber-rgb), 0.3)",background:"rgba(var(--z-amber-rgb), 0.08)"},
+                                   extreme:{color:"var(--z-red)",border:"1px solid rgba(var(--z-red-rgb), 0.3)",background:"rgba(var(--z-red-rgb), 0.08)"},
                               }[race._rsi.cutoffStructureAuto] ?? {}),
                             }}>{race._rsi.cutoffStructureAuto.toUpperCase()}</span>
                           )}
                           {deriveIsMultiDay(race.startTime, race.totalCutoffHrs) && (
-                            <span style={{ fontSize:10, color:"#6C7EF0", border:"1px solid rgba(108,126,240,0.3)",
-                              background:"rgba(108,126,240,0.08)", padding:"2px 6px", borderRadius:3,
+                            <span style={{ fontSize:10, color:"var(--z-indigo)", border:"1px solid rgba(var(--z-indigo-rgb), 0.3)",
+                              background:"rgba(var(--z-indigo-rgb), 0.08)", padding:"2px 6px", borderRadius:3,
                               fontFamily:"monospace" }}>MULTI-NIGHT</span>
                           )}
                         </div>
@@ -3623,29 +3623,29 @@ export default function RacePage({ uid }) {
                           <div style={{ display:"flex", flexDirection:"column", gap:6, marginTop:10 }}>
                             <div style={{ display:"flex", gap:6 }}>
                               <button onClick={e => { e.stopPropagation(); loadRaceToForm(race); setFormMode(null); setMode("rsi"); }} style={{
-                                flex:1, padding:"8px 0", background:"rgba(108,126,240,0.08)",
-                                border:"1px solid rgba(108,126,240,0.25)", borderRadius:6,
-                                color:"#6C7EF0", fontSize:11, fontFamily:"monospace", letterSpacing:"0.1em", cursor:"pointer",
+                                flex:1, padding:"8px 0", background:"rgba(var(--z-indigo-rgb), 0.08)",
+                                border:"1px solid rgba(var(--z-indigo-rgb), 0.25)", borderRadius:6,
+                                color:"var(--z-indigo)", fontSize:11, fontFamily:"monospace", letterSpacing:"0.1em", cursor:"pointer",
                               }}>RSI</button>
                               <button onClick={e => { e.stopPropagation(); loadRaceToForm(race); setFormMode(null); setTimeout(() => setMode("predict"), 80); }} style={{
-                                flex:2, padding:"8px 0", background:"rgba(0,200,150,0.08)",
-                                border:"1px solid rgba(0,200,150,0.25)", borderRadius:6,
-                                color:"#00C896", fontSize:11, fontFamily:"monospace", letterSpacing:"0.1em", cursor:"pointer",
+                                flex:2, padding:"8px 0", background:"rgba(var(--z-accent-rgb), 0.08)",
+                                border:"1px solid rgba(var(--z-accent-rgb), 0.25)", borderRadius:6,
+                                color:"var(--z-accent)", fontSize:11, fontFamily:"monospace", letterSpacing:"0.1em", cursor:"pointer",
                               }}>→ {t.race.prediction}</button>
                             </div>
                             <div style={{ display:"flex", gap:6 }}>
                               <button onClick={e => { e.stopPropagation(); loadRaceToForm(race); setFormMode("edit"); }} style={{
                                 flex:1, padding:"7px 0", background:"transparent",
-                                border:"1px solid #2D3A4F", borderRadius:6,
-                                color:"#7FA898", fontSize:11, fontFamily:"monospace", letterSpacing:"0.08em", cursor:"pointer",
+                                border:"1px solid var(--z-border-muted)", borderRadius:6,
+                                color:"var(--z-muted)", fontSize:11, fontFamily:"monospace", letterSpacing:"0.08em", cursor:"pointer",
                               }}>✎ {t.race.editBtn ?? "EDIT"}</button>
                               <button onClick={e => {
                                 e.stopPropagation();
                                 if (window.confirm(t.race?.deleteConfirm ?? `Xóa "${race.name}"?`)) doDeleteRace(race.id);
                               }} style={{
                                 flex:1, padding:"7px 0", background:"transparent",
-                                border:"1px solid rgba(224,85,85,0.25)", borderRadius:6,
-                                color:"#E05555", fontSize:11, fontFamily:"monospace", letterSpacing:"0.06em", cursor:"pointer",
+                                border:"1px solid rgba(var(--z-red-rgb), 0.25)", borderRadius:6,
+                                color:"var(--z-red)", fontSize:11, fontFamily:"monospace", letterSpacing:"0.06em", cursor:"pointer",
                               }}>🗑 {t.race.deleteBtn ?? "DELETE"}</button>
                             </div>
                           </div>
@@ -3653,16 +3653,16 @@ export default function RacePage({ uid }) {
                           <div style={{ display:"flex", gap:6, marginTop:10 }}>
                             <button onClick={e => { e.stopPropagation(); loadRaceToForm(race); setFormMode("edit"); }} style={{
                               flex:1, padding:"7px 0", background:"transparent",
-                              border:"1px solid #2D3A4F", borderRadius:6,
-                              color:"#7FA898", fontSize:11, fontFamily:"monospace", letterSpacing:"0.08em", cursor:"pointer",
+                              border:"1px solid var(--z-border-muted)", borderRadius:6,
+                              color:"var(--z-muted)", fontSize:11, fontFamily:"monospace", letterSpacing:"0.08em", cursor:"pointer",
                             }}>✎ {t.race.editBtn ?? "EDIT"}</button>
                             <button onClick={e => {
                               e.stopPropagation();
                               if (window.confirm(t.race?.deleteConfirm ?? `Xóa "${race.name}"?`)) doDeleteRace(race.id);
                             }} style={{
                               flex:1, padding:"7px 0", background:"transparent",
-                              border:"1px solid rgba(224,85,85,0.25)", borderRadius:6,
-                              color:"#E05555", fontSize:11, fontFamily:"monospace", letterSpacing:"0.06em", cursor:"pointer",
+                              border:"1px solid rgba(var(--z-red-rgb), 0.25)", borderRadius:6,
+                              color:"var(--z-red)", fontSize:11, fontFamily:"monospace", letterSpacing:"0.06em", cursor:"pointer",
                             }}>🗑 {t.race.deleteBtn ?? "DELETE"}</button>
                           </div>
                         )}
@@ -3701,15 +3701,15 @@ export default function RacePage({ uid }) {
 
               {envFeatures && (
                 <motion.div initial={{ opacity:0 }} animate={{ opacity:1 }}
-                  style={{ background:"#1A2030", border:"1px solid rgba(239,159,39,0.2)", borderRadius:9, padding:"12px 14px", marginBottom:12 }}>
+                  style={{ background:"#1A2030", border:"1px solid rgba(var(--z-amber-rgb), 0.2)", borderRadius:9, padding:"12px 14px", marginBottom:12 }}>
                   <SectionLabel variant="group" style={{ marginBottom:8 }}>{t.race.envSignalsActive}</SectionLabel>
-                  <ScoreBar label={t.race.heatStressLoad} value={envFeatures.heatStressLoad}  color="#EF9F27"/>
-                  <ScoreBar label={t.race.humidityLoad}   value={envFeatures.humidityLoad}    color="#6C7EF0"/>
+                  <ScoreBar label={t.race.heatStressLoad} value={envFeatures.heatStressLoad}  color="var(--z-amber)"/>
+                  <ScoreBar label={t.race.humidityLoad}   value={envFeatures.humidityLoad}    color="var(--z-indigo)"/>
                   <div style={{ display:"flex", justifyContent:"space-between", marginTop:6 }}>
-                    <span style={{ fontSize:12, color:"#7FA898", fontFamily:"monospace", letterSpacing:"0.06em" }}>
+                    <span style={{ fontSize:12, color:"var(--z-muted)", fontFamily:"monospace", letterSpacing:"0.06em" }}>
                       {t.race.hydrationConf(envFeatures.hydrationDemandMultiplier, envFeatures.thermalRiskBand.toUpperCase())}
                     </span>
-                    <span style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace" }}>
+                    <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace" }}>
                       {t.race.envConf(envFeatures.environmentalConfidence)}
                     </span>
                   </div>
@@ -3719,21 +3719,21 @@ export default function RacePage({ uid }) {
               <FuelingPanel plan={liveFueling}/>
               <CarryPanel   carry={liveCarry}/>
 
-              <div style={{ background:"#1E2535", border:"1px solid #2D3A4F", borderRadius:10, padding:"14px", marginTop:12 }}>
+              <div style={{ background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:10, padding:"14px", marginTop:12 }}>
                 <SectionLabel variant="group">{t.race.athleteSigs}</SectionLabel>
-                <ScoreBar label={t.race.predAdaptation} value={athlFeat.adaptationCapacityScore}              color="#00C896"/>
-                <ScoreBar label={t.race.predFatigue}    value={athlFeat.fatigueTolerance}                     color="#6C7EF0"/>
-                <ScoreBar label={t.race.predExpFactor}  value={Math.round(athlFeat.experienceWeightFactor*100)} color="#8B6FD4"/>
-                <ScoreBar label={t.race.predInjury}     value={athlFeat.injuryRiskSensitivity}                color="#EF9F27"/>
+                <ScoreBar label={t.race.predAdaptation} value={athlFeat.adaptationCapacityScore}              color="var(--z-accent)"/>
+                <ScoreBar label={t.race.predFatigue}    value={athlFeat.fatigueTolerance}                     color="var(--z-indigo)"/>
+                <ScoreBar label={t.race.predExpFactor}  value={Math.round(athlFeat.experienceWeightFactor*100)} color="var(--z-purple)"/>
+                <ScoreBar label={t.race.predInjury}     value={athlFeat.injuryRiskSensitivity}                color="var(--z-amber)"/>
                 <SectionLabel variant="group">{t.race.trainingSigs}</SectionLabel>
-                <ScoreBar label={t.race.predReadiness}  value={weekFeat.overallWeeklyReadiness}               color="#00C896"/>
-                <ScoreBar label={t.race.predLongRun}    value={weekFeat.longRunReadinessScore}                color="#6C7EF0"/>
-                <ScoreBar label={t.race.predVertStress} value={weekFeat.verticalStressIndex}                  color="#EF9F27"/>
+                <ScoreBar label={t.race.predReadiness}  value={weekFeat.overallWeeklyReadiness}               color="var(--z-accent)"/>
+                <ScoreBar label={t.race.predLongRun}    value={weekFeat.longRunReadinessScore}                color="var(--z-indigo)"/>
+                <ScoreBar label={t.race.predVertStress} value={weekFeat.verticalStressIndex}                  color="var(--z-amber)"/>
                 <SectionLabel variant="group">{t.race.raceSeverity}</SectionLabel>
-                <ScoreBar label={t.race.predRSI}        value={liveRSI.raceSeverityIndex}  color="#E05555"/>
-                <ScoreBar label={t.race.predThermal}    value={liveRSI.thermalStressIndex} color="#EF9F27"/>
+                <ScoreBar label={t.race.predRSI}        value={liveRSI.raceSeverityIndex}  color="var(--z-red)"/>
+                <ScoreBar label={t.race.predThermal}    value={liveRSI.thermalStressIndex} color="var(--z-amber)"/>
               </div>
-              <p style={{ textAlign:"center", fontSize:12, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.06em", marginTop:12 }}>
+              <p style={{ textAlign:"center", fontSize:12, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.06em", marginTop:12 }}>
                 {t.race.predVersion} · {livePred?.confidenceScore}% confidence
                 {envFeatures && ` · ${t.race.envActive}`}
               </p>
@@ -3761,13 +3761,13 @@ export default function RacePage({ uid }) {
 // ── Styles ─────────────────────────────────────────────────────────────────────
 const S = {
   page:    { padding:"14px 16px 0" },
-  tabs:    { display:"flex", borderBottom:"1px solid #1E2D42", marginBottom:16 },
+  tabs:    { display:"flex", borderBottom:"1px solid var(--z-border)", marginBottom:16 },
   tab:     { flex:1, padding:"10px 0", background:"none", border:"none", borderBottom:"2px solid", fontSize:13, letterSpacing:"0.12em", cursor:"pointer", fontFamily:"monospace", fontWeight:700, transition:"all 0.15s" },
-  lbl:     { fontSize:12, letterSpacing:"0.1em", color:"#A0BEB6", fontFamily:"monospace", fontWeight:600 },
-  inp:     { width:"100%", background:"#1E2535", border:"1px solid #2D3A4F", borderRadius:7, color:"#E8F2EE", fontSize:14, padding:"10px 12px", outline:"none", fontFamily:"monospace", boxSizing:"border-box" },
+  lbl:     { fontSize:12, letterSpacing:"0.1em", color:"var(--z-label)", fontFamily:"monospace", fontWeight:600 },
+  inp:     { width:"100%", background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:7, color:"var(--z-t1)", fontSize:14, padding:"10px 12px", outline:"none", fontFamily:"monospace", boxSizing:"border-box" },
   grid2:   { display:"grid", gridTemplateColumns:"1fr 1fr", gap:8, marginBottom:12 },
-  raceCard:{ background:"#1E2535", border:"1px solid #2D3A4F", borderRadius:9, padding:"14px 16px", marginBottom:8 },
-  predCard:{ background:"#1E2535", border:"1px solid rgba(0,200,150,0.15)", borderRadius:10, padding:16, marginBottom:12 },
-  empty:   { fontSize:13, color:"#7FA898", fontFamily:"monospace", textAlign:"center", padding:"32px 0", letterSpacing:"0.04em" },
-  fetchBtn:{ padding:"10px 14px", background:"rgba(0,200,150,0.08)", border:"1px solid rgba(0,200,150,0.3)", borderRadius:7, color:"#00C896", fontSize:12, letterSpacing:"0.1em", fontFamily:"monospace", fontWeight:700, cursor:"pointer", whiteSpace:"nowrap" },
+  raceCard:{ background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:9, padding:"14px 16px", marginBottom:8 },
+  predCard:{ background:"var(--z-panel)", border:"1px solid rgba(var(--z-accent-rgb), 0.15)", borderRadius:10, padding:16, marginBottom:12 },
+  empty:   { fontSize:13, color:"var(--z-muted)", fontFamily:"monospace", textAlign:"center", padding:"32px 0", letterSpacing:"0.04em" },
+  fetchBtn:{ padding:"10px 14px", background:"rgba(var(--z-accent-rgb), 0.08)", border:"1px solid rgba(var(--z-accent-rgb), 0.3)", borderRadius:7, color:"var(--z-accent)", fontSize:12, letterSpacing:"0.1em", fontFamily:"monospace", fontWeight:700, cursor:"pointer", whiteSpace:"nowrap" },
 };

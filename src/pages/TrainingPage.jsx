@@ -5,11 +5,12 @@ import {
   addTrainingSession, getRecentSessions,
   saveWeeklySignal, saveWeeklyContext, getRecentWeeklySignals,
   aggregateWeekFromSessions, aggregateWeekFromSessionSignals,
-  writeWeeklySignalsFromSessionSignals,
+  writeWeeklySignalsFromSessionSignals, getActivePlan,
 } from "../lib/db/trainingDb";
 import { getActivitiesForDisplay, writeSessionSignals, getStravaIntegration, getSessionSignalsRecent } from "../lib/db/integrationDb";
 import { db } from "../firebase";
 import { computeWeeklyFeatures } from "../lib/engines/signalEngine";
+import { matchPlanToActuals } from "../lib/engines/planEngine";
 import { getWeekId, toNum } from "../lib/utils";
 import SectionLabel from "../components/ui/SectionLabel";
 import ErrorBanner  from "../components/ui/ErrorBanner";
@@ -76,12 +77,13 @@ function TrendArrow({ current, previous }) {
 }
 
 // ── Activity config ────────────────────────────────────────────────────────────
-// activityType: run | strength | cross_train
+// Manual sessions cover non-GPS work. Runs/GPS activities come from provider
+// sync (Strava now; Garmin/COROS later).
+// activityType: strength | cross_train
 // runSurface:   road | trail
 // roadSubType:  easy | tempo | interval | long_run | recovery | vert
 // trailTerrain: trail_easy | trail_technical | mixed
 const ACTIVITY_TYPES = {
-  run:         { icon: "🏃", color: "#00C896", label: "Run" },
   strength:    { icon: "💪", color: "#6C7EF0", label: "Strength" },
   cross_train: { icon: "🚴", color: "#7FA898", label: "Cross-train" },
 };
@@ -314,7 +316,7 @@ function WeekCard({ wk, prevScore, i, t, defaultExpanded = false }) {
 // ── Main page ──────────────────────────────────────────────────────────────────
 export default function TrainingPage({ uid, onCoachTrigger }) {
   const { t } = useLang();
-  const [mode,    setMode]    = useState("log");
+  const [mode,    setMode]    = useState("training");
 
   // Refresh weekly signals from Firestore whenever user opens the History tab.
   // Also re-aggregates current week's metrics so data is never stale after Strava sync.
@@ -333,6 +335,8 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
   const [preview, setPreview] = useState(null);
   const [weeks,   setWeeks]   = useState([]);
   const [sessions,setSessions]= useState([]);
+  const [activePlan, setActivePlan] = useState(null);
+  const [sessionSignals, setSessionSignals] = useState([]);
   const [showCoachTrigger, setShowCoachTrigger] = useState(false);
   // D4-INT-S3 — synced activities
   const [syncedActivities,  setSyncedActivities]  = useState([]);
@@ -351,7 +355,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
   // ── Session form state ─────────────────────────────────────────────────────
   const defaultSess = {
     date:              new Date().toISOString().split("T")[0],
-    activityType:      "run",        // run | strength | cross_train
+    activityType:      "strength",   // strength | cross_train
     runSurface:        "road",       // road | trail
     roadSubType:       "easy",       // easy | tempo | interval | long_run | recovery | vert
     trailTerrain:      "trail_easy", // trail_easy | trail_technical | mixed
@@ -392,6 +396,8 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
     if (!uid) return;
     getRecentWeeklySignals(uid, 6).then(setWeeks).catch(console.error);
     getRecentSessions(uid, 8).then(setSessions).catch(console.error);
+    getActivePlan(uid).then(setActivePlan).catch(() => setActivePlan(null));
+    getSessionSignalsRecent(db, uid, 14).then(setSessionSignals).catch(() => setSessionSignals([]));
 
     // D4-INT-S3 — load synced activities + backfill session signals once per mount
     let cancelled = false;
@@ -412,15 +418,19 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
             // Rollup weeks covered by synced activities (up to 8)
             const weekIds = [...new Set(
               acts
-                .filter(a => a.startDateLocal || a.startDate)
+                .filter(a => a.startDate || a.startDateLocal)
                 .map(a => {
-                  const d = new Date(a.startDateLocal ?? a.startDate);
+                  // Prefer startDate (UTC with Z suffix) — timezone-agnostic in all envs
+                  const raw = a.startDate ?? a.startDateLocal;
+                  const d = new Date(raw);
+                  if (isNaN(d.getTime())) return null; // guard: skip corrupt activities
                   const tmp = new Date(d.getFullYear(), d.getMonth(), d.getDate());
                   tmp.setDate(tmp.getDate() + 4 - (tmp.getDay() || 7));
                   const yr = new Date(tmp.getFullYear(), 0, 1);
                   const wn = Math.ceil((((tmp - yr) / 86400000) + 1) / 7);
                   return `${tmp.getFullYear()}-W${String(wn).padStart(2,"0")}`;
                 })
+                .filter(Boolean) // drop nulls from corrupt activities
             )].sort().reverse().slice(0, 8);
             for (const wkId of weekIds) {
               await writeWeeklySignalsFromSessionSignals(uid, wkId);
@@ -428,6 +438,8 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
             // Refresh weekly signals so WeekCards reflect new data
             const fresh = await getRecentWeeklySignals(uid, 6);
             if (!cancelled) setWeeks(fresh);
+            const freshSignals = await getSessionSignalsRecent(db, uid, 14).catch(() => []);
+            if (!cancelled) setSessionSignals(freshSignals);
           } catch (e) { console.error("backfill", e); }
           finally { if (!cancelled) setActivityBackfill(false); }
         }
@@ -472,9 +484,11 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
 
   // ── Save session ───────────────────────────────────────────────────────────
   async function doSaveSession() {
-    const needsDistance = sess.activityType === "run" || sess.activityType === "cross_train";
-    if (needsDistance && !sess.distance) { setError(t.errors.enterDistance); return; }
-    if (sess.activityType === "strength" && !sess.duration) { setError(t.errors.enterDuration); return; }
+    if (!["strength", "cross_train"].includes(sess.activityType)) {
+      setError(t.training.runSyncedFromProvider ?? "GPS activities are synced from providers.");
+      return;
+    }
+    if (!sess.duration) { setError(t.errors.enterDuration); return; }
     setSaving(true); setError(null);
     try {
       const dateVal = new Date(sess.date);
@@ -526,12 +540,14 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
       }
 
       if (sess.activityType === "cross_train") {
-        payload.distance = toNum(sess.distance);
         payload.duration = toNum(sess.duration);
       }
 
       await addTrainingSession(uid, payload);
+      await writeWeeklySignalsFromSessionSignals(uid, getWeekId(dateVal)).catch(() => null);
       const fresh = await getRecentSessions(uid, 8);
+      getRecentWeeklySignals(uid, 6).then(setWeeks).catch(() => {});
+      getSessionSignalsRecent(db, uid, 14).then(setSessionSignals).catch(() => {});
       setSessions(fresh);
       setSess(defaultSess);
       setSaved(true);
@@ -683,13 +699,321 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
     <div style={F.page}>
       {/* Tabs */}
       <div style={F.tabs}>
-        {[["log", t.training.weekLog], ["session", t.training.session], ["history", t.training.history]].map(([id, label]) => (
+        {[["training", t.training.tabOverview], ["log", t.training.weekLog], ["session", t.training.session], ["history", t.training.history]].map(([id, label]) => (
           <button key={id} style={{ ...F.tab, borderBottomColor: mode === id ? "#00C896" : "transparent", color: mode === id ? "#00C896" : "#7FA898" }}
             onClick={() => { setMode(id); setError(null); }}>{label}</button>
         ))}
       </div>
 
       <ErrorBanner message={error}/>
+
+
+      {/* ── TRAINING OVERVIEW ── */}
+      {mode === "training" && (
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ paddingBottom: 32 }}>
+
+          {/* Stats header bar */}
+          <div style={{
+            display: "grid", gridTemplateColumns: "repeat(4, 1fr)",
+            background: "#1E2535", border: "1px solid #2D3A4F",
+            borderRadius: 10, padding: "14px 16px", marginBottom: 20, gap: 0,
+          }}>
+            {[
+              [preview?.sessionCount ?? weeks[0]?.sessionCount ?? "—", t.training.statSess],
+              [`${(preview?.totalDistance ?? weeks[0]?.totalDistance ?? 0).toFixed(0)}`, "km"],
+              [`${Number(preview?.totalVertical ?? weeks[0]?.totalVertical ?? 0).toLocaleString()}`, "m+"],
+              [preview?.totalDurationHours
+                ? `${Math.floor(preview.totalDurationHours)}:${String(Math.round((preview.totalDurationHours % 1) * 60)).padStart(2, "0")}`
+                : weeks[0]?.totalDurationHours
+                  ? `${Math.floor(weeks[0].totalDurationHours)}:${String(Math.round((weeks[0].totalDurationHours % 1) * 60)).padStart(2, "0")}`
+                  : "—",
+                t.training.statHours],
+            ].map(([val, label], i) => (
+              <div key={i} style={{
+                textAlign: "center",
+                borderRight: i < 3 ? "1px solid #2D3A4F" : "none",
+                padding: "0 8px",
+              }}>
+                <div style={{ fontSize: 26, fontFamily: "'DM Serif Display',serif", color: "#E8F2EE", lineHeight: 1.1 }}>
+                  {val}
+                </div>
+                <div style={{ fontSize: 11, color: "#7FA898", fontFamily: "DM Mono, monospace", letterSpacing: "0.08em", marginTop: 4 }}>
+                  {label}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Week label */}
+          <SectionLabel>{t.training.weekLog} · {getWeekId()}</SectionLabel>
+
+          {activePlan?.planItems?.length > 0 && (() => {
+            const planWeekId = activePlan.weekId ?? getWeekId();
+            const planAdherence = matchPlanToActuals(activePlan.planItems, planWeekId, sessionSignals);
+            const statusColor = {
+              done: "#00C896", over: "#7FA898", short: "#EF9F27",
+              missed: "#E05555", today: "#00C896", upcoming: "#4A5E72",
+              rest: "#2D3A4F", bonus: "#6C7EF0", no_data: "#4A5E72",
+            };
+            const typeColor = {
+              easy: "#4A8E7B", long: "#00C896", tempo: "#EF9F27",
+              interval: "#8B6FD4", strength: "#6C7EF0", crosstrain: "#7FA898",
+              rest: "#2D3A4F",
+            };
+            const dayOrder = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+            const todayKey = dayOrder[new Date().getDay()];
+            const todayIndex = activePlan.planItems.findIndex(item => item.day === todayKey);
+            const todayItem = activePlan.planItems[todayIndex >= 0 ? todayIndex : 0];
+            const nextItem = activePlan.planItems
+              .slice(Math.max(todayIndex + 1, 0))
+              .find(item => item.type !== "rest");
+            const visibleItems = [todayItem, nextItem]
+              .filter(Boolean)
+              .filter((item, index, arr) => arr.findIndex(x => x.day === item.day) === index);
+            const completed = planAdherence.weekSummary.completedCount ?? 0;
+            const planned = planAdherence.weekSummary.plannedActiveCount ?? 0;
+            return (
+              <div style={{ background:"#1E2535", border:"1px solid #2D3A4F",
+                borderRadius:10, padding:"12px 14px", marginBottom:18 }}>
+                <div style={{ display:"flex", justifyContent:"space-between",
+                  alignItems:"center", gap:8, marginBottom:10 }}>
+                  <span style={{ fontSize:11, color:"#00C896", fontFamily:"monospace",
+                    letterSpacing:"0.12em", fontWeight:700 }}>
+                    THIS WEEK EXECUTION · {planWeekId}
+                  </span>
+                  <span style={{ fontSize:11, color:"#7FA898", fontFamily:"monospace" }}>
+                    {completed}/{planned || 0} · {planAdherence.weekSummary.adherencePct}%
+                  </span>
+                </div>
+                {visibleItems.map((item, index) => {
+                  const dr = planAdherence.dayResults.find(d => d.day === item.day);
+                  const st = dr?.status ?? "no_data";
+                  const col = typeColor[item.type] ?? "#7FA898";
+                  return (
+                    <div key={item.day} style={{ display:"flex", alignItems:"center",
+                      gap:8, padding:"7px 0", borderTop:"1px solid rgba(45,58,79,0.55)" }}>
+                      <span style={{ width:28, fontSize:10, color:"#7FA898",
+                        fontFamily:"monospace", letterSpacing:"0.08em" }}>
+                        {item.day.toUpperCase()}
+                      </span>
+                      <span style={{ width:7, height:7, borderRadius:"50%",
+                        background:col, flexShrink:0 }}/>
+                      <span style={{ width:70, fontSize:11, color:col,
+                        fontFamily:"monospace", letterSpacing:"0.04em" }}>
+                        {index === 0 ? "TODAY" : "NEXT"}
+                      </span>
+                      <span style={{ flex:1, minWidth:0, fontSize:12, color:"#E8F2EE",
+                        fontFamily:"monospace", overflow:"hidden", textOverflow:"ellipsis",
+                        whiteSpace:"nowrap" }}>
+                        {item.targetKm > 0 ? `${item.targetKm}km` : item.targetDurationMin > 0 ? `${item.targetDurationMin}min` : "-"}
+                        {item.note ? ` · ${item.note}` : ""}
+                      </span>
+                      <span style={{ fontSize:10, color:statusColor[st] ?? "#7FA898",
+                        fontFamily:"monospace", letterSpacing:"0.06em", flexShrink:0 }}>
+                        {st.toUpperCase()}
+                      </span>
+                    </div>
+                  );
+                })}
+                <div style={{ display:"flex", justifyContent:"space-between", gap:8,
+                  borderTop:"1px solid rgba(45,58,79,0.55)", paddingTop:9, marginTop:2 }}>
+                  <span style={{ fontSize:11, color:"#7FA898", fontFamily:"monospace", letterSpacing:"0.06em" }}>
+                    PLAN TARGET
+                  </span>
+                  <span style={{ fontSize:11, color:"#A0BEB6", fontFamily:"monospace", textAlign:"right" }}>
+                    {activePlan.weekTargets?.totalKm ?? 0}km · {activePlan.weekTargets?.sessionCount ?? planned} sessions · long {activePlan.weekTargets?.longRunKm ?? 0}km
+                  </span>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* Daily activity timeline */}
+          {(() => {
+            const now = Date.now();
+            const cutoff = now - 8 * 86400000; // 8 days back
+
+            // Build day-grouped list from synced activities + manual sessions
+            const syncedThisWeek = syncedActivities
+              .filter(a => a.provider !== "manual")
+              .filter(a => {
+                const d = a.startDate ?? a.startDateLocal;
+                return d ? new Date(d).getTime() >= cutoff : false;
+              });
+
+            const manualThisWeek = sessions.filter(s => {
+              const d = s.date?.toDate ? s.date.toDate() : s.date ? new Date(s.date) : null;
+              return d ? d.getTime() >= cutoff : false;
+            });
+
+            // Combine + sort newest first
+            const allItems = [
+              ...syncedThisWeek.map(a => ({
+                type: "synced", data: a,
+                ts: new Date(a.startDate ?? a.startDateLocal).getTime(),
+                dayLabel: new Date(a.startDate ?? a.startDateLocal).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }),
+              })),
+              ...manualThisWeek.map(s => {
+                const d = s.date?.toDate ? s.date.toDate() : new Date(s.date);
+                return { type: "manual", data: s, ts: d.getTime(),
+                  dayLabel: d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) };
+              }),
+            ].sort((a, b) => b.ts - a.ts);
+
+            if (allItems.length === 0) {
+              return (
+                <div style={{ ...F.histCard, textAlign: "center", padding: "24px 16px" }}>
+                  <p style={{ fontSize: 12, color: "#7FA898", fontFamily: "monospace", margin: 0 }}>
+                    {stravaConnected ? t.training.noSessionsThisWeek : t.training.noSessionsYet}
+                  </p>
+                </div>
+              );
+            }
+
+            // Group by day
+            const byDay = [];
+            for (const item of allItems) {
+              const last = byDay[byDay.length - 1];
+              if (last && last.dayLabel === item.dayLabel) {
+                last.items.push(item);
+              } else {
+                byDay.push({ dayLabel: item.dayLabel, items: [item] });
+              }
+            }
+
+            const todayStr = new Date().toDateString();
+            const yesterdayStr = new Date(Date.now() - 86400000).toDateString();
+
+            return (
+              <>
+                <SectionLabel>RECENT ACTUALS</SectionLabel>
+                {byDay.slice(0, 3).map((group, gi) => {
+              // Friendly day label
+              const d = new Date(group.items[0].ts);
+              const dStr = d.toDateString();
+              const friendlyLabel = dStr === todayStr ? t.training.today
+                : dStr === yesterdayStr ? t.training.yesterday
+                : d.toLocaleDateString("en-US", { weekday: "short" });
+
+              return (
+                <div key={gi} style={{ marginBottom: 8 }}>
+                  {/* Day header row */}
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center",
+                    marginBottom: 4, padding: "0 2px" }}>
+                    <span style={{ fontSize: 11, color: "#7FA898", fontFamily: "DM Mono, monospace",
+                      letterSpacing: "0.1em", textTransform: "uppercase" }}>
+                      {friendlyLabel}
+                    </span>
+                    {/* Day total distance */}
+                    {(() => {
+                      const totalKm = group.items.reduce((sum, item) => {
+                        const km = item.type === "synced"
+                          ? Number(item.data.distanceKm ?? ((item.data.distance ?? 0) / 1000))
+                          : Number(item.data.distance ?? 0);
+                        return sum + km;
+                      }, 0);
+                      const totalVert = group.items.reduce((sum, item) => {
+                        const v = item.type === "synced"
+                          ? Number(item.data.elevationGainM ?? item.data.totalElevationGain ?? 0)
+                          : Number(item.data.verticalGain ?? 0);
+                        return sum + v;
+                      }, 0);
+                      return (
+                        <span style={{ fontSize: 11, color: "#A0BEB6", fontFamily: "DM Mono, monospace" }}>
+                          {totalKm > 0 ? `${totalKm.toFixed(0)} km` : ""}
+                          {totalVert > 0 ? ` · ${Math.round(totalVert).toLocaleString()} m+` : ""}
+                        </span>
+                      );
+                    })()}
+                  </div>
+
+                  {/* Activity rows */}
+                  {group.items.map((item, ii) => {
+                    const isManual = item.type === "manual";
+                    const s = item.data;
+
+                    // Determine activity label
+                    const actLabel = isManual
+                      ? (s.notes || s.activityType?.replace("_", " ") || "Session")
+                      : (s.name || s.activityType || s.type || "Activity");
+
+                    // Determine intensity dot color
+                    const sourceType = (s.activityType ?? s.type ?? "").toLowerCase();
+                    const dotColor = isManual
+                      ? (s.activityType === "strength" ? "#6C7EF0"
+                        : s.roadSubType === "interval" || s.trailTerrain === "trail_technical" ? "#EF9F27"
+                        : "#00C896")
+                      : (sourceType.includes("run") ? "#00C896"
+                        : sourceType.includes("ride") ? "#6C7EF0"
+                        : "#7FA898");
+
+                    const kmDisplay = isManual
+                      ? (s.distance ? `${Number(s.distance).toFixed(0)} km` : null)
+                      : (Number(s.distanceKm ?? 0) > 0
+                        ? `${Number(s.distanceKm).toFixed(1)} km`
+                        : s.distance ? `${(s.distance / 1000).toFixed(1)} km` : null);
+
+                    const durDisplay = isManual
+                      ? (s.duration ? `${s.duration} min` : null)
+                      : (s.movingTimeSec
+                        ? `${Math.round(s.movingTimeSec / 60)} min`
+                        : s.movingTime ? `${Math.round(s.movingTime / 60)} min` : null);
+
+                    const vertDisplay = isManual
+                      ? (s.verticalGain ? `+${Number(s.verticalGain).toFixed(0)} m` : null)
+                      : (Number(s.elevationGainM ?? s.totalElevationGain ?? 0) > 0
+                        ? `+${Math.round(Number(s.elevationGainM ?? s.totalElevationGain))} m`
+                        : null);
+
+                    return (
+                      <div key={ii} style={{
+                        display: "flex", alignItems: "center", gap: 10,
+                        background: "#1E2535", border: "1px solid #2D3A4F",
+                        borderRadius: 8, padding: "10px 13px", marginBottom: 4,
+                      }}>
+                        {/* Intensity dot */}
+                        <span style={{
+                          width: 8, height: 8, borderRadius: "50%",
+                          background: dotColor, flexShrink: 0,
+                          boxShadow: `0 0 6px ${dotColor}60`,
+                        }}/>
+                        {/* Name */}
+                        <span style={{ flex: 1, fontSize: 13, color: "#E8F2EE",
+                          fontFamily: "DM Mono, monospace", letterSpacing: "0.02em",
+                          overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          {actLabel}
+                        </span>
+                        {/* Metrics */}
+                        <div style={{ display: "flex", gap: 8, alignItems: "center", flexShrink: 0 }}>
+                          {kmDisplay && (
+                            <span style={{ fontSize: 12, color: "#A0BEB6", fontFamily: "DM Mono, monospace" }}>
+                              {kmDisplay}
+                            </span>
+                          )}
+                          {durDisplay && (
+                            <span style={{ fontSize: 11, color: "#7FA898", fontFamily: "DM Mono, monospace" }}>
+                              {durDisplay}
+                            </span>
+                          )}
+                          {vertDisplay && (
+                            <span style={{ fontSize: 11, color: "#7FA898", fontFamily: "DM Mono, monospace" }}>
+                              {vertDisplay}
+                            </span>
+                          )}
+                          {!isManual && <SourceBadge provider={s.provider}/>}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+                })}
+              </>
+            );
+          })()}
+
+        </motion.div>
+      )}
 
       {/* ── WEEK LOG ── */}
       {mode === "log" && (
@@ -945,7 +1269,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
           </div>
 
           <SaveButton onClick={doSaveSession}
-            disabled={sess.activityType === "run" ? !sess.distance : !sess.duration}
+            disabled={!sess.duration}
             saving={saving} saved={saved}
             label={t.training.logBtn} savedLabel={t.training.sessionSaved}/>
         </motion.div>
@@ -1082,7 +1406,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                     )}
                     {filteredManual.map(s => {
                       const act     = s.activityType ?? "run";
-                      const actCfg  = ACTIVITY_TYPES[act] ?? ACTIVITY_TYPES.run;
+                      const actCfg  = ACTIVITY_TYPES[act] ?? { icon: "•", color: "#7FA898", label: "Session" };
                       const surface = s.runSurface ?? "road";
                       const rpe     = toNum(s.perceivedEffort);
                       const rpeCol  = rpe >= 8 ? "#E05555" : rpe >= 6 ? "#EF9F27" : "#00C896";

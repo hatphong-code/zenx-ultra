@@ -5,6 +5,7 @@ import Login     from "./components/Login";
 import Dashboard from "./pages/Dashboard";
 import AdminApp  from "./pages/admin/AdminApp";
 import { LangProvider } from "./lib/i18n/index.jsx";
+import { ThemeProvider } from "./lib/theme/ThemeProvider";
 
 const IS_ADMIN_ROUTE = window.location.pathname.startsWith("/admin");
 
@@ -48,7 +49,9 @@ export default function App() {
 
   return (
     <LangProvider uid={uid}>
-      <Dashboard user={user} onSignOut={handleSignOut} />
+      <ThemeProvider>
+        <Dashboard user={user} onSignOut={handleSignOut} />
+      </ThemeProvider>
     </LangProvider>
   );
 }

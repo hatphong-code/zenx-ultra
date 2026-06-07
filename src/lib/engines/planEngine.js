@@ -256,3 +256,19 @@ function emptyAdherence(planItems) {
     },
   };
 }
+
+export function getLastActivePlanDay(planItems) {
+  if (!planItems?.length) return null;
+  const activeItems = planItems
+    .filter(item => item.type !== "rest")
+    .sort((a, b) => DAY_INDEX[a.day] - DAY_INDEX[b.day]);
+  return activeItems[activeItems.length - 1]?.day ?? null;
+}
+
+export function isPlanFinalWorkoutCompleted(planItems, weekId, sessionSignals) {
+  const lastDay = getLastActivePlanDay(planItems);
+  if (!lastDay) return true;
+  const adherence = matchPlanToActuals(planItems, weekId, sessionSignals);
+  const result = adherence.dayResults.find(d => d.day === lastDay);
+  return ["done", "over"].includes(result?.status);
+}

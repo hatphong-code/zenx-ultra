@@ -300,7 +300,8 @@ export async function writeSessionSignals(db, uid, activities, sinceDays = 60) {
     for (const signal of signals.slice(i, i + CHUNK)) {
       const ref = doc(db, "users", uid, "sessionSignals", signal.derivedFromId);
       // Convert JS Date → Firestore Timestamp; add createdAt
-      const dateTs = signal.date instanceof Date
+      // Guard: Invalid Date (activity with null/bad startDate) must not reach Timestamp.fromDate
+      const dateTs = signal.date instanceof Date && !isNaN(signal.date.getTime())
         ? Timestamp.fromDate(signal.date)
         : null;
       batch.set(ref, {

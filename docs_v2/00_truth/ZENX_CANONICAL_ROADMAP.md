@@ -1,13 +1,13 @@
-# ZENX — CANONICAL ROADMAP v1.1
-## Last updated: 2026-06-04
+# ZENX — CANONICAL ROADMAP v1.2
+## Last updated: 2026-06-07
 ### Status: Active Execution
 
 ---
 artifact: ZENX_CANONICAL_ROADMAP
-version: v1.1
+version: v1.2
 status: canonical
-phase: D4 active → D5 product strategy locked → D7 platform vision locked
-last_updated: 2026-06-04
+phase: D5.1 complete → D5.x engine extensions next → D7 platform vision locked
+last_updated: 2026-06-07
 
 ---
 
@@ -187,10 +187,10 @@ src/
 │   └── SaveButton.jsx                ← v2.0 (motion.button, minHeight 48, hover state)
 ├── pages/
 │   ├── Dashboard.jsx                 ← Shell + Overview + Profile
-│   ├── TrainingPage.jsx              ← Signal Engine UI
+│   ├── TrainingPage.jsx              ← Training execution UI + Signal context
 │   ├── RacePage.jsx                  ← RSI + Prediction + CourseProfile (module-level)
 │   ├── GearPage.jsx                  ← Shoes + Trail Poles UI
-│   ├── CoachPage.jsx                 ← AI Coach (CHAT / PLAN / HISTORY)
+│   ├── CoachPage.jsx                 ← AI Coach (THIS WEEK / CHAT / PLAN / HISTORY)
 │   ├── ChecklistPage.jsx             ← v3.0 (registry-backed, BTC/ZenX badge)
 │   ├── RaceOutcomePanel.jsx          ← Post-Race Intelligence
 │   └── admin/
@@ -285,6 +285,27 @@ users/{uid}/environmentSnapshots/{raceId}
 users/{uid}/raceOutcomes/{raceId}    ← Post-race intelligence
 ```
 
+### 5.3.1 D5.1 Coach/Training Loop Collections
+
+```
+users/{uid}/coachPlans/{planId}
+  weekId
+  status: "draft" | "active" | "archived"
+  source: "plan_tab" | "chat_plan"
+  planItems[]
+  weekTargets
+
+users/{uid}/trainingSessions/{sessionId}
+  Manual non-provider sessions only:
+    activityType: "strength" | "cross_train"
+
+users/{uid}/activities/{activityId}
+  Provider activities: Strava now; Garmin/COROS later
+
+users/{uid}/sessionSignals/{signalId}
+  Normalized execution facts used for weeklySignals and plan adherence
+```
+
 ## 5.4 Admin Collections (NEW — D3)
 
 ```
@@ -374,6 +395,7 @@ Mode 3: GPX import → elevation profile + CP elevation/coordinate enrichment
 | Environment Engine | `environmentEngine.js` | v1.1 | D2 |
 | AI Coach Engine | `functions/index.js` | v1.0 | D1 |
 | Post-Race Engine | `RaceOutcomePanel.jsx` + CF | v1.1 | D2 |
+| Plan Matching Engine | `planEngine.js` | v1.0 | D5 |
 
 ### Engine version history notes
 
@@ -569,18 +591,32 @@ Mode 3: GPX import → elevation profile + CP elevation/coordinate enrichment
 
 ## Phase D5+ — Platform Scale 🔲 FUTURE
 
-### D5 — ACTIVE: Coach Plan × Training Loop 🔄 IN PROGRESS
+### D5 — DONE: Coach Plan × Training Loop ✅ COMPLETE 2026-06-07
 
 > Carry-over từ D4 Training Pipeline Fix (2026-06-04).
-> Loop: Chat chốt structure → Generate structured Plan → active Training Plan → activity sync → reconcile planned vs actual.
-> Export vào thiết bị (Garmin/COROS/Suunto) = D4-INT-S4 (blocked, chờ approval).
+> Canonical loop: Coach authors structured weekly plan → active Coach plan becomes Training execution calendar → provider/manual actuals become sessionSignals → Training reconciles planned vs actual.
+> Export vào thiết bị (Garmin/COROS/Suunto) is NOT part of D5. It remains a future D4-INT-S4/device-export phase, blocked by provider approval.
 
 | Module | Status | Notes |
 |--------|--------|-------|
-| Plan structure — structured planItems JSON | 🔄 | `buildPlanSystem` ép AI output JSON; client parse + validate |
-| Chat → Plan bridge | 🔄 | Bỏ keyword auto-save; explicit save affordance; `generatePlan` nhận chat context |
-| Active plan store | 🔄 | `status:"active"` + push vào TrainingPage |
-| `planEngine.js` | 🔄 | Pure engine: match `sessionSignals` ↔ `planItem` → adherence + checklist |
+| Plan structure — structured planItems JSON | ✅ DONE | `buildPlanSystem` PLAN_JSON block; client parse + validate; graceful fallback |
+| Chat → Plan bridge | ✅ DONE | Removed keyword auto-save; explicit save affordance; `generatePlan` can use recent chat context |
+| Active plan store | ✅ DONE | `coachPlans`: weekId, status, source, planItems[], weekTargets; old active plans archived |
+| `planEngine.js` | ✅ DONE | Pure engine: parse/strip/match planItems to sessionSignals; adherence + today/upcoming/missed/bonus |
+| Weekly plan eligibility | ✅ DONE | No duplicate active/draft plan per week; Sunday next-week unlock after final workout; Monday 00:00 new-week unlock |
+| Coach/Training role split | ✅ DONE | Coach = authoring/full plan explanation; Training = execution state and actuals |
+| Manual session boundary | ✅ DONE | Training manual input restricted to Strength and Cross-train |
+| Training Overview execution view | ✅ DONE | Shows today/next, completed/planned adherence, plan target, recent actuals only |
+
+### D5.1 — DONE: Flow Alignment & UX Guardrails ✅ COMPLETE 2026-06-07
+
+| Module | Status | Notes |
+|--------|--------|-------|
+| Provider-ready execution path | ✅ DONE | Strava now; Garmin/COROS later use activities → sessionSignals → weeklySignals |
+| Synced activity metric display | ✅ DONE | Training cards read distanceKm, movingTimeSec, elevationGainM with legacy fallbacks |
+| Bottom navigation order | ✅ DONE | HOME → TRAINING → COACH → RACE → GEAR → PROFILE |
+| Profile hydration guard | ✅ DONE | Full profiles no longer trigger first-load edit wizard |
+| Training tab label | ✅ DONE | `tabOverview` restored in i18n |
 
 ---
 
@@ -887,6 +923,10 @@ lat/lon at CP: gpx_track > gpx_waypoint > ai_parsed/manual
 24. **Module-level components cannot access parent scope** — always pass handlers as props (e.g. `onRaceClick`, `onFieldClick`)
 25. **display:none over conditional render** — for tabs that need preserved state or cross-tab navigation (AdminRacesTab, AdminDashboardTab)
 26. **Integration data carries provider provenance** — mọi activity từ external API mang `provider` + `aiAllowed`; AI/ML consumers (AI Coach, Prediction ML, ML Pipeline) chỉ đọc `aiAllowed:true`; dedup theo canonical priority `garmin > coros > suunto > strava`; **Strava data luôn `aiAllowed:false`** (terms cấm AI/ML). Provider = đường ống API data đi qua, không phải thiết bị gốc.
+27. **Coach authors weekly structure; Training executes it** — full 7-day plan explanation belongs to Coach/This Week; Training/Overview shows execution state only.
+28. **Manual Training input is non-provider only** — manual Session supports Strength and Cross-train; run/GPS activities come from provider sync.
+29. **Weekly plan generation is gated** — no duplicate active/draft plan per week; Sunday next-week generation requires the final current-week workout to be completed; Monday 00:00 unlocks the new week.
+30. **Device export is a separate phase** — Coach plan export to Garmin/COROS/provider workout systems is not part of D5 Plan Loop.
 
 ---
 
@@ -937,5 +977,6 @@ and disciplined execution.
 
 ---
 
+*v1.2 -- D5.1 Coach Plan -> Training Execution Loop locked: D5 Plan Loop complete, Training manual input restricted to Strength/Cross-train, provider sync owns run/GPS actuals, weekly plan eligibility and device-export boundary added. Last updated: 2026-06-07*
 *v1.1 — D4–D7 vision extraction: Dual-track roadmap structure (0B), Strategic direction arc D0→D7 (0C), Platform Track DR-0 to DR-4 (9B), Roadmap Risks R1–R5 (9C). Session 2026-06-04.*
 *v1.0 — D4 INT complete, Product Ideas Backlog (14 ideas) integrated, D5 roadmap structured. Last updated: 2026-06-04*

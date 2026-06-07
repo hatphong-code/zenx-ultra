@@ -1,5 +1,5 @@
 # ZENX ULTRA — PROGRESS LOG
-## Maintained by Claude | Updated: 2026-06-01
+## Maintained by Claude | Updated: 2026-06-07
 
 ---
 
@@ -48,7 +48,6 @@
 ## [D4-INT-S1 — Strava OAuth Connect] — DONE 2026-06-03
 ## [D4-INT-S2 — Activity Sync + Dedup] — DONE 2026-06-03
 ## [D4 - Training Pipeline Fix] — DONE 2026-06-04
-## [D5 - Coach Plan × Training Loop] — DONE 2026-06-04
 
 ---
 
@@ -932,8 +931,6 @@
 | D4-INT-S2: Activity Sync + Dedup | ✅ DONE 06-03 | stravaSync CF, providerPolicy.js, dedupeKey/duplicateOf, write trainingDb |
 | D4-INT-S3: Replace manual-log UX | 🔲 PLANNED | TrainingPage đọc synced; manual = fallback; syncEnabled toggle |
 | D4-INT-S4: FIT Parser + Device Adapters | 🔲 PLANNED | fitParser.js → Garmin → COROS; Webhooks. Garmin = recommended path |
-| D4 - Training Pipeline Fix | ✅ DONE 2026-06-04 |
-| D4-INT — Admin Integrations Tab | ✅ DONE 2026-06-04 |
 
 
 ## [D4-INT-S1 — Strava OAuth Connect] — DONE 2026-06-03
@@ -1078,35 +1075,138 @@ weeklySignals/{weekId}  _features → Signal Engine → Prediction → AI Coach
 - Strava aiAllowedOverride: CF stravaSync cần đọc adminConfig/integrations.strava.aiAllowedOverride trước khi write activities
 
 ---
+---
 
-# PHASE D5
-| Module | Status | Notes |
-|--------|--------|-------|
-| D5 — Engine Extensions | Product | APF Engine, Training Block, Injury Prevention (ACWR), Gear TCO + Rotation. ZenX Score data model. |
-| D5 — Product Features | Product | Race-Day Intel Feed, Offline Race Day Mode, Subscription ("Tô Phở"), Race Entry Intelligence, Race Diary. |
-| D5 — Platform | Product | PDF Export, GPX Race Plan, Affiliate tracking CF proxy. |
+## [D5 — Coach Plan × Training Loop] — DONE 2026-06-07
 
-## [D5 — Coach Plan × Training Loop] — DONE 2026-06-04
 ### Vấn đề gặp phải
-- coachPlans chỉ lưu text blob, không có cấu trúc → loop bất khả thi
-- Silent keyword auto-save (send()) không báo UI, dễ miss → "lưu nhưng không thấy"
-- generatePlan() bỏ qua chat hoàn toàn → bridge Chat→Plan chưa tồn tại
+- `coachPlans` chỉ lưu text blob (`type:"structured_plan"` nhưng không có structure) → loop planned vs actual bất khả thi
+- Silent keyword auto-save trong `send()`: chỉ chạy khi user message chứa "kế hoạch"/"plan"/"tuần tới", lỗi bị nuốt, không có UI feedback → "lưu nhưng giờ không thấy nữa"
+- `generatePlan()` bỏ qua hoàn toàn chat history → bridge Chat→Plan không tồn tại
 - Không có active plan store → Training Plan không có gì để đọc
+- Date +1 ngày trong sessionSignals: `activityTransform` dùng `startDateLocal` (no tz suffix) → CF/Node.js parse as UTC → +7h offset → evening runs hiện sai ngày
+- `writeWeeklySignalsFromSessionSignals` skip khi `manualOverride:true` → weeklySignal đông cứng sau lần save đầu, không cập nhật khi Strava sync thêm activity
+- Dashboard/Weekly Signal History hiển thị stale data (28.2km thay vì 38.2km) do đọc saved weeklySignal cũ
+- Future plan days hiện "MISSED" sai (chưa đến ngày)
+- Rest day không hiện activity nếu user có chạy hôm đó
+
 ### Giải pháp đã chọn
-- buildPlanSystem ép AI output <PLAN_JSON> block; client parse + validate; graceful fallback
-- Xóa keyword auto-save; thêm explicit "Lưu thành Plan tuần" button (≥4 messages)
-- generatePlan() inject last 6 chat messages làm context
-- coachPlans schema mới: planItems[], weekTargets, status, source
-- saveActivePlan() + getActivePlan() trong trainingDb
-- planEngine.js pure: parsePlanItems, stripPlanJson, matchPlanToActuals
+- `buildPlanSystem` yêu cầu AI output `<PLAN_JSON>` block cuối response; client parse + validate; graceful fallback nếu parse fail
+- Xóa keyword auto-save; thêm explicit "Lưu thành Plan tuần" button (≥4 messages); `generatePlan()` inject last 6 chat messages làm context
+- `coachPlans` schema mới: `planItems[]`, `weekTargets`, `status` (draft/active/archived), `source` (chat/plan_tab)
+- `saveActivePlan()` + `getActivePlan()` trong trainingDb (no composite index — simple equality query)
+- `planEngine.js` pure: `parsePlanItems`, `stripPlanJson`, `matchPlanToActuals` → adherence per-day + weekly summary
+- Date fix: `activityTransform` dùng `activity.startDate` (UTC với Z suffix) → timezone-agnostic mọi environment
+- `writeWeeklySignalsFromSessionSignals` không còn skip manualOverride: merge live activity metrics + preserve user sleep/stress context
+- Dashboard: `liveWeekAgg` state → fetch live aggregate for current week → recompute features với saved context → hiển thị 38.2km đúng
+- TrainingPage History tab: `useEffect` khi switch sang "history" → trigger `writeWeeklySignalsFromSessionSignals(currentWeekId)` → re-read
+- planEngine `upcoming`/`today`/`missed` 3-state: future → upcoming, hôm nay chưa có activity → today (pulsing dot), qua ngày không có → missed
+- Rest day + actuals → `status:"bonus"` (+ Xkm, màu teal)
+- CoachPage: expandable PlanItemRow (target/actual detail, intensity badge)
+- Dashboard: Today's Activity card từ active plan, 12-week chart, Y-axis km labels adaptive
+- ZLoadChart: tickStep responsive (5/10/20/40/60 theo data range), YLABEL_W=18 tight
+- Theme fix: hardcoded `#E8F2EE` → `var(--z-t1)` trong Today's Activity + WeekStat numbers
+
 ### Implementation Notes
-- Files bị ảnh hưởng: CoachPage.jsx, trainingDb.js, vi.js, en.js + NEW planEngine.js
-- Logic quan trọng: PLAN_JSON block stripped trước khi display (stripPlanJson); full response lưu cho re-parse
-- Edge cases: parse fail → planItems:null, text plan vẫn save bình thường
-- adherence tự tính khi có planItems + sessionSignals trong ctx
-### Lưu ý cho Phase tiếp theo
-- Export plan vào Garmin/COROS = D4-INT-S4 (còn blocked chờ approval)
-- D5.x Training Block Engine: blockEngine.js, input weeklySignals 4-week, no APF dep
-- TrainingPage cần đọc getActivePlan() để hiển thị plan active
+**Files bị ảnh hưởng:**
+- `src/lib/engines/planEngine.js` — **NEW**: parsePlanItems, stripPlanJson, matchPlanToActuals (upcoming/today/bonus/missed), getWeekMonday
+- `src/lib/db/trainingDb.js` — +saveActivePlan, +getActivePlan, saveWeeklyContext (live re-agg), writeWeeklySignalsFromSessionSignals (merge even with manualOverride)
+- `src/pages/CoachPage.jsx` — THIS WEEK tab, CHAT/PLAN tab, expandable PlanItemRow, Chat→Plan bridge, structured plan schema, upcoming/today/bonus colors, Interval → purple #9B6FD4
+- `src/pages/Dashboard.jsx` — liveWeekAgg, Today's Activity card, 12-week chart, Y-axis labels, getActivePlan, theme fix var(--z-t1)
+- `src/pages/TrainingPage.jsx` — Activity History date fix (startDate > startDateLocal), History tab refresh on switch, History excludes active plan
+- `src/lib/integrations/activityTransform.js` — date fix: `dateSource = activity.startDate ?? startLocal`
+- `src/lib/i18n/vi.js` + `en.js` — D5 strings: chatSavePlan, planActivate, planDays/planTypes objects, adherenceTitle, tabWeek, weekNoActivePlan, etc.
+- `ZENX_ULTRA_MASTER.md` — BLOCK ENGINE dep: `depends on Signal + APF` → `depends on Signal only (APF optional)`; D5.x annotation
+- `ZENX_CANONICAL_ROADMAP.md` — D5 ACTIVE module block; IDEA-08 promoted → D5.x Training Block Engine; backlog cleaned
+
+**Logic quan trọng:**
+- `<PLAN_JSON>` block: AI appends valid JSON at end of plan response; `stripPlanJson()` removes it for display; full response stored in Firestore for re-parsing
+- `getActivePlan`: single `where("status","==","active")` + `limit(1)` — no orderBy → no composite index needed
+- `matchPlanToActuals`: `todayMidnight.getTime() === dayDate.getTime()` → exact today comparison; rest + actuals → bonus (not counted in adherence denominator change)
+- Date fix: `new Date(activity.startDate)` where startDate = "2026-06-01T12:00:00Z" → timezone-agnostic in CF (UTC) and browser (Vietnam) → always Jun 1
+
+**Edge cases:**
+- Parse fail on PLAN_JSON → `planItems: null`, plan saves as text-only, no loop matching until re-generate
+- `getActivePlan` returns null → THIS WEEK tab shows "Generate Plan →" CTA
+- `liveWeekAgg` async fetch race in Dashboard: renders with saved signal first, updates when live fetch resolves
+- Rest day bonus không tính vào `plannedActiveCount` → adherence% unaffected
+- `today` status chỉ đúng cho 1 ngày → dot pulse chỉ hiện đúng hôm nay
+
+### Lưu ý cho D5.x (Training Block Engine)
+- `blockEngine.js` — input: `weeklySignals` 4-week rolling; không cần APF (APF optional cho threshold calibration)
+- Output: `currentBlock` = "Base" | "Build" | "Peak" | "Taper" | "Race" | "Recovery"
+- Feed `currentBlock` vào Coach system prompt (block-aware recommendations)
+- Schema export-ready cho Garmin/COROS workout push = D4-INT-S4 (chờ device API approval)
+- `StravaConnect.handleSync()` nên gọi `writeSessionSignals` sau mỗi sync (hiện chỉ ở TrainingPage mount)
 
 ---
+
+## [D5.1 -- Coach/Training Flow Alignment + Training Overview Cleanup] -- DONE 2026-06-07
+
+### Problems found
+- Coach/This Week and Training/Overview were overlapping responsibilities.
+- Training Overview duplicated the full 7-day plan from Coach, but with less context, then also showed raw activity feed and load trend.
+- Weekly plan generation did not yet enforce the product rule: no duplicate plan for a target week; Sunday unlock only after the final previous-week workout is complete; Monday 00:00 unlock for the new week.
+- Manual Session still allowed/assumed run-like input, but the canonical future data path is provider sync for GPS/run activities.
+- Bottom nav order did not match the desired information architecture.
+- Profile page could open the edit wizard on first load despite a complete existing profile.
+- Training first subtab label could render blank when `tabOverview` was missing from i18n.
+- Synced activity display used legacy fields (`distance`, `movingTime`, `totalElevationGain`) and could miss canonical provider fields (`distanceKm`, `movingTimeSec`, `elevationGainM`).
+
+### Decisions
+- Coach is the weekly plan-authoring surface.
+- Training is the weekly execution surface.
+- Coach/This Week keeps the full 7-day structure, adherence detail, and plan explanation.
+- Training/Overview should only show what the athlete needs now: week execution status, today/next planned session, plan target summary, and recent actuals.
+- Manual Session is restricted to Strength and Cross-train.
+- Run/GPS activities are synced from providers: Strava now; Garmin/COROS later through the same normalized pipeline.
+- Future export is a separate phase: Coach plan -> provider/device app -> athlete watch.
+
+### Implementation Notes
+- `src/lib/utils.js`
+  - Added week helpers for current/next/previous week flow.
+- `src/lib/db/trainingDb.js`
+  - Added `getPlansForWeek()`.
+  - `saveActivePlan()` archives older active plans before activating the new one.
+  - `getActivePlan()` returns the latest active plan client-side without requiring a composite index.
+- `src/lib/engines/planEngine.js`
+  - Added final-workout completion helper used by Coach eligibility.
+- `src/pages/CoachPage.jsx`
+  - Added plan target week state.
+  - Refreshes current weekly signals from sessionSignals before loading plan context.
+  - Added weekly plan eligibility gate:
+    - block if target week already has active/draft plan;
+    - on Sunday, require current plan's final workout to be completed before generating next week;
+    - after Monday 00:00, allow the new week.
+  - Plan generation stores the resolved target `weekId`.
+- `src/pages/TrainingPage.jsx`
+  - Loads active plan and recent sessionSignals for adherence matching.
+  - Manual Session accepts only Strength and Cross-train.
+  - Overview now renders an execution card:
+    - `THIS WEEK EXECUTION`;
+    - completed/planned + adherence percent;
+    - today and next planned session only;
+    - plan target summary;
+    - recent actuals limited to the latest 3 days.
+  - Removed load trend from Overview; trend/history belongs in History/Week Log.
+  - Synced activity metrics now read `distanceKm`, `movingTimeSec`, `elevationGainM` with legacy fallbacks.
+- `src/pages/Dashboard.jsx`
+  - Bottom nav order changed to HOME -> TRAINING -> COACH -> RACE -> GEAR -> PROFILE.
+  - Profile hydration guard prevents false first-load onboarding/edit flow.
+- `src/lib/i18n/en.js`, `src/lib/i18n/vi.js`
+  - Added/restored `training.tabOverview`.
+- `docs_v2/03_modules/ZX-COACH-TRAINING-LOOP-D5.md`
+  - Added D5 contract doc for Coach -> Training weekly plan loop.
+
+### Flow after D5.1
+1. Coach reads profile + training history + optional chat context.
+2. Coach resolves the eligible target week.
+3. Coach creates a structured weekly plan only if no active/draft plan exists for that target week.
+4. The active Coach plan becomes Training's current execution calendar.
+5. Strava/Garmin/COROS activities and manual Strength/Cross-train sessions become sessionSignals.
+6. Training matches actuals against planItems for adherence and execution status.
+7. Later phase: export Coach plan into provider/device workout systems.
+
+### Verification
+- `npm.cmd run build` PASS
+- `npm.cmd test` PASS -- 4 files, 96 tests

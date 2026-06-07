@@ -186,7 +186,7 @@ const MANUAL_ACTIVITY_TYPE_MAP = {
  * @returns {object}          — ZenX activity (ready to write, minus syncedAt)
  */
 export function manualActivityToActivity(sess, providerId) {
-  const actType = sess.activityType ?? "run";
+  const actType = sess.activityType ?? "strength";
   const surface = actType === "run" ? (sess.runSurface ?? "road") : null;
   const typeKey = actType === "run" ? `run_${surface}` : actType;
   const activityType = MANUAL_ACTIVITY_TYPE_MAP[typeKey] ?? "Workout";
@@ -298,7 +298,10 @@ function deriveSource(provider) {
  */
 function isoWeekIdFromLocal(dateStr) {
   if (!dateStr) return null;
-  const d = new Date(dateStr);
+  // Handle Firestore Timestamp objects (.toDate()) or JS Date objects
+  const d = typeof dateStr?.toDate === "function" ? dateStr.toDate()
+          : dateStr instanceof Date ? dateStr
+          : new Date(dateStr);
   if (isNaN(d.getTime())) return null;
 
   // ISO week: Thu-based week boundary
@@ -385,7 +388,8 @@ export function activityToSessionSignals(activities) {
       if (NON_DISTANCE_TYPES.has(a.activityType)) return true;
       return (a.distanceKm ?? 0) > 0;
     })
-    .map(activityToSessionSignal);
+    .map(activityToSessionSignal)
+    .filter(s => s.date !== null && !isNaN(s.date?.getTime?.())); // drop signals with invalid date
 }
 
 // ─── AI Coach Context Builder ─────────────────────────────────────────────────

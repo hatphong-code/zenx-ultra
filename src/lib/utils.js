@@ -9,6 +9,20 @@ export function getWeekId(date = new Date()) {
   return `${d.getUTCFullYear()}-W${String(wk).padStart(2, "0")}`;
 }
 
+export function addWeeks(date = new Date(), weeks = 0) {
+  const d = new Date(date);
+  d.setDate(d.getDate() + weeks * 7);
+  return d;
+}
+
+export function getNextWeekId(date = new Date()) {
+  return getWeekId(addWeeks(date, 1));
+}
+
+export function getPreviousWeekId(date = new Date()) {
+  return getWeekId(addWeeks(date, -1));
+}
+
 export function normalizeScore(raw, min = 0, max = 100) {
   return Math.max(0, Math.min(100, Math.round(((raw - min) / (max - min)) * 100)));
 }

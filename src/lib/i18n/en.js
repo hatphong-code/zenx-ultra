@@ -141,6 +141,7 @@ const en = {
 
 // Training
   training: {
+    tabOverview:  "OVERVIEW",
     weekLog:      "WEEK LOG",
     session:      "SESSION",
     history:      "HISTORY",
@@ -818,7 +819,15 @@ checklist: {
       rest:       "Rest",
       crosstrain: "Cross",
     },
+
   },
+
+  // D5.x — Training Overview tab
+    tabOverview:   "Training",
+    statHours:     "hours",
+    today:         "Today",
+    yesterday:     "Yesterday",
+    loadTrend:     "Load Trend",
  
   // Dashboard Monday banner
   mondayBanner: {
@@ -870,7 +879,20 @@ checklist: {
     },
   },
 
-  
+  // ============================================================
+// PATCH: en.js — thêm block strings vào object t.coach
+// ============================================================
+
+  blockBase:      "Base",
+  blockBuild:     "Build",
+  blockPeak:      "Peak",
+  blockTaper:     "Taper",
+  blockRace:      "Race",
+  blockRecovery:  "Recovery",
+  blockWeekLabel: "Week",
+  blockConfLow:   "Not enough data",
+  blockBadgeLabel:"Training Block",
+
 // Errors
   errors: {
     enterKm:       "Enter total km first",

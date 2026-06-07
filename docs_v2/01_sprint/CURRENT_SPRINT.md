@@ -1,5 +1,5 @@
 # ZENX ULTRA — CURRENT SPRINT
-## Last updated: 2026-06-03
+## Last updated: 2026-06-07
 
 ---
 
@@ -79,7 +79,6 @@
 | D4 - Training Pipeline Fix | ✅ DONE 06-04 | Manual→pipeline, unified history, Week Log from sessionSignals, Strava AI toggle |
 
 
-
 ### Locked decisions
 - Data model: `users/{uid}/activities/{provider_activityId}` + `provider`/`aiAllowed`/`dedupeKey`/`duplicateOf`
 - `sessionSignals/{derivedFromId}` — ZenX-native transform layer, aiAllowed:true, docId idempotent
@@ -100,17 +99,6 @@ S4 scope (mở chat riêng khi approval về):
 - Device sync webhook (Garmin Health API push model)
 - `StravaConnect.handleSync()` → trigger `writeSessionSignals` sau mỗi sync (hiện chỉ chạy ở TrainingPage mount)
 
----
-
-### D5 Active → ✅ DONE 2026-06-04
-- buildPlanSystem ép AI output <PLAN_JSON> block; client parse + validate; graceful fallback
-- Xóa keyword auto-save; thêm explicit "Lưu thành Plan tuần" button (≥4 messages)
-- generatePlan() inject last 6 chat messages làm context
-- coachPlans schema mới: planItems[], weekTargets, status, source
-- saveActivePlan() + getActivePlan() trong trainingDb
-- planEngine.js pure: parsePlanItems, stripPlanJson, matchPlanToActuals
-
-### NEXT - D5.x Training Block Engine
 ---
 
 ## SYSTEM STATUS — 2026-06-03
@@ -144,3 +132,92 @@ S4 scope (mở chat riêng khi approval về):
 | AdminConfigTab.jsx | ✅ Integrations tab added — 4 provider cards, Firestore-backed |
 | Dashboard.jsx      | ✅ Auto-sync on mount, ProviderSyncPill, header cleanup |
 | LangToggle.jsx     | ✅ Border removed — ghost control |
+---
+
+## PHASE D5 — Coach Plan × Training Loop ✅ DONE 2026-06-07
+
+| Module | Status | Notes |
+|--------|--------|-------|
+| Plan structure — structured planItems JSON | ✅ DONE | buildPlanSystem PLAN_JSON block; client parse + validate; graceful fallback |
+| Chat → Plan bridge | ✅ DONE | Bỏ keyword auto-save; explicit save button; generatePlan nhận chat context |
+| Active plan store | ✅ DONE | status:active/draft/archived; saveActivePlan + getActivePlan (no composite index) |
+| planEngine.js | ✅ DONE | parsePlanItems, stripPlanJson, matchPlanToActuals; upcoming/today/bonus/missed |
+| THIS WEEK tab (CoachPage) | ✅ DONE | Active plan + adherence + 7-day grid + expandable rows + pulsing today dot |
+| Dashboard Today's Activity | ✅ DONE | Active plan item for today; theme-safe var(--z-t1) |
+| Date +1 bug fix | ✅ DONE | activityTransform: startDate (UTC/Z) thay startDateLocal |
+| Stale weeklySignal fix | ✅ DONE | writeWeeklySignalsFromSessionSignals: merge live metrics kể cả manualOverride |
+| Dashboard live agg | ✅ DONE | liveWeekAgg overlay for current week → 38.2km đúng |
+| Training Load chart | ✅ DONE | Y-axis km labels adaptive, 12 weeks, YLABEL_W tight |
+
+### D5 Locked decisions
+- `planItems[]` stored in coachPlans, `status:"active"` → single equality query (no composite index)
+- `<PLAN_JSON>` block: AI output at end; full response stored for re-parse; display uses stripPlanJson()
+- planEngine pure: không có Firestore, không có UI imports
+- `upcoming` = future day, `today` = today no activity yet (pulsing dot), `missed` = past day no activity
+- Rest day + actuals = `bonus` (shown, not counted in adherence denominator)
+- Date source: always `activity.startDate` (UTC/Z) for Timestamp creation
+
+---
+
+## PHASE D5 — NEXT: D5.x Training Block Engine
+
+| Module | Status | Notes |
+|--------|--------|-------|
+| blockEngine.js | 🔲 PLANNED | Base→Build→Peak→Taper→Race→Recovery auto-detect; weeklySignals 4-week rolling; no APF dep |
+| Coach block-aware context | 🔲 PLANNED | currentBlock → Coach system prompt |
+
+Prerequisites: D5 Plan Loop ✅
+
+---
+
+## SYSTEM STATUS — 2026-06-07
+
+| Component | Status |
+|-----------|--------|
+| Firebase Hosting | ✅ Live — zenx.asia |
+| Cloud Functions (askCoach) | ✅ Active |
+| Cloud Functions (generatePlan) | ✅ Active — thin Anthropic proxy |
+| Cloud Functions (stravaSync) | ✅ Active |
+| Anthropic API Key | ✅ Valid |
+| Firestore + Auth | ✅ Active |
+| planEngine.js | ✅ NEW — src/lib/engines/planEngine.js |
+| trainingDb.js | ✅ v2.3 — saveActivePlan, getActivePlan, live re-agg on save |
+| CoachPage.jsx | ✅ THIS WEEK tab + expandable rows + Chat→Plan bridge |
+| Dashboard.jsx | ✅ Today's Activity + liveWeekAgg + 12-week chart + Y-axis labels |
+| TrainingPage.jsx | ✅ Date fix + History refresh + excludes active plan |
+| activityTransform.js | ✅ Date fix: startDate (UTC) |
+| coachPlans (Firestore) | ✅ planItems[] schema live |
+| sessionSignals (Firestore) | ✅ Dates corrected after backfill |
+| weeklySignals (Firestore) | ✅ Auto-refresh khi switch History tab |
+| ZENX_ULTRA_MASTER.md | ✅ v4.3 — Block Engine dep corrected |
+| ZENX_CANONICAL_ROADMAP.md | ✅ v1.2 — D5 ACTIVE + D5.x scheduled |
+
+---
+
+## PHASE D5.1 -- Coach/Training Flow Alignment DONE 2026-06-07
+
+| Module | Status | Notes |
+|--------|--------|-------|
+| Coach -> Training contract | DONE | Coach authors the weekly plan; Training executes the active weekly plan and records actuals |
+| Weekly plan eligibility | DONE | Prevent duplicate active/draft plan per week; Sunday unlocks next week only after final workout is done; Monday 00:00 unlocks the new week |
+| Plan creation sources | DONE | Plan can use AI weekly output plus chat context, or be generated without chat context through the same gate |
+| Active plan handoff | DONE | Coach active plan becomes Training current-week execution calendar; actuals are matched from sessionSignals |
+| Manual session scope | DONE | Session input now accepts only Strength and Cross-train; Run/GPS activities come from provider sync |
+| Provider-ready data path | DONE | Strava now; Garmin/COROS later sync activities into the same activities -> sessionSignals -> weeklySignals path |
+| Training Overview role | DONE | Overview is execution-focused: today/next workout, adherence, plan target, recent actuals only |
+| Coach This Week role | DONE | Coach remains the full plan explanation surface with 7-day structure and detailed adherence |
+| Training synced metrics | DONE | Activity cards read distanceKm, movingTimeSec, elevationGainM with legacy fallbacks |
+| Bottom nav order | DONE | HOME -> TRAINING -> COACH -> RACE -> GEAR -> PROFILE |
+| Profile hydration guard | DONE | Full profiles no longer open the edit wizard on first load; cancel returns to completed profile |
+| Training tab label | DONE | Overview subtab label restored via tabOverview i18n key |
+
+### D5.1 Locked decisions
+- Coach is the only plan-authoring surface for weekly structure.
+- Training must not duplicate Coach's full 7-day plan viewer; it should show execution state and recent actuals.
+- Manual Training session is restricted to non-provider activities: Strength and Cross-train.
+- GPS/run data should be synced from providers: Strava first, Garmin/COROS later.
+- Future device export is a separate phase: Coach plan -> provider/device app -> athlete watch.
+
+### D5.1 Verification
+- `npm.cmd run build` PASS
+- `npm.cmd test` PASS -- 4 files, 96 tests

@@ -17,6 +17,11 @@ const weekRef = (uid, weekId) => doc(db, `users/${uid}/weeklySignals/${weekId}`)
 
 /** weekId format: "2026-W21" — ISO week */
 function getWeekBounds(weekId) {
+  // Guard: null/undefined/malformed weekId → return epoch so callers can detect invalid result
+  if (!weekId || typeof weekId !== "string" || !weekId.includes("-W")) {
+    console.warn("[trainingDb] getWeekBounds: invalid weekId", weekId);
+    return { monday: new Date(0), sunday: new Date(0) };
+  }
   // Parse "2026-W21" → Monday 00:00 and Sunday 23:59 of that week
   const [yearStr, wStr] = weekId.split("-W");
   const year = parseInt(yearStr);
@@ -287,6 +292,10 @@ const sigCol = (uid) => collection(db, `users/${uid}/sessionSignals`);
  * @returns {object|null}
  */
 export async function aggregateWeekFromSessionSignals(uid, weekId) {
+  if (!weekId || typeof weekId !== "string" || !weekId.includes("-W")) {
+    console.warn("[trainingDb] aggregateWeekFromSessionSignals: invalid weekId", weekId);
+    return null;
+  }
   const { monday, sunday } = getWeekBounds(weekId);
 
   const q    = query(sigCol(uid),
@@ -451,10 +460,24 @@ const planRef  = (uid, id) => doc(db, `users/${uid}/coachPlans/${id}`);
  * @param {string} planDocId
  */
 export async function saveActivePlan(uid, planDocId) {
-  await updateDoc(planRef(uid, planDocId), {
+  const activeQ = query(plansCol(uid), where("status", "==", "active"));
+  const activeSnap = await getDocs(activeQ);
+  const batch = writeBatch(db);
+
+  activeSnap.docs.forEach(d => {
+    if (d.id !== planDocId) {
+      batch.update(d.ref, {
+        status:     "archived",
+        archivedAt: serverTimestamp(),
+      });
+    }
+  });
+
+  batch.update(planRef(uid, planDocId), {
     status:      "active",
     activatedAt: serverTimestamp(),
   });
+  await batch.commit();
 }
 
 /**
@@ -470,9 +493,45 @@ export async function getActivePlan(uid) {
   const q = query(
     plansCol(uid),
     where("status", "==", "active"),
-    limit(1)
+    limit(10)
   );
   const snap = await getDocs(q);
   if (snap.empty) return null;
-  return { id: snap.docs[0].id, ...snap.docs[0].data() };
+  const plans = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  plans.sort((a, b) => {
+    const at = a.activatedAt?.toDate?.()?.getTime?.() ?? 0;
+    const bt = b.activatedAt?.toDate?.()?.getTime?.() ?? 0;
+    return bt - at;
+  });
+  return plans[0];
+}
+
+export async function getPlansForWeek(uid, weekId, count = 10) {
+  const q = query(
+    plansCol(uid),
+    where("weekId", "==", weekId),
+    limit(count)
+  );
+  const snap = await getDocs(q);
+  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+}
+
+/**
+ * getWeeklySignalsRecent
+ * Load N most recent weeklySignals for Block Engine input.
+ * Returns array newest-first (sorted by weekId DESC).
+ *
+ * @param {string} uid
+ * @param {number} weeksBack - number of weeks to fetch (default 4)
+ * @returns {Promise<Array>}
+ */
+export async function getWeeklySignalsRecent(uid, weeksBack = 4) {
+  try {
+    const q = query(weekCol(uid), orderBy("weekId", "desc"), limit(weeksBack));
+    const snap = await getDocs(q);
+    return snap.docs.map(d => ({ weekId: d.id, ...d.data() }));
+  } catch (err) {
+    console.error("[trainingDb] getWeeklySignalsRecent error:", err);
+    return [];
+  }
 }

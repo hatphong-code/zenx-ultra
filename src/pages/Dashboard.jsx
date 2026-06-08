@@ -965,7 +965,7 @@ function RaceQualificationsPanel({ uid, t }) {
   );
 
   if (!quals || quals.completedRaceCount === 0) return (
-    <div style={{ background:"rgba(0,0,0,0.15)", border:"1px dashed var(--z-border-muted)",
+    <div style={{ background:"rgba(var(--z-bg-rgb), 0.15)", border:"1px dashed var(--z-border-muted)",
       borderRadius:8, padding:"14px", marginBottom:16, textAlign:"center" }}>
       <div style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace",
         letterSpacing:"0.07em", marginBottom:4 }}>
@@ -1139,7 +1139,7 @@ function QualCard({ card }) {
               {card.races.map((r, i) => (
                 <div key={i} style={{ display:"flex", justifyContent:"space-between",
                   alignItems:"center", padding:"4px 0",
-                  borderBottom: i < card.races.length-1 ? "1px solid #1E2D3A" : "none" }}>
+                  borderBottom: i < card.races.length-1 ? "1px solid var(--z-border)" : "none" }}>
                   <div>
                     <span style={{ fontSize:11, color:"var(--z-t2)", fontFamily:"monospace" }}>
                       {r.label}

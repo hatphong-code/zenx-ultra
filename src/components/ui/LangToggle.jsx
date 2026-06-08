@@ -7,7 +7,7 @@ export default function LangToggle() {
       background: "transparent",
       border: "none",
       borderRadius: 6,
-      color: "#A0BEB6",
+      color: "var(--z-label)",
       fontSize: 12,
       fontFamily: "monospace",
       letterSpacing: "0.08em",

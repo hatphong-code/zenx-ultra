@@ -67,6 +67,82 @@ function safeVal(v, suffix = "") {
   return `${v}${suffix}`;
 }
 
+const num = (v, fallback = 0) => Number.isFinite(Number(v)) ? Number(v) : fallback;
+const clampPct = (v) => Math.max(0, Math.min(100, Math.round(num(v))));
+
+function weekFeatures(wk) {
+  if (!wk) return {};
+  return wk._features ?? wk;
+}
+
+function weekReadiness(wk) {
+  return clampPct(weekFeatures(wk).overallWeeklyReadiness);
+}
+
+function formatHours(hours) {
+  const h = num(hours);
+  if (!h) return "—";
+  const whole = Math.floor(h);
+  const mins = Math.round((h - whole) * 60);
+  return `${whole}:${String(mins).padStart(2, "0")}`;
+}
+
+function calcAcwr(current, weeks = []) {
+  const currentKm = num(current?.totalDistance);
+  const base = weeks.slice(1, 5).map(w => num(w.totalDistance)).filter(v => v > 0);
+  const chronic = base.length ? base.reduce((a, b) => a + b, 0) / base.length : currentKm || 1;
+  return chronic > 0 ? currentKm / chronic : 1;
+}
+
+function acwrStatus(acwr) {
+  if (acwr < 0.8) return { label: "THẤP", color: "var(--z-indigo)" };
+  if (acwr <= 1.3) return { label: "TỐI ƯU", color: "var(--z-accent)" };
+  if (acwr <= 1.5) return { label: "CẢNH BÁO", color: "var(--z-amber)" };
+  return { label: "NẶNG", color: "var(--z-red)" };
+}
+
+function activityTime(item) {
+  const s = item.data;
+  if (item.type === "manual") return num(s.duration);
+  return num(s.movingTimeSec ?? s.movingTime) / 60;
+}
+
+function activityKm(item) {
+  const s = item.data;
+  if (item.type === "manual") return num(s.distance);
+  return num(s.distanceKm) || num(s.distance) / 1000;
+}
+
+function activityVert(item) {
+  const s = item.data;
+  return item.type === "manual"
+    ? num(s.verticalGain)
+    : num(s.elevationGainM ?? s.totalElevationGain);
+}
+
+function activityIntensity(item) {
+  const s = item.data;
+  const raw = `${s.name ?? ""} ${s.activityType ?? ""} ${s.type ?? ""} ${s.roadSubType ?? ""} ${s.trailTerrain ?? ""}`.toLowerCase();
+  if (raw.includes("interval") || raw.includes("tempo") || raw.includes("technical")) return "hard";
+  if (raw.includes("long") || raw.includes("vert") || raw.includes("trail")) return "moderate";
+  return "easy";
+}
+
+function buildWeekActivities(syncedActivities, sessions) {
+  const cutoff = Date.now() - 8 * 86400000;
+  const synced = syncedActivities
+    .filter(a => a.provider !== "manual")
+    .map(a => ({ type: "synced", data: a, ts: new Date(a.startDate ?? a.startDateLocal).getTime() }))
+    .filter(a => Number.isFinite(a.ts) && a.ts >= cutoff);
+  const manual = sessions
+    .map(s => {
+      const d = s.date?.toDate ? s.date.toDate() : s.date ? new Date(s.date) : null;
+      return { type: "manual", data: s, ts: d?.getTime?.() ?? 0 };
+    })
+    .filter(s => s.ts >= cutoff);
+  return [...synced, ...manual].sort((a, b) => b.ts - a.ts);
+}
+
 // ── Trend arrow ────────────────────────────────────────────────────────────────
 function TrendArrow({ current, previous }) {
   if (previous === undefined || previous === null) return null;
@@ -187,6 +263,210 @@ function Badge({ label, color = "var(--z-amber)" }) {
   );
 }
 
+function LoadStatusCard({ current, weeks, lang }) {
+  const f = weekFeatures(current);
+  const acwr = calcAcwr(current, weeks);
+  const st = acwrStatus(acwr);
+  const ctl = clampPct(f.weeklyLoadDensity);
+  const atl = clampPct(100 - (f.overallWeeklyReadiness ?? 50));
+  const form = Math.round((f.overallWeeklyReadiness ?? 50) - (f.weeklyLoadDensity ?? 50) / 2);
+  const marker = Math.max(0, Math.min(100, ((acwr - 0.6) / 1.2) * 100));
+  const note = lang === "vi"
+    ? "Tải đang trong vùng kiểm soát. Giữ kích thích aerobic và theo dõi phục hồi sau buổi dài."
+    : "Load is inside the controlled range. Keep aerobic stimulus and monitor recovery after the long session.";
+  return (
+    <section style={F.statusCard}>
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", gap:12 }}>
+        <div>
+          <div style={F.kicker}>TẢI CẤP / MẠN</div>
+          <div style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"var(--z-font-mono)", letterSpacing:"0.08em", marginTop:4 }}>
+            ACWR · 7d ÷ 28d
+          </div>
+        </div>
+        <div style={{ textAlign:"right" }}>
+          <div style={{ fontSize:30, color:"var(--z-t1)", fontFamily:"var(--z-font-serif)", lineHeight:1 }}>{acwr.toFixed(2)}</div>
+          <div style={{ fontSize:10, color:st.color, fontFamily:"var(--z-font-mono)", letterSpacing:"0.14em", fontWeight:700 }}>{st.label}</div>
+        </div>
+      </div>
+      <div style={{ position:"relative", height:34, margin:"14px 0 16px" }}>
+        <div style={{ position:"absolute", left:0, right:0, top:10, height:9, borderRadius:999,
+          background:"linear-gradient(90deg, var(--z-indigo) 0 48%, var(--z-accent) 48% 68%, var(--z-amber) 68% 82%, var(--z-red) 82% 100%)", opacity:.68 }} />
+        <div style={{ position:"absolute", left:`${marker}%`, top:3, width:2, height:24, background:"var(--z-t1)", borderRadius:2 }} />
+        {[0.8, 1.0, 1.3, 1.5].map(v => (
+          <span key={v} style={{ position:"absolute", left:`${Math.max(0, Math.min(100, ((v - 0.6) / 1.2) * 100))}%`, top:24, transform:"translateX(-50%)",
+            fontSize:9, color:"var(--z-dim)", fontFamily:"var(--z-font-mono)" }}>{v}</span>
+        ))}
+      </div>
+      <div style={{ display:"grid", gridTemplateColumns:"repeat(3, 1fr)", gap:12, borderTop:"1px solid var(--z-border-muted)", paddingTop:14 }}>
+        <MetricDot label="THỂ LỰC" value={ctl} color="var(--z-accent)" sub="CTL" />
+        <MetricDot label="MỆT MỎI" value={atl} color="var(--z-indigo)" sub="ATL" />
+        <MetricDot label="PHONG ĐỘ" value={form > 0 ? `+${form}` : form} color="var(--z-accent)" sub={form >= 0 ? "TƯƠI MỚI" : "TẢI CAO"} />
+      </div>
+      <div style={F.insightBox}>{note}</div>
+    </section>
+  );
+}
+
+function MetricDot({ label, value, color, sub }) {
+  return (
+    <div>
+      <div style={{ display:"flex", alignItems:"center", gap:6, fontSize:11, color:"var(--z-muted)", fontFamily:"var(--z-font-mono)" }}>
+        <span style={{ width:7, height:7, borderRadius:"50%", background:color }} />{label}
+      </div>
+      <div style={{ fontSize:25, color:"var(--z-t1)", fontWeight:700, lineHeight:1.1, marginTop:6 }}>{value}</div>
+      <div style={{ fontSize:9, color:color, fontFamily:"var(--z-font-mono)", letterSpacing:"0.12em", marginTop:3 }}>{sub}</div>
+    </div>
+  );
+}
+
+function TrendPanel({ weeks }) {
+  const data = [...weeks].slice(0, 12).reverse();
+  const rows = data.length ? data : [{ weekId:getWeekId(), totalDistance:0, _features:{ overallWeeklyReadiness:0 } }];
+  const maxKm = Math.max(1, ...rows.map(w => num(w.totalDistance)));
+  const points = rows.map((w, i) => {
+    const x = rows.length === 1 ? 20 : 16 + i * (252 / (rows.length - 1));
+    const y = 118 - (weekReadiness(w) / 100) * 72;
+    return `${x},${y}`;
+  }).join(" ");
+  return (
+    <section style={F.chartCard}>
+      <div style={F.chartLegend}>
+        <span><i style={{ background:"var(--z-accent)" }} />Thể lực</span>
+        <span><i style={{ background:"var(--z-indigo)" }} />Sẵn sàng</span>
+        <span style={{ marginLeft:"auto", color:"var(--z-muted)" }}>12 TUẦN</span>
+      </div>
+      <svg viewBox="0 0 284 150" width="100%" height="150" style={{ display:"block", marginTop:8 }}>
+        <defs>
+          <linearGradient id="trainArea" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--z-accent)" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="var(--z-accent)" stopOpacity="0.02" />
+          </linearGradient>
+        </defs>
+        {[45, 78, 112].map(y => <line key={y} x1="8" x2="276" y1={y} y2={y} stroke="var(--z-border-muted)" strokeOpacity=".55" />)}
+        <polygon points={`16,126 ${points} 268,126`} fill="url(#trainArea)" />
+        <polyline points={points} fill="none" stroke="var(--z-accent)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        <polyline points={rows.map((w, i) => {
+          const x = rows.length === 1 ? 20 : 16 + i * (252 / (rows.length - 1));
+          const y = 116 - (num(w.totalDistance) / maxKm) * 60;
+          return `${x},${y}`;
+        }).join(" ")} fill="none" stroke="var(--z-indigo)" strokeWidth="1.7" strokeDasharray="2 3" strokeLinecap="round" />
+        {rows.map((w, i) => {
+          const x = rows.length === 1 ? 20 : 16 + i * (252 / (rows.length - 1));
+          const h = Math.max(3, (num(w.totalDistance) / maxKm) * 28);
+          return <rect key={`${w.weekId}-${i}`} x={x - 3} y={138 - h} width="6" height={h} rx="2" fill={i % 3 === 0 ? "var(--z-red)" : "var(--z-accent)"} opacity=".65" />;
+        })}
+      </svg>
+    </section>
+  );
+}
+
+function IntensityPanel({ activities }) {
+  const buckets = activities.reduce((acc, item) => {
+    acc[activityIntensity(item)] += activityTime(item);
+    return acc;
+  }, { easy:0, moderate:0, hard:0 });
+  const total = Math.max(1, buckets.easy + buckets.moderate + buckets.hard);
+  const pct = {
+    easy: Math.round((buckets.easy / total) * 100),
+    moderate: Math.round((buckets.moderate / total) * 100),
+    hard: Math.round((buckets.hard / total) * 100),
+  };
+  const good = pct.easy >= 70 && pct.hard <= 15;
+  return (
+    <section style={F.chartCard}>
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:14 }}>
+        <div style={F.kicker}>THEO THỜI GIAN</div>
+        <span style={{ ...F.badge, color:good ? "var(--z-accent)" : "var(--z-amber)", borderColor:good ? "rgba(var(--z-accent-rgb), .35)" : "rgba(var(--z-amber-rgb), .35)" }}>
+          {good ? "PHÂN CỰC TỐT" : "CẦN CÂN BẰNG"} · {pct.easy}/{pct.hard}
+        </span>
+      </div>
+      <div style={{ height:14, borderRadius:999, overflow:"hidden", display:"flex", background:"var(--z-border-muted)" }}>
+        <span style={{ width:`${pct.easy}%`, background:"var(--z-accent)" }} />
+        <span style={{ width:`${pct.moderate}%`, background:"var(--z-amber)" }} />
+        <span style={{ width:`${pct.hard}%`, background:"var(--z-red)" }} />
+      </div>
+      <div style={{ display:"grid", gridTemplateColumns:"repeat(3, 1fr)", gap:8, marginTop:14 }}>
+        <IntensityStat label="Dễ" value={pct.easy} color="var(--z-accent)" />
+        <IntensityStat label="Vừa" value={pct.moderate} color="var(--z-amber)" />
+        <IntensityStat label="Nặng" value={pct.hard} color="var(--z-red)" />
+      </div>
+      <p style={{ margin:"14px 0 0", color:"var(--z-muted)", fontSize:12 }}>82% thời gian ở vùng aerobic là mục tiêu tham chiếu.</p>
+    </section>
+  );
+}
+
+function IntensityStat({ label, value, color }) {
+  return <span style={{ fontSize:12, color:"var(--z-muted)", fontFamily:"var(--z-font-mono)" }}><i style={{ display:"inline-block", width:8, height:8, borderRadius:2, background:color, marginRight:6 }} />{label} {value}%</span>;
+}
+
+function EnginePanel({ current }) {
+  const f = weekFeatures(current);
+  const rows = [
+    ["THÍCH NGHI", weekReadiness(current), "OPTIMAL", "accent"],
+    ["SỨC CHỊU MỆT", clampPct(f.weeklyLoadDensity), "WATCH", "indigo"],
+    ["HỆ SỐ KINH NGHIỆM", clampPct(f.longRunReadinessScore), "WATCH", "purple"],
+    ["NGUY CƠ", clampPct(100 - weekReadiness(current)), "OPTIMAL", "amber"],
+  ];
+  return (
+    <section style={F.engineCard}>
+      {rows.map(([label, value, status, tok], i) => (
+        <div key={label} style={{ display:"grid", gridTemplateColumns:"56px 1fr", gap:10, padding:i ? "12px 0 0" : 0, marginTop:i ? 12 : 0, borderTop:i ? "1px solid var(--z-border-muted)" : "none" }}>
+          <div style={{ fontSize:28, color:`var(--z-${tok})`, fontFamily:"var(--z-font-mono)", fontWeight:700, lineHeight:1 }}>{value}</div>
+          <div>
+            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:8 }}>
+              <span style={{ fontSize:13, color:"var(--z-t1)", fontWeight:700 }}>{label}</span>
+              <span style={{ fontSize:9, color:`var(--z-${tok})`, fontFamily:"var(--z-font-mono)", letterSpacing:"0.12em" }}>{status}</span>
+            </div>
+            <div style={{ height:3, borderRadius:999, background:"var(--z-border-muted)", marginTop:8, overflow:"hidden" }}>
+              <span style={{ display:"block", width:`${value}%`, height:"100%", background:`var(--z-${tok})` }} />
+            </div>
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function ActivityWeekPanel({ activities, t }) {
+  if (!activities.length) {
+    return <div style={{ ...F.histCard, textAlign:"center", padding:"24px 16px" }}><p style={F.empty}>{t.training.noSessionsThisWeek}</p></div>;
+  }
+  return (
+    <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+      {activities.slice(0, 6).map((item, i) => {
+        const s = item.data;
+        const name = item.type === "manual"
+          ? (s.notes || s.activityType?.replace("_", " ") || "Session")
+          : (s.name || s.activityType || s.type || "Activity");
+        const intensity = activityIntensity(item);
+        const color = intensity === "hard" ? "var(--z-amber)" : intensity === "moderate" ? "var(--z-indigo)" : "var(--z-accent)";
+        const d = new Date(item.ts);
+        const day = d.toLocaleDateString("vi-VN", { weekday:"short" });
+        const km = activityKm(item);
+        const vert = activityVert(item);
+        const mins = activityTime(item);
+        return (
+          <div key={`${item.ts}-${i}`} style={F.activityCard}>
+            <span style={{ width:8, height:8, borderRadius:"50%", background:color, flexShrink:0 }} />
+            <div style={{ flex:1, minWidth:0 }}>
+              <div style={{ color:"var(--z-t1)", fontWeight:700, fontSize:13, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{name}</div>
+              <div style={{ display:"flex", gap:6, alignItems:"center", marginTop:4, color:"var(--z-dim)", fontSize:10, fontFamily:"var(--z-font-mono)" }}>
+                <span>{day}</span>{item.type !== "manual" ? <SourceBadge provider={s.provider} /> : <Badge label="Thủ công" color="var(--z-muted)" />}
+              </div>
+            </div>
+            <div style={{ textAlign:"right", flexShrink:0 }}>
+              <div style={{ color:"var(--z-t1)", fontWeight:700, fontSize:14 }}>{km ? `${km.toFixed(0)} km` : `${Math.round(mins)}'`}</div>
+              <div style={{ color:"var(--z-muted)", fontSize:10, fontFamily:"var(--z-font-mono)", marginTop:4 }}>
+                {vert ? `${Math.round(vert).toLocaleString()} m+` : ""}{vert && mins ? " · " : ""}{mins ? formatHours(mins / 60) : ""}
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function NF({ label, value, onChange, ph, unit }) {
   return (
     <div>
@@ -251,7 +531,7 @@ function WeekCard({ wk, prevScore, i, t, defaultExpanded = false }) {
           </div>
         </div>
         <div style={{ textAlign: "right" }}>
-          <span style={{ fontSize: 26, fontFamily: "'DM Serif Display',serif", color: status.color }}>{score}</span>
+          <span style={{ fontSize: 26, fontFamily: "var(--z-font-serif)", color: status.color }}>{score}</span>
           <div style={{ fontSize: 11, marginTop: 2 }}>
             <TrendArrow current={score} previous={prevScore}/>
           </div>
@@ -315,7 +595,7 @@ function WeekCard({ wk, prevScore, i, t, defaultExpanded = false }) {
 
 // ── Main page ──────────────────────────────────────────────────────────────────
 export default function TrainingPage({ uid, onCoachTrigger }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const [mode,    setMode]    = useState("training");
 
   // Refresh weekly signals from Firestore whenever user opens the History tab.
@@ -695,12 +975,24 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
     );
   }
 
+  const currentWeek = preview ?? weeks[0] ?? null;
+  const weekActivities = buildWeekActivities(syncedActivities, sessions);
+
   return (
     <div style={F.page}>
+      <div style={F.pageHead}>
+        <h1 style={F.pageTitle}>{lang === "vi" ? "TẬP LUYỆN" : "TRAINING"}</h1>
+        <div style={F.pageMeta}>{getWeekId()}</div>
+      </div>
+
       {/* Tabs */}
       <div style={F.tabs}>
         {[["training", t.training.tabOverview], ["log", t.training.weekLog], ["session", t.training.session], ["history", t.training.history]].map(([id, label]) => (
-          <button key={id} style={{ ...F.tab, borderBottomColor: mode === id ? "var(--z-accent)" : "transparent", color: mode === id ? "var(--z-accent)" : "var(--z-dim)" }}
+          <button key={id} style={{ ...F.tab,
+            background: mode === id ? "rgba(var(--z-accent-rgb), 0.14)" : "transparent",
+            borderColor: mode === id ? "rgba(var(--z-accent-rgb), 0.45)" : "transparent",
+            color: mode === id ? "var(--z-accent)" : "var(--z-muted)",
+          }}
             onClick={() => { setMode(id); setError(null); }}>{label}</button>
         ))}
       </div>
@@ -734,7 +1026,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                 borderRight: i < 3 ? "1px solid var(--z-border-muted)" : "none",
                 padding: "0 8px",
               }}>
-                <div style={{ fontSize: 26, fontFamily: "'DM Serif Display',serif", color: "var(--z-t1)", lineHeight: 1.1 }}>
+                <div style={{ fontSize: 26, fontFamily: "var(--z-font-serif)", color: "var(--z-t1)", lineHeight: 1.1 }}>
                   {val}
                 </div>
                 <div style={{ fontSize: 11, color: "var(--z-dim)", fontFamily: "DM Mono, monospace", letterSpacing: "0.08em", marginTop: 4 }}>
@@ -744,8 +1036,14 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
             ))}
           </div>
 
+          <SectionLabel>TRẠNG THÁI TẢI</SectionLabel>
+          <LoadStatusCard current={currentWeek} weeks={weeks} lang={lang} />
+
+          <SectionLabel>THỂ LỰC · MỆT MỎI · PHONG ĐỘ</SectionLabel>
+          <TrendPanel weeks={weeks} />
+
           {/* Week label */}
-          <SectionLabel>{t.training.weekLog} · {getWeekId()}</SectionLabel>
+          <SectionLabel>KẾ HOẠCH TUẦN · {getWeekId()}</SectionLabel>
 
           {activePlan?.planItems?.length > 0 && (() => {
             const planWeekId = activePlan.weekId ?? getWeekId();
@@ -756,7 +1054,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
               rest: "var(--z-border-muted)", bonus: "var(--z-indigo)", no_data: "var(--z-dim)",
             };
             const typeColor = {
-              easy: "#4A8E7B", long: "var(--z-accent)", tempo: "var(--z-amber)",
+              easy: "var(--z-accent)", long: "var(--z-accent)", tempo: "var(--z-amber)",
               interval: "var(--z-purple)", strength: "var(--z-indigo)", crosstrain: "var(--z-dim)",
               rest: "var(--z-border-muted)",
             };
@@ -790,33 +1088,45 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                   const st = dr?.status ?? "no_data";
                   const col = typeColor[item.type] ?? "var(--z-dim)";
                   return (
-                    <div key={item.day} style={{ display:"flex", alignItems:"center",
-                      gap:8, padding:"7px 0", borderTop:"1px solid rgba(45,58,79,0.55)" }}>
-                      <span style={{ width:28, fontSize:10, color:"var(--z-dim)",
-                        fontFamily:"monospace", letterSpacing:"0.08em" }}>
-                        {item.day.toUpperCase()}
-                      </span>
-                      <span style={{ width:7, height:7, borderRadius:"50%",
-                        background:col, flexShrink:0 }}/>
-                      <span style={{ width:70, fontSize:11, color:col,
-                        fontFamily:"monospace", letterSpacing:"0.04em" }}>
-                        {index === 0 ? "TODAY" : "NEXT"}
-                      </span>
-                      <span style={{ flex:1, minWidth:0, fontSize:12, color:"var(--z-t1)",
-                        fontFamily:"monospace", overflow:"hidden", textOverflow:"ellipsis",
-                        whiteSpace:"nowrap" }}>
-                        {item.targetKm > 0 ? `${item.targetKm}km` : item.targetDurationMin > 0 ? `${item.targetDurationMin}min` : "-"}
-                        {item.note ? ` · ${item.note}` : ""}
-                      </span>
-                      <span style={{ fontSize:10, color:statusColor[st] ?? "var(--z-dim)",
-                        fontFamily:"monospace", letterSpacing:"0.06em", flexShrink:0 }}>
-                        {st.toUpperCase()}
-                      </span>
+                    <div key={item.day} style={{ display:"flex", flexDirection:"column",
+                      gap:4, padding:"8px 0", borderTop:"1px solid rgba(var(--z-border-muted-rgb), 0.55)" }}>
+                      <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+                        <span style={{ width:28, fontSize:10, color:"var(--z-dim)",
+                          fontFamily:"monospace", letterSpacing:"0.08em", flexShrink:0 }}>
+                          {item.day.toUpperCase()}
+                        </span>
+                        <span style={{ width:7, height:7, borderRadius:"50%",
+                          background:col, flexShrink:0 }}/>
+                        <span style={{ fontSize:11, color:col,
+                          fontFamily:"monospace", letterSpacing:"0.04em", flex:1 }}>
+                          {index === 0 ? "TODAY" : "NEXT"}
+                        </span>
+                        <span style={{ fontSize:10, color:statusColor[st] ?? "var(--z-dim)",
+                          fontFamily:"monospace", letterSpacing:"0.06em", flexShrink:0 }}>
+                          {st.toUpperCase()}
+                        </span>
+                      </div>
+                      <div style={{ paddingLeft:43, display:"flex", flexDirection:"column", gap:2 }}>
+                        {(item.targetKm > 0 || item.targetDurationMin > 0 || item.targetVertM > 0) && (
+                          <span style={{ fontSize:11, color:"var(--z-t1)", fontFamily:"monospace" }}>
+                            {[item.targetKm > 0 && `${item.targetKm}km`,
+                              item.targetDurationMin > 0 && `${item.targetDurationMin}min`,
+                              item.targetVertM > 0 && `D+${item.targetVertM}m`
+                            ].filter(Boolean).join(" · ")}
+                          </span>
+                        )}
+                        {item.note && (
+                          <span style={{ fontSize:11, color:"var(--z-muted)", fontFamily:"monospace",
+                            lineHeight:1.5, whiteSpace:"pre-wrap" }}>
+                            {item.note}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   );
                 })}
                 <div style={{ display:"flex", justifyContent:"space-between", gap:8,
-                  borderTop:"1px solid rgba(45,58,79,0.55)", paddingTop:9, marginTop:2 }}>
+                  borderTop:"1px solid rgba(var(--z-border-muted-rgb), 0.55)", paddingTop:9, marginTop:2 }}>
                   <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.06em" }}>
                     PLAN TARGET
                   </span>
@@ -828,8 +1138,17 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
             );
           })()}
 
+          <SectionLabel>HOẠT ĐỘNG TUẦN</SectionLabel>
+          <ActivityWeekPanel activities={weekActivities} t={t} />
+
+          <SectionLabel>PHÂN BỔ CƯỜNG ĐỘ</SectionLabel>
+          <IntensityPanel activities={weekActivities} />
+
+          <SectionLabel>ĐIỂM ENGINE</SectionLabel>
+          <EnginePanel current={currentWeek} />
+
           {/* Daily activity timeline */}
-          {(() => {
+          {false && (() => {
             const now = Date.now();
             const cutoff = now - 8 * 86400000; // 8 days back
 
@@ -1084,7 +1403,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                     })()}
                   </div>
                 </div>
-                <span style={{ fontSize: 36, fontFamily: "'DM Serif Display',serif", color: scoreStatus(preview.overallWeeklyReadiness).color }}>
+                <span style={{ fontSize: 36, fontFamily: "var(--z-font-serif)", color: scoreStatus(preview.overallWeeklyReadiness).color }}>
                   {preview.overallWeeklyReadiness}
                 </span>
               </div>
@@ -1494,8 +1813,11 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
 
 const F = {
   page:      { padding: "14px 16px 0" },
-  tabs:      { display: "flex", borderBottom: "1px solid var(--z-border)", marginBottom: 16 },
-  tab:       { flex: 1, padding: "10px 0", background: "none", border: "none", borderBottom: "2px solid", fontSize: 13, letterSpacing: "0.12em", cursor: "pointer", fontFamily: "monospace", fontWeight: 700, transition: "all 0.15s" },
+  pageHead:  { margin: "2px 0 16px" },
+  pageTitle: { margin: 0, color: "var(--z-t1)", fontSize: 28, lineHeight: 1, fontFamily: "var(--z-font-serif)", fontWeight: 700, letterSpacing: 0 },
+  pageMeta:  { marginTop: 6, color: "var(--z-muted)", fontSize: 12, fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em" },
+  tabs:      { display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 4, background: "var(--z-panel)", border: "1px solid var(--z-border-muted)", borderRadius: 10, padding: 4, marginBottom: 16 },
+  tab:       { padding: "11px 4px", background: "transparent", border: "1px solid transparent", borderRadius: 7, fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase", cursor: "pointer", fontFamily: "ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace", fontWeight: 700, lineHeight: 1.2, WebkitFontSmoothing: "antialiased", textRendering: "geometricPrecision", transition: "all 0.15s" },
   lbl:       { fontSize: 12, letterSpacing: "0.1em", color: "var(--z-muted)", fontFamily: "monospace", fontWeight: 600 },
   inp:       { width: "100%", background: "var(--z-panel)", border: "1px solid var(--z-border-muted)", borderRadius: 7, color: "var(--z-t1)", fontSize: 14, padding: "10px 12px", outline: "none", fontFamily: "monospace", boxSizing: "border-box" },
   grid2:     { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 14 },
@@ -1503,5 +1825,13 @@ const F = {
   readRow:   { display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 16, paddingTop: 14, borderTop: "1px solid var(--z-border-muted)" },
   histCard:  { background: "var(--z-panel)", border: "1px solid var(--z-border-muted)", borderRadius: 9, padding: "14px 16px", marginBottom: 8 },
   empty:     { fontSize: 13, color: "var(--z-dim)", fontFamily: "monospace", textAlign: "center", padding: "32px 0", letterSpacing: "0.04em" },
-  coachTrigger: { display: "flex", alignItems: "center", gap: 8, width: "100%", marginTop: 10, padding: "11px 14px", background: "rgba(139,111,212,0.08)", border: "1px solid rgba(139,111,212,0.2)", borderRadius: 8, color: "var(--z-purple)", fontSize: 13, letterSpacing: "0.06em", fontFamily: "monospace", cursor: "pointer", textAlign: "left" },
+  kicker:    { fontSize: 10, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.16em", fontWeight: 700 },
+  badge:     { fontSize: 10, fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em", border: "1px solid", borderRadius: 5, padding: "3px 8px", fontWeight: 700 },
+  statusCard:{ background: "var(--z-panel)", border: "1px solid var(--z-border-muted)", borderRadius: 10, padding: "18px 16px", marginBottom: 20 },
+  insightBox:{ marginTop: 16, padding: "12px 13px", borderRadius: 8, border: "1px solid rgba(var(--z-accent-rgb), 0.28)", background: "rgba(var(--z-accent-rgb), 0.07)", color: "var(--z-muted)", fontSize: 12, lineHeight: 1.55, textAlign: "center" },
+  chartCard: { background: "var(--z-panel)", border: "1px solid var(--z-border-muted)", borderRadius: 10, padding: "16px 16px 12px", marginBottom: 20 },
+  chartLegend:{ display:"flex", alignItems:"center", gap:16, color:"var(--z-muted)", fontSize:11, fontFamily:"var(--z-font-mono)" },
+  engineCard:{ background: "var(--z-panel)", border: "1px solid var(--z-border-muted)", borderRadius: 10, padding: "16px 18px", marginBottom: 20 },
+  activityCard:{ display:"flex", alignItems:"center", gap:12, background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:9, padding:"13px 14px" },
+  coachTrigger: { display: "flex", alignItems: "center", gap: 8, width: "100%", marginTop: 10, padding: "11px 14px", background: "rgba(var(--z-purple-rgb), 0.08)", border: "1px solid rgba(var(--z-purple-rgb), 0.2)", borderRadius: 8, color: "var(--z-purple)", fontSize: 13, letterSpacing: "0.06em", fontFamily: "monospace", cursor: "pointer", textAlign: "left" },
 };

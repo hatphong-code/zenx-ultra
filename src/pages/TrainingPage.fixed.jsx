@@ -251,7 +251,7 @@ function WeekCard({ wk, prevScore, i, t, defaultExpanded = false }) {
           </div>
         </div>
         <div style={{ textAlign: "right" }}>
-          <span style={{ fontSize: 26, fontFamily: "'DM Serif Display',serif", color: status.color }}>{score}</span>
+          <span style={{ fontSize: 26, fontFamily: "'Noto Serif Display',serif", color: status.color }}>{score}</span>
           <div style={{ fontSize: 11, marginTop: 2 }}>
             <TrendArrow current={score} previous={prevScore}/>
           </div>
@@ -734,7 +734,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                 borderRight: i < 3 ? "1px solid var(--z-border-muted)" : "none",
                 padding: "0 8px",
               }}>
-                <div style={{ fontSize: 26, fontFamily: "'DM Serif Display',serif", color: "var(--z-t1)", lineHeight: 1.1 }}>
+                <div style={{ fontSize: 26, fontFamily: "'Noto Serif Display',serif", color: "var(--z-t1)", lineHeight: 1.1 }}>
                   {val}
                 </div>
                 <div style={{ fontSize: 11, color: "var(--z-dim)", fontFamily: "DM Mono, monospace", letterSpacing: "0.08em", marginTop: 4 }}>
@@ -791,7 +791,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                   const col = typeColor[item.type] ?? "var(--z-dim)";
                   return (
                     <div key={item.day} style={{ display:"flex", alignItems:"center",
-                      gap:8, padding:"7px 0", borderTop:"1px solid rgba(45,58,79,0.55)" }}>
+                      gap:8, padding:"7px 0", borderTop:"1px solid rgba(var(--z-border-muted-rgb), 0.55)" }}>
                       <span style={{ width:28, fontSize:10, color:"var(--z-dim)",
                         fontFamily:"monospace", letterSpacing:"0.08em" }}>
                         {item.day.toUpperCase()}
@@ -816,7 +816,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                   );
                 })}
                 <div style={{ display:"flex", justifyContent:"space-between", gap:8,
-                  borderTop:"1px solid rgba(45,58,79,0.55)", paddingTop:9, marginTop:2 }}>
+                  borderTop:"1px solid rgba(var(--z-border-muted-rgb), 0.55)", paddingTop:9, marginTop:2 }}>
                   <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.06em" }}>
                     PLAN TARGET
                   </span>
@@ -1084,7 +1084,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                     })()}
                   </div>
                 </div>
-                <span style={{ fontSize: 36, fontFamily: "'DM Serif Display',serif", color: scoreStatus(preview.overallWeeklyReadiness).color }}>
+                <span style={{ fontSize: 36, fontFamily: "'Noto Serif Display',serif", color: scoreStatus(preview.overallWeeklyReadiness).color }}>
                   {preview.overallWeeklyReadiness}
                 </span>
               </div>
@@ -1503,5 +1503,5 @@ const F = {
   readRow:   { display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 16, paddingTop: 14, borderTop: "1px solid var(--z-border-muted)" },
   histCard:  { background: "var(--z-panel)", border: "1px solid var(--z-border-muted)", borderRadius: 9, padding: "14px 16px", marginBottom: 8 },
   empty:     { fontSize: 13, color: "var(--z-dim)", fontFamily: "monospace", textAlign: "center", padding: "32px 0", letterSpacing: "0.04em" },
-  coachTrigger: { display: "flex", alignItems: "center", gap: 8, width: "100%", marginTop: 10, padding: "11px 14px", background: "rgba(139,111,212,0.08)", border: "1px solid rgba(139,111,212,0.2)", borderRadius: 8, color: "var(--z-purple)", fontSize: 13, letterSpacing: "0.06em", fontFamily: "monospace", cursor: "pointer", textAlign: "left" },
+  coachTrigger: { display: "flex", alignItems: "center", gap: 8, width: "100%", marginTop: 10, padding: "11px 14px", background: "rgba(var(--z-purple-rgb), 0.08)", border: "1px solid rgba(var(--z-purple-rgb), 0.2)", borderRadius: 8, color: "var(--z-purple)", fontSize: 13, letterSpacing: "0.06em", fontFamily: "monospace", cursor: "pointer", textAlign: "left" },
 };

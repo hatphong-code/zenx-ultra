@@ -109,7 +109,7 @@ function RSIGauge({ rsi }) {
           initial={{ pathLength:0 }} animate={{ pathLength:1 }}
           transition={{ duration:1.2, ease:[0.16,1,0.3,1] }}/>
         <circle cx={x} cy={y} r="4" fill={color}/>
-        <text x="64" y="52" textAnchor="middle" fill="var(--z-t1)" fontSize="22" fontFamily="'DM Serif Display',serif">{score}</text>
+        <text x="64" y="52" textAnchor="middle" fill="var(--z-t1)" fontSize="22" fontFamily="var(--z-font-serif)">{score}</text>
         <text x="64" y="66" textAnchor="middle" fill={color} fontSize="7" fontFamily="monospace" letterSpacing="2">{label}</text>
       </svg>
     </div>
@@ -247,7 +247,7 @@ function WeatherPanel({ raceDate, onEnvFeatures, savedSnapshot }) {
               ].map(([lbl, val, col]) => (
                 <div key={lbl} style={{ flex:1, background:"rgba(var(--z-bg-rgb), 0.2)", borderRadius:6, padding:"8px 6px", textAlign:"center" }}>
                   <div style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.08em", marginBottom:3 }}>{lbl}</div>
-                  <div style={{ fontSize:16, color:col, fontFamily:"'DM Serif Display',serif" }}>{val}</div>
+                  <div style={{ fontSize:16, color:col, fontFamily:"var(--z-font-serif)" }}>{val}</div>
                 </div>
               ))}
             </div>
@@ -449,7 +449,7 @@ function WeatherPanelAuto({ city, raceDate, onEnvFeatures, savedSnapshot }) {
               ].map(([lbl, val, col]) => (
                 <div key={lbl} style={{ flex:1, background:"rgba(var(--z-bg-rgb), 0.2)", borderRadius:6, padding:"8px 6px", textAlign:"center" }}>
                   <div style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.08em", marginBottom:3 }}>{lbl}</div>
-                  <div style={{ fontSize:16, color:col, fontFamily:"'DM Serif Display',serif" }}>{val}</div>
+                  <div style={{ fontSize:16, color:col, fontFamily:"var(--z-font-serif)" }}>{val}</div>
                 </div>
               ))}
             </div>
@@ -538,7 +538,7 @@ function EnvSnapshotReadOnly({ snapshot, onEditClick }) {
           ].map(([lbl, val, col]) => (
             <div key={lbl} style={{ flex:1, background:"rgba(var(--z-bg-rgb), 0.2)", borderRadius:6, padding:"8px 6px", textAlign:"center" }}>
               <div style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.08em", marginBottom:3 }}>{lbl}</div>
-              <div style={{ fontSize:15, color:col, fontFamily:"'DM Serif Display',serif" }}>{val}</div>
+              <div style={{ fontSize:15, color:col, fontFamily:"var(--z-font-serif)" }}>{val}</div>
             </div>
           ))}
         </div>
@@ -603,7 +603,7 @@ function ProbDisplay({ pred }) {
         </span>
       </div>
       <div style={{ display:"flex", alignItems:"baseline", gap:10, marginBottom:10 }}>
-        <span style={{ fontSize:44, fontFamily:"'DM Serif Display',serif", color:col, lineHeight:1 }}>{p}%</span>
+        <span style={{ fontSize:44, fontFamily:"var(--z-font-serif)", color:col, lineHeight:1 }}>{p}%</span>
         <span style={{ fontSize:13, color:"var(--z-muted)", fontFamily:"monospace", letterSpacing:"0.06em" }}>{finishProbabilityBand.replace("_"," ").toUpperCase()}</span>
       </div>
       <div style={{ height:4, background:"var(--z-border-muted)", borderRadius:2, marginBottom:14, overflow:"hidden" }}>
@@ -620,7 +620,7 @@ function ProbDisplay({ pred }) {
           ].map(([lbl, val, c]) => (
             <div key={lbl} style={{ textAlign:"center" }}>
               <div style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.07em", marginBottom:3 }}>{lbl}</div>
-              <div style={{ fontSize:14, color:c, fontFamily:"'DM Serif Display',serif" }}>{val}</div>
+              <div style={{ fontSize:14, color:c, fontFamily:"var(--z-font-serif)" }}>{val}</div>
             </div>
           ))}
         </div>
@@ -634,7 +634,7 @@ function ProbDisplay({ pred }) {
         ].map(([label, val, c]) => (
           <div key={label} style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", gap:3, borderRight:label!==t.race.confidence?"1px solid var(--z-border-muted)":"none" }}>
             <span style={{ fontSize:10, color:"var(--z-dim)", letterSpacing:"0.1em", fontFamily:"monospace", textAlign:"center" }}>{label}</span>
-            <span style={{ fontSize:20, fontFamily:"'DM Serif Display',serif", color:c }}>{val}</span>
+            <span style={{ fontSize:20, fontFamily:"var(--z-font-serif)", color:c }}>{val}</span>
           </div>
         ))}
       </div>
@@ -1298,7 +1298,7 @@ function FuelingPanel({ plan }) {
         ].map(([lbl, val, col]) => (
           <div key={lbl} style={{ background:"rgba(var(--z-bg-rgb), 0.2)", borderRadius:7, padding:"8px 6px", textAlign:"center" }}>
             <div style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.07em", marginBottom:3 }}>{lbl}</div>
-            <div style={{ fontSize:15, color:col, fontFamily:"'DM Serif Display',serif" }}>{val}</div>
+            <div style={{ fontSize:15, color:col, fontFamily:"var(--z-font-serif)" }}>{val}</div>
           </div>
         ))}
       </div>
@@ -2956,7 +2956,7 @@ export default function RacePage({ uid }) {
                           {r.structure?.distanceKm}km · {r.totalCutoffHrs ? r.totalCutoffHrs+"h COT" : ""}
                         </div>
                       </div>
-                      <div style={{ fontSize:22, fontFamily:"'DM Serif Display',serif", color:col }}>{rsi}</div>
+                      <div style={{ fontSize:22, fontFamily:"var(--z-font-serif)", color:col }}>{rsi}</div>
                     </button>
                   );
                 })}
@@ -3033,7 +3033,7 @@ export default function RacePage({ uid }) {
                     </div>
                   </div>
                   <div style={{ textAlign:"right", flexShrink:0, marginLeft:12 }}>
-                    <div style={{ fontSize:32, fontFamily:"'DM Serif Display',serif", color:rsiCol, lineHeight:1 }}>
+                    <div style={{ fontSize:32, fontFamily:"var(--z-font-serif)", color:rsiCol, lineHeight:1 }}>
                       {rsiScore ?? "—"}
                     </div>
                     <div style={{ fontSize:9, color:rsiCol, fontFamily:"monospace", letterSpacing:"0.1em", opacity:0.8 }}>RSI</div>
@@ -3334,7 +3334,7 @@ export default function RacePage({ uid }) {
                               {race.status.toUpperCase()}
                             </span>
                             {daysUntil != null && daysUntil > 0 && (
-                              <span style={{ fontSize:11, color:"var(--z-t1)", fontFamily:"'DM Serif Display',serif",
+                              <span style={{ fontSize:11, color:"var(--z-t1)", fontFamily:"var(--z-font-serif)",
                                 marginLeft:"auto" }}>
                                 {daysUntil}<span style={{ fontSize:9, color:"var(--z-dim)", fontFamily:"monospace", marginLeft:2 }}>D</span>
                               </span>
@@ -3355,7 +3355,7 @@ export default function RacePage({ uid }) {
                         </div>
                         {/* RSI score */}
                         <div style={{ textAlign:"right", flexShrink:0 }}>
-                          <div style={{ fontSize:34, fontFamily:"'DM Serif Display',serif",
+                          <div style={{ fontSize:34, fontFamily:"var(--z-font-serif)",
                             color:col, lineHeight:1 }}>{rsi || "—"}</div>
                           <div style={{ fontSize:8, color:col, fontFamily:"monospace",
                             letterSpacing:"0.12em", opacity:0.7 }}>RSI</div>
@@ -3378,7 +3378,7 @@ export default function RacePage({ uid }) {
                           borderRight:"1px solid var(--z-border)" }}>
                           <div style={{ fontSize:9, color:"var(--z-dim)", fontFamily:"monospace",
                             letterSpacing:"0.12em", marginBottom:3 }}>{label}</div>
-                          <div style={{ fontSize:14, color, fontFamily:"'DM Serif Display',serif" }}>{value}</div>
+                          <div style={{ fontSize:14, color, fontFamily:"var(--z-font-serif)" }}>{value}</div>
                         </div>
                       ))}
                     </div>
@@ -3569,7 +3569,7 @@ export default function RacePage({ uid }) {
                     {/* RSI + chevron */}
                     <div style={{ display:"flex", alignItems:"center", gap:8, flexShrink:0 }}>
                       {rsi > 0 && (
-                        <span style={{ fontSize:14, fontFamily:"'DM Serif Display',serif", color:col }}>{rsi}</span>
+                        <span style={{ fontSize:14, fontFamily:"var(--z-font-serif)", color:col }}>{rsi}</span>
                       )}
                       <span style={{ fontSize:10, color:"var(--z-dim)", transition:"transform 0.2s",
                         transform: isExpanded ? "rotate(180deg)" : "rotate(0deg)" }}>▼</span>
@@ -3762,7 +3762,7 @@ export default function RacePage({ uid }) {
 const S = {
   page:    { padding:"14px 16px 0" },
   tabs:    { display:"flex", borderBottom:"1px solid var(--z-border)", marginBottom:16 },
-  tab:     { flex:1, padding:"10px 0", background:"none", border:"none", borderBottom:"2px solid", fontSize:13, letterSpacing:"0.12em", cursor:"pointer", fontFamily:"monospace", fontWeight:700, transition:"all 0.15s" },
+  tab:     { flex:1, padding:"10px 0", background:"none", border:"none", borderBottom:"2px solid", fontSize:11, letterSpacing:"0.1em", textTransform:"uppercase", cursor:"pointer", fontFamily:"ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace", fontWeight:700, lineHeight:1.2, WebkitFontSmoothing:"antialiased", textRendering:"geometricPrecision", transition:"all 0.15s" },
   lbl:     { fontSize:12, letterSpacing:"0.1em", color:"var(--z-label)", fontFamily:"monospace", fontWeight:600 },
   inp:     { width:"100%", background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:7, color:"var(--z-t1)", fontSize:14, padding:"10px 12px", outline:"none", fontFamily:"monospace", boxSizing:"border-box" },
   grid2:   { display:"grid", gridTemplateColumns:"1fr 1fr", gap:8, marginBottom:12 },

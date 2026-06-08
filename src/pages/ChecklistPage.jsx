@@ -4,7 +4,7 @@
  * Phase: D3-F2 / D3-S4
  * Version: v4.0 — 3-tab model: MANDATORY | RACE PACK | NUTRITION
  *
- * Style: monospace + DM Serif Display, consistent with RacePage/Dashboard
+ * Style: monospace + Noto Serif Display, consistent with RacePage/Dashboard
  */
 
 import { useState, useEffect, useMemo } from "react";
@@ -173,7 +173,7 @@ function ConfidenceMeter({ score, label }) {
         <motion.div initial={{ width:0 }} animate={{ width:`${score}%` }} transition={{ duration:0.6, ease:"easeOut" }}
           style={{ height:"100%", background:color, borderRadius:2 }}/>
       </div>
-      <span style={{ fontSize:13, color, fontFamily:"'DM Serif Display',serif", minWidth:36, textAlign:"right" }}>{score}%</span>
+      <span style={{ fontSize:13, color, fontFamily:"var(--z-font-serif)", minWidth:36, textAlign:"right" }}>{score}%</span>
     </div>
   );
 }
@@ -313,7 +313,7 @@ function StatCard({ label, value, accent }) {
     <div style={{ background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:9, padding:"10px 12px" }}>
       <div style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"monospace",
         letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:4 }}>{label}</div>
-      <div style={{ fontSize:16, color:accent||"var(--z-t1)", fontFamily:"'DM Serif Display',serif" }}>{value}</div>
+      <div style={{ fontSize:16, color:accent||"var(--z-t1)", fontFamily:"var(--z-font-serif)" }}>{value}</div>
     </div>
   );
 }
@@ -625,8 +625,8 @@ export default function ChecklistPage({ uid, activeRaceId, races: racesProp, reg
                   style={{ flex:1, padding:"10px 0", background:"none", border:"none",
                     borderBottom:`2px solid ${tab===id ? accentColor : "transparent"}`,
                     color: tab===id ? accentColor : "var(--z-dim)",
-                    fontSize:11, letterSpacing:"0.1em", cursor:"pointer",
-                    fontFamily:"monospace", fontWeight:700, transition:"all 0.15s" }}>
+                    fontSize:11, letterSpacing:"0.1em", textTransform:"uppercase", cursor:"pointer",
+                    fontFamily:"ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace", fontWeight:700, lineHeight:1.2, WebkitFontSmoothing:"antialiased", textRendering:"geometricPrecision", transition:"all 0.15s" }}>
                   {label}
                 </button>
               );

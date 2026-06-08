@@ -3,20 +3,20 @@ import { motion } from "framer-motion";
 
 // ─── Color tokens ─────────────────────────────────────────────────────────────
 export const C = {
-  bg:       "#080C14",
-  surface:  "#1E2535",
-  border:   "#2D3A4F",
-  accent:   "#00C896",
-  warning:  "#EF9F27",
-  danger:   "#E05555",
-  purple:   "#8B6FD4",
-  indigo:   "#6C7EF0",
-  textPrimary:  "#E8F2EE",
-  textBody:     "#C8DED8",
-  textLabel:    "#A0BEB6",
-  textDim:      "#7FA898",
+  bg:       "var(--z-bg)",
+  surface:  "var(--z-panel)",
+  border:   "var(--z-border-muted)",
+  accent:   "var(--z-accent)",
+  warning:  "var(--z-amber)",
+  danger:   "var(--z-red)",
+  purple:   "var(--z-purple)",
+  indigo:   "var(--z-indigo)",
+  textPrimary:  "var(--z-t1)",
+  textBody:     "var(--z-t2)",
+  textLabel:    "var(--z-label)",
+  textDim:      "var(--z-muted)",
   fontMono: "'DM Mono','Courier New',monospace",
-  fontSerif:"'DM Serif Display','Georgia',serif",
+  fontSerif:"'Noto Serif Display','Georgia',serif",
 };
 
 // ─── ScoreBar ─────────────────────────────────────────────────────────────────
@@ -51,7 +51,7 @@ export function LifecycleRing({ remaining, size = 80 }) {
   const color =
     remaining <= 15 ? C.danger  :
     remaining <= 30 ? C.warning :
-    remaining <= 50 ? "#F7C940" : C.accent;
+    remaining <= 50 ? "var(--z-yellow)" : C.accent;
   const dash = (remaining / 100) * circ;
 
   return (
@@ -115,9 +115,9 @@ export function ToggleChip({ label, value, onChange }) {
         padding: "8px 14px", borderRadius: 6, border: "1px solid",
         fontSize: 14, letterSpacing: "0.04em", cursor: "pointer",
         fontFamily: C.fontMono, transition: "all 0.15s", background: "transparent",
-        borderColor: value ? "rgba(0,200,150,0.5)" : C.border,
+        borderColor: value ? "rgba(var(--z-accent-rgb), 0.5)" : C.border,
         color:       value ? C.accent              : C.textLabel,
-        backgroundColor: value ? "rgba(0,200,150,0.08)" : "transparent",
+        backgroundColor: value ? "rgba(var(--z-accent-rgb), 0.08)" : "transparent",
       }}
     >
       {value ? "✓ " : ""}{label}
@@ -139,9 +139,9 @@ export function OptionGrid({ options, value, onChange, cols }) {
             padding: "9px 8px", background: "transparent", border: "1px solid",
             borderRadius: 6, cursor: "pointer", fontSize: 14, letterSpacing: "0.04em",
             fontFamily: C.fontMono, transition: "all 0.15s", textAlign: "center",
-            borderColor: sel ? "rgba(0,200,150,0.4)" : C.border,
+            borderColor: sel ? "rgba(var(--z-accent-rgb), 0.4)" : C.border,
             color:       sel ? C.accent              : C.textLabel,
-            backgroundColor: sel ? "rgba(0,200,150,0.08)" : "transparent",
+            backgroundColor: sel ? "rgba(var(--z-accent-rgb), 0.08)" : "transparent",
           }}>
             {lbl}
           </button>
@@ -159,8 +159,8 @@ export function SaveButton({ onClick, disabled, saving, saved, label, savedLabel
       disabled={disabled || saving}
       style={{
         width: "100%", padding: "14px",
-        background: "rgba(0,200,150,0.08)",
-        border: `1px solid ${saved ? "rgba(0,200,150,0.6)" : "rgba(0,200,150,0.3)"}`,
+        background: "rgba(var(--z-accent-rgb), 0.08)",
+        border: `1px solid ${saved ? "rgba(var(--z-accent-rgb), 0.6)" : "rgba(var(--z-accent-rgb), 0.3)"}`,
         borderRadius: 9, color: C.accent, fontSize: 14, letterSpacing: "0.1em",
         fontFamily: C.fontMono, fontWeight: 700, transition: "all 0.2s", marginTop: 8,
         opacity: disabled || saving ? 0.4 : 1,
@@ -177,7 +177,7 @@ export function ErrorBanner({ message }) {
   if (!message) return null;
   return (
     <div style={{
-      background: "rgba(224,85,85,0.12)", border: "1px solid rgba(224,85,85,0.3)",
+      background: "rgba(var(--z-red-rgb), 0.12)", border: "1px solid rgba(var(--z-red-rgb), 0.3)",
       borderRadius: 7, padding: "10px 14px", marginBottom: 12,
       fontSize: 14, color: C.danger, fontFamily: C.fontMono,
     }}>
@@ -220,7 +220,7 @@ export function Badge({ label, color = C.warning }) {
   return (
     <span style={{
       fontSize: 12, letterSpacing: "0.1em", color,
-      border: `1px solid ${color}50`, padding: "2px 7px",
+      border: `1px solid color-mix(in srgb, ${color} 31%, transparent)`, padding: "2px 7px",
       borderRadius: 4, fontFamily: C.fontMono,
     }}>
       {label}

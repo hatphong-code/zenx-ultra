@@ -2,7 +2,7 @@
  * Ported verbatim from the design prototype (zenx-theme.jsx · buildZ()).
  *
  * Two axes:
- *   palette : "cool" (midnight / emerald — DEFAULT brand)  |  "warm" (alpenglow / stone)
+ *   palette : "cool" (midnight / emerald)  |  "warm" (alpenglow / stone)
  *   mode    : "dark"  |  "light"
  *
  * Status colors (green/indigo/purple/amber/yellow/red) are CONSTANT per mode so
@@ -13,7 +13,7 @@
  */
 
 export const FONTS = {
-  serif: "'DM Serif Display', Georgia, serif",
+  serif: "'Noto Serif Display', Georgia, serif",
   sans:  "'Hanken Grotesk', system-ui, sans-serif",
   mono:  "'DM Mono', ui-monospace, monospace",
 };
@@ -76,9 +76,9 @@ export function buildTokens(palette = "cool", mode = "dark") {
   return { ...FONTS, ...status, ...NEUTRALS[p][m], _palette: p, _mode: m };
 }
 
-/** Default brand theme used app-wide today (cool, mode chosen by user). */
+/** App theme: Dark is the navy/teal theme; Light is the cream/orange theme. */
 export function theme(mode = "dark") {
-  return buildTokens("cool", mode);
+  return mode === "light" ? buildTokens("warm", "light") : buildTokens("cool", "dark");
 }
 
 export { NEUTRALS, STATUS_DARK, STATUS_LIGHT };

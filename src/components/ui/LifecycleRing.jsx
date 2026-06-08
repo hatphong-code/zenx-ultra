@@ -7,14 +7,14 @@ export default function LifecycleRing({ remaining = 0, size = 80 }) {
   const cy      = size / 2;
   const circ    = 2 * Math.PI * R;
   const color   =
-    remaining <= 15 ? "#E05555" :
-    remaining <= 30 ? "#EF9F27" :
-    remaining <= 50 ? "#F7C940" : "#00C896";
+    remaining <= 15 ? "var(--z-red)" :
+    remaining <= 30 ? "var(--z-amber)" :
+    remaining <= 50 ? "var(--z-yellow)" : "var(--z-accent)";
 
   return (
     <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ flexShrink: 0 }}>
       {/* Track */}
-      <circle cx={cx} cy={cy} r={R} fill="none" stroke="#1E2D42" strokeWidth={strokeW}/>
+      <circle cx={cx} cy={cy} r={R} fill="none" stroke="var(--z-border)" strokeWidth={strokeW}/>
       {/* Progress */}
       <motion.circle
         cx={cx} cy={cy} r={R} fill="none"
@@ -29,7 +29,7 @@ export default function LifecycleRing({ remaining = 0, size = 80 }) {
       <text
         x={cx} y={cy + 1} textAnchor="middle" dominantBaseline="middle"
         fill={color} fontSize={size < 70 ? 13 : 17}
-        fontFamily="'DM Serif Display', serif"
+        fontFamily="'Noto Serif Display', serif"
         fontWeight="400"
       >
         {remaining}
@@ -37,7 +37,7 @@ export default function LifecycleRing({ remaining = 0, size = 80 }) {
       {/* % label */}
       <text
         x={cx} y={cy + (size < 70 ? 13 : 16)} textAnchor="middle" dominantBaseline="middle"
-        fill="#4A5E72" fontSize={size < 70 ? 8 : 9}
+        fill="var(--z-dim)" fontSize={size < 70 ? 8 : 9}
         fontFamily="monospace" letterSpacing="0.08em"
       >
         %

@@ -33,7 +33,9 @@ export default function App() {
   if (!user) {
     return (
       <LangProvider uid={null}>
-        <Login setUser={setUser} />
+        <ThemeProvider>
+          <Login setUser={setUser} />
+        </ThemeProvider>
       </LangProvider>
     );
   }
@@ -59,18 +61,18 @@ export default function App() {
 function Splash() {
   return (
     <div style={{
-      minHeight: "100vh", background: "#080C14",
+      minHeight: "100vh", background: "var(--z-body-bg)",
       display: "flex", flexDirection: "column",
       alignItems: "center", justifyContent: "center", gap: 16,
       fontFamily: "monospace",
     }}>
       <svg width="36" height="36" viewBox="0 0 28 28" fill="none">
-        <rect width="28" height="28" rx="3" fill="#00C896" fillOpacity="0.08"
-          stroke="#00C896" strokeWidth="0.5"/>
-        <path d="M7 8h14L7 20h14" stroke="#00C896" strokeWidth="1.5"
+        <rect width="28" height="28" rx="3" fill="var(--z-accent)" fillOpacity="0.08"
+          stroke="var(--z-accent)" strokeWidth="0.5"/>
+        <path d="M7 8h14L7 20h14" stroke="var(--z-accent)" strokeWidth="1.5"
           strokeLinecap="round" strokeLinejoin="round"/>
       </svg>
-      <p style={{ fontSize: 10, letterSpacing: "0.16em", color: "#7FA898" }}>
+      <p style={{ fontSize: 10, letterSpacing: "0.16em", color: "var(--z-muted)" }}>
         INITIALIZING
       </p>
     </div>

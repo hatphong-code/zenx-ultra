@@ -8,7 +8,7 @@ function toTitleCase(str) {
     .join(" ");
 }
 
-export default function ScoreBar({ label, value = 0, color = "#00C896", hint, invert = false }) {
+export default function ScoreBar({ label, value = 0, color = "var(--z-accent)", hint, invert = false }) {
   // invert: bar fills from right (lower = better), used for risk/wear scores
   const displayValue = invert ? Math.max(1, 100 - value) : Math.max(1, value);
 
@@ -19,7 +19,7 @@ export default function ScoreBar({ label, value = 0, color = "#00C896", hint, in
           <span style={S.lbl}>{toTitleCase(label)}</span>
           {hint && <span style={S.hint}>{hint}</span>}
         </div>
-        <span style={{ ...S.lbl, color: "#D4E8E2", fontWeight: 600, marginLeft: 8, flexShrink: 0 }}>{value}</span>
+        <span style={{ ...S.lbl, color: "var(--z-t2)", fontWeight: 600, marginLeft: 8, flexShrink: 0 }}>{value}</span>
       </div>
       <div style={S.track}>
         <motion.div
@@ -34,8 +34,8 @@ export default function ScoreBar({ label, value = 0, color = "#00C896", hint, in
 }
 
 const S = {
-  lbl:   { fontSize: 12, color: "#A0BEB6", fontFamily: "monospace", letterSpacing: "0.08em", display: "block", lineHeight: 1.3 },
-  hint:  { fontSize: 10, color: "#4A5E72", fontFamily: "monospace", letterSpacing: "0.04em", display: "block", marginTop: 1, lineHeight: 1.3 },
-  track: { height: 4, background: "#2D3A4F", borderRadius: 2, overflow: "hidden" },
+  lbl:   { fontSize: 12, color: "var(--z-label)", fontFamily: "monospace", letterSpacing: "0.08em", display: "block", lineHeight: 1.3 },
+  hint:  { fontSize: 10, color: "var(--z-dim)", fontFamily: "monospace", letterSpacing: "0.04em", display: "block", marginTop: 1, lineHeight: 1.3 },
+  track: { height: 4, background: "var(--z-border-muted)", borderRadius: 2, overflow: "hidden" },
   fill:  { height: "100%", borderRadius: 2 },
 };

@@ -7,14 +7,14 @@ export default function SaveButton({ onClick, disabled, saving, saved, label, sa
       onClick={onClick}
       disabled={isDisabled}
       whileTap={!isDisabled ? { scale: 0.98 } : undefined}
-      whileHover={!isDisabled ? { backgroundColor: "rgba(0,200,150,0.13)" } : undefined}
+      whileHover={!isDisabled ? { backgroundColor: "rgba(var(--z-accent-rgb), 0.13)" } : undefined}
       style={{
         width: "100%", padding: "14px",
-        background: saved ? "rgba(0,200,150,0.10)" : "rgba(0,200,150,0.07)",
-        border: `1px solid ${saved ? "rgba(0,200,150,0.55)" : "rgba(0,200,150,0.25)"}`,
+        background: saved ? "rgba(var(--z-accent-rgb), 0.10)" : "rgba(var(--z-accent-rgb), 0.07)",
+        border: `1px solid ${saved ? "rgba(var(--z-accent-rgb), 0.55)" : "rgba(var(--z-accent-rgb), 0.25)"}`,
         borderRadius: 9, fontSize: 13,
         letterSpacing: "0.1em", fontFamily: "monospace",
-        fontWeight: 700, color: "#00C896",
+        fontWeight: 700, color: "var(--z-accent)",
         opacity: isDisabled ? 0.35 : 1,
         cursor: isDisabled ? "not-allowed" : "pointer",
         transition: "background 0.2s, border-color 0.2s, opacity 0.2s",
@@ -39,7 +39,7 @@ export default function SaveButton({ onClick, disabled, saving, saved, label, sa
 const S = {
   dot: {
     width: 6, height: 6, borderRadius: "50%",
-    background: "#00C896", display: "inline-block",
+    background: "var(--z-accent)", display: "inline-block",
     animation: "pulse 1s ease-in-out infinite",
   },
 };

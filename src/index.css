@@ -1,7 +1,49 @@
 /* ZenX Ultra — Global Styles */
-/* Fonts: DM Serif Display (headlines) + Hanken Grotesk (body/UI) + DM Mono (data) */
+/* Fonts: Noto Serif Display (headlines) + Hanken Grotesk (body/UI) + DM Mono (data) */
 
-@import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Hanken+Grotesk:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+Display:ital,wght@0,400;0,600;0,700;1,400;1,600;1,700&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Hanken+Grotesk:wght@400;500;600;700&display=swap');
+
+:root {
+  --z-accent: #00C896;
+  --z-accent-rgb: 0,200,150;
+  --z-bg: #080C14;
+  --z-bg-rgb: 8,12,20;
+  --z-card: #1A2335;
+  --z-card-rgb: 26,35,53;
+  --z-panel: #1E2535;
+  --z-panel-rgb: 30,37,53;
+  --z-border: #1E2D42;
+  --z-border-rgb: 30,45,66;
+  --z-border-muted: #2D3A4F;
+  --z-border-muted-rgb: 45,58,79;
+  --z-t1: #E8F2EE;
+  --z-t1-rgb: 232,242,238;
+  --z-t2: #CFE3DC;
+  --z-t2-rgb: 207,227,220;
+  --z-label: #AECEC4;
+  --z-label-rgb: 174,206,196;
+  --z-muted: #90B5AA;
+  --z-muted-rgb: 144,181,170;
+  --z-dim: #728E84;
+  --z-dim-rgb: 114,142,132;
+  --z-green: #00C896;
+  --z-green-rgb: 0,200,150;
+  --z-indigo: #6C7EF0;
+  --z-indigo-rgb: 108,126,240;
+  --z-purple: #8B6FD4;
+  --z-purple-rgb: 139,111,212;
+  --z-amber: #EF9F27;
+  --z-amber-rgb: 239,159,39;
+  --z-yellow: #F7C940;
+  --z-yellow-rgb: 247,201,64;
+  --z-red: #E05555;
+  --z-red-rgb: 224,85,85;
+  --z-hero-tint: rgba(8,12,20,0.62);
+  --z-body-bg: radial-gradient(1100px 700px at 50% -10%, #10161f 0%, #06080d 55%, #04060a 100%);
+  --z-font-serif: 'Noto Serif Display', Georgia, serif;
+  --z-font-sans: 'Hanken Grotesk', system-ui, sans-serif;
+  --z-font-mono: 'DM Mono', ui-monospace, monospace;
+}
 
 *, *::before, *::after {
   box-sizing: border-box;
@@ -16,9 +58,9 @@ html {
 }
 
 body {
-  background: #080C14;
-  color: #E8EBF0;
-  font-family: 'DM Mono', 'Courier New', monospace;
+  background: var(--z-body-bg);
+  color: var(--z-t1);
+  font-family: var(--z-font-mono);
   min-height: 100vh;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
@@ -39,21 +81,21 @@ input, select, textarea, button {
 
 input:focus, select:focus, textarea:focus {
   outline: none;
-  border-color: rgba(0, 200, 150, 0.3) !important;
+  border-color: rgba(var(--z-accent-rgb), 0.3) !important;
 }
 
 /* Custom scrollbar — minimal */
 ::-webkit-scrollbar { width: 3px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #2D3A4F; border-radius: 2px; }
-::-webkit-scrollbar-thumb:hover { background: #2D3A4F; }
+::-webkit-scrollbar-thumb { background: var(--z-border-muted); border-radius: 2px; }
+::-webkit-scrollbar-thumb:hover { background: var(--z-border-muted); }
 
 /* Range input — cross-browser */
 input[type=range] {
   -webkit-appearance: none;
   appearance: none;
   height: 3px;
-  background: #2D3A4F;
+  background: var(--z-border-muted);
   border-radius: 2px;
   outline: none;
   cursor: pointer;
@@ -63,19 +105,19 @@ input[type=range]::-webkit-slider-thumb {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: #00C896;
+  background: var(--z-accent);
   cursor: pointer;
-  border: 2px solid #080C14;
-  box-shadow: 0 0 6px rgba(0, 200, 150, 0.4);
+  border: 2px solid var(--z-bg);
+  box-shadow: 0 0 6px rgba(var(--z-accent-rgb), 0.4);
 }
 input[type=range]::-moz-range-thumb {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: #00C896;
+  background: var(--z-accent);
   cursor: pointer;
-  border: 2px solid #080C14;
-  box-shadow: 0 0 6px rgba(0, 200, 150, 0.4);
+  border: 2px solid var(--z-bg);
+  box-shadow: 0 0 6px rgba(var(--z-accent-rgb), 0.4);
 }
 
 /* Number input — hide arrows */

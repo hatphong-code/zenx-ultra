@@ -207,9 +207,9 @@ See `firestore.rules` for exact ACLs.
 - Font display: Space Grotesk 700, Body: IBM Plex Sans, Mono: JetBrains Mono
 
 **Fonts** (user-facing):
-- Display headlines: DM Serif Display
+- Display headlines: Noto Serif Display
 - UI/data: DM Mono (monospace)
-- Loaded from Google Fonts (index.html)
+- Loaded from Google Fonts (`src/index.css`)
 
 **Reusable Components** (`src/components/ui/`):
 - `ScoreBar` — Animated progress bar (0-100 scale), hint + invert props

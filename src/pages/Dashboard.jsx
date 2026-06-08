@@ -22,7 +22,7 @@ import RacePage      from "./RacePage";
 import GearPage      from "./GearPage";
 import CoachPage     from "./CoachPage";
 import StravaConnect from "../components/StravaConnect";
-import { buildTokens } from "../lib/theme/tokens";
+import { theme } from "../lib/theme/tokens";
 import { applyThemeVars } from "../lib/theme/applyThemeVars";
 import { useTheme } from "../lib/theme/ThemeProvider";
 
@@ -77,10 +77,10 @@ const NAV_ITEMS = [
 
 const THEME_KEY = "zenx-ultra-theme";
 
-// Shell token reads come from the canonical COOL palette (tokens.js). Child
+// Shell token reads come from the canonical light/dark theme pair. Child
 // pages read the same values as CSS vars (set globally via applyThemeVars).
 function themeTokens(mode) {
-  const tk = buildTokens("cool", mode);
+  const tk = theme(mode);
   return { ...tk, mode, navDim: mode === "light" ? "#A8946F" : "var(--z-dim)" };
 }
 
@@ -333,7 +333,7 @@ export default function Dashboard({ user, onSignOut }) {
   useEffect(() => {
     // ThemeProvider owns mode + persistence; mirror to :root so EVERY child
     // page gets the full --z-* (+ --z-*-rgb) set, incl amber/red/purple/indigo.
-    applyThemeVars(themeMode);
+    applyThemeVars(themeMode, document.documentElement, "brand");
   }, [themeMode]);
 
   // toggleThemeMode is provided by useTheme() above (persists to localStorage).
@@ -359,7 +359,7 @@ export default function Dashboard({ user, onSignOut }) {
   const hasProfile = !!profile;
   const rootStyle = {
     ...S.root,
-    background: z.bg,
+    background: z.bodyBg,
     color: z.t1,
     "--z-bg": z.bg,
     "--z-card": z.card,
@@ -373,6 +373,7 @@ export default function Dashboard({ user, onSignOut }) {
     "--z-dim": z.dim,
     "--z-accent": z.accent,
     "--z-nav-dim": z.navDim,
+    "--z-body-bg": z.bodyBg,
   };
 
   return (
@@ -531,6 +532,7 @@ function OverviewPage({ user, profile, ready, goTo }) {
   const [recentWeeks, setRecentWeeks] = useState([]);
   const [liveWeekAgg, setLiveWeekAgg] = useState(null);
   const [todayPlan,   setTodayPlan]   = useState(null); // today's planItem from active plan
+  const [hasActivePlan, setHasActivePlan] = useState(false);
   const [blockResult,  setBlockResult]  = useState(null); // Training Block Engine output
 
   // Monday banner: show if today is Mon + profile exists + no plan this week
@@ -539,6 +541,7 @@ function OverviewPage({ user, profile, ready, goTo }) {
 
   useEffect(() => {
     if (!user?.uid || !profile) return;
+    setHasActivePlan(false);
     getRecentWeeklySignals(user.uid, 12)
       .then(rows => {
         setRecentWeeks(rows);
@@ -553,6 +556,7 @@ function OverviewPage({ user, profile, ready, goTo }) {
     getActivePlan(user.uid)
       .then(plan => {
         if (!plan?.planItems?.length) return;
+        setHasActivePlan(true);
         const JS_TO_KEY = ["sun","mon","tue","wed","thu","fri","sat"];
         const todayKey  = JS_TO_KEY[new Date().getDay()];
         const item      = plan.planItems.find(i => i.day === todayKey);
@@ -569,8 +573,12 @@ function OverviewPage({ user, profile, ready, goTo }) {
 
   // Show Monday banner if Monday + has profile + has training data
   useEffect(() => {
-    if (isMonday && profile && lastWeek) setShowBanner(true);
-  }, [isMonday, profile, lastWeek]);
+    if (hasActivePlan) {
+      setShowBanner(false);
+      return;
+    }
+    if (isMonday && profile && lastWeek && !hasActivePlan) setShowBanner(true);
+  }, [isMonday, profile, lastWeek, hasActivePlan]);
 
   // For current week: overlay live activity metrics on top of saved signal.
   // Saved signal may be stale (snapshot from last "Save" click).
@@ -743,7 +751,7 @@ function OverviewPage({ user, profile, ready, goTo }) {
                 <div style={{ display:"flex", gap:16, flexWrap:"wrap" }}>
                   {todayPlan.targetKm > 0 && (
                     <div>
-                      <span style={{ fontSize:22, fontFamily:"'DM Serif Display',serif",
+                      <span style={{ fontSize:22, fontFamily:"var(--z-font-serif)",
                         color:"var(--z-t1)" }}>{todayPlan.targetKm}</span>
                       <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace",
                         marginLeft:3 }}>km</span>
@@ -751,7 +759,7 @@ function OverviewPage({ user, profile, ready, goTo }) {
                   )}
                   {todayPlan.targetDurationMin > 0 && (
                     <div>
-                      <span style={{ fontSize:22, fontFamily:"'DM Serif Display',serif",
+                      <span style={{ fontSize:22, fontFamily:"var(--z-font-serif)",
                         color:"var(--z-t1)" }}>{todayPlan.targetDurationMin}</span>
                       <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace",
                         marginLeft:3 }}>min</span>
@@ -759,7 +767,7 @@ function OverviewPage({ user, profile, ready, goTo }) {
                   )}
                   {todayPlan.targetVertM > 0 && (
                     <div>
-                      <span style={{ fontSize:22, fontFamily:"'DM Serif Display',serif",
+                      <span style={{ fontSize:22, fontFamily:"var(--z-font-serif)",
                         color:"var(--z-t1)" }}>+{todayPlan.targetVertM}</span>
                       <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace",
                         marginLeft:3 }}>m D+</span>
@@ -908,7 +916,7 @@ function Gate({ label, goTo }) {
   return (
     <div style={{ display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", minHeight:"55vh", gap:16, padding:"0 32px" }}>
       <p style={{ fontSize:13, color:"var(--z-dim)", letterSpacing:"0.16em", fontFamily:"monospace" }}>{t.overview.engineLocked}</p>
-      <p style={{ fontSize:20, color:"var(--z-dim)", fontFamily:"'DM Serif Display',serif", textAlign:"center" }}>{label}</p>
+      <p style={{ fontSize:20, color:"var(--z-dim)", fontFamily:"var(--z-font-serif)", textAlign:"center" }}>{label}</p>
       <p style={{ fontSize:13, color:"var(--z-dim)", fontFamily:"monospace", textAlign:"center" }}>{t.overview.requiresProfile}</p>
       <button style={gateBtn} onClick={() => goTo("profile")}>
         <span>{t.overview.setupBtn}</span><Ic.Chevron/>
@@ -1104,7 +1112,7 @@ function QualCard({ card }) {
         {/* Main value */}
         <div style={{ flex:1, minWidth:0 }}>
           <div style={{ display:"flex", alignItems:"baseline", gap:5 }}>
-            <span style={{ fontSize:24, fontFamily:"'DM Serif Display',serif",
+            <span style={{ fontSize:24, fontFamily:"var(--z-font-serif)",
               color:card.color, lineHeight:1 }}>
               {card.main}
             </span>
@@ -1650,7 +1658,7 @@ const P = {
   page:        { padding:"16px 16px 0", display:"flex", flexDirection:"column", gap:14 },
   greetRow:    { display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:2 },
   greetSub:    { fontSize:13,color:"var(--z-muted)",letterSpacing:"0.08em",marginBottom:4 },
-  greetName:   { fontSize:30,fontFamily:"'DM Serif Display',serif",fontWeight:400,color:"var(--z-t1)",lineHeight:1 },
+  greetName:   { fontSize:30,fontFamily:"var(--z-font-serif)",fontWeight:400,color:"var(--z-t1)",lineHeight:1 },
   greetMeta:   { fontSize:10,color:"var(--z-dim)",letterSpacing:"0.08em",fontFamily:"monospace",marginTop:8 },
   dateBadge:   { background:"var(--z-panel)",border:"1px solid var(--z-border-muted)",borderRadius:8,padding:"8px 12px" },
   dateText:    { fontSize:12,color:"var(--z-muted)",letterSpacing:"0.1em",fontFamily:"monospace" },
@@ -1666,7 +1674,7 @@ const P = {
   focusText:   { flex:1,minWidth:0 },
   focusSub:    { fontSize:11,color:"var(--z-muted)",letterSpacing:"0.06em",marginBottom:4 },
   focusKicker: { fontSize:11,color:"var(--z-dim)",letterSpacing:"0.16em",fontFamily:"'DM Mono', ui-monospace, monospace",fontWeight:500,marginBottom:14 },
-  focusTitle:  { fontSize:22,fontFamily:"'DM Serif Display',serif",fontWeight:400,color:"var(--z-t1)",lineHeight:1.12,marginBottom:8 },
+  focusTitle:  { fontSize:22,fontFamily:"var(--z-font-serif)",fontWeight:400,color:"var(--z-t1)",lineHeight:1.12,marginBottom:8 },
   focusCopy:   { fontSize:12,color:"var(--z-t2)",lineHeight:1.55,margin:0 },
   gaugeWrap:   { position:"relative",width:132,height:132,flexShrink:0 },
   gaugeCenter: { position:"absolute",inset:0,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:3 },
@@ -1702,7 +1710,7 @@ const P = {
   weekId:      { fontSize:11,color:"var(--z-muted)",fontFamily:"monospace",letterSpacing:"0.08em" },
   weekStats:   { display:"flex",alignItems:"center",gap:0,justifyContent:"space-around" },
   weekStat:    { display:"flex",flexDirection:"column",alignItems:"center",gap:3,flex:1 },
-  weekStatVal: { fontSize:20,fontFamily:"'DM Serif Display',serif",fontWeight:400,lineHeight:1 },
+  weekStatVal: { fontSize:20,fontFamily:"var(--z-font-serif)",fontWeight:400,lineHeight:1 },
   weekStatUnit:{ fontSize:10,color:"var(--z-dim)",fontFamily:"monospace",letterSpacing:"0.06em" },
   weekStatLabel:{ fontSize:10,color:"var(--z-dim)",letterSpacing:"0.1em",fontFamily:"monospace",textAlign:"center" },
   // Actions
@@ -1721,7 +1729,7 @@ const PR = {
   steps:   { display:"flex",marginBottom:24 },
   stepItem:{ flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:5 },
   dot:     { width:24,height:24,borderRadius:"50%",border:"1px solid",display:"flex",alignItems:"center",justifyContent:"center",transition:"all 0.3s" },
-  title:   { fontSize:22,fontFamily:"'DM Serif Display',serif",fontWeight:400,color:"var(--z-t1)",marginBottom:6 },
+  title:   { fontSize:22,fontFamily:"var(--z-font-serif)",fontWeight:400,color:"var(--z-t1)",marginBottom:6 },
   sub:     { fontSize:13,color:"var(--z-muted)",lineHeight:1.6,fontFamily:"monospace",marginBottom:20 },
   lbl:     { fontSize:12,letterSpacing:"0.12em",color:"var(--z-label)",fontFamily:"monospace",fontWeight:600 },
   g2:      { display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:14 },

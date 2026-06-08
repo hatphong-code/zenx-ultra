@@ -19,7 +19,7 @@ import { createContext, useContext, useState, useEffect, useCallback, useMemo } 
 import { applyThemeVars } from "./applyThemeVars";
 
 const THEME_KEY = "zenx-ultra-theme";
-const PALETTE = "cool"; // brand default; flip to "warm" only if product decides to
+const PALETTE = "brand";
 
 const ThemeCtx = createContext({ mode: "dark", setMode: () => {}, toggle: () => {}, palette: PALETTE });
 

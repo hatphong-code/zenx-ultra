@@ -12,7 +12,7 @@
  * and the whole UI re-skins on theme change with zero per-component work.
  */
 
-import { buildTokens } from "./tokens";
+import { buildTokens, theme } from "./tokens";
 
 // "#00C896" → "0,200,150" ; passes through non-hex (gradients/rgba) as-is for the
 // base var, and skips the -rgb companion when it can't be parsed.
@@ -35,9 +35,13 @@ const VAR_NAME = {
 };
 
 /** Write all --z-* (and --z-*-rgb) vars for palette × mode onto `target`. */
-export function applyThemeVars(mode = "dark", target, palette = "cool") {
+function resolveTokens(mode, palette) {
+  return palette === "brand" ? theme(mode) : buildTokens(palette, mode);
+}
+
+export function applyThemeVars(mode = "dark", target, palette = "brand") {
   const el = target || document.documentElement;
-  const tk = buildTokens(palette, mode);
+  const tk = resolveTokens(mode, palette);
 
   for (const [key, name] of Object.entries(VAR_NAME)) {
     const val = tk[key];
@@ -62,8 +66,8 @@ export function applyThemeVars(mode = "dark", target, palette = "cool") {
 }
 
 /** Inline style object (handy for a root container if you prefer not to touch :root). */
-export function themeVarStyle(mode = "dark", palette = "cool") {
-  const tk = buildTokens(palette, mode);
+export function themeVarStyle(mode = "dark", palette = "brand") {
+  const tk = resolveTokens(mode, palette);
   const out = {};
   for (const [key, name] of Object.entries(VAR_NAME)) {
     const val = tk[key];

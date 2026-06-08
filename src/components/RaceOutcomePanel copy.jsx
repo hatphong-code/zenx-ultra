@@ -32,7 +32,7 @@ function StarRating({ value, onChange, disabled }) {
           disabled={disabled}
           style={{
             background: "none", border: "none", cursor: disabled ? "default" : "pointer",
-            fontSize: 20, color: s <= (hover || value) ? "#F7C940" : "#2D3A4F",
+            fontSize: 20, color: s <= (hover || value) ? "var(--z-yellow)" : "var(--z-border-muted)",
             padding: "2px 3px", lineHeight: 1, transition: "color 0.15s",
           }}
           onMouseEnter={() => !disabled && setHover(s)}
@@ -54,11 +54,11 @@ function ChipSelect({ options, value, onChange, disabled, getLabel }) {
           disabled={disabled}
           style={{
             padding: "5px 11px",
-            background: value === opt ? "rgba(0,200,150,0.12)" : "transparent",
-            border: `1px solid ${value === opt ? "rgba(0,200,150,0.4)" : "#2D3A4F"}`,
+            background: value === opt ? "rgba(var(--z-accent-rgb), 0.12)" : "transparent",
+            border: `1px solid ${value === opt ? "rgba(var(--z-accent-rgb), 0.4)" : "var(--z-border-muted)"}`,
             borderRadius: 4, cursor: disabled ? "default" : "pointer",
             fontSize: 11, fontFamily: "monospace", letterSpacing: "0.06em",
-            color: value === opt ? "#00C896" : "#7FA898",
+            color: value === opt ? "var(--z-accent)" : "var(--z-muted)",
             transition: "all 0.15s",
           }}
           onClick={() => !disabled && onChange(opt === value ? null : opt)}
@@ -73,7 +73,7 @@ function ChipSelect({ options, value, onChange, disabled, getLabel }) {
 // ─── Field label ───────────────────────────────────────────────────────────────
 function FieldLabel({ children }) {
   return (
-    <span style={{ fontSize: 10, letterSpacing: "0.14em", color: "#7FA898", fontFamily: "monospace", textTransform: "uppercase", display: "block", marginBottom: 6 }}>
+    <span style={{ fontSize: 10, letterSpacing: "0.14em", color: "var(--z-muted)", fontFamily: "monospace", textTransform: "uppercase", display: "block", marginBottom: 6 }}>
       {children}
     </span>
   );
@@ -141,15 +141,15 @@ function AiRePlanPanel({ raceOutcome, uid, lang, t }) {
   }
 
   return (
-    <div style={{ marginTop: 12, borderTop: "1px solid #1E2D42", paddingTop: 12 }}>
+    <div style={{ marginTop: 12, borderTop: "1px solid var(--z-border)", paddingTop: 12 }}>
       {/* Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-        <span style={{ fontSize: 11, letterSpacing: "0.14em", color: "#8B6FD4", fontFamily: "monospace", textTransform: "uppercase" }}>
+        <span style={{ fontSize: 11, letterSpacing: "0.14em", color: "var(--z-purple)", fontFamily: "monospace", textTransform: "uppercase" }}>
           ✦ {t.raceOutcome.replanTitle}
         </span>
         {planText && (
           <button
-            style={{ fontSize: 10, color: "#7FA898", background: "none", border: "1px solid #2D3A4F", borderRadius: 4, padding: "3px 9px", cursor: "pointer", fontFamily: "monospace", letterSpacing: "0.08em" }}
+            style={{ fontSize: 10, color: "var(--z-muted)", background: "none", border: "1px solid var(--z-border-muted)", borderRadius: 4, padding: "3px 9px", cursor: "pointer", fontFamily: "monospace", letterSpacing: "0.08em" }}
             onClick={() => setExpanded(e => !e)}
           >
             {expanded ? t.raceOutcome.replanCollapse : t.raceOutcome.replanExpand}
@@ -159,15 +159,15 @@ function AiRePlanPanel({ raceOutcome, uid, lang, t }) {
 
       {/* Subtitle */}
       {!planText && !loading && (
-        <p style={{ fontSize: 12, color: "#7FA898", fontFamily: "monospace", lineHeight: 1.55, margin: "0 0 12px" }}>
+        <p style={{ fontSize: 12, color: "var(--z-muted)", fontFamily: "monospace", lineHeight: 1.55, margin: "0 0 12px" }}>
           {t.raceOutcome.replanSubtitle}
         </p>
       )}
 
       {/* Error */}
       {err && (
-        <div style={{ padding: "8px 12px", background: "rgba(224,85,85,0.07)", border: "1px solid rgba(224,85,85,0.18)", borderRadius: 7, marginBottom: 10 }}>
-          <span style={{ fontSize: 11, color: "#E05555", fontFamily: "monospace" }}>⚠ {err}</span>
+        <div style={{ padding: "8px 12px", background: "rgba(var(--z-red-rgb), 0.07)", border: "1px solid rgba(var(--z-red-rgb), 0.18)", borderRadius: 7, marginBottom: 10 }}>
+          <span style={{ fontSize: 11, color: "var(--z-red)", fontFamily: "monospace" }}>⚠ {err}</span>
         </div>
       )}
 
@@ -177,8 +177,8 @@ function AiRePlanPanel({ raceOutcome, uid, lang, t }) {
           style={{
             display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
             width: "100%", padding: "12px",
-            background: "rgba(139,111,212,0.08)", border: "1px solid rgba(139,111,212,0.25)",
-            borderRadius: 8, color: "#8B6FD4", fontSize: 12, letterSpacing: "0.1em",
+            background: "rgba(var(--z-purple-rgb), 0.08)", border: "1px solid rgba(var(--z-purple-rgb), 0.25)",
+            borderRadius: 8, color: "var(--z-purple)", fontSize: 12, letterSpacing: "0.1em",
             fontFamily: "monospace", fontWeight: 700, cursor: loading ? "not-allowed" : "pointer",
             opacity: loading ? 0.65 : 1, transition: "opacity 0.2s",
           }}
@@ -188,7 +188,7 @@ function AiRePlanPanel({ raceOutcome, uid, lang, t }) {
           {loading ? (
             <>
               <motion.span
-                style={{ width: 7, height: 7, borderRadius: "50%", background: "#8B6FD4", display: "inline-block" }}
+                style={{ width: 7, height: 7, borderRadius: "50%", background: "var(--z-purple)", display: "inline-block" }}
                 animate={{ opacity: [0.3, 1, 0.3] }}
                 transition={{ duration: 1.1, repeat: Infinity }}
               />
@@ -207,16 +207,16 @@ function AiRePlanPanel({ raceOutcome, uid, lang, t }) {
             exit={{ opacity: 0, height: 0 }}
             style={{ overflow: "hidden" }}
           >
-            <div style={{ marginTop: 10, background: "rgba(139,111,212,0.04)", border: "1px solid rgba(139,111,212,0.15)", borderRadius: 8, padding: "14px 14px" }}>
+            <div style={{ marginTop: 10, background: "rgba(var(--z-purple-rgb), 0.04)", border: "1px solid rgba(var(--z-purple-rgb), 0.15)", borderRadius: 8, padding: "14px 14px" }}>
               {saved && (
-                <div style={{ marginBottom: 8, fontSize: 10, color: "#00C896", fontFamily: "monospace", letterSpacing: "0.1em" }}>
+                <div style={{ marginBottom: 8, fontSize: 10, color: "var(--z-accent)", fontFamily: "monospace", letterSpacing: "0.1em" }}>
                   ✓ {t.raceOutcome.replanSaved}
                 </div>
               )}
-              <pre style={{ fontSize: 12, color: "#C8DED8", fontFamily: "monospace", whiteSpace: "pre-wrap", lineHeight: 1.75, margin: 0 }}>
+              <pre style={{ fontSize: 12, color: "var(--z-t2)", fontFamily: "monospace", whiteSpace: "pre-wrap", lineHeight: 1.75, margin: 0 }}>
                 {planText}
               </pre>
-              <div style={{ marginTop: 12, fontSize: 10, color: "#4A5E72", fontFamily: "monospace", lineHeight: 1.5 }}>
+              <div style={{ marginTop: 12, fontSize: 10, color: "var(--z-dim)", fontFamily: "monospace", lineHeight: 1.5 }}>
                 ⓘ {t.raceOutcome.replanNote}
               </div>
             </div>
@@ -227,7 +227,7 @@ function AiRePlanPanel({ raceOutcome, uid, lang, t }) {
       {/* Regenerate after first plan */}
       {planText && !loading && (
         <button
-          style={{ marginTop: 8, background: "none", border: "none", color: "#4A5E72", fontSize: 11, fontFamily: "monospace", cursor: "pointer", padding: 0, letterSpacing: "0.06em" }}
+          style={{ marginTop: 8, background: "none", border: "none", color: "var(--z-dim)", fontSize: 11, fontFamily: "monospace", cursor: "pointer", padding: 0, letterSpacing: "0.06em" }}
           onClick={generateRePlan}
         >
           ↻ {t.raceOutcome.replanRegenerate}
@@ -331,14 +331,14 @@ export default function RaceOutcomePanel({ race, uid, t, onSaved }) {
   const showPanel  = outcome && !editing;
 
   const panelBorderColor =
-    status === "completed" ? "rgba(0,200,150,0.2)" :
-    status === "dnf"       ? "rgba(239,159,39,0.2)" :
-    "rgba(74,94,114,0.3)";
+    status === "completed" ? "rgba(var(--z-accent-rgb), 0.2)" :
+    status === "dnf"       ? "rgba(var(--z-amber-rgb), 0.2)" :
+    "rgba(var(--z-dim-rgb), 0.3)";
 
   const panelHeaderColor =
-    status === "completed" ? "#00C896" :
-    status === "dnf"       ? "#EF9F27" :
-    "#7FA898";
+    status === "completed" ? "var(--z-accent)" :
+    status === "dnf"       ? "var(--z-amber)" :
+    "var(--z-muted)";
 
   const statusBadge =
     status === "completed" ? (lo.badgeCompleted ?? "COMPLETED") :
@@ -351,7 +351,7 @@ export default function RaceOutcomePanel({ race, uid, t, onSaved }) {
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      style={{ background: "#1E2535", border: `1px solid ${panelBorderColor}`, borderRadius: 9, padding: "14px 16px", marginTop: 10 }}
+      style={{ background: "var(--z-panel)", border: `1px solid ${panelBorderColor}`, borderRadius: 9, padding: "14px 16px", marginTop: 10 }}
     >
       {/* Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
@@ -365,7 +365,7 @@ export default function RaceOutcomePanel({ race, uid, t, onSaved }) {
         </div>
         {showPanel && (
           <button
-            style={{ fontSize: 10, color: "#7FA898", background: "none", border: "1px solid #2D3A4F", borderRadius: 4, padding: "3px 9px", cursor: "pointer", fontFamily: "monospace", letterSpacing: "0.08em" }}
+            style={{ fontSize: 10, color: "var(--z-muted)", background: "none", border: "1px solid var(--z-border-muted)", borderRadius: 4, padding: "3px 9px", cursor: "pointer", fontFamily: "monospace", letterSpacing: "0.08em" }}
             onClick={() => { setEditing(true); setSaved(false); }}
           >
             {lo.edit ?? "EDIT"}
@@ -376,7 +376,7 @@ export default function RaceOutcomePanel({ race, uid, t, onSaved }) {
       {loading && (
         <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
           {[70, 50, 60].map((w, i) => (
-            <motion.div key={i} style={{ height: 10, borderRadius: 3, background: "#2D3A4F", width: `${w}%` }}
+            <motion.div key={i} style={{ height: 10, borderRadius: 3, background: "var(--z-border-muted)", width: `${w}%` }}
               animate={{ opacity: [0.4, 0.7, 0.4] }} transition={{ duration: 1.4, repeat: Infinity, delay: i * 0.15 }} />
           ))}
         </div>
@@ -509,8 +509,8 @@ export default function RaceOutcomePanel({ race, uid, t, onSaved }) {
             <button
               style={{
                 flex: 1, padding: "12px",
-                background: "rgba(0,200,150,0.08)", border: "1px solid rgba(0,200,150,0.25)",
-                borderRadius: 8, color: "#00C896", fontSize: 12, letterSpacing: "0.1em",
+                background: "rgba(var(--z-accent-rgb), 0.08)", border: "1px solid rgba(var(--z-accent-rgb), 0.25)",
+                borderRadius: 8, color: "var(--z-accent)", fontSize: 12, letterSpacing: "0.1em",
                 fontFamily: "monospace", fontWeight: 700, cursor: saving ? "not-allowed" : "pointer",
                 opacity: saving ? 0.65 : 1, transition: "opacity 0.2s",
               }}
@@ -521,7 +521,7 @@ export default function RaceOutcomePanel({ race, uid, t, onSaved }) {
             </button>
             {editing && (
               <button
-                style={{ padding: "12px 16px", background: "none", border: "1px solid #2D3A4F", borderRadius: 8, color: "#7FA898", fontSize: 12, fontFamily: "monospace", cursor: "pointer" }}
+                style={{ padding: "12px 16px", background: "none", border: "1px solid var(--z-border-muted)", borderRadius: 8, color: "var(--z-muted)", fontSize: 12, fontFamily: "monospace", cursor: "pointer" }}
                 onClick={() => { setEditing(false); setSaved(false); }}
               >
                 {lo.cancel ?? "CANCEL"}
@@ -530,7 +530,7 @@ export default function RaceOutcomePanel({ race, uid, t, onSaved }) {
           </div>
 
           {saved && (
-            <div style={{ fontSize: 11, color: "#00C896", fontFamily: "monospace", letterSpacing: "0.08em", textAlign: "center" }}>
+            <div style={{ fontSize: 11, color: "var(--z-accent)", fontFamily: "monospace", letterSpacing: "0.08em", textAlign: "center" }}>
               ✓ {lo.savedConfirm ?? "Outcome saved"}
             </div>
           )}
@@ -574,15 +574,15 @@ export default function RaceOutcomePanel({ race, uid, t, onSaved }) {
 function Row({ label, value }) {
   return (
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
-      <span style={{ fontSize: 10, letterSpacing: "0.1em", color: "#7FA898", fontFamily: "monospace", textTransform: "uppercase", flexShrink: 0, paddingTop: 1 }}>{label}</span>
-      <span style={{ fontSize: 12, color: "#C8DED8", fontFamily: "monospace", textAlign: "right" }}>{value}</span>
+      <span style={{ fontSize: 10, letterSpacing: "0.1em", color: "var(--z-muted)", fontFamily: "monospace", textTransform: "uppercase", flexShrink: 0, paddingTop: 1 }}>{label}</span>
+      <span style={{ fontSize: 12, color: "var(--z-t2)", fontFamily: "monospace", textAlign: "right" }}>{value}</span>
     </div>
   );
 }
 
 const inputStyle = {
   width: "100%", boxSizing: "border-box",
-  background: "#141C2A", border: "1px solid #2D3A4F", borderRadius: 7,
-  color: "#E8F2EE", fontSize: 13, padding: "9px 12px", outline: "none",
+  background: "#141C2A", border: "1px solid var(--z-border-muted)", borderRadius: 7,
+  color: "var(--z-t1)", fontSize: 13, padding: "9px 12px", outline: "none",
   fontFamily: "monospace", lineHeight: 1.5, transition: "border-color 0.2s",
 };

@@ -1,6 +1,6 @@
 # ZENX_DESIGN_SYSTEM.md
 ## ZenX Ultra — User-Facing UI Canonical Spec
-### Version: v1.3
+### Version: v1.4
 ### Status: Canonical — Reference for all user-facing sprints
 ### Scope: User-facing pages only (Dashboard, Training, Race, Gear, Coach, Checklist)
 ### Out of scope: Admin / Topo Atlas (`adminTokens.js` is the admin spec)
@@ -31,8 +31,8 @@ Trọng tâm của bản này là giảm drift khi triển khai, tăng cảm gi�
 ### v1.2 Changes (2026-06-02)
 
 - **Font thứ ba confirmed:** `Hanken Grotesk` chính thức vào type system làm `sans` — narrative/body text role.
-- **Light mode shipped:** warm-light + cool-dark là 2 shipped configs. Day = warm + light, Night = cool + dark.
-- **Mode/palette coupling intentional:** User chỉ toggle Day/Night — palette follow mode. Warm-dark và cool-light không tồn tại trong shipped config.
+- **Light mode shipped:** warm-light + cool-dark là 2 shipped configs. Light = warm/light, Dark = cool/dark.
+- **Mode/palette coupling intentional:** User chỉ toggle Light/Dark — palette follow mode. Warm-dark và cool-light không tồn tại trong shipped config.
 - **New components:** `ZGauge` (large radial readiness), `ZLoadChart`, `ZElevation` specs added.
 - **Theme system documented:** `buildZ()` + `Z` token object pattern added to §1.
 
@@ -40,9 +40,17 @@ Trọng tâm của bản này là giảm drift khi triển khai, tăng cảm gi�
 
 - **ZenX Theme completion pass:** reconciled the 4 concept files (`zenx-theme.jsx`, `zenx-atoms.jsx`, `zenx-home.jsx`, `ZenX Ultra Home.html`) with the production Dashboard implementation.
 - **Theme authority clarified:** concept files define the full prototype token matrix; production currently ships the same contract through `themeTokens(mode)` in `src/pages/Dashboard.jsx`.
-- **Prototype-only combos documented:** `warm/dark` and `cool/light` may remain in `zenx-theme.jsx` for exploration, but shipped user UI must expose only Day = warm/light and Night = cool/dark.
+- **Prototype-only combos documented:** `warm/dark` and `cool/light` may remain in `zenx-theme.jsx` for exploration, but shipped user UI must expose only Light = warm/light and Dark = cool/dark.
 - **Dashboard Home canonical pattern added:** user Home must start with context, a primary readiness/focus answer, evidence metrics, then actions/detail.
 - **Implementation gaps updated:** current debt now includes i18n hardcoded copy, direct `"monospace"` usage, and replacing the temporary inline production gauge with the full concept-grade `ZGauge` pattern.
+
+### v1.4 Changes (2026-06-08)
+
+- **Two-theme product model locked:** ZenX Ultra ships exactly two user-facing themes: **Dark = cool/dark** and **Light = warm/light**.
+- **No brown dark theme:** `warm/dark` is not a shipped product theme and must not be reachable from the production theme toggle.
+- **Runtime authority updated:** `src/lib/theme/tokens.js` exposes the canonical `theme(mode)` mapping: `theme("dark") -> buildTokens("cool", "dark")`, `theme("light") -> buildTokens("warm", "light")`.
+- **CSS variable bridge updated:** production UI must apply tokens through `applyThemeVars(mode, target, "brand")`; `"brand"` resolves the two-theme product mapping.
+- **Dashboard bridge updated:** Dashboard reads `theme(themeMode)` and mirrors the same tokens into root inline CSS variables so Home, shell, and migrated pages share one visual contract.
 
 ### v1.1 Product Bar
 
@@ -158,13 +166,107 @@ Ghost hover:    rgba(255, 255, 255, 0.04) only
 
 ---
 
-### 1.6 Theme System
+### 1.6 Theme System (v1.4 canonical)
 
-ZenX Ultra shipped với 2 themes, coupled theo Day/Night toggle:
+This v1.4 block is authoritative. If older v1.2/v1.3 notes below mention Day/Night or prototype combinations, interpret them through this shipped product mapping:
 
 ```
-Night (default) = cool palette · dark mode
-Day             = warm palette · light mode
+Dark  = cool palette . dark mode
+Light = warm palette . light mode
+```
+
+ZenX Ultra has exactly two user-facing themes. There is no third brown/dark product theme. `warm/dark` may exist only as internal concept history or visual QA material, but it must not be exposed by the app toggle.
+
+#### Shipped Theme Mapping
+
+```js
+theme("dark")  // buildTokens("cool", "dark")
+theme("light") // buildTokens("warm", "light")
+```
+
+`buildTokens(palette, mode)` is a lower-level token builder for QA/exploration. Production user UI should use `theme(mode)` or the `"brand"` CSS variable bridge, not arbitrary palette/mode combinations.
+
+#### Dark Theme - Cool/Dark
+
+```
+ACCENT:        #00C896
+BG:            #080C14
+CARD:          #1A2335
+PANEL:         #1E2535
+BORDER:        #1E2D42
+BORDER_MUTED:  #2D3A4F
+bodyBg:        radial/cool dark cockpit gradient
+Text ramp:     #E8F2EE -> #728E84
+Status colors: teal/indigo/purple/amber/red dark cockpit set
+```
+
+Dark is the precision cockpit: cool navy surfaces, teal readiness energy, high-contrast white text, and restrained neon accents.
+
+#### Light Theme - Warm/Light
+
+```
+ACCENT:        #C7531C
+BG:            #F3ECDE
+CARD:          #FCF8F0
+PANEL:         #F7F0E2
+BORDER:        #E2D5BD
+BORDER_MUTED:  #ECE2CE
+bodyBg:        warm light alpenglow gradient
+Text ramp:     #201910 -> #8A7A58
+Status colors: darkened teal/indigo/purple/amber/red for light contrast
+```
+
+Light is the warm trail/alpenglow variant: cream surfaces, burnt orange brand accent, soft earth borders, and still-operational hierarchy.
+
+#### Runtime Contract
+
+```js
+const PALETTE = "brand"
+
+applyThemeVars(themeMode, document.documentElement, PALETTE)
+themeVarStyle(themeMode, PALETTE)
+```
+
+`"brand"` means:
+
+```
+dark  -> cool/dark
+light -> warm/light
+```
+
+The root CSS variable bridge must keep these variables aligned across app shell, pages, and components:
+
+```
+--z-accent
+--z-bg
+--z-body-bg
+--z-card
+--z-panel
+--z-border
+--z-border-muted
+--z-text
+--z-muted
+--z-muted-2
+--z-green
+--z-blue
+--z-purple
+--z-amber
+--z-yellow
+--z-red
+```
+
+#### Production Source Files
+
+- `src/lib/theme/tokens.js` is the canonical token source.
+- `src/lib/theme/applyThemeVars.js` is the canonical CSS variable bridge.
+- `src/lib/theme/ThemeProvider.jsx` owns user theme state and applies `"brand"`.
+- `src/pages/Dashboard.jsx` must read the same `theme(themeMode)` mapping for inline page styles.
+
+ZenX Ultra shipped với 2 themes, coupled theo Light/Dark toggle:
+
+```
+Dark (default) = cool palette · dark mode
+Light          = warm palette · light mode
 ```
 
 **Coupling là intentional — không expose warm-dark hay cool-light trong shipped config.**
@@ -173,14 +275,14 @@ Day             = warm palette · light mode
 
 | Palette | Mode | Status |
 |---------|------|--------|
-| cool | dark | **Shipped Night** |
-| warm | light | **Shipped Day** |
+| cool | dark | **Shipped Dark** |
+| warm | light | **Shipped Light** |
 | cool | light | Prototype-only / visual QA |
 | warm | dark | Prototype-only / visual QA |
 
 Prototype-only combos must not be reachable from the production user toggle unless this spec is updated.
 
-#### Night — Cool Dark (default)
+#### Dark — Cool Dark (default)
 ```
 ACCENT:        #00C896  (emerald)
 BG:            #080C14
@@ -190,7 +292,7 @@ Text ramp:     #E8F2EE → #4A5E72  (same as §1.2)
 Status colors: ZSTATUS_DARK (same as §1.3)
 ```
 
-#### Day — Warm Light
+#### Light — Warm Light
 ```
 ACCENT:        #C7531C  (burnt trail-orange)
 BG:            #F3ECDE
@@ -216,8 +318,8 @@ RED:     #C8443F
 **Implementation pattern (`zenx-theme.jsx`):**
 ```js
 // Build full token set for given combo
-const Z = buildZ("cool", "dark")   // Night (default)
-const Z = buildZ("warm", "light")  // Day
+const Z = buildZ("cool", "dark")   // Dark (default)
+const Z = buildZ("warm", "light")  // Light
 
 // Re-skin entire app: Object.assign(Z, buildZ(palette, mode))
 // Every component reading off Z re-renders with new tokens automatically.
@@ -226,7 +328,7 @@ const Z = buildZ("warm", "light")  // Day
 **Production bridge (`src/pages/Dashboard.jsx`):**
 ```js
 const THEME_KEY = "zenx-ultra-theme"
-const z = themeTokens(themeMode) // "dark" => Night, "light" => Day
+const z = themeTokens(themeMode) // "dark" => cool/dark, "light" => warm/light
 
 // Root exports tokens as CSS variables so inline styles can read them:
 // --z-bg, --z-card, --z-panel, --z-border, --z-border-muted,
@@ -236,9 +338,9 @@ const z = themeTokens(themeMode) // "dark" => Night, "light" => Day
 **Source files checked for theme contract:**
 - `ui/user/zenx-theme.jsx` — full token recipe and `buildZ()`.
 - `ui/user/zenx-atoms.jsx` — shared atom defaults reading from `Z`.
-- `ui/user/zenx-home.jsx` — cockpit Home composition, Day/Night persistence, readiness hierarchy.
+- `ui/user/zenx-home.jsx` — cockpit Home composition, legacy Day/Night persistence prototype, readiness hierarchy.
 - `ui/user/ZenX Ultra Home.html` — font loading, body background, React/Babel prototype shell.
-- `src/pages/Dashboard.jsx` — production bridge currently implementing the shipped Day/Night toggle.
+- `src/pages/Dashboard.jsx` — production bridge implementing the shipped Light/Dark toggle.
 - `src/index.css` — production font import must include Hanken Grotesk.
 
 **Rule:** Semantic color keys (`Z.GREEN`, `Z.RED`, etc.) giữ nguyên tên giữa 2 themes.
@@ -253,7 +355,7 @@ Chỉ giá trị hex thay đổi. Code không cần biết mode — đọc `Z.GR
 ### 2.1 Font Families
 
 ```
-Display / headline:   DM Serif Display    ← Italic, race names, hero titles, premium section titles
+Display / headline:   Noto Serif Display    ← Italic, race names, hero titles, premium section titles
 Narrative / body:     Hanken Grotesk      ← Paragraphs, coach output, reason text, descriptions
 UI / data / labels:   DM Mono             ← Metrics, numbers, labels, badges, buttons, inputs
 ```
@@ -261,26 +363,27 @@ UI / data / labels:   DM Mono             ← Metrics, numbers, labels, badges, 
 **Three-font rule:**
 - `Z.serif` → emotional anchor, 1 per viewport
 - `Z.sans` → readable prose (anything > 2 lines of flowing text)
-- `Z.mono` → everything data, structural, or interactive
+- `Z.mono` → data, structural labels, controls, badges, inputs; first-level subtabs use `Z.subtab`
 
 **Code references:**
 ```js
-Z.serif = "'DM Serif Display', Georgia, serif"
+Z.serif = "'Noto Serif Display', Georgia, serif"
 Z.sans  = "'Hanken Grotesk', system-ui, sans-serif"
 Z.mono  = "'DM Mono', ui-monospace, monospace"
+Z.subtab = "ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace"
 ```
 
-**Load source:** Google Fonts (`index.html`)
-```html
-<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400;500&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+**Load source:** Google Fonts (`src/index.css`)
+```css
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+Display:ital,wght@0,400;0,600;0,700;1,400;1,600;1,700&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Hanken+Grotesk:wght@400;500;600;700&display=swap');
 ```
 
 ### 2.2 Type Scale
 
 | Role | Font | Size | Weight | Color | Transform |
 |------|------|------|--------|-------|-----------|
-| Page title | DM Serif Display italic | 22px | 400 | `#E8F2EE` | — |
-| Section title | DM Serif Display | 16px | 400 | `#E8F2EE` | — |
+| Page title | Noto Serif Display italic | 22px | 400 | `#E8F2EE` | — |
+| Section title | Noto Serif Display | 16px | 400 | `#E8F2EE` | — |
 | Metric value (large) | DM Mono | 28px | 500 | `#E8F2EE` | — |
 | Metric value (medium) | DM Mono | 18px | 500 | `#E8F2EE` | — |
 | Metric value (small) | DM Mono | 14px | 400 | `#C8DED8` | — |
@@ -295,6 +398,7 @@ Z.mono  = "'DM Mono', ui-monospace, monospace"
 | ScoreBar hint | DM Mono | 10px | 400 | `#4A5E72` | — |
 | ErrorBanner | DM Mono | 12px | 400 | `#E05555` | — |
 | Badge / tag | DM Mono | 10px | 500 | varies | UPPERCASE |
+| Subtab label | System monospace stack | 11px | 700 | varies | UPPERCASE |
 | Placeholder | DM Mono | 13px | 400 | `#4A5E72` | — |
 | Button (large) | DM Mono | 13px | 500 | `#080C14` | — |
 | Button (small) | DM Mono | 12px | 500 | varies | — |
@@ -310,12 +414,33 @@ Buttons:            lineHeight 1
 
 ### 2.4 Typography Usage Rules
 
-- `DM Serif Display` chỉ dùng cho page title, race name, hero metric title, hoặc một section title thật sự cần premium tone.
+- `Noto Serif Display` chỉ dùng cho page title, race name, hero metric title, hoặc một section title thật sự cần premium tone.
 - Không dùng serif cho body, labels, inputs, table/list rows, badges.
-- `fontFamily` trong code phải là `"DM Mono", monospace`, không dùng `"monospace"` trần trong user-facing code mới.
+- `fontFamily` trong code phải là `"DM Mono", monospace`, không dùng `"monospace"` trần trong user-facing code mới. Subtab labels là ngoại lệ theo section 2.5.
 - Trong một viewport mobile, tối đa 1 serif headline nổi bật. Nếu mọi thứ đều “premium”, không còn hierarchy.
-- Không dùng `fontWeight: 700` cho label/metadata. Heavy mono làm UI noisy; dùng color + spacing để tạo hierarchy.
+- Không dùng `fontWeight: 700` cho label/metadata thông thường. Subtab labels là ngoại lệ theo section 2.5; dùng color + spacing để tạo hierarchy.
 - Letter spacing trên uppercase label không vượt quá `0.18em`; body text không letter spacing.
+
+### 2.5 Subtab Typography Exception
+
+Subtab labels and first-level segmented navigation labels use the system monospace stack instead of `DM Mono`. This is intentional: Vietnamese diacritics remain clearer at small uppercase sizes in system monospace.
+
+```js
+const Z_SUBTAB_FONT = "ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace";
+
+const Z_SUBTAB_STYLE = {
+  fontFamily: Z_SUBTAB_FONT,
+  textTransform: "uppercase",
+  fontSize: 11,
+  fontWeight: 700,
+  letterSpacing: "0.08em",
+  lineHeight: 1.2,
+  WebkitFontSmoothing: "antialiased",
+  textRendering: "geometricPrecision",
+};
+```
+
+Apply this to first-level page subtabs such as Training, Coach, Race, Gear, and Checklist. Keep `DM Mono` / `var(--z-font-mono)` for metrics, badges, inputs, data labels, and short data rows.
 
 ---
 
@@ -919,9 +1044,9 @@ Style rules:
 
 - `ZGauge`/readiness gauge appears once on Home. Size may be 92px in tight production shell, but full concept target is 132px.
 - Focus card uses `Z.CARD`/`--z-card`, `Z.BORDER`/`--z-border`, radius 9, padding 16.
-- Long reason text uses `Z.sans` / Hanken Grotesk. Metrics, labels, badges, nav use `Z.mono` / DM Mono.
+- Long reason text uses `Z.sans` / Hanken Grotesk. Metrics, labels, badges, and bottom nav use `Z.mono` / DM Mono; first-level subtabs use `Z.subtab`.
 - Bottom nav active color follows `Z.ACCENT` / `--z-accent`, not hardcoded green. Inactive nav uses `Z.MUTED`.
-- Day/Night toggle persists under `zenx-ultra-theme`.
+- Light/Dark toggle persists under `zenx-ultra-theme`.
 - Hardcoded concept copy is allowed only inside `ui/user/*` prototypes. Production Home copy must move through `useLang()` before ship.
 
 ### 8.6 Responsive Rules
@@ -1051,9 +1176,9 @@ Tone của ZenX Ultra: ngắn, chắc, không motivational, không “coach chee
 Trước khi merge user-facing UI change:
 
 - [ ] Không có color ngoài palette / alpha rules.
-- [ ] Day/Night dùng token semantic (`Z.*` hoặc `--z-*`), không hardcode green cho active/nav/logo khi accent phải đổi theo mode.
-- [ ] Không có `fontFamily: "monospace"` trần trong code mới.
-- [ ] Font import production có đủ DM Serif Display, DM Mono, Hanken Grotesk.
+- [ ] Light/Dark dùng token semantic (`Z.*` hoặc `--z-*`), không hardcode green cho active/nav/logo khi accent phải đổi theo mode.
+- [ ] Không có `fontFamily: "monospace"` trần trong code mới; subtab labels use the canonical system monospace stack from section 2.5.
+- [ ] Font import production có đủ Noto Serif Display, DM Mono, Hanken Grotesk.
 - [ ] Border radius thuộc canonical table.
 - [ ] Touch target đạt min size.
 - [ ] Loading / empty / error states đầy đủ.
@@ -1146,12 +1271,12 @@ Các fix nhỏ này cần apply khi chỉnh sửa file liên quan:
 
 ---
 
-## 18. CURRENT REVIEW NOTES (2026-06-03)
+## 18. CURRENT REVIEW NOTES (2026-06-08)
 
 Những điểm cần ưu tiên để UI đạt chuẩn premium hơn:
 
-1. **Theme bridge incomplete outside Dashboard Home:** `src/pages/Dashboard.jsx` now has Day/Night tokens for the shell and Home overview, but Profile/Gate/qualification subviews and other pages still contain many hardcoded dark tokens. Normalize opportunistically when editing those pages.
-2. **Font implementation drift:** many user-facing files still use `"monospace"` directly. New code must use `"DM Mono", ui-monospace, monospace` or a theme token (`Z.mono` / CSS variable-derived equivalent).
+1. **Theme bridge is now two-theme canonical:** production theme naming is Dark = cool/dark and Light = warm/light. Any remaining hardcoded colors or legacy Day/Night naming should be normalized to `theme(mode)`, CSS variables, and the `"brand"` bridge when editing those pages.
+2. **Font implementation drift:** many user-facing files still use `"monospace"` directly. New code must use `"DM Mono", ui-monospace, monospace` or a theme token (`Z.mono` / CSS variable-derived equivalent), except first-level subtab labels which use the canonical system monospace stack from section 2.5 for Vietnamese clarity.
 3. **I18N drift in new Home focus copy:** concept copy can be hardcoded in `ui/user/*`, but production Dashboard focus labels/directives/reasons must move into `vi.js` and `en.js` before final ship.
 4. **Gauge parity:** production Home currently uses a compact inline `ReadinessGauge` (92px) based on the concept `ZGauge`. If Home becomes the canonical shipped cockpit, extract/align it with the full `ZGauge` spec or document the compact variant.
 5. **Card bg drift:** audit cũ ghi `#1E2535` là card bg, spec canonical hiện chọn `#1A2335` cho card và `#1E2535` cho nested panel. Khi edit page, normalize theo spec này.
@@ -1178,8 +1303,9 @@ Những điểm cần ưu tiên để UI đạt chuẩn premium hơn:
 |---------|------|---------|
 | v1.0 | 2026-05-31 | Initial canonical spec — compiled from UI_POLISH_AUDIT + CLAUDE.md + codebase |
 | v1.1 | 2026-05-31 | Added premium UI guardrails: hierarchy, density, states, data viz, accessibility, content tone, implementation governance |
-| v1.2 | 2026-06-02 | Added Hanken Grotesk (Z.sans) to type system. Added light mode tokens (Day = warm+light). Documented mode/palette coupling as intentional. Added §1.6 Theme System (buildZ pattern). Added ZGauge §5.14, ZLoadChart §5.15, ZElevation §5.16 specs. |
+| v1.2 | 2026-06-02 | Added Hanken Grotesk (Z.sans) to type system. Added light mode tokens (Light = warm/light). Documented mode/palette coupling as intentional. Added §1.6 Theme System (buildZ pattern). Added ZGauge §5.14, ZLoadChart §5.15, ZElevation §5.16 specs. |
 | v1.3 | 2026-06-03 | Reconciled 4 user concept files with production Dashboard theme bridge. Clarified shipped vs prototype-only theme combos, CSS variable bridge, Dashboard Home canonical pattern, and current ZenX Theme completion gaps. |
+| v1.4 | 2026-06-08 | Locked the latest ZenX Ultra product theme model: Dark = cool/dark, Light = warm/light. Documented that warm/dark is not a shipped brown dark theme, and updated runtime authority around `theme(mode)`, `applyThemeVars(..., "brand")`, and Dashboard token mirroring. |
 
 ---
 

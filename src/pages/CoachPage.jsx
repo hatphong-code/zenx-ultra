@@ -4,7 +4,7 @@ import { collection, addDoc, getDocs, query, orderBy, limit, serverTimestamp } f
 import { db } from "../firebase";
 import { useLang } from "../lib/i18n/index.jsx";
 import { getAthleteProfile } from "../lib/db/profileDb";
-import { getRecentWeeklySignals, saveActivePlan, getActivePlan, getWeeklySignalsRecent } from "../lib/db/trainingDb";
+import { getRecentWeeklySignals, saveActivePlan, getActivePlan, getPlansForWeek, getWeeklySignalsRecent } from "../lib/db/trainingDb";
 import { detectTrainingBlock } from "../lib/engines/blockEngine";
 import BlockBadge from "../components/ui/BlockBadge";
 import { getSessionSignalsRecent } from "../lib/db/integrationDb";
@@ -46,7 +46,7 @@ async function callPlan(systemPrompt, messages) {
   const res = await fetch(PLAN_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ system: systemPrompt, messages, max_tokens: 2000 }),
+    body: JSON.stringify({ system: systemPrompt, messages, max_tokens: 4000 }),
   });
   if (!res.ok) throw new Error(`Plan HTTP ${res.status}`);
   const data = await res.json();
@@ -107,15 +107,16 @@ RULES:
 
 // ── System prompt: Plan Generator (structured output) ─────────────────────────
 function buildPlanSystem(ctx) {
-  const { athlete, weekly, races, lang, blockResult } = ctx;
+  const { athlete, weekly, races, lang, blockResult, targetWeekId } = ctx;
   const isVi = lang === "vi";
   const blockLine = blockResult
     ? `\nTRAINING BLOCK ENGINE: ${blockResult.currentBlock} (week ${blockResult.blockWeek}, confidence ${Math.round(blockResult.blockConfidence * 100)}%). ${blockResult.blockReason}. Avg load: ${blockResult.weeklyTrend.avgKm}km/week.\nBlock-aware coaching rules: Base=aerobic foundation focus (keep easy), Build=progressive overload (push volume), Peak=intensity validation (sharpen), Taper=protect & sharpen (drop volume 20-30%), Race=race-day execution, Recovery=enforce rest (cap at 50% normal load).`
     : "";
+  const weekPin = targetWeekId ? `\nTARGET WEEK (LOCKED BY ENGINE): ${targetWeekId} - the plan MUST be titled and structured for this exact week. Do not infer a different week from conversation context.` : "";
   return `You are ZenX Ultra AI Coach generating a STRUCTURED WEEKLY TRAINING PLAN.
 
 Philosophy: "System over Emotion" · "Stillness in Motion"
-Respond in ${isVi ? "Vietnamese" : "English"}.${blockLine}
+Respond in ${isVi ? "Vietnamese" : "English"}.${blockLine}${weekPin}
 
 CRITICAL RULES:
 - Recommendations MUST cite which engine signal they are based on.
@@ -291,7 +292,31 @@ function PlanCard({ plan, t, s }) {
 }
 
 // ── Plan item row — prototype day-column card (used in Week + Plan tabs) ───────
-function PlanItemRow({ item, status, actualKm, actual, s, expanded, onToggle }) {
+const DAY_OFFSET = { mon: 0, tue: 1, wed: 2, thu: 3, fri: 4, sat: 5, sun: 6 };
+
+function weekIdToDayDate(weekId) {
+  if (!weekId) return null;
+  const [yearStr, weekStr] = weekId.split("-W");
+  const year = Number.parseInt(yearStr, 10);
+  const week = Number.parseInt(weekStr, 10);
+  if (!Number.isFinite(year) || !Number.isFinite(week)) return null;
+  const jan4 = new Date(Date.UTC(year, 0, 4));
+  const jan4Day = jan4.getUTCDay() || 7;
+  return new Date(jan4.getTime() - (jan4Day - 1) * 86400000 + (week - 1) * 7 * 86400000);
+}
+
+function planDayDate(weekId, dayKey) {
+  const monday = weekIdToDayDate(weekId);
+  if (!monday) return null;
+  return new Date(monday.getTime() + (DAY_OFFSET[dayKey] ?? 0) * 86400000);
+}
+
+function fmtDayDate(date) {
+  if (!date) return "";
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Ho_Chi_Minh" });
+}
+
+function PlanItemRow({ item, status, actualKm, actual, s, expanded, onToggle, weekId }) {
   const tok    = TYPE_TOK[item.type] ?? "dim";
   const col    = cvar(tok);
   const rest   = item.type === "rest";
@@ -318,6 +343,7 @@ function PlanItemRow({ item, status, actualKm, actual, s, expanded, onToggle }) 
       <div style={{ width: 30, flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4 }}>
         <span style={{ fontSize: 10.5, color: isToday ? "var(--z-accent)" : "var(--z-muted)",
           fontFamily: "var(--z-font-mono)", fontWeight: isToday ? 700 : 400 }}>{dayLbl}</span>
+        {weekId && <span style={{ fontSize: 8.5, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)" }}>{fmtDayDate(planDayDate(weekId, item.day))}</span>}
         {status === "done"
           ? <span style={{ color: "var(--z-accent)", display: "flex" }}>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
@@ -476,6 +502,7 @@ export default function CoachPage({ uid, initialTab }) {
   const [planSaved,     setPlanSaved]     = useState(false);
   const [planActivated, setPlanActivated] = useState(false);
   const [planError,     setPlanError]     = useState(null);
+  const [planTargetWeekId, setPlanTargetWeekId] = useState(null);
 
   const [adherence,     setAdherence]     = useState(null);
   const [blockResult,   setBlockResult]   = useState(null);
@@ -673,13 +700,14 @@ export default function CoachPage({ uid, initialTab }) {
       let promptText = isVi
         ? `Tạo kế hoạch tập luyện chi tiết cho tuần ${weekId} dựa trên tất cả engine outputs trong system prompt.`
         : `Generate a detailed training plan for week ${weekId} based on all engine outputs in the system prompt.`;
+      const overrideNote = `\n\nIMPORTANT: The plan MUST be for week ${weekId} exactly. Ignore any "next week" references in the conversation above - the target weekId has been resolved by the engine as ${weekId}.`;
       const chatMsgs = historyRef.current.slice(-6);
       const planMessages = chatMsgs.length >= 2
-        ? [...chatMsgs, { role: "user", content: promptText + (isVi
+        ? [...chatMsgs, { role: "user", content: promptText + overrideNote + (isVi
             ? "\n\nDựa trên cuộc thảo luận trên, tạo plan cuối cùng có cấu trúc."
             : "\n\nBased on our discussion above, generate the final structured plan.") }]
-        : [{ role: "user", content: promptText }];
-      const reply = await callPlan(buildPlanSystem({ ...ctx, lang, blockResult }), planMessages);
+        : [{ role: "user", content: promptText + overrideNote }];
+      const reply = await callPlan(buildPlanSystem({ ...ctx, lang, blockResult, targetWeekId: weekId }), planMessages);
       const parsed = parsePlanItems(reply);
       const displayText = stripPlanJson(reply);
       setPlanText(displayText);
@@ -817,7 +845,7 @@ export default function CoachPage({ uid, initialTab }) {
                         return (
                           <PlanItemRow key={item.day} item={item} status={dr?.status} actualKm={dr?.actualKm}
                             actual={dr?.actuals?.[0] ?? null} expanded={expandedDay === item.day}
-                            onToggle={() => setExpandedDay(p => p === item.day ? null : item.day)} s={s} />
+                            onToggle={() => setExpandedDay(p => p === item.day ? null : item.day)} s={s} weekId={wp.weekId} />
                         );
                       })}
                     </div>
@@ -910,7 +938,7 @@ export default function CoachPage({ uid, initialTab }) {
       {activeTab === "plan" && (
         <div style={C.scroll}>
           <div style={{ marginBottom: 4 }}>
-            <SecLabel>{t.coach.planTitle}</SecLabel>
+            <SecLabel>{planTargetWeekId ? `WEEKLY PLAN · ${planTargetWeekId}` : t.coach.planTitle}</SecLabel>
             <p style={{ fontSize: 11.5, color: "var(--z-muted)", lineHeight: 1.5, margin: "8px 0 0" }}>{t.coach.planSubtitle}</p>
           </div>
 
@@ -976,7 +1004,7 @@ export default function CoachPage({ uid, initialTab }) {
                       return (
                         <PlanItemRow key={item.day} item={item} status={dr?.status} actualKm={dr?.actualKm}
                           actual={dr?.actuals?.[0] ?? null} expanded={expandedDay === item.day}
-                          onToggle={() => setExpandedDay(p => p === item.day ? null : item.day)} s={s} />
+                          onToggle={() => setExpandedDay(p => p === item.day ? null : item.day)} s={s} weekId={planTargetWeekId} />
                       );
                     })}
                   </div>
@@ -1032,7 +1060,7 @@ const C = {
   avatarChip: { width: 40, height: 40, borderRadius: 11, background: "rgba(var(--z-accent-rgb), 0.12)", border: "1px solid rgba(var(--z-accent-rgb), 0.3)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 },
   onlinePill: { display: "flex", alignItems: "center", gap: 4, background: "rgba(var(--z-accent-rgb), 0.1)", border: "1px solid rgba(var(--z-accent-rgb), 0.25)", borderRadius: 999, padding: "2px 7px" },
   segWrap:    { display: "flex", gap: 3, background: "var(--z-panel)", border: "1px solid var(--z-border)", borderRadius: 9, padding: 3, flexShrink: 0 },
-  segBtn:     { flex: 1, borderRadius: 7, fontSize: 11, fontFamily: "var(--z-font-mono)", letterSpacing: "0.02em", padding: "8px 2px", cursor: "pointer", minHeight: 38, transition: "all .15s", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
+  segBtn:     { flex: 1, borderRadius: 7, fontSize: 11, fontFamily: "ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", lineHeight: 1.2, WebkitFontSmoothing: "antialiased", textRendering: "geometricPrecision", padding: "8px 2px", cursor: "pointer", minHeight: 38, transition: "all .15s", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
   scroll:     { flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 14, paddingBottom: 20, WebkitOverflowScrolling: "touch" },
   thread:     { flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 12, paddingBottom: 8, WebkitOverflowScrolling: "touch" },
   suggestWrap:{ display: "flex", flexWrap: "wrap", gap: 7, flexShrink: 0, paddingBottom: 6 },

@@ -20,9 +20,9 @@ const CF_BASE = import.meta.env.VITE_CF_BASE ?? "https://asia-southeast1-zenx-ul
 
 const S = {
   card: {
-    background: "#1E2535",
+    background: "var(--z-panel)",
     borderRadius: 9,
-    border: "1px solid #1E2D42",
+    border: "1px solid var(--z-border)",
     padding: "20px 24px",
     display: "flex",
     flexDirection: "column",
@@ -52,12 +52,12 @@ const S = {
   title: {
     fontSize: 14,
     fontWeight: 600,
-    color: "#E8F2EE",
+    color: "var(--z-t1)",
     margin: 0,
   },
   subtitle: {
     fontSize: 12,
-    color: "#7FA898",
+    color: "var(--z-muted)",
     margin: 0,
   },
   badge: (connected) => ({
@@ -67,8 +67,8 @@ const S = {
     textTransform: "uppercase",
     padding: "3px 8px",
     borderRadius: 4,
-    background: connected ? "rgba(0,200,150,0.12)" : "rgba(74,94,114,0.25)",
-    color: connected ? "#00C896" : "#4A5E72",
+    background: connected ? "rgba(var(--z-accent-rgb), 0.12)" : "rgba(var(--z-dim-rgb), 0.25)",
+    color: connected ? "var(--z-accent)" : "var(--z-dim)",
     flexShrink: 0,
   }),
   syncRow: {
@@ -79,11 +79,11 @@ const S = {
   },
   syncStatus: {
     fontSize: 11,
-    color: "#7FA898",
+    color: "var(--z-muted)",
   },
   syncStatusError: {
     fontSize: 11,
-    color: "#E05555",
+    color: "var(--z-red)",
   },
   btnConnect: {
     background: "#FC4C02",
@@ -99,8 +99,8 @@ const S = {
   },
   btnSync: {
     background: "transparent",
-    color: "#00C896",
-    border: "1px solid rgba(0,200,150,0.3)",
+    color: "var(--z-accent)",
+    border: "1px solid rgba(var(--z-accent-rgb), 0.3)",
     borderRadius: 7,
     padding: "7px 16px",
     fontSize: 12,
@@ -111,8 +111,8 @@ const S = {
   },
   btnSyncing: {
     background: "transparent",
-    color: "#7FA898",
-    border: "1px solid #2D3A4F",
+    color: "var(--z-muted)",
+    border: "1px solid var(--z-border-muted)",
     borderRadius: 7,
     padding: "7px 16px",
     fontSize: 12,
@@ -123,8 +123,8 @@ const S = {
   },
   btnDisconnect: {
     background: "transparent",
-    color: "#E05555",
-    border: "1px solid rgba(224,85,85,0.25)",
+    color: "var(--z-red)",
+    border: "1px solid rgba(var(--z-red-rgb), 0.25)",
     borderRadius: 7,
     padding: "7px 16px",
     fontSize: 12,
@@ -141,13 +141,13 @@ const S = {
   },
   toggleLabel: {
     fontSize: 12,
-    color: "#A0BEB6",
+    color: "var(--z-label)",
   },
   toggle: (on) => ({
     width: 36,
     height: 20,
     borderRadius: 10,
-    background: on ? "#00C896" : "#2D3A4F",
+    background: on ? "var(--z-accent)" : "var(--z-border-muted)",
     border: "none",
     cursor: "pointer",
     position: "relative",
@@ -166,12 +166,12 @@ const S = {
   }),
   divider: {
     height: 1,
-    background: "#1E2D42",
+    background: "var(--z-border)",
     margin: "0 -24px",
   },
   attribution: {
     fontSize: 10,
-    color: "#4A5E72",
+    color: "var(--z-dim)",
     textAlign: "right",
   },
 };
@@ -350,7 +350,7 @@ export default function StravaConnect({ uid }) {
                 </p>
               )}
               {syncMsg && (
-                <p style={syncMsg.type === "error" ? S.syncStatusError : { ...S.syncStatus, color: "#00C896" }}>
+                <p style={syncMsg.type === "error" ? S.syncStatusError : { ...S.syncStatus, color: "var(--z-accent)" }}>
                   {syncMsg.text}
                 </p>
               )}

@@ -3,10 +3,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useLang } from "../lib/i18n";
 
 // ─── ZenX brand tokens ───────────────────────────────────────────────────────
-// Dark: #080C14  Surface: #0D1321  Border: #1A2235
-// Text primary: #E8EBF0  Text dim: #4A5568
-// Accent: #00C896  (cold teal — discipline, not warmth)
-// Font: DM Serif Display (display) + DM Mono (data)
+// Theme: canonical ZenX warm tokens via --z-* CSS variables
+// Font: Noto Serif Display (display) + DM Mono (data)
 
 export default function Login({ setUser }) {
   const { t } = useLang();
@@ -58,10 +56,10 @@ export default function Login({ setUser }) {
           transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
         >
           <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
-            <rect width="48" height="48" rx="4" fill="#00C896" fillOpacity="0.08" stroke="#00C896" strokeWidth="0.5"/>
+            <rect width="48" height="48" rx="4" fill="var(--z-accent)" fillOpacity="0.08" stroke="var(--z-accent)" strokeWidth="0.5"/>
             <path
               d="M12 14h24L12 34h24"
-              stroke="#00C896"
+              stroke="var(--z-accent)"
               strokeWidth="2"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -190,7 +188,7 @@ function Spinner() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" style={{ animation: "spin 0.8s linear infinite" }}>
       <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
-      <circle cx="8" cy="8" r="6" stroke="#00C896" strokeWidth="1.5" strokeDasharray="28" strokeDashoffset="10" strokeLinecap="round"/>
+      <circle cx="8" cy="8" r="6" stroke="var(--z-accent)" strokeWidth="1.5" strokeDasharray="28" strokeDashoffset="10" strokeLinecap="round"/>
     </svg>
   );
 }
@@ -199,7 +197,7 @@ function Spinner() {
 const styles = {
   root: {
     minHeight: "100vh",
-    background: "#080C14",
+    background: "var(--z-bg)",
     display: "flex",
     flexDirection: "column",
     alignItems: "center",
@@ -223,7 +221,7 @@ const styles = {
     top: 0,
     bottom: 0,
     width: "1px",
-    background: "linear-gradient(to bottom, transparent, rgba(0,200,150,0.08) 30%, rgba(0,200,150,0.08) 70%, transparent)",
+    background: "linear-gradient(to bottom, transparent, rgba(var(--z-accent-rgb), 0.08) 30%, rgba(var(--z-accent-rgb), 0.08) 70%, transparent)",
     zIndex: 0,
   },
   topBar: {
@@ -242,13 +240,13 @@ const styles = {
     fontSize: 15,
     fontWeight: 600,
     letterSpacing: "0.18em",
-    color: "#E8F2EE",
+    color: "var(--z-t1)",
     fontFamily: "'DM Mono', monospace",
   },
   topBarSub: {
     fontSize: 14,
     letterSpacing: "0.12em",
-    color: "#B8D4CC",
+    color: "var(--z-label)",
     fontFamily: "'DM Mono', monospace",
   },
   center: {
@@ -272,20 +270,20 @@ const styles = {
   },
   headline: {
     fontSize: "clamp(32px, 7vw, 52px)",
-    fontFamily: "'DM Serif Display', 'Georgia', serif",
+    fontFamily: "'Noto Serif Display', 'Georgia', serif",
     fontWeight: 400,
-    color: "#E8F2EE",
+    color: "var(--z-t1)",
     lineHeight: 1.15,
     margin: 0,
     letterSpacing: "-0.02em",
   },
   headlineAccent: {
-    color: "#00C896",
+    color: "var(--z-accent)",
   },
   sub: {
     marginTop: 14,
     fontSize: 15,
-    color: "#C0D8D0",
+    color: "var(--z-t2)",
     letterSpacing: "0.04em",
     lineHeight: 1.7,
     fontFamily: "'DM Mono', monospace",
@@ -298,8 +296,8 @@ const styles = {
   },
   metricChip: {
     flex: 1,
-    background: "rgba(0,200,150,0.04)",
-    border: "0.5px solid rgba(0,200,150,0.12)",
+    background: "rgba(var(--z-accent-rgb), 0.04)",
+    border: "0.5px solid rgba(var(--z-accent-rgb), 0.12)",
     borderRadius: 6,
     padding: "10px 12px",
     display: "flex",
@@ -310,13 +308,13 @@ const styles = {
   metricLabel: {
     fontSize: 15,
     fontWeight: 600,
-    color: "#00C896",
+    color: "var(--z-accent)",
     letterSpacing: "0.12em",
     fontFamily: "'DM Mono', monospace",
   },
   metricHint: {
     fontSize: 14,
-    color: "#B8D4CC",
+    color: "var(--z-label)",
     letterSpacing: "0.06em",
     fontFamily: "'DM Mono', monospace",
     textAlign: "center",
@@ -327,7 +325,7 @@ const styles = {
     background: "transparent",
     border: "0.5px solid rgba(232,235,240,0.15)",
     borderRadius: 8,
-    color: "#E8F2EE",
+    color: "var(--z-t1)",
     fontSize: 14,
     letterSpacing: "0.04em",
     fontFamily: "'DM Mono', monospace",
@@ -343,14 +341,14 @@ const styles = {
   errorMsg: {
     marginTop: 10,
     fontSize: 15,
-    color: "#E05555",
+    color: "var(--z-red)",
     textAlign: "center",
     letterSpacing: "0.03em",
     fontFamily: "'DM Mono', monospace",
   },
   footerNote: {
     fontSize: 14,
-    color: "#2D3A4F",
+    color: "var(--z-border-muted)",
     letterSpacing: "0.08em",
     textAlign: "center",
     fontFamily: "'DM Mono', monospace",
@@ -369,7 +367,7 @@ const styles = {
   },
   bottomBarText: {
     fontSize: 14,
-    color: "#B8D4CC",
+    color: "var(--z-label)",
     letterSpacing: "0.1em",
     fontFamily: "'DM Mono', monospace",
   },

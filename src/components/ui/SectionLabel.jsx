@@ -6,11 +6,11 @@ export default function SectionLabel({ children, color, style, variant = "defaul
         marginBottom: 10, marginTop: 14,
         ...style,
       }}>
-        <div style={{ width: 3, height: 12, borderRadius: 2, background: "#00C896", flexShrink: 0 }}/>
+        <div style={{ width: 3, height: 12, borderRadius: 2, background: "var(--z-accent)", flexShrink: 0 }}/>
         <p style={{
           fontSize: 10, letterSpacing: "0.18em",
           fontFamily: "monospace", fontWeight: 700,
-          color: "#7FA898",
+          color: "var(--z-muted)",
           margin: 0, textTransform: "uppercase",
         }}>
           {children}
@@ -26,7 +26,7 @@ export default function SectionLabel({ children, color, style, variant = "defaul
         fontSize: 11, letterSpacing: "0.18em",
         fontFamily: "monospace", fontWeight: 700,
         marginBottom: 12, marginTop: 20,
-        color: color ?? "#4A5E72",
+        color: color ?? "var(--z-dim)",
         textTransform: "uppercase",
         ...style,
       }}>
@@ -41,7 +41,7 @@ export default function SectionLabel({ children, color, style, variant = "defaul
       fontSize: 11, letterSpacing: "0.16em",
       fontFamily: "monospace", fontWeight: 700,
       marginBottom: 10, marginTop: 4,
-      color: color ?? "#7FA898",
+      color: color ?? "var(--z-muted)",
       textTransform: "uppercase",
       ...style,
     }}>

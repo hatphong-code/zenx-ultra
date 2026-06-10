@@ -1,0 +1,1733 @@
+import { useState, useEffect, useRef } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { GoogleAuthProvider, signInWithPopup } from "firebase/auth";
+import { auth } from "../firebase";
+import { useLang } from "../lib/i18n";
+import { getAthleteProfile, saveAthleteProfile } from "../lib/db/profileDb";
+import { ensureUserDoc } from "../lib/db/userDb";
+import { getRaces } from "../lib/db/userRaceDb";
+import { getRecentWeeklySignals, aggregateWeekFromSessionSignals, getActivePlan, getWeeklySignalsRecent } from "../lib/db/trainingDb";
+import { detectTrainingBlock } from "../lib/engines/blockEngine";
+import BlockBadge from "../components/ui/BlockBadge";
+import { computeAthleteFeatures } from "../lib/engines/athleteEngine";
+import { computeWeeklyFeatures } from "../lib/engines/signalEngine";
+import { aggregateAthleteQuals, QUAL_SYSTEMS, getQualBadges, UTMB_CAT_COLOR } from "../lib/engines/qualificationSystems.js";
+import { toNum, getWeekId } from "../lib/utils";
+import { doc, getDoc } from "firebase/firestore";
+import { db } from "../firebase";
+import LangToggle    from "../components/ui/LangToggle";
+import SectionLabel  from "../components/ui/SectionLabel";
+import TrainingPage  from "./TrainingPage";
+import RacePage      from "./RacePage";
+import GearPage      from "./GearPage";
+import CoachPage     from "./CoachPage";
+import StravaConnect from "../components/StravaConnect";
+import { buildTokens } from "../lib/theme/tokens";
+import { applyThemeVars } from "../lib/theme/applyThemeVars";
+import { useTheme } from "../lib/theme/ThemeProvider";
+
+// ── Icons ─────────────────────────────────────────────────────────────────────
+const Ic = {
+  Activity: () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>,
+  Mountain: () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M8 3L2 21h20L14 3z"/></svg>,
+  Target:   () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>,
+  Brain:    () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/></svg>,
+  Shoe:     () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M2 16l2-8h6l2 4h4l2-4h2l2 8H2z"/></svg>,
+  User:     () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>,
+  LogOut:   () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>,
+  Chevron:  () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18l6-6-6-6"/></svg>,
+  Switch:   () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>,
+  Edit:     () => <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>,
+  // Action icons
+  PenLine:  () => <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>,
+  Flag:     () => <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>,
+  MessageCircle: () => <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>,
+  Shield:   () => <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>,
+  Sun:      () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>,
+  Moon:     () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>,
+  Gauge:    () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>,
+  Bolt:     () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>,
+  Heart:    () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M19 14c1.5-1.5 3-3.3 3-5.5A4.5 4.5 0 0 0 12 6 4.5 4.5 0 0 0 2 8.5c0 2.2 1.5 4 3 5.5l7 7z"/></svg>,
+  // Sync icon — used in header sync pill
+  Sync:     () => <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>,
+};
+
+const CF_BASE = import.meta.env.VITE_CF_BASE ?? "https://asia-southeast1-zenx-ultra.cloudfunctions.net";
+
+// Format relative time for sync pill ("just now", "5m ago", "2h ago")
+function fmtSyncAge(ts) {
+  if (!ts) return null;
+  const d = ts instanceof Date ? ts : (ts.toDate ? ts.toDate() : new Date(ts));
+  const m = Math.floor((Date.now() - d.getTime()) / 60000);
+  if (m < 1) return "just now";
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  return d.toLocaleDateString();
+}
+
+const NAV_ITEMS = [
+  { id: "overview",  key: "home",     Icon: Ic.Activity },
+  { id: "training",  key: "training", Icon: Ic.Mountain },
+  { id: "coach",     key: "coach",    Icon: Ic.Brain    },
+  { id: "race",      key: "race",     Icon: Ic.Target   },
+  { id: "gear",      key: "gear",     Icon: Ic.Shoe     },
+  { id: "profile",   key: "profile",  Icon: Ic.User     },
+];
+
+const THEME_KEY = "zenx-ultra-theme";
+
+// Shell token reads come from the canonical COOL palette (tokens.js). Child
+// pages read the same values as CSS vars (set globally via applyThemeVars).
+function themeTokens(mode) {
+  const tk = buildTokens("cool", mode);
+  return { ...tk, mode, navDim: mode === "light" ? "#A8946F" : "var(--z-dim)" };
+}
+
+function hexToRgba(hex, alpha) {
+  const n = hex.replace("#", "");
+  const r = parseInt(n.slice(0, 2), 16);
+  const g = parseInt(n.slice(2, 4), 16);
+  const b = parseInt(n.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+const HOME_WEEK_FALLBACK = [
+  { label: "13", km: 52, readiness: 70 },
+  { label: "14", km: 64, readiness: 67 },
+  { label: "15", km: 78, readiness: 62 },
+  { label: "16", km: 55, readiness: 75 },
+  { label: "17", km: 83, readiness: 60 },
+  { label: "18", km: 96, readiness: 52 },
+  { label: "19", km: 74, readiness: 58 },
+  { label: "20", km: 70, readiness: 64 },
+];
+
+const HOME_SUMMARY_FALLBACK = {
+  weekId: "2026-W20",
+  totalDistance: 70,
+  totalVertical: 2000,
+  readiness: 64,
+  longRunReady: 73,
+  verticalStress: 67,
+  avgSleep: 7,
+  recoveryQuality: 7,
+  acwr: 1.18,
+};
+
+function weekLabel(weekId, index) {
+  const m = String(weekId ?? "").match(/W?(\d{1,2})$/i);
+  return m ? m[1] : String(index + 1).padStart(2, "0");
+}
+
+function normalizeWeekRow(row, index) {
+  const features = row?._features ?? {};
+  return {
+    label: weekLabel(row?.weekId, index),
+    km: Number(row?.totalDistance ?? row?.distanceKm ?? row?.km ?? 0),
+    readiness: Number(features.overallWeeklyReadiness ?? row?.readiness ?? HOME_WEEK_FALLBACK[index]?.readiness ?? 64),
+  };
+}
+
+// ── Provider Sync Pill ────────────────────────────────────────────────────────
+// Shows provider logo in header with spinning green ring when syncing.
+// Forward-compatible: add Garmin/COROS logo when those providers go live.
+
+const PROVIDER_LOGO = {
+  strava: {
+    bg: "#FC4C02",
+    svg: (
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="white">
+        <path d="M15.387 17.944l-2.089-4.116h-3.065L15.387 24l5.15-10.172h-3.066m-7.008-5.599l2.836 5.598h4.172L10.463 0l-7 13.828h4.169"/>
+      </svg>
+    ),
+  },
+  garmin: {
+    bg: "#005EB8",
+    svg: <span style={{ fontSize: 10, fontWeight: 700, color: "#fff", lineHeight: 1 }}>G</span>,
+  },
+  coros: {
+    bg: "#E8173A",
+    svg: <span style={{ fontSize: 10, fontWeight: 700, color: "#fff", lineHeight: 1 }}>C</span>,
+  },
+};
+
+function ProviderSyncPill({ syncStatus, onClick }) {
+  if (!syncStatus) return null;
+  const provider = syncStatus.provider ?? "strava";
+  const logo     = PROVIDER_LOGO[provider] ?? PROVIDER_LOGO.strava;
+  const isSyncing = syncStatus.status === "syncing";
+  const isError   = syncStatus.status === "error";
+
+  const pillColor  = isError   ? "var(--z-red)"
+                   : isSyncing ? "var(--z-accent)"
+                   : "var(--z-accent)";
+  const pillBg     = isError   ? "rgba(var(--z-red-rgb), 0.08)"
+                   : isSyncing ? "rgba(var(--z-accent-rgb), 0.06)"
+                   : "rgba(var(--z-accent-rgb), 0.06)";
+  const pillBorder = isError   ? "rgba(var(--z-red-rgb), 0.25)"
+                   : isSyncing ? "rgba(var(--z-accent-rgb), 0.25)"
+                   : "rgba(var(--z-accent-rgb), 0.18)";
+
+  return (
+    <div
+      onClick={onClick}
+      style={{
+        display: "flex", alignItems: "center", gap: 6,
+        padding: "4px 9px 4px 5px",
+        borderRadius: 20,
+        background: pillBg,
+        border: `1px solid ${pillBorder}`,
+        cursor: "pointer",
+        userSelect: "none",
+      }}
+    >
+      {/* Provider logo with optional spinning ring */}
+      <div style={{ position: "relative", width: 18, height: 18, flexShrink: 0 }}>
+        {/* Logo circle */}
+        <div style={{
+          width: 18, height: 18, borderRadius: "50%",
+          background: logo.bg,
+          display: "flex", alignItems: "center", justifyContent: "center",
+        }}>
+          {logo.svg}
+        </div>
+        {/* Spinning green ring — only when syncing */}
+        {isSyncing && (
+          <motion.div
+            style={{
+              position: "absolute", inset: -2,
+              borderRadius: "50%",
+              border: "2px solid transparent",
+              borderTopColor: "var(--z-accent)",
+              borderRightColor: "var(--z-accent)",
+              pointerEvents: "none",
+            }}
+            animate={{ rotate: 360 }}
+            transition={{ repeat: Infinity, duration: 0.8, ease: "linear" }}
+          />
+        )}
+        {/* Done pulse ring — brief flash after sync */}
+        {syncStatus.status === "done" && (
+          <motion.div
+            style={{
+              position: "absolute", inset: -2,
+              borderRadius: "50%",
+              border: "2px solid var(--z-accent)",
+              pointerEvents: "none",
+            }}
+            initial={{ opacity: 1, scale: 1 }}
+            animate={{ opacity: 0, scale: 1.4 }}
+            transition={{ duration: 0.8, ease: "easeOut" }}
+          />
+        )}
+      </div>
+
+      {/* Text */}
+      <span style={{ fontSize: 10, color: pillColor, fontFamily: "monospace", letterSpacing: "0.04em" }}>
+        {isSyncing
+          ? "Syncing"
+          : isError
+          ? "Sync error"
+          : syncStatus.lastAt
+          ? fmtSyncAge(syncStatus.lastAt)
+          : null}
+      </span>
+    </div>
+  );
+}
+
+// ── Root Dashboard ─────────────────────────────────────────────────────────────
+export default function Dashboard({ user, onSignOut }) {
+  const { t } = useLang();
+  const [tab,          setTab]          = useState("overview");
+  const [coachInitialTab, setCoachInitialTab] = useState("week");
+  const [profile,      setProfile]      = useState(null);
+
+  // On Strava OAuth return (?strava=...), open the Profile tab where the
+  // integration card lives so the connect/disconnect result is visible.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("strava")) {
+      setTab("profile");
+    }
+  }, []);
+  const [ready,        setReady]        = useState(false);
+  const [showUserMenu, setShowUserMenu] = useState(false);
+  const [userRole,     setUserRole]     = useState(null);
+  const { mode: themeMode, toggle: toggleThemeMode } = useTheme();
+  const menuRef      = useRef(null);
+  const autoSyncedRef = useRef(false);
+  const [syncStatus,  setSyncStatus]  = useState(null); // null | {status,lastAt,count}
+  const z = themeTokens(themeMode);
+
+  useEffect(() => {
+    if (!user?.uid) return;
+    (async () => {
+      try {
+        await ensureUserDoc(user.uid, user.email, user.displayName, user.photoURL);
+        const p = await getAthleteProfile(user.uid);
+        setProfile(p);
+        // Fetch role — only used to show/hide Admin link
+        const snap = await getDoc(doc(db, "users", user.uid));
+        if (snap.exists()) setUserRole(snap.data().role ?? null);
+      } catch (e) {
+        console.error("Dashboard init error:", e);
+      } finally {
+        setReady(true);
+      }
+    })();
+  }, [user?.uid]);
+
+  // ── Auto-sync on app open ─────────────────────────────────────────────────
+  // Trigger stravaSync CF automatically when:
+  //   connected + syncEnabled + lastSyncAt > 15 min ago (or never synced)
+  // Guard: runs once per session mount (autoSyncedRef)
+  useEffect(() => {
+    if (!user?.uid || autoSyncedRef.current) return;
+    let cancelled = false;
+    async function autoSync() {
+      try {
+        const snap = await getDoc(doc(db, "users", user.uid, "integrations", "strava"));
+        if (!snap.exists() || cancelled) return;
+        const data = snap.data();
+        if (!data.connected || !data.syncEnabled) return;
+
+        // Show last-sync status in header even if we skip syncing
+        if (data.lastSyncAt) setSyncStatus({ status: "idle", lastAt: data.lastSyncAt, provider: "strava" });
+
+        // Throttle: skip if synced within 15 minutes
+        const lastAt = data.lastSyncAt?.toDate?.() ?? null;
+        const minsAgo = lastAt ? (Date.now() - lastAt.getTime()) / 60000 : Infinity;
+        if (minsAgo < 15) return;
+
+        autoSyncedRef.current = true;
+        setSyncStatus({ status: "syncing", lastAt: data.lastSyncAt, provider: "strava" });
+        const idToken = await auth.currentUser.getIdToken();
+        const res = await fetch(`${CF_BASE}/stravaSync`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+        });
+        const result = await res.json();
+        if (!cancelled) {
+          setSyncStatus({ status: result.ok ? "done" : "error", lastAt: new Date(), count: result.written ?? 0, provider: "strava" });
+        }
+      } catch (e) {
+        console.warn("auto-sync", e);
+      }
+    }
+    autoSync();
+    return () => { cancelled = true; };
+  }, [user?.uid]);
+
+  // Close menu on outside click
+  useEffect(() => {
+    function handleClick(e) {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setShowUserMenu(false);
+      }
+    }
+    if (showUserMenu) document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, [showUserMenu]);
+
+  useEffect(() => {
+    // ThemeProvider owns mode + persistence; mirror to :root so EVERY child
+    // page gets the full --z-* (+ --z-*-rgb) set, incl amber/red/purple/indigo.
+    applyThemeVars(themeMode);
+  }, [themeMode]);
+
+  // toggleThemeMode is provided by useTheme() above (persists to localStorage).
+
+  function goToTab(nextTab, coachTab = "week") {
+    if (nextTab === "coach") setCoachInitialTab(coachTab);
+    setTab(nextTab);
+  }
+
+  async function handleSwitchAccount() {
+    setShowUserMenu(false);
+    try {
+      await auth.signOut();
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      await signInWithPopup(auth, provider);
+      // onAuthStateChanged in App.jsx will handle user update
+    } catch (e) {
+      console.error("Switch account error:", e);
+    }
+  }
+
+  const hasProfile = !!profile;
+  const rootStyle = {
+    ...S.root,
+    background: z.bg,
+    color: z.t1,
+    "--z-bg": z.bg,
+    "--z-card": z.card,
+    "--z-panel": z.panel,
+    "--z-border": z.border,
+    "--z-border-muted": z.borderMuted,
+    "--z-t1": z.t1,
+    "--z-t2": z.t2,
+    "--z-label": z.label,
+    "--z-muted": z.muted,
+    "--z-dim": z.dim,
+    "--z-accent": z.accent,
+    "--z-nav-dim": z.navDim,
+  };
+
+  return (
+    <div style={rootStyle}>
+      {/* Header */}
+      <header style={{ ...S.header, background: hexToRgba(z.bg, 0.96), borderBottomColor: z.border }}>
+        <div style={S.wordmarkRow}>
+          <ZMark color={z.accent} />
+          <div>
+            <span style={{ ...S.brand, color: z.t1 }}>ZENX</span>
+            <span style={{ ...S.brandSub, color: z.dim }}>ULTRA</span>
+          </div>
+        </div>
+        <div style={S.headerRight}>
+          {ready && !hasProfile && (
+            <div style={S.warnDot} onClick={() => goToTab("profile")} title="Setup required"/>
+          )}
+
+          <ProviderSyncPill syncStatus={syncStatus} onClick={() => goToTab("profile")} />
+          <button
+            style={{ ...S.themeBtn, color: z.label, borderColor: z.border }}
+            onClick={toggleThemeMode}
+            title={themeMode === "dark" ? "Giao diện sáng" : "Giao diện tối"}
+            aria-label={themeMode === "dark" ? "Chuyển giao diện sáng" : "Chuyển giao diện tối"}
+          >
+            {themeMode === "dark" ? <Ic.Sun /> : <Ic.Moon />}
+          </button>
+          <LangToggle />
+
+          {/* Avatar + Account Menu */}
+          <div ref={menuRef} style={{ position: "relative" }}>
+            {user?.photoURL ? (
+              <img
+                src={user.photoURL}
+                style={{ ...S.avatar, borderColor: hexToRgba(z.accent, 0.2), cursor: "pointer" }}
+                referrerPolicy="no-referrer"
+                alt=""
+                onClick={() => setShowUserMenu(v => !v)}
+              />
+            ) : (
+              <button style={{ ...S.iconBtn, color: z.dim }} onClick={() => setShowUserMenu(v => !v)}>
+                <Ic.User />
+              </button>
+            )}
+
+            <AnimatePresence>
+              {showUserMenu && (
+                <motion.div
+                  style={{ ...S.userMenu, background: z.mode === "light" ? "#FCF8F0" : "var(--z-bg)", borderColor: z.border }}
+                  initial={{ opacity: 0, y: -6, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -4, scale: 0.97 }}
+                  transition={{ duration: 0.14 }}
+                >
+                  <p style={{ ...S.menuEmail, color: z.dim }}>{user?.email}</p>
+                  <div style={{ ...S.menuDivider, background: z.border }}/>
+                  <button style={S.menuItem} onClick={() => { setShowUserMenu(false); goToTab("profile"); }}>
+                    <Ic.User /><span>{t.userMenu.profile}</span>
+                  </button>
+                  {userRole === "admin" && (
+                    <button style={{ ...S.menuItem, color:"var(--z-purple)" }} onClick={() => { window.location.href = "/admin"; }}>
+                      <Ic.Shield /><span>Admin</span>
+                    </button>
+                  )}
+                  <button style={S.menuItem} onClick={handleSwitchAccount}>
+                    <Ic.Switch /><span>{t.userMenu.switchAccount}</span>
+                  </button>
+                  <div style={{ ...S.menuDivider, background: z.border }}/>
+                  <button style={{ ...S.menuItem, color: "var(--z-red)" }} onClick={() => { setShowUserMenu(false); onSignOut(); }}>
+                    <Ic.LogOut /><span>{t.userMenu.signOut}</span>
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        </div>
+      </header>
+
+      {/* Pages */}
+      <main style={S.main}>
+        <AnimatePresence mode="wait">
+          <motion.div key={tab}
+            initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -3 }} transition={{ duration: 0.16 }}
+            style={{ minHeight: "100%" }}>
+            {tab === "overview" && <OverviewPage user={user} profile={profile} ready={ready} goTo={goToTab}/>}
+            {tab === "training" && (hasProfile ? <TrainingPage uid={user?.uid} onCoachTrigger={() => goToTab("coach", "plan")}/> : <Gate label="Signal Engine" goTo={goToTab}/>)}
+            {tab === "race"     && (hasProfile ? <RacePage     uid={user?.uid}/> : <Gate label="Race Intelligence" goTo={goToTab}/>)}
+            {tab === "coach"    && (hasProfile ? <CoachPage    uid={user?.uid} initialTab={coachInitialTab}/> : <Gate label="AI Coach" goTo={goToTab}/>)}
+            {tab === "gear"     && (hasProfile ? <GearPage     uid={user?.uid} athleteProfile={profile}/> : <Gate label="Gear Engine" goTo={goToTab}/>)}
+            {tab === "profile"  && (
+              <>
+                {ready ? (
+                  <ProfilePage
+                    uid={user?.uid}
+                    existing={profile}
+                    onSaved={p => { setProfile(p); setTab("overview"); }}
+                  />
+                ) : (
+                  <SplashPanel />
+                )}
+                <div style={{ marginTop: 24 }}>
+                  <SectionLabel>{t.integrations?.title ?? "Integrations"}</SectionLabel>
+                  <StravaConnect uid={user?.uid} />
+                </div>
+              </>
+            )}
+          </motion.div>
+        </AnimatePresence>
+      </main>
+
+      {/* Bottom Nav */}
+      <nav style={{ ...S.nav, background: hexToRgba(z.bg, 0.97), borderTopColor: z.border }}>
+        {NAV_ITEMS.map(({ id, key, Icon }) => {
+          const active = tab === id;
+          const dim    = !hasProfile && id !== "overview" && id !== "profile";
+          const col    = active ? "var(--z-accent)" : dim ? z.navDim : z.muted;
+          return (
+            <button key={id} style={S.navBtn} onClick={() => goToTab(id)}>
+              {active && <span style={{ ...S.navMarker, background: "var(--z-accent)" }} />}
+              <span style={{ color: col }}><Icon /></span>
+              <span style={{ ...S.navLabel, color: col }}>{t.nav[key]}</span>
+            </button>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}
+
+// ── Score card status helpers ─────────────────────────────────────────────────
+function scoreStatus(val, invert = false) {
+  const high = invert ? val <= 30 : val >= 75;
+  const mid  = invert ? val <= 55 : val >= 45;
+  if (high) return { label: "OPTIMAL", col: "var(--z-accent)" };
+  if (mid)  return { label: "WATCH",   col: "var(--z-amber)" };
+  return      { label: "CRITICAL",  col: "var(--z-red)" };
+}
+
+// ── Overview ──────────────────────────────────────────────────────────────────
+function OverviewPage({ user, profile, ready, goTo }) {
+  const { t, lang }  = useLang();
+  const f      = profile?._features;
+  const name   = user?.displayName?.split(" ")[0] ?? "Athlete";
+  const h      = new Date().getHours();
+  const hi     = h < 12 ? t.overview.goodMorning : h < 18 ? t.overview.goodAfternoon : t.overview.goodEvening;
+  const readiness = f
+    ? Math.max(0, Math.min(100, Math.round((f.adaptationCapacityScore * 0.35) + (f.fatigueTolerance * 0.25) + ((100 - f.injuryRiskSensitivity) * 0.25) + (Math.round(f.experienceWeightFactor * 100) * 0.15))))
+    : null;
+  const readinessBand = readiness == null
+    ? null
+    : readiness >= 70 ? { label: "READY", color: "var(--z-accent)" }
+    : readiness >= 45 ? { label: "WATCH", color: "var(--z-yellow)" }
+    : { label: "AT RISK", color: "var(--z-red)" };
+  const [lastWeek,    setLastWeek]    = useState(null);
+  const [recentWeeks, setRecentWeeks] = useState([]);
+  const [liveWeekAgg, setLiveWeekAgg] = useState(null);
+  const [todayPlan,   setTodayPlan]   = useState(null); // today's planItem from active plan
+  const [blockResult,  setBlockResult]  = useState(null); // Training Block Engine output
+
+  // Monday banner: show if today is Mon + profile exists + no plan this week
+  const isMonday    = new Date().getDay() === 1;
+  const [showBanner, setShowBanner] = useState(false);
+
+  useEffect(() => {
+    if (!user?.uid || !profile) return;
+    getRecentWeeklySignals(user.uid, 12)
+      .then(rows => {
+        setRecentWeeks(rows);
+        if (rows.length) setLastWeek(rows[0]);
+      })
+      .catch(() => {});
+    // Live aggregate for current week — always up-to-date regardless of saved signal
+    aggregateWeekFromSessionSignals(user.uid, getWeekId())
+      .then(agg => { if (agg) setLiveWeekAgg(agg); })
+      .catch(() => {});
+    // Today's planned activity from active plan
+    getActivePlan(user.uid)
+      .then(plan => {
+        if (!plan?.planItems?.length) return;
+        const JS_TO_KEY = ["sun","mon","tue","wed","thu","fri","sat"];
+        const todayKey  = JS_TO_KEY[new Date().getDay()];
+        const item      = plan.planItems.find(i => i.day === todayKey);
+        if (item) setTodayPlan(item);
+      })
+      .catch(() => {});
+    // Training Block Engine
+    getWeeklySignalsRecent(user.uid, 4)
+      .then(weeks => {
+        if (weeks.length >= 1) setBlockResult(detectTrainingBlock(weeks, null));
+      })
+      .catch(() => {});
+  }, [user?.uid, profile]);
+
+  // Show Monday banner if Monday + has profile + has training data
+  useEffect(() => {
+    if (isMonday && profile && lastWeek) setShowBanner(true);
+  }, [isMonday, profile, lastWeek]);
+
+  // For current week: overlay live activity metrics on top of saved signal.
+  // Saved signal may be stale (snapshot from last "Save" click).
+  // Live agg always reflects latest Strava-synced sessions.
+  const currentWeekId   = getWeekId();
+  const isCurrentWeek   = lastWeek?.weekId === currentWeekId;
+  const effectiveWeek   = (() => {
+    if (!lastWeek) return null;
+    if (!isCurrentWeek || !liveWeekAgg) return lastWeek;
+    // Merge: live activity metrics + saved context (sleep/stress) → recompute features
+    const merged = {
+      ...lastWeek,
+      ...liveWeekAgg,
+      // Preserve user-set context from saved signal
+      avgSleepHours:  lastWeek.avgSleepHours  ?? 7,
+      avgStressLevel: lastWeek.avgStressLevel ?? 5,
+    };
+    const freshFeatures = computeWeeklyFeatures(merged);
+    return { ...merged, _features: freshFeatures };
+  })();
+
+  const weekSummary = effectiveWeek ? {
+    weekId:         effectiveWeek.weekId,
+    totalDistance:  effectiveWeek.totalDistance  ?? HOME_SUMMARY_FALLBACK.totalDistance,
+    totalVertical:  effectiveWeek.totalVertical  ?? HOME_SUMMARY_FALLBACK.totalVertical,
+    readiness:      effectiveWeek._features?.overallWeeklyReadiness ?? HOME_SUMMARY_FALLBACK.readiness,
+    longRunReady:   effectiveWeek._features?.longRunReadiness       ?? HOME_SUMMARY_FALLBACK.longRunReady,
+    verticalStress: effectiveWeek._features?.verticalStress         ?? HOME_SUMMARY_FALLBACK.verticalStress,
+    avgSleep:       effectiveWeek.avgSleep ?? profile?.sleepBaseline?.avgHours    ?? HOME_SUMMARY_FALLBACK.avgSleep,
+    recoveryQuality:effectiveWeek.recoveryQuality ?? profile?.sleepBaseline?.recoveryQuality ?? HOME_SUMMARY_FALLBACK.recoveryQuality,
+    acwr:           effectiveWeek._features?.acuteChronicRatio ?? effectiveWeek.acwr ?? HOME_SUMMARY_FALLBACK.acwr,
+  } : HOME_SUMMARY_FALLBACK;
+  const homeReadiness = Math.round(weekSummary.readiness);
+  const homeReadinessBand = homeReadiness >= 70
+    ? { label: t.overview.readyBand, color: "var(--z-accent)" }
+    : homeReadiness >= 45
+      ? { label: t.overview.watchBand, color: "var(--z-amber)" }
+      : { label: t.overview.atRiskBand, color: "var(--z-red)" };
+  const weekSeries = recentWeeks.length >= 2
+    ? recentWeeks.slice(0, 8).reverse().map(normalizeWeekRow)
+    : HOME_WEEK_FALLBACK;
+  const focusDirective = homeReadiness >= 70
+    ? t.overview.focusProgress
+    : homeReadiness >= 45
+      ? t.overview.focusDeload
+      : t.overview.focusRecovery;
+  const focusReason = t.overview.focusReason(
+    Math.round(f?.fatigueTolerance ?? 69),
+    homeReadiness,
+    Number(weekSummary.totalDistance).toLocaleString(),
+    Number(weekSummary.totalVertical).toLocaleString(),
+  );
+  const dateLocale = lang === "vi" ? "vi-VN" : "en-GB";
+
+  return (
+    <div style={P.page}>
+      {/* Greeting */}
+      <div style={P.greetRow}>
+        <div>
+          <p style={P.greetSub}>{hi}</p>
+          <h1 style={P.greetName}>{name}</h1>
+          <p style={P.greetMeta}>{profile ? t.overview.synced : t.common.setup} · {t.overview.weekLabel(weekSummary.weekId)}</p>
+          {blockResult && (
+            <motion.div style={{ marginTop: 10 }} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}>
+              <BlockBadge blockResult={blockResult} t={t} />
+            </motion.div>
+          )}
+        </div>
+        <div style={P.dateBadge}>
+          <span style={P.dateText}>
+            {new Date().toLocaleDateString(dateLocale, { weekday: "short", day: "2-digit", month: "short" }).toUpperCase()}
+          </span>
+        </div>
+      </div>
+
+      {/* Setup CTA */}
+      {ready && !profile && (
+        <motion.div style={P.setupCard} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+          <div style={P.setupTop}>
+            <span style={P.pulse}/>
+            <span style={P.setupLabel}>{t.overview.intelligenceOffline}</span>
+          </div>
+          <p style={P.setupDesc}>{t.overview.setupDesc}</p>
+          <button style={P.setupBtn} onClick={() => goTo("profile")}>
+            <span>{t.overview.setupBtn}</span><Ic.Chevron />
+          </button>
+        </motion.div>
+      )}
+
+      {/* Monday banner — new week plan prompt */}
+      <AnimatePresence>
+        {showBanner && (
+          <motion.div
+            style={P.mondayBanner}
+            initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
+          >
+            <div style={{ display:"flex", alignItems:"flex-start", justifyContent:"space-between", gap:8 }}>
+              <div style={{ flex:1 }}>
+                <div style={{ display:"flex", alignItems:"center", gap:6, marginBottom:5 }}>
+                  <span style={{ width:5, height:5, borderRadius:"50%", background:"var(--z-purple)", display:"inline-block" }}/>
+                  <span style={{ fontSize:11, letterSpacing:"0.14em", color:"var(--z-purple)", fontFamily:"monospace", fontWeight:700 }}>
+                    {t.mondayBanner.title}
+                  </span>
+                </div>
+                <p style={{ fontSize:12, color:"var(--z-muted)", fontFamily:"monospace", lineHeight:1.6, margin:0, marginBottom:10 }}>
+                  {t.mondayBanner.desc}
+                </p>
+                <button
+                  style={{ padding:"8px 12px", background:"rgba(var(--z-purple-rgb), 0.1)", border:"1px solid rgba(var(--z-purple-rgb), 0.25)", borderRadius:6, color:"var(--z-purple)", fontSize:12, letterSpacing:"0.08em", fontFamily:"monospace", fontWeight:700, cursor:"pointer" }}
+                  onClick={() => goTo("coach")}
+                >
+                  {t.mondayBanner.cta}
+                </button>
+              </div>
+              <button
+                style={{ background:"none", border:"none", color:"var(--z-dim)", cursor:"pointer", fontSize:16, padding:0, lineHeight:1, flexShrink:0 }}
+                onClick={() => setShowBanner(false)}
+              >✕</button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Score cards */}
+      {f && (
+        <>
+          <motion.section style={P.focusCard} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+            <span style={P.focusAccentLine} />
+            <p style={P.focusKicker}>{t.overview.todayFocus}</p>
+            <div style={P.focusTop}>
+              <ReadinessGauge value={homeReadiness} band={homeReadinessBand} />
+              <div style={P.focusText}>
+                <p style={P.focusSub}>{t.overview.weeklyReadiness}</p>
+                <h2 style={P.focusTitle}>
+                  {focusDirective}
+                </h2>
+                <p style={P.focusCopy}>{focusReason}</p>
+              </div>
+            </div>
+            <div style={P.signalStrip}>
+              <SignalMini icon={<Ic.Mountain />} label={t.overview.longRunReady} value={Math.round(weekSummary.longRunReady)} color="var(--z-accent)" />
+              <SignalMini icon={<Ic.Bolt />} label={t.overview.verticalStress} value={Math.round(weekSummary.verticalStress)} color="var(--z-amber)" />
+              <SignalMini icon={<Ic.Moon />} label={t.overview.avgSleep} value={weekSummary.avgSleep} unit="h" color="var(--z-indigo)" />
+              <SignalMini icon={<Ic.Heart />} label={t.overview.recovery} value={weekSummary.recoveryQuality} unit="/10" color="var(--z-purple)" />
+            </div>
+          </motion.section>
+
+
+
+          {/* Today's Activity — from active training plan */}
+          {todayPlan && todayPlan.type !== "rest" && (() => {
+            const TYPE_COL = {
+              easy:"#4A8E7B", long:"var(--z-accent)", tempo:"var(--z-amber)",
+              interval:"var(--z-purple)", strength:"var(--z-muted)", crosstrain:"#5E7FA8",
+            };
+            const col = TYPE_COL[todayPlan.type] ?? "var(--z-dim)";
+            const typeLabel = t.coach?.planTypes?.[todayPlan.type] ?? todayPlan.type;
+            return (
+              <motion.section style={P.card}
+                initial={{ opacity:0, y:6 }} animate={{ opacity:1, y:0 }}>
+                <div style={{ display:"flex", justifyContent:"space-between",
+                  alignItems:"center", marginBottom:10 }}>
+                  <p style={P.focusKicker}>{t.overview?.todayActivity ?? "TODAY'S ACTIVITY"}</p>
+                  <span style={{ fontSize:11, color:col, fontFamily:"monospace",
+                    letterSpacing:"0.08em", background:`color-mix(in srgb, ${col} 9%, transparent)`,
+                    border:`1px solid color-mix(in srgb, ${col} 25%, transparent)`, borderRadius:4, padding:"2px 8px" }}>
+                    {typeLabel.toUpperCase()}
+                  </span>
+                </div>
+                <div style={{ display:"flex", gap:16, flexWrap:"wrap" }}>
+                  {todayPlan.targetKm > 0 && (
+                    <div>
+                      <span style={{ fontSize:22, fontFamily:"'DM Serif Display',serif",
+                        color:"var(--z-t1)" }}>{todayPlan.targetKm}</span>
+                      <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace",
+                        marginLeft:3 }}>km</span>
+                    </div>
+                  )}
+                  {todayPlan.targetDurationMin > 0 && (
+                    <div>
+                      <span style={{ fontSize:22, fontFamily:"'DM Serif Display',serif",
+                        color:"var(--z-t1)" }}>{todayPlan.targetDurationMin}</span>
+                      <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace",
+                        marginLeft:3 }}>min</span>
+                    </div>
+                  )}
+                  {todayPlan.targetVertM > 0 && (
+                    <div>
+                      <span style={{ fontSize:22, fontFamily:"'DM Serif Display',serif",
+                        color:"var(--z-t1)" }}>+{todayPlan.targetVertM}</span>
+                      <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace",
+                        marginLeft:3 }}>m D+</span>
+                    </div>
+                  )}
+                </div>
+                {todayPlan.note && (
+                  <p style={{ fontSize:12, color:"var(--z-muted)", fontFamily:"monospace",
+                    marginTop:8, lineHeight:1.65, margin:"8px 0 0" }}>
+                    {todayPlan.note}
+                  </p>
+                )}
+              </motion.section>
+            );
+          })()}
+
+          <SectionLabel>{t.profile.engineScores}</SectionLabel>
+          <div style={P.scoreGrid}>
+            <SCard
+              label={t.profile.adaptation}
+              val={f.adaptationCapacityScore}
+              col="var(--z-accent)"
+              status={scoreStatus(f.adaptationCapacityScore)}
+              hint={t.overview.hintAdaptation}
+            />
+            <SCard
+              label={t.profile.fatigueTol}
+              val={f.fatigueTolerance}
+              col="var(--z-indigo)"
+              status={scoreStatus(f.fatigueTolerance)}
+              hint={t.overview.hintFatigue}
+            />
+            <SCard
+              label={t.profile.expFactor}
+              val={Math.round(f.experienceWeightFactor * 100)}
+              col="var(--z-purple)"
+              status={scoreStatus(Math.round(f.experienceWeightFactor * 100))}
+              hint={t.overview.hintExp}
+            />
+            <SCard
+              label={t.profile.injRisk}
+              val={f.injuryRiskSensitivity}
+              col={f.injuryRiskSensitivity > 50 ? "var(--z-red)" : "var(--z-amber)"}
+              status={scoreStatus(f.injuryRiskSensitivity, true)}
+              hint={t.overview.hintInjury}
+            />
+          </div>
+
+          <section style={P.loadSection}>
+            <SectionLabel>{(t.overview.trainingLoad8 || "TRAINING LOAD · 8 WEEKS").replace(/\b8\b/, "12")}</SectionLabel>
+            <motion.div
+              style={P.loadCard}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3, delay: 0.1 }}
+            >
+              <div style={P.loadLegend}>
+                <Legend color="var(--z-accent)" label={t.overview.weeklyKm} bar />
+                <Legend color="var(--z-indigo)" label={t.overview.readinessLine} />
+              </div>
+              <ZLoadChart weeks={weekSeries} />
+              <div style={P.weekStats}>
+                <WeekStat value={Number(weekSummary.totalDistance).toLocaleString()} unit="km" label={t.overview.kmThisWeek} />
+                <WeekStatDivider />
+                <WeekStat value={Number(weekSummary.totalVertical).toLocaleString()} unit="m+" label={t.overview.vertThisWeek} />
+                <WeekStatDivider />
+                <WeekStat
+                  value={Number(weekSummary.acwr).toFixed(2)}
+                  unit=""
+                  label={t.overview.acwr}
+                  valueCol={Number(weekSummary.acwr) > 1.3 ? "var(--z-amber)" : "var(--z-accent)"}
+                />
+              </div>
+              <p style={P.loadNote}>{t.overview.baseBuildNote}</p>
+            </motion.div>
+          </section>
+
+          <SectionLabel>{t.overview.quickActions}</SectionLabel>
+          <div style={P.actionList}>
+            {[
+              { label: t.overview.logTraining, hint: "Signal Engine",   tab: "training", Icon: Ic.PenLine,        accentCol: "var(--z-accent)" },
+              { label: t.overview.calcRSI,     hint: "RSI v1.0",        tab: "race",     Icon: Ic.Flag,           accentCol: "var(--z-indigo)" },
+              { label: t.overview.askCoach,    hint: "Claude Sonnet 4", tab: "coach",    Icon: Ic.MessageCircle,  accentCol: "var(--z-purple)" },
+              { label: t.overview.checkGear,   hint: "Gear Engine",     tab: "gear",     Icon: Ic.Shield,         accentCol: "var(--z-amber)" },
+            ].map(a => (
+              <motion.button key={a.tab} style={P.actionBtn} onClick={() => goTo(a.tab)} whileTap={{ scale: 0.98 }}>
+                <div style={P.actionLeft}>
+                  <div style={{ ...P.actionIconWrap, background: `color-mix(in srgb, ${a.accentCol} 7%, transparent)`, color: a.accentCol }}>
+                    <a.Icon />
+                  </div>
+                  <div>
+                    <span style={P.actionLabel}>{a.label}</span>
+                    <span style={P.actionHint}>{a.hint}</span>
+                  </div>
+                </div>
+                <Ic.Chevron/>
+              </motion.button>
+            ))}
+          </div>
+        </>
+      )}
+
+      <p style={P.motto}>{t.overview.motto}</p>
+    </div>
+  );
+}
+
+function WeekStat({ value, unit, label, valueCol }) {
+  return (
+    <div style={P.weekStat}>
+      <div style={{ display: "flex", alignItems: "baseline", gap: 2 }}>
+        <span style={{ ...P.weekStatVal, color: valueCol ?? "var(--z-t1)" }}>{value}</span>
+        <span style={P.weekStatUnit}>{unit}</span>
+      </div>
+      <span style={P.weekStatLabel}>{label}</span>
+    </div>
+  );
+}
+function WeekStatDivider() {
+  return <div style={{ width: 1, height: 32, background: "var(--z-border-muted)", flexShrink: 0 }} />;
+}
+
+function SCard({ label, val, col, status, hint }) {
+  return (
+    <div style={P.sCard}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 2 }}>
+        <span style={{ ...P.sVal, color: col }}>{val}</span>
+        <span style={{ ...P.sStatus, color: status.col, borderColor: `color-mix(in srgb, ${status.col} 19%, transparent)`, background: `color-mix(in srgb, ${status.col} 5%, transparent)` }}>
+          {status.label}
+        </span>
+      </div>
+      <span style={P.sLabel}>{label}</span>
+      {hint && <span style={P.sHint}>{hint}</span>}
+      <div style={{ ...P.sTrack, marginTop: 8 }}>
+        <motion.div style={{ ...P.sFill, background: col }}
+          initial={{ width: 0 }} animate={{ width: `${Math.min(val, 100)}%` }}
+          transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}/>
+      </div>
+    </div>
+  );
+}
+
+// ── Gate ──────────────────────────────────────────────────────────────────────
+function Gate({ label, goTo }) {
+  const { t } = useLang();
+  return (
+    <div style={{ display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", minHeight:"55vh", gap:16, padding:"0 32px" }}>
+      <p style={{ fontSize:13, color:"var(--z-dim)", letterSpacing:"0.16em", fontFamily:"monospace" }}>{t.overview.engineLocked}</p>
+      <p style={{ fontSize:20, color:"var(--z-dim)", fontFamily:"'DM Serif Display',serif", textAlign:"center" }}>{label}</p>
+      <p style={{ fontSize:13, color:"var(--z-dim)", fontFamily:"monospace", textAlign:"center" }}>{t.overview.requiresProfile}</p>
+      <button style={gateBtn} onClick={() => goTo("profile")}>
+        <span>{t.overview.setupBtn}</span><Ic.Chevron/>
+      </button>
+    </div>
+  );
+}
+function SplashPanel() {
+  return (
+    <div style={{ display:"flex", alignItems:"center", justifyContent:"center", minHeight:"45vh" }}>
+      <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.16em" }}>
+        LOADING PROFILE
+      </span>
+    </div>
+  );
+}
+const gateBtn = {
+  display:"flex", alignItems:"center", justifyContent:"space-between",
+  padding:"11px 16px", background:"rgba(var(--z-accent-rgb), 0.06)",
+  border:"1px solid rgba(var(--z-accent-rgb), 0.2)", borderRadius:8,
+  color:"var(--z-accent)", fontSize:13, letterSpacing:"0.08em",
+  cursor:"pointer", fontFamily:"monospace", fontWeight:600,
+  width:"100%", maxWidth:280,
+};
+
+// ── Race Qualifications Panel ─────────────────────────────────────────────────
+/**
+ * Athlete's qualification overview across all completed races.
+ * Shows: UTMB Running Stones total, ITRA max points, WTM finishes, TOR points, ATM points.
+ * Analogous to the UTMB "My Achievements" page — runner sees journey + vision.
+ *
+ * Part C of D3-S2 scope.
+ */
+function RaceQualificationsPanel({ uid, t }) {
+  const [quals,   setQuals]   = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!uid) return;
+    getRaces(uid)
+      .then(races => {
+        const agg = aggregateAthleteQuals(races);
+        setQuals(agg);
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [uid]);
+
+  if (loading) return (
+    <div style={{ textAlign:"center", padding:"16px 0",
+      fontSize:11, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.1em" }}>
+      ...
+    </div>
+  );
+
+  if (!quals || quals.completedRaceCount === 0) return (
+    <div style={{ background:"rgba(var(--z-bg-rgb), 0.15)", border:"1px dashed var(--z-border-muted)",
+      borderRadius:8, padding:"14px", marginBottom:16, textAlign:"center" }}>
+      <div style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace",
+        letterSpacing:"0.07em", marginBottom:4 }}>
+        {t.profile.noQuals ?? "No qualification data yet"}
+      </div>
+      <div style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.05em" }}>
+        {t.profile.qualsHint ?? "Complete races linked to registry to track qualifications"}
+      </div>
+    </div>
+  );
+
+  // Build display cards for systems with data
+  const cards = [];
+
+  if (quals.utmb.stonesTotal > 0) {
+    cards.push({
+      system: "UTMB",
+      icon:   "◈",
+      color:  "#00AEEF",
+      main:   quals.utmb.stonesTotal,
+      unit:   "Running Stones",
+      sub:    `${quals.utmb.races.length} race${quals.utmb.races.length > 1 ? "s" : ""}`,
+      races:  quals.utmb.races.map(r => ({
+        label: r.name,
+        detail: `${r.category ?? ""} ◈${r.stones}`,
+        year:  r.year,
+        color: UTMB_CAT_COLOR[r.category] ?? "#00AEEF",
+      })),
+    });
+  }
+
+  if (quals.itra.pointsMax > 0) {
+    cards.push({
+      system: "ITRA",
+      icon:   "★",
+      color:  "#E94B35",
+      main:   quals.itra.pointsMax,
+      unit:   "ITRA Points (best)",
+      sub:    `${quals.itra.races.length} qualified race${quals.itra.races.length > 1 ? "s" : ""}`,
+      races:  quals.itra.races.map(r => ({
+        label:  r.name,
+        detail: `${r.points}pts ${r.rating ? `★${r.rating}` : ""}`,
+        year:   r.year,
+        color:  "#E94B35",
+      })),
+    });
+  }
+
+  if (quals.atm.pointsTotal > 0) {
+    cards.push({
+      system: "ATM",
+      icon:   "▲",
+      color:  "var(--z-amber)",
+      main:   quals.atm.pointsTotal,
+      unit:   "Asia Trail Master pts",
+      sub:    `${quals.atm.races.length} race${quals.atm.races.length > 1 ? "s" : ""}`,
+      races:  quals.atm.races.map(r => ({
+        label:  r.name,
+        detail: `${r.points}pts${r.tier ? ` · ${r.tier}` : ""}`,
+        year:   r.year,
+        color:  "var(--z-amber)",
+      })),
+    });
+  }
+
+  if (quals.tor.pointsTotal > 0) {
+    cards.push({
+      system: "TOR",
+      icon:   "◉",
+      color:  "var(--z-purple)",
+      main:   quals.tor.pointsTotal,
+      unit:   "Tor des Géants pts",
+      sub:    `${quals.tor.races.length} qualifier${quals.tor.races.length > 1 ? "s" : ""}`,
+      races:  quals.tor.races.map(r => ({
+        label:  r.name,
+        detail: `${r.series ?? "TOR"} · ${r.points}pts`,
+        year:   r.year,
+        color:  "var(--z-purple)",
+      })),
+    });
+  }
+
+  if (quals.wtm.count > 0) {
+    cards.push({
+      system: "WTM",
+      icon:   "⛰",
+      color:  "#1DB954",
+      main:   quals.wtm.count,
+      unit:   "World Trail Major finish",
+      sub:    quals.wtm.races.map(r => r.name).join(", "),
+      races:  quals.wtm.races.map(r => ({
+        label:  r.name,
+        detail: "World Trail Major",
+        year:   r.year,
+        color:  "#1DB954",
+      })),
+    });
+  }
+
+  if (!cards.length) return null;
+
+  return (
+    <div style={{ marginBottom:20 }}>
+      <p style={SUM.sectionLabel}>{t.profile.qualifications ?? "RACE QUALIFICATIONS"}</p>
+
+      {cards.map(card => (
+        <QualCard key={card.system} card={card}/>
+      ))}
+
+      <div style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"monospace",
+        letterSpacing:"0.05em", textAlign:"center", marginTop:6 }}>
+        {t.profile.qualsFooter ?? `${quals.completedRaceCount} completed race${quals.completedRaceCount > 1 ? "s" : ""} tracked`}
+      </div>
+    </div>
+  );
+}
+
+function QualCard({ card }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <motion.div
+      style={{ background:"var(--z-panel)", border:`1px solid color-mix(in srgb, ${card.color} 15%, transparent)`,
+        borderRadius:8, padding:"12px 14px", marginBottom:8,
+        cursor: card.races.length > 0 ? "pointer" : "default" }}
+      onClick={() => card.races.length > 0 && setExpanded(p => !p)}
+      whileTap={{ scale: 0.99 }}
+    >
+      <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+        {/* Icon */}
+        <div style={{ width:36, height:36, borderRadius:8, flexShrink:0,
+          background:`color-mix(in srgb, ${card.color} 8%, transparent)`, border:`1px solid color-mix(in srgb, ${card.color} 19%, transparent)`,
+          display:"flex", alignItems:"center", justifyContent:"center",
+          fontSize:18, color:card.color }}>
+          {card.icon}
+        </div>
+        {/* Main value */}
+        <div style={{ flex:1, minWidth:0 }}>
+          <div style={{ display:"flex", alignItems:"baseline", gap:5 }}>
+            <span style={{ fontSize:24, fontFamily:"'DM Serif Display',serif",
+              color:card.color, lineHeight:1 }}>
+              {card.main}
+            </span>
+            <span style={{ fontSize:10, color:`color-mix(in srgb, ${card.color} 60%, transparent)`, fontFamily:"monospace",
+              letterSpacing:"0.06em" }}>
+              {card.unit}
+            </span>
+          </div>
+          <div style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"monospace",
+            letterSpacing:"0.05em", marginTop:1 }}>
+            {card.sub}
+          </div>
+        </div>
+        {/* System label */}
+        <div style={{ fontSize:11, color:card.color, fontFamily:"monospace",
+          letterSpacing:"0.12em", fontWeight:700, flexShrink:0 }}>
+          {card.system}
+          {card.races.length > 0 && (
+            <span style={{ fontSize:9, color:"var(--z-dim)", marginLeft:4 }}>
+              {expanded ? "▲" : "▼"}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Race breakdown */}
+      <AnimatePresence>
+        {expanded && (
+          <motion.div initial={{ opacity:0, height:0 }} animate={{ opacity:1, height:"auto" }}
+            exit={{ opacity:0, height:0 }} style={{ overflow:"hidden" }}>
+            <div style={{ borderTop:`1px solid color-mix(in srgb, ${card.color} 13%, transparent)`, marginTop:10, paddingTop:8 }}>
+              {card.races.map((r, i) => (
+                <div key={i} style={{ display:"flex", justifyContent:"space-between",
+                  alignItems:"center", padding:"4px 0",
+                  borderBottom: i < card.races.length-1 ? "1px solid var(--z-border)" : "none" }}>
+                  <div>
+                    <span style={{ fontSize:11, color:"var(--z-t2)", fontFamily:"monospace" }}>
+                      {r.label}
+                    </span>
+                    {r.year && (
+                      <span style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"monospace",
+                        marginLeft:6 }}>
+                        {r.year}
+                      </span>
+                    )}
+                  </div>
+                  <span style={{ fontSize:11, color:r.color, fontFamily:"monospace",
+                    letterSpacing:"0.06em", fontWeight:600 }}>
+                    {r.detail}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
+  );
+}
+
+// ── Profile Summary (read mode) ───────────────────────────────────────────────
+function ProfileSummary({ profile: p, uid, onEdit, t }) {
+  const rows = [
+    { section: t.profile.physiology, items: [
+      { label: t.profile.height,  val: `${p.physiology?.height} cm` },
+      { label: t.profile.weight,  val: `${p.physiology?.weight} kg` },
+      { label: t.profile.age,     val: `${p.physiology?.age} y.o.` },
+      { label: t.profile.sex,     val: p.physiology?.sex },
+    ]},
+    { section: t.profile.experience, items: [
+      { label: t.profile.level,       val: p.experience?.level },
+      { label: t.profile.ultraCount,  val: `${p.experience?.ultraCount} races` },
+      { label: t.profile.longestRace, val: `${p.experience?.longestRace} km` },
+      { label: t.profile.trainingAge, val: `${p.experience?.trainingAge} yrs` },
+    ]},
+    { section: t.profile.morphology, items: [
+      { label: t.profile.footWidth, val: p.footMorphology?.footWidth },
+      { label: t.profile.archType,  val: p.footMorphology?.archType },
+      { label: t.profile.pronation, val: p.footMorphology?.pronation },
+    ]},
+    { section: t.profile.recovery, items: [
+      { label: t.profile.avgSleep,        val: `${p.sleepBaseline?.avgHours}h` },
+      { label: t.profile.recoveryQuality, val: `${p.sleepBaseline?.recoveryQuality}/10` },
+    ]},
+  ];
+
+  return (
+    <div style={PR.page}>
+      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:20 }}>
+        <h2 style={{ ...PR.title, marginBottom:0 }}>{t.profile.title}</h2>
+        <motion.button
+          style={SUM.editBtn}
+          onClick={onEdit}
+          whileTap={{ scale: 0.96 }}
+        >
+          <Ic.Edit /><span>{t.profile.editBtn}</span>
+        </motion.button>
+      </div>
+
+      {rows.map(({ section, items }) => (
+        <div key={section} style={SUM.block}>
+          <p style={SUM.sectionLabel}>{section}</p>
+          <div style={SUM.grid}>
+            {items.map(({ label, val }) => (
+              <div key={label} style={SUM.cell}>
+                <span style={SUM.cellLabel}>{label}</span>
+                <span style={SUM.cellVal}>{val ?? "—"}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+
+      {p._features && (
+        <div style={{ marginTop:8, marginBottom:16 }}>
+          <p style={SUM.sectionLabel}>{t.profile.engineScores}</p>
+          <div style={SUM.grid}>
+            <div style={SUM.cell}>
+              <span style={SUM.cellLabel}>{t.profile.adaptation}</span>
+              <span style={{ ...SUM.cellVal, color:"var(--z-accent)" }}>{p._features.adaptationCapacityScore}</span>
+            </div>
+            <div style={SUM.cell}>
+              <span style={SUM.cellLabel}>{t.profile.fatigueTol}</span>
+              <span style={{ ...SUM.cellVal, color:"var(--z-indigo)" }}>{p._features.fatigueTolerance}</span>
+            </div>
+            <div style={SUM.cell}>
+              <span style={SUM.cellLabel}>{t.profile.expFactor}</span>
+              <span style={{ ...SUM.cellVal, color:"var(--z-purple)" }}>{Math.round(p._features.experienceWeightFactor * 100)}</span>
+            </div>
+            <div style={SUM.cell}>
+              <span style={SUM.cellLabel}>{t.profile.injRisk}</span>
+              <span style={{ ...SUM.cellVal, color: p._features.injuryRiskSensitivity > 50 ? "var(--z-red)" : "var(--z-amber)" }}>
+                {p._features.injuryRiskSensitivity}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Race Qualifications Overview — Part C D3-S2 */}
+      <RaceQualificationsPanel uid={uid} t={t}/>
+    </div>
+  );
+}
+
+const SUM = {
+  block:        { marginBottom:20 },
+  sectionLabel: { fontSize:11, letterSpacing:"0.16em", color:"var(--z-dim)", fontFamily:"monospace", marginBottom:8, fontWeight:700 },
+  grid:         { display:"grid", gridTemplateColumns:"1fr 1fr", gap:6 },
+  cell:         { background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:7, padding:"10px 12px" },
+  cellLabel:    { display:"block", fontSize:11, letterSpacing:"0.1em", color:"var(--z-dim)", fontFamily:"monospace", marginBottom:4 },
+  cellVal:      { display:"block", fontSize:14, color:"var(--z-t1)", fontFamily:"monospace", fontWeight:600, textTransform:"capitalize" },
+  editBtn:      { display:"flex", alignItems:"center", gap:5, padding:"7px 12px", background:"rgba(var(--z-accent-rgb), 0.06)", border:"1px solid rgba(var(--z-accent-rgb), 0.2)", borderRadius:6, color:"var(--z-accent)", fontSize:11, letterSpacing:"0.12em", fontFamily:"monospace", fontWeight:700, cursor:"pointer" },
+};
+
+// ── Profile Page ──────────────────────────────────────────────────────────────
+function ProfilePage({ uid, existing, onSaved }) {
+  const { t } = useLang();
+  // If profile exists → show summary; only enter wizard on explicit edit
+  const [editMode, setEditMode] = useState(!existing);
+  const profileHydratedRef = useRef(!!existing);
+  const [step,     setStep]     = useState(0);
+  const [saving,   setSaving]   = useState(false);
+  const [error,    setError]    = useState(null);
+  const [form,     setForm]     = useState({
+    height: existing?.physiology?.height ?? "",
+    weight: existing?.physiology?.weight ?? "",
+    sex:    existing?.physiology?.sex    ?? "",
+    age:    existing?.physiology?.age    ?? "",
+    level:       existing?.experience?.level       ?? "",
+    ultraCount:  existing?.experience?.ultraCount  ?? "0",
+    longestRace: existing?.experience?.longestRace ?? "0",
+    trainingAge: existing?.experience?.trainingAge ?? "1",
+    footWidth:  existing?.footMorphology?.footWidth ?? "",
+    archType:   existing?.footMorphology?.archType  ?? "",
+    pronation:  existing?.footMorphology?.pronation ?? "",
+    avgSleep:        existing?.sleepBaseline?.avgHours        ?? "7",
+    recoveryQuality: existing?.sleepBaseline?.recoveryQuality ?? "7",
+  });
+
+  useEffect(() => {
+    if (!existing) return;
+    if (!profileHydratedRef.current) {
+      setEditMode(false);
+      profileHydratedRef.current = true;
+    }
+    setForm({
+      height: existing?.physiology?.height ?? "",
+      weight: existing?.physiology?.weight ?? "",
+      sex:    existing?.physiology?.sex    ?? "",
+      age:    existing?.physiology?.age    ?? "",
+      level:       existing?.experience?.level       ?? "",
+      ultraCount:  existing?.experience?.ultraCount  ?? "0",
+      longestRace: existing?.experience?.longestRace ?? "0",
+      trainingAge: existing?.experience?.trainingAge ?? "1",
+      footWidth:  existing?.footMorphology?.footWidth ?? "",
+      archType:   existing?.footMorphology?.archType  ?? "",
+      pronation:  existing?.footMorphology?.pronation ?? "",
+      avgSleep:        existing?.sleepBaseline?.avgHours        ?? "7",
+      recoveryQuality: existing?.sleepBaseline?.recoveryQuality ?? "7",
+    });
+  }, [existing]);
+
+  const u = (k, v) => setForm(p => ({ ...p, [k]: v }));
+
+  // Show summary if profile exists and not in edit mode
+  if (existing && !editMode) {
+    return (
+      <ProfileSummary
+        profile={existing}
+        uid={uid}
+        onEdit={() => { setStep(0); setEditMode(true); }}
+        t={t}
+      />
+    );
+  }
+
+  async function finish() {
+    if (!uid) return;
+    setSaving(true); setError(null);
+    try {
+      const data = {
+        physiology:    { height: toNum(form.height), weight: toNum(form.weight), sex: form.sex, age: toNum(form.age) },
+        experience:    { level: form.level, ultraCount: toNum(form.ultraCount), longestRace: toNum(form.longestRace), trainingAge: toNum(form.trainingAge) },
+        injuries:      existing?.injuries ?? [],
+        footMorphology:{ footWidth: form.footWidth, archType: form.archType, pronation: form.pronation },
+        sleepBaseline: { avgHours: toNum(form.avgSleep), recoveryQuality: toNum(form.recoveryQuality) },
+      };
+      await saveAthleteProfile(uid, data);
+      onSaved({ ...data, _features: computeAthleteFeatures(data) });
+    } catch (e) {
+      console.error("saveProfile error:", e);
+      setError(t.errors.saveFailed + ": " + e.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const STEPS = [t.profile.physiology, t.profile.experience, t.profile.morphology, t.profile.recovery];
+
+  return (
+    <div style={PR.page}>
+      {/* Edit mode header — show cancel if editing existing */}
+      {existing && editMode && (
+        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:16 }}>
+          <span style={{ fontSize:11, letterSpacing:"0.14em", color:"var(--z-amber)", fontFamily:"monospace", fontWeight:700 }}>{t.profile.editingProfile}</span>
+          <button
+            style={{ background:"none", border:"1px solid var(--z-border-muted)", borderRadius:6, color:"var(--z-muted)", fontSize:11, letterSpacing:"0.1em", fontFamily:"monospace", padding:"5px 10px", cursor:"pointer" }}
+            onClick={() => setEditMode(false)}
+          >
+            {t.profile.cancelEdit}
+          </button>
+        </div>
+      )}
+
+      {/* Steps */}
+      <div style={PR.steps}>
+        {STEPS.map((label, i) => (
+          <div key={i} style={PR.stepItem}>
+            <div style={{ ...PR.dot, background: i < step ? "var(--z-accent)" : "transparent", borderColor: i <= step ? "var(--z-accent)" : "var(--z-border-muted)" }}>
+              {i < step
+                ? <span style={{ color:"var(--z-bg)", fontSize:11, fontWeight:700 }}>✓</span>
+                : <span style={{ fontSize:11, color: i === step ? "var(--z-accent)" : "var(--z-dim)", fontFamily:"monospace" }}>{String(i+1).padStart(2,"0")}</span>
+              }
+            </div>
+            <span style={{ fontSize:12, fontFamily:"monospace", letterSpacing:"0.08em", color: i===step?"var(--z-t1)":i<step?"var(--z-accent)":"var(--z-dim)" }}>{label}</span>
+          </div>
+        ))}
+      </div>
+
+      {error && <div style={{ background:"rgba(var(--z-red-rgb), 0.12)", border:"1px solid rgba(var(--z-red-rgb), 0.3)", borderRadius:7, padding:"10px 14px", marginBottom:12, fontSize:13, color:"var(--z-red)", fontFamily:"monospace" }}>{error}</div>}
+
+      <AnimatePresence mode="wait">
+        {step === 0 && (
+          <Slide key="s0">
+            <StepHead title={t.profile.physiology} sub={t.profile.physiologySub}/>
+            <Grid2>
+              <NI label={t.profile.height} val={form.height} set={v=>u("height",v)} ph="170"/>
+              <NI label={t.profile.weight} val={form.weight} set={v=>u("weight",v)} ph="65"/>
+              <NI label={t.profile.age}    val={form.age}    set={v=>u("age",v)}    ph="32"/>
+            </Grid2>
+            <SI label={t.profile.sex} val={form.sex} set={v=>u("sex",v)}
+              opts={[["","—"],["male",t.profile.male],["female",t.profile.female],["other",t.profile.other]]}/>
+            <PNav onNext={()=>setStep(1)} ok={form.height&&form.weight&&form.age&&form.sex} t={t}/>
+          </Slide>
+        )}
+        {step === 1 && (
+          <Slide key="s1">
+            <StepHead title={t.profile.experience} sub={t.profile.experienceSub}/>
+            <OG label={t.profile.level} val={form.level} set={v=>u("level",v)}
+              opts={["beginner","intermediate","advanced","elite"]}
+              labels={Object.values(t.profile.levels)}/>
+            <Grid2>
+              <NI label={t.profile.ultraCount}  val={form.ultraCount}  set={v=>u("ultraCount",v)}  ph="0"/>
+              <NI label={t.profile.longestRace} val={form.longestRace} set={v=>u("longestRace",v)} ph="50"/>
+              <NI label={t.profile.trainingAge} val={form.trainingAge} set={v=>u("trainingAge",v)} ph="2"/>
+            </Grid2>
+            <PNav onBack={()=>setStep(0)} onNext={()=>setStep(2)} ok={form.level} t={t}/>
+          </Slide>
+        )}
+        {step === 2 && (
+          <Slide key="s2">
+            <StepHead title={t.profile.morphology} sub={t.profile.morphologySub}/>
+            <OG label={t.profile.footWidth} val={form.footWidth} set={v=>u("footWidth",v)}
+              opts={["narrow","standard","wide","extra-wide"]}
+              labels={["Narrow","Standard","Wide","Extra Wide"]} sm/>
+            <OG label={t.profile.archType} val={form.archType} set={v=>u("archType",v)}
+              opts={["flat","neutral","high"]} labels={["Flat","Neutral","High"]}/>
+            <OG label={t.profile.pronation} val={form.pronation} set={v=>u("pronation",v)}
+              opts={["supination","neutral","overpronation"]} labels={["Supination","Neutral","Overpronation"]} sm/>
+            <PNav onBack={()=>setStep(1)} onNext={()=>setStep(3)} ok={form.footWidth&&form.archType&&form.pronation} t={t}/>
+          </Slide>
+        )}
+        {step === 3 && (
+          <Slide key="s3">
+            <StepHead title={t.profile.recovery} sub={t.profile.recoverySub}/>
+            <SLR label={t.profile.avgSleep} min={4} max={10} step={0.5} val={form.avgSleep} set={v=>u("avgSleep",v)} display={`${form.avgSleep}h`}/>
+            <SLR label={t.profile.recoveryQuality} min={1} max={10} val={form.recoveryQuality} set={v=>u("recoveryQuality",v)} display={`${form.recoveryQuality}/10`}/>
+            <PNav onBack={()=>setStep(2)} onNext={finish} ok={true} t={t}
+              label={saving ? t.profile.saving : existing ? t.profile.saveChanges : t.profile.initEngines}/>
+          </Slide>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+// ── Profile micro-components ──────────────────────────────────────────────────
+const Slide = ({children}) => (
+  <motion.div initial={{opacity:0,x:10}} animate={{opacity:1,x:0}} exit={{opacity:0,x:-10}} transition={{duration:0.18}} style={{paddingBottom:32}}>
+    {children}
+  </motion.div>
+);
+const StepHead = ({title,sub}) => (
+  <>
+    <h2 style={PR.title}>{title}</h2>
+    <p style={PR.sub}>{sub}</p>
+  </>
+);
+const Grid2 = ({children}) => <div style={PR.g2}>{children}</div>;
+const NI = ({label,val,set,ph}) => (
+  <div>
+    <label style={PR.lbl}>{label}</label>
+    <input style={{...PR.inp,marginTop:5}} type="number" inputMode="decimal" value={val} onChange={e=>set(e.target.value)} placeholder={ph}/>
+  </div>
+);
+const SI = ({label,val,set,opts}) => (
+  <div style={{marginBottom:14}}>
+    <label style={PR.lbl}>{label}</label>
+    <select style={{...PR.inp,marginTop:5}} value={val} onChange={e=>set(e.target.value)}>
+      {opts.map(([v,l])=><option key={v} value={v}>{l}</option>)}
+    </select>
+  </div>
+);
+const OG = ({label,val,set,opts,labels,sm}) => (
+  <div style={{marginBottom:14}}>
+    <label style={PR.lbl}>{label}</label>
+    <div style={{display:"grid",gridTemplateColumns:`repeat(${opts.length<=3?opts.length:2},1fr)`,gap:6,marginTop:6}}>
+      {opts.map((o,i)=>(
+        <button key={o} style={{...PR.optBtn,fontSize:sm?12:13,borderColor:val===o?"rgba(var(--z-accent-rgb), 0.3)":"var(--z-border-muted)",color:val===o?"var(--z-accent)":"var(--z-label)",background:val===o?"rgba(var(--z-accent-rgb), 0.06)":"transparent"}} onClick={()=>set(o)}>
+          {labels?.[i]??(o.charAt(0).toUpperCase()+o.slice(1))}
+        </button>
+      ))}
+    </div>
+  </div>
+);
+const SLR = ({label,min,max,step=1,val,set,display}) => (
+  <div style={{marginBottom:16}}>
+    <div style={{display:"flex",justifyContent:"space-between",marginBottom:5}}>
+      <label style={PR.lbl}>{label}</label>
+      <span style={{fontSize:13,color:"var(--z-accent)",fontFamily:"monospace"}}>{display}</span>
+    </div>
+    <input type="range" min={min} max={max} step={step} value={val} onChange={e=>set(e.target.value)} style={{width:"100%",accentColor:"var(--z-accent)"}}/>
+  </div>
+);
+const PNav = ({onBack,onNext,ok,t,label}) => (
+  <div style={PR.nav}>
+    {onBack && <button style={PR.backBtn} onClick={onBack}>← {t.common.back}</button>}
+    <button style={{...PR.nextBtn,opacity:ok?1:0.35,cursor:ok?"pointer":"not-allowed"}} onClick={ok?onNext:undefined} disabled={!ok}>
+      {label??`${t.common.next} →`}
+    </button>
+  </div>
+);
+
+// ── ZenX Logo mark ────────────────────────────────────────────────────────────
+function ZMark({ color = "var(--z-accent)" }) {
+  return (
+    <svg width="26" height="26" viewBox="0 0 28 28" fill="none">
+      <rect width="28" height="28" rx="3" fill={color} fillOpacity="0.08" stroke={color} strokeWidth="1"/>
+      <path d="M7 8h14L7 20h14" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+    </svg>
+  );
+}
+
+function ReadinessGauge({ value, band }) {
+  const size = 132;
+  const stroke = 9;
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const off = c * (1 - Math.min(value, 100) / 100);
+  return (
+    <div style={P.gaugeWrap}>
+      <svg width={size} height={size} style={{ transform:"rotate(-90deg)" }}>
+        <circle cx={size / 2} cy={size / 2} r={r} stroke="var(--z-border)" strokeWidth={stroke} fill="none" />
+        <circle cx={size / 2} cy={size / 2} r={r} stroke={band.color} strokeWidth={stroke} fill="none" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={off} />
+      </svg>
+      <div style={P.gaugeCenter}>
+        <span style={P.gaugeValue}>{value}</span>
+        <span style={P.gaugeSub}>/ 100</span>
+        <span style={{ ...P.gaugeBand, color: band.color }}>{band.label}</span>
+      </div>
+    </div>
+  );
+}
+
+function SignalMini({ icon, label, value, unit, color }) {
+  return (
+    <div style={P.signalMini}>
+      <span style={{ ...P.signalIcon, color }}>{icon}</span>
+      <span style={P.signalValueWrap}>
+        <span style={{ ...P.signalValue, color }}>{value}</span>
+        {unit && <span style={P.signalUnit}>{unit}</span>}
+      </span>
+      <span style={P.signalLabel}>{label}</span>
+    </div>
+  );
+}
+
+function Legend({ color, label, bar = false }) {
+  return (
+    <span style={P.legendItem}>
+      <span style={{ ...P.legendMark, width:bar ? 9 : 12, borderRadius:bar ? 2 : 0, background:color }} />
+      {label}
+    </span>
+  );
+}
+
+function ZLoadChart({ weeks }) {
+  const YLABEL_W = 18;          // tight left padding for Y labels
+  const W = 312;
+  const H = 96;
+  const CHART_H = 76;
+  const pad = 4;
+  const chartW = W - YLABEL_W;
+
+  const rawMax = Math.max(...weeks.map(w => w.km), 1);
+  // Finer ticks so user sees 20/40/60/80 granularity
+  const tickStep = rawMax <= 20 ? 5 : rawMax <= 50 ? 10 : rawMax <= 100 ? 20 : rawMax <= 200 ? 40 : 60;
+  const maxTick  = Math.ceil((rawMax * 1.1) / tickStep) * tickStep;
+
+  const ticks = [];
+  for (let v = tickStep; v <= maxTick; v += tickStep) ticks.push(v);
+
+  const barH  = v => Math.max(4, (v / maxTick) * CHART_H);
+  const bw    = (chartW - pad * 2) / weeks.length;
+  const barW  = Math.min(18, bw * 0.65);
+  const x     = i => YLABEL_W + pad + i * bw + bw / 2;
+  const yBar  = v => H - barH(v);
+  const yTick = v => H - (v / maxTick) * CHART_H;
+  const ry    = v => H - (v / 100) * (H - 12) - 4;
+  const linePts = weeks.map((w, i) => `${x(i)},${ry(w.readiness)}`).join(" ");
+
+  return (
+    <svg width="100%" viewBox={`0 0 ${W} ${H + 22}`} style={P.loadChart} aria-label="Training load chart">
+      {/* Y-axis grid lines + km labels */}
+      {ticks.map(v => (
+        <g key={`ytick-${v}`}>
+          <line
+            x1={YLABEL_W} x2={W}
+            y1={yTick(v)} y2={yTick(v)}
+            stroke="var(--z-border-muted)" strokeWidth="1" opacity="0.5"
+          />
+          <text
+            x={YLABEL_W - 2} y={yTick(v) + 3}
+            textAnchor="end" fill="var(--z-dim)"
+            fontSize="7" fontFamily="'DM Mono', ui-monospace, monospace">
+            {v}
+          </text>
+        </g>
+      ))}
+
+      {/* Bars */}
+      {weeks.map((w, i) => {
+        const h       = barH(w.km);
+        const current = i === weeks.length - 1;
+        return (
+          <g key={`${w.label}-${i}`}>
+            <rect
+              x={x(i) - barW / 2} y={yBar(w.km)}
+              width={barW} height={h} rx="2"
+              fill={current ? "var(--z-accent)" : "rgba(var(--z-accent-rgb), 0.22)"}
+            />
+            <text
+              x={x(i)} y={H + 17} textAnchor="middle"
+              fill={current ? "var(--z-accent)" : "var(--z-dim)"}
+              fontSize="8.5" fontFamily="'DM Mono', ui-monospace, monospace">
+              {w.label}
+            </text>
+          </g>
+        );
+      })}
+
+      {/* Readiness line */}
+      <polyline points={linePts} fill="none" stroke="var(--z-indigo)"
+        strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      {weeks.map((w, i) => (
+        <circle key={`dot-${w.label}-${i}`}
+          cx={x(i)} cy={ry(w.readiness)} r="2.1" fill="var(--z-indigo)" />
+      ))}
+    </svg>
+  );
+}
+
+// ── Styles ────────────────────────────────────────────────────────────────────
+const S = {
+  root:        { height:"100vh",display:"flex",flexDirection:"column",background:"var(--z-bg)",color:"var(--z-t1)",fontFamily:"'Hanken Grotesk', system-ui, sans-serif",maxWidth:480,margin:"0 auto",boxShadow:"0 18px 70px rgba(0,0,0,0.28)" },
+  header:      { display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 16px 10px",borderBottom:"1px solid var(--z-border)",background:"rgba(var(--z-bg-rgb), 0.96)",backdropFilter:"blur(10px)",position:"sticky",top:0,zIndex:50,flexShrink:0 },
+  wordmarkRow: { display:"flex",alignItems:"center",gap:8 },
+  brand:       { fontSize:14,fontWeight:600,letterSpacing:"0.14em",color:"var(--z-t1)" },
+  brandSub:    { display:"block",fontSize:10,letterSpacing:"0.18em",color:"var(--z-dim)",marginTop:-1 },
+  headerRight: { display:"flex",alignItems:"center",gap:7 },
+  warnDot:     { width:8,height:8,borderRadius:"50%",background:"var(--z-amber)",boxShadow:"0 0 6px rgba(var(--z-amber-rgb), 0.5)",cursor:"pointer",animation:"pulse 2s ease-in-out infinite" },
+  activePill:  { display:"flex",alignItems:"center",gap:4,background:"rgba(var(--z-accent-rgb), 0.06)",border:"1px solid rgba(var(--z-accent-rgb), 0.15)",borderRadius:20,padding:"4px 10px" },
+  activeDot:   { width:4,height:4,borderRadius:"50%",background:"var(--z-accent)" },
+  activeLabel: { fontSize:11,letterSpacing:"0.12em",color:"var(--z-accent)",fontFamily:"monospace" },
+  modePill:    { display:"flex",alignItems:"center",gap:4,border:"1px solid",borderRadius:20,padding:"4px 10px",fontSize:9.5,letterSpacing:"0.12em",fontFamily:"monospace" },
+  themeBtn:    { display:"flex",alignItems:"center",justifyContent:"center",background:"none",border:"none",borderRadius:6,padding:"4px 6px",cursor:"pointer" },
+  avatar:      { width:26,height:26,borderRadius:"50%",border:"1px solid rgba(var(--z-accent-rgb), 0.2)" },
+  iconBtn:     { background:"none",border:"none",cursor:"pointer",color:"var(--z-dim)",display:"flex",alignItems:"center",padding:4 },
+  main:        { flex:1,overflowY:"auto",overflowX:"hidden",paddingBottom:64,WebkitOverflowScrolling:"touch" },
+  nav:         { position:"fixed",bottom:0,left:"50%",transform:"translateX(-50%)",width:"100%",maxWidth:480,background:"rgba(var(--z-bg-rgb), 0.97)",backdropFilter:"blur(12px)",borderTop:"1px solid var(--z-border)",display:"flex",padding:"6px 0 calc(6px + env(safe-area-inset-bottom))",zIndex:100 },
+  navBtn:      { flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:3,padding:"7px 2px",background:"none",border:"none",cursor:"pointer",position:"relative" },
+  navMarker:   { position:"absolute",top:0,width:20,height:2,borderRadius:1 },
+  navLabel:    { fontSize:10,letterSpacing:"0.06em",fontFamily:"monospace",fontWeight:500,textTransform:"uppercase" },
+  // Account menu
+  userMenu:    { position:"absolute",top:"calc(100% + 8px)",right:0,width:200,background:"var(--z-bg)",border:"1px solid var(--z-border)",borderRadius:9,padding:"6px 0",zIndex:200,boxShadow:"0 8px 24px rgba(0,0,0,0.35)" },
+  menuEmail:   { fontSize:11,color:"var(--z-dim)",fontFamily:"monospace",letterSpacing:"0.06em",padding:"6px 14px 8px",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" },
+  menuDivider: { height:1,background:"var(--z-border)",margin:"2px 0" },
+  menuItem:    { display:"flex",alignItems:"center",gap:8,width:"100%",padding:"9px 14px",background:"none",border:"none",color:"var(--z-label)",fontSize:12,letterSpacing:"0.08em",fontFamily:"monospace",cursor:"pointer",textAlign:"left" },
+};
+
+const P = {
+  page:        { padding:"16px 16px 0", display:"flex", flexDirection:"column", gap:14 },
+  greetRow:    { display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:2 },
+  greetSub:    { fontSize:13,color:"var(--z-muted)",letterSpacing:"0.08em",marginBottom:4 },
+  greetName:   { fontSize:30,fontFamily:"'DM Serif Display',serif",fontWeight:400,color:"var(--z-t1)",lineHeight:1 },
+  greetMeta:   { fontSize:10,color:"var(--z-dim)",letterSpacing:"0.08em",fontFamily:"monospace",marginTop:8 },
+  dateBadge:   { background:"var(--z-panel)",border:"1px solid var(--z-border-muted)",borderRadius:8,padding:"8px 12px" },
+  dateText:    { fontSize:12,color:"var(--z-muted)",letterSpacing:"0.1em",fontFamily:"monospace" },
+  setupCard:   { background:"var(--z-panel)",border:"1px solid rgba(var(--z-amber-rgb), 0.25)",borderRadius:10,padding:16,marginBottom:4 },
+  setupTop:    { display:"flex",alignItems:"center",gap:8,marginBottom:10 },
+  pulse:       { width:6,height:6,borderRadius:"50%",background:"var(--z-amber)",display:"inline-block",animation:"pulse 2s ease-in-out infinite" },
+  setupLabel:  { fontSize:13,letterSpacing:"0.14em",color:"var(--z-amber)",fontFamily:"monospace",fontWeight:700 },
+  setupDesc:   { fontSize:13,color:"var(--z-muted)",lineHeight:1.6,marginBottom:14,fontFamily:"monospace" },
+  setupBtn:    { display:"flex",alignItems:"center",justifyContent:"space-between",width:"100%",padding:"11px 14px",background:"rgba(var(--z-accent-rgb), 0.06)",border:"1px solid rgba(var(--z-accent-rgb), 0.2)",borderRadius:7,color:"var(--z-accent)",fontSize:13,letterSpacing:"0.08em",cursor:"pointer",fontFamily:"monospace",fontWeight:700 },
+  focusCard:   { background:"var(--z-card)",border:"1px solid var(--z-border)",borderRadius:9,padding:16,position:"relative",overflow:"hidden" },
+  focusAccentLine:{ position:"absolute",top:0,left:0,width:132,height:2,background:"linear-gradient(90deg, var(--z-amber), rgba(var(--z-amber-rgb), 0))",borderRadius:2 },
+  focusTop:    { display:"flex",alignItems:"center",gap:16 },
+  focusText:   { flex:1,minWidth:0 },
+  focusSub:    { fontSize:11,color:"var(--z-muted)",letterSpacing:"0.06em",marginBottom:4 },
+  focusKicker: { fontSize:11,color:"var(--z-dim)",letterSpacing:"0.16em",fontFamily:"'DM Mono', ui-monospace, monospace",fontWeight:500,marginBottom:14 },
+  focusTitle:  { fontSize:22,fontFamily:"'DM Serif Display',serif",fontWeight:400,color:"var(--z-t1)",lineHeight:1.12,marginBottom:8 },
+  focusCopy:   { fontSize:12,color:"var(--z-t2)",lineHeight:1.55,margin:0 },
+  gaugeWrap:   { position:"relative",width:132,height:132,flexShrink:0 },
+  gaugeCenter: { position:"absolute",inset:0,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:3 },
+  gaugeValue:  { fontSize:34,fontFamily:"'DM Mono', ui-monospace, monospace",fontWeight:500,color:"var(--z-t1)",lineHeight:0.98 },
+  gaugeSub:    { fontSize:10,color:"var(--z-dim)",letterSpacing:"0.1em",fontFamily:"'DM Mono', ui-monospace, monospace" },
+  gaugeBand:   { fontSize:10,letterSpacing:"0.14em",fontFamily:"'DM Mono', ui-monospace, monospace",fontWeight:700 },
+  signalStrip: { display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:8,marginTop:14,paddingTop:14,borderTop:"1px solid var(--z-border-muted)" },
+  signalMini:  { minWidth:0 },
+  signalIcon:  { display:"block",height:16,marginBottom:2 },
+  signalValueWrap:{ display:"flex",alignItems:"baseline",gap:2 },
+  signalValue: { display:"block",fontSize:17,fontWeight:600,fontFamily:"'DM Mono', ui-monospace, monospace",lineHeight:1.1 },
+  signalUnit:  { fontSize:9,color:"var(--z-dim)",fontFamily:"'DM Mono', ui-monospace, monospace" },
+  signalLabel: { display:"block",fontSize:9,color:"var(--z-muted)",letterSpacing:"0.03em",marginTop:4,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis" },
+  scoreGrid:   { display:"grid",gridTemplateColumns:"1fr 1fr",gap:8 },
+  sCard:       { background:"var(--z-card)",border:"1px solid var(--z-border)",borderRadius:9,padding:"14px 14px 13px" },
+  sVal:        { display:"block",fontSize:26,fontFamily:"monospace",fontWeight:500,lineHeight:1 },
+  sStatus:     { fontSize:10,letterSpacing:"0.1em",fontFamily:"monospace",fontWeight:700,padding:"2px 6px",borderRadius:4,border:"1px solid",flexShrink:0,marginTop:2 },
+  sLabel:      { display:"block",fontSize:10,color:"var(--z-label)",letterSpacing:"0.09em",fontFamily:"monospace",marginTop:8,marginBottom:3,textTransform:"uppercase" },
+  sHint:       { display:"block",fontSize:10,color:"var(--z-dim)",letterSpacing:"0.04em",lineHeight:1.35,marginBottom:4 },
+  sTrack:      { height:4,background:"var(--z-border-muted)",borderRadius:2,overflow:"hidden" },
+  sFill:       { height:"100%",borderRadius:1 },
+  loadSection: { display:"flex",flexDirection:"column",gap:8 },
+  loadCard:    { background:"var(--z-card)",border:"1px solid var(--z-border)",borderRadius:9,padding:"14px 16px 12px" },
+  loadLegend:  { display:"flex",alignItems:"center",gap:14,marginBottom:10 },
+  legendItem:  { display:"inline-flex",alignItems:"center",gap:6,fontSize:10,color:"var(--z-muted)",fontFamily:"'DM Mono', ui-monospace, monospace",letterSpacing:"0.02em" },
+  legendMark:  { display:"inline-block",height:8 },
+  loadChart:   { display:"block",marginBottom:10 },
+  loadNote:    { fontSize:11,color:"var(--z-muted)",lineHeight:1.5,margin:"10px 0 0" },
+  // Weekly block
+  weekBlock:   { background:"var(--z-card)",border:"1px solid var(--z-border)",borderRadius:9,padding:"14px 14px",marginBottom:0 },
+  weekHeader:  { display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12 },
+  weekTitle:   { fontSize:11,letterSpacing:"0.14em",color:"var(--z-dim)",fontFamily:"monospace",fontWeight:700 },
+  weekId:      { fontSize:11,color:"var(--z-muted)",fontFamily:"monospace",letterSpacing:"0.08em" },
+  weekStats:   { display:"flex",alignItems:"center",gap:0,justifyContent:"space-around" },
+  weekStat:    { display:"flex",flexDirection:"column",alignItems:"center",gap:3,flex:1 },
+  weekStatVal: { fontSize:20,fontFamily:"'DM Serif Display',serif",fontWeight:400,lineHeight:1 },
+  weekStatUnit:{ fontSize:10,color:"var(--z-dim)",fontFamily:"monospace",letterSpacing:"0.06em" },
+  weekStatLabel:{ fontSize:10,color:"var(--z-dim)",letterSpacing:"0.1em",fontFamily:"monospace",textAlign:"center" },
+  // Actions
+  actionList:  { display:"flex",flexDirection:"column",gap:8,marginBottom:6 },
+  actionBtn:   { display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 14px",background:"var(--z-card)",border:"1px solid var(--z-border)",borderRadius:9,cursor:"pointer",color:"var(--z-muted)",textAlign:"left" },
+  actionLeft:  { display:"flex",alignItems:"center",gap:12 },
+  actionIconWrap: { width:34,height:34,borderRadius:8,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0 },
+  actionLabel: { display:"block",fontSize:13,color:"var(--z-t1)",fontFamily:"monospace",marginBottom:2 },
+  actionHint:  { display:"block",fontSize:11,color:"var(--z-muted)",letterSpacing:"0.08em",fontFamily:"monospace" },
+  motto:       { textAlign:"center",fontSize:10,color:"var(--z-dim)",letterSpacing:"0.08em",fontFamily:"monospace",paddingTop:8,paddingBottom:4 },
+  mondayBanner:{ background:"rgba(var(--z-purple-rgb), 0.06)",border:"1px solid rgba(var(--z-purple-rgb), 0.2)",borderRadius:10,padding:"12px 14px",marginBottom:16 },
+};
+
+const PR = {
+  page:    { padding:"16px 16px 0" },
+  steps:   { display:"flex",marginBottom:24 },
+  stepItem:{ flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:5 },
+  dot:     { width:24,height:24,borderRadius:"50%",border:"1px solid",display:"flex",alignItems:"center",justifyContent:"center",transition:"all 0.3s" },
+  title:   { fontSize:22,fontFamily:"'DM Serif Display',serif",fontWeight:400,color:"var(--z-t1)",marginBottom:6 },
+  sub:     { fontSize:13,color:"var(--z-muted)",lineHeight:1.6,fontFamily:"monospace",marginBottom:20 },
+  lbl:     { fontSize:12,letterSpacing:"0.12em",color:"var(--z-label)",fontFamily:"monospace",fontWeight:600 },
+  g2:      { display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:14 },
+  inp:     { width:"100%",background:"var(--z-panel)",border:"1px solid var(--z-border-muted)",borderRadius:7,color:"var(--z-t1)",fontSize:14,padding:"10px 12px",outline:"none",fontFamily:"monospace",boxSizing:"border-box" },
+  optBtn:  { padding:"10px 8px",background:"transparent",border:"1px solid",borderRadius:7,cursor:"pointer",letterSpacing:"0.04em",fontFamily:"monospace",transition:"all 0.15s",textAlign:"center" },
+  nav:     { display:"flex",gap:8,marginTop:24,paddingTop:16,borderTop:"1px solid var(--z-border)" },
+  backBtn: { padding:"11px 16px",background:"transparent",border:"1px solid var(--z-border-muted)",borderRadius:7,color:"var(--z-muted)",fontSize:13,letterSpacing:"0.1em",cursor:"pointer",fontFamily:"monospace" },
+  nextBtn: { flex:1,padding:"11px",background:"rgba(var(--z-accent-rgb), 0.08)",border:"1px solid rgba(var(--z-accent-rgb), 0.25)",borderRadius:7,color:"var(--z-accent)",fontSize:13,letterSpacing:"0.1em",fontFamily:"monospace",fontWeight:700,transition:"opacity 0.2s" },
+};

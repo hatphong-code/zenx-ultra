@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Privacy Policy — ZenX Ultra</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg"/>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&display=swap');
+:root {
+  --bg: #070C14; --bg2: #0A1018; --surface: #101E2C;
+  --border: #1A2840; --green: #00C896;
+  --text: #F0F8F4; --text2: #B8D4CC; --text3: #7A9FAF;
+  --mono: 'DM Mono', monospace;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--bg); color: var(--text2);
+  font-family: var(--mono); font-size: 14px;
+  line-height: 1.9; -webkit-font-smoothing: antialiased;
+}
+body::before {
+  content: ''; position: fixed; inset: 0; z-index: 0;
+  background-image:
+    linear-gradient(rgba(0,200,150,0.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,200,150,0.02) 1px, transparent 1px);
+  background-size: 44px 44px; pointer-events: none;
+}
+nav {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 48px; height: 52px;
+  background: rgba(7,12,20,0.92); backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--border);
+}
+.nav-logo { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+.nav-mark {
+  width: 26px; height: 26px; border-radius: 4px;
+  border: 1px solid var(--green); background: rgba(0,200,150,0.06);
+  display: flex; align-items: center; justify-content: center;
+}
+.nav-brand { font-size: 11px; font-weight: 500; letter-spacing: 0.16em; color: var(--text); }
+.nav-brand span { color: var(--green); }
+.nav-back {
+  font-size: 11px; letter-spacing: 0.1em; color: var(--text3);
+  text-decoration: none; transition: color 0.2s;
+}
+.nav-back:hover { color: var(--green); }
+
+main {
+  position: relative; z-index: 1;
+  max-width: 720px; margin: 0 auto;
+  padding: 100px 32px 80px;
+}
+.doc-eyebrow {
+  font-size: 10px; letter-spacing: 0.22em; color: var(--green);
+  text-transform: uppercase; margin-bottom: 12px;
+}
+h1 {
+  font-size: 28px; color: var(--text); font-weight: 400;
+  letter-spacing: -0.01em; margin-bottom: 8px; line-height: 1.2;
+}
+.doc-meta {
+  font-size: 11px; color: var(--text3); letter-spacing: 0.08em;
+  margin-bottom: 48px; padding-bottom: 24px;
+  border-bottom: 1px solid var(--border);
+}
+h2 {
+  font-size: 13px; font-weight: 500; color: var(--text);
+  letter-spacing: 0.12em; text-transform: uppercase;
+  margin: 40px 0 14px; padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+p { margin-bottom: 14px; color: var(--text2); }
+ul { margin: 0 0 14px 20px; color: var(--text2); }
+ul li { margin-bottom: 6px; }
+a { color: var(--green); text-decoration: underline; text-underline-offset: 3px; opacity: 0.85; }
+a:hover { opacity: 1; }
+.highlight {
+  padding: 14px 18px;
+  border: 1px solid rgba(0,200,150,0.15);
+  border-left: 3px solid var(--green);
+  border-radius: 0 6px 6px 0;
+  background: rgba(0,200,150,0.03);
+  margin: 20px 0; font-size: 13px;
+}
+footer {
+  position: relative; z-index: 1;
+  padding: 24px 48px;
+  border-top: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 8px;
+}
+.footer-text { font-size: 11px; color: var(--text3); letter-spacing: 0.08em; }
+
+@media (max-width: 600px) {
+  nav { padding: 0 20px; }
+  main { padding: 88px 20px 60px; }
+  footer { padding: 20px; }
+}
+</style>
+</head>
+<body>
+
+<nav>
+  <a class="nav-logo" href="/">
+    <div class="nav-mark">
+      <svg width="16" height="16" viewBox="0 0 18 18" fill="none">
+        <path d="M3 4.5h12L3 13.5h12" stroke="#00C896" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <span class="nav-brand">ZENX <span>ULTRA</span></span>
+  </a>
+  <button class="nav-back" onclick="window.close()">✕ Close</button>
+</nav>
+
+<main>
+  <p class="doc-eyebrow">Legal</p>
+  <h1>Privacy Policy</h1>
+  <p class="doc-meta">Effective date: June 10, 2026 · ZenX · Singapore</p>
+
+  <div class="highlight">
+    ZenX Ultra is a human performance intelligence system. We collect only what is necessary to deliver your training and race intelligence. We do not sell your data.
+  </div>
+
+  <h2>1. Who We Are</h2>
+  <p>ZenX ("we", "us", "our") operates ZenX Ultra, accessible at <a href="https://ultra.zenx.asia">ultra.zenx.asia</a>. ZenX is incorporated in Singapore.</p>
+  <p>For privacy inquiries, contact us at <a href="mailto:hp@zenx.asia">hp@zenx.asia</a>.</p>
+
+  <h2>2. Data We Collect</h2>
+  <p>We collect the following categories of personal data:</p>
+  <ul>
+    <li><strong style="color:var(--text)">Account data</strong> — name, email address, and profile photo obtained via Google OAuth when you sign in.</li>
+    <li><strong style="color:var(--text)">Training & activity data</strong> — activities, workout sessions, and performance metrics synced from connected devices and services including Strava, Garmin, COROS, and Suunto.</li>
+    <li><strong style="color:var(--text)">User-entered data</strong> — training logs, race registrations, goals, and other information you manually enter into ZenX Ultra.</li>
+    <li><strong style="color:var(--text)">Usage data</strong> — pages visited, features used, and interaction logs for the purpose of improving the platform. This data is anonymised where possible.</li>
+  </ul>
+
+  <h2>3. How We Use Your Data</h2>
+  <p>Your data is used exclusively to:</p>
+  <ul>
+    <li>Compute your training signals, block classification, Race Severity Index (RSI), and performance predictions.</li>
+    <li>Generate AI Coach recommendations via Anthropic Claude. Your data is passed as context to the AI layer; the AI acts as an adviser only and does not store your data independently.</li>
+    <li>Display your personal dashboard, training history, and race readiness reports.</li>
+    <li>Improve ZenX Ultra engines and platform features.</li>
+  </ul>
+  <p>We do not use your data for advertising, profiling for third-party purposes, or any use unrelated to your athletic performance.</p>
+
+  <h2>4. Third-Party Integrations</h2>
+  <p>ZenX Ultra connects to the following third-party services at your explicit request:</p>
+  <ul>
+    <li><strong style="color:var(--text)">Google</strong> — authentication only (OAuth 2.0). We receive your name, email, and profile photo.</li>
+    <li><strong style="color:var(--text)">Strava</strong> — activity data. Strava data is marked as <code style="color:var(--green)">aiAllowed: false</code> in our system and is never passed to AI models.</li>
+    <li><strong style="color:var(--text)">Garmin, COROS, Suunto</strong> — device activity and health data via official APIs. Data is attributed to the originating device and handled per each provider's data agreement.</li>
+    <li><strong style="color:var(--text)">Anthropic Claude API</strong> — AI coaching layer. Training context is sent per session; no data is retained by Anthropic beyond the API call.</li>
+    <li><strong style="color:var(--text)">OpenWeather</strong> — environmental data (weather, temperature) for race and training context. No personal data is shared.</li>
+  </ul>
+
+  <h2>5. Data Retention & Deletion</h2>
+  <p>Your data is retained for as long as your account is active. If you disconnect a device integration (e.g. Garmin), your data from that provider is deleted within 24 hours in accordance with the relevant provider's data agreement.</p>
+  <p>To delete your entire account and all associated data, contact <a href="mailto:hp@zenx.asia">hp@zenx.asia</a>. We will complete deletion within 30 days.</p>
+
+  <h2>6. Data Security</h2>
+  <p>All data is stored in Google Firebase (Firestore), hosted in the <strong style="color:var(--text)">asia-southeast1</strong> region (Singapore). Data is encrypted at rest and in transit. Access is restricted to authenticated users and ZenX platform services.</p>
+
+  <h2>7. Your Rights (PDPA & GDPR)</h2>
+  <p>Depending on your location, you may have the right to:</p>
+  <ul>
+    <li>Access the personal data we hold about you.</li>
+    <li>Correct inaccurate data.</li>
+    <li>Request deletion of your data.</li>
+    <li>Withdraw consent for data processing at any time.</li>
+    <li>Data portability — request an export of your data in a machine-readable format.</li>
+  </ul>
+  <p>To exercise any of these rights, contact <a href="mailto:hp@zenx.asia">hp@zenx.asia</a>.</p>
+
+  <h2>8. Children</h2>
+  <p>ZenX Ultra is not intended for users under the age of 13. We do not knowingly collect personal data from children. If you believe a child has provided us with personal data, contact us immediately.</p>
+
+  <h2>9. Changes to This Policy</h2>
+  <p>We may update this Privacy Policy from time to time. Material changes will be communicated via the app or email. The effective date at the top of this page indicates when the policy was last revised. Continued use of ZenX Ultra after changes constitutes acceptance of the updated policy.</p>
+
+  <h2>10. Contact</h2>
+  <p>For all privacy-related matters: <a href="mailto:hp@zenx.asia">hp@zenx.asia</a><br/>ZenX · Singapore</p>
+</main>
+
+<footer>
+  <span class="footer-text">ZENX ULTRA · Privacy Policy</span>
+  <span class="footer-text">© 2026 ZenX · Singapore</span>
+</footer>
+
+</body>
+</html>

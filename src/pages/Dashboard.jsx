@@ -17,6 +17,7 @@ import { doc, getDoc } from "firebase/firestore";
 import { db } from "../firebase";
 import LangToggle    from "../components/ui/LangToggle";
 import SectionLabel  from "../components/ui/SectionLabel";
+import { MetricCard, SettingRow } from "../components/ui";
 import TrainingPage  from "./TrainingPage";
 import RacePage      from "./RacePage";
 import GearPage      from "./GearPage";
@@ -469,16 +470,13 @@ export default function Dashboard({ user, onSignOut }) {
                 {ready ? (
                   <ProfilePage
                     uid={user?.uid}
+                    user={user}
                     existing={profile}
                     onSaved={p => { setProfile(p); setTab("overview"); }}
                   />
                 ) : (
                   <SplashPanel />
                 )}
-                <div style={{ marginTop: 24 }}>
-                  <SectionLabel>{t.integrations?.title ?? "Integrations"}</SectionLabel>
-                  <StravaConnect uid={user?.uid} />
-                </div>
               </>
             )}
           </motion.div>
@@ -1174,7 +1172,240 @@ function QualCard({ card }) {
 }
 
 // ── Profile Summary (read mode) ───────────────────────────────────────────────
-function ProfileSummary({ profile: p, uid, onEdit, t }) {
+function ProfileSummary({ profile: p, uid, user, onEdit, t, lang }) {
+  const [races, setRaces] = useState([]);
+  const [detail, setDetail] = useState(null);
+
+  useEffect(() => {
+    if (!uid) return;
+    getRaces(uid).then(setRaces).catch(() => setRaces([]));
+  }, [uid]);
+
+  const displayName = user?.displayName?.split(" ")?.slice(-1)?.[0] || user?.displayName || "Phong";
+  const initial = (displayName || "P").trim().charAt(0).toUpperCase();
+  const levelKey = p.experience?.level || "advanced";
+  const levelLabel = t.profile.levels?.[levelKey] ?? levelKey;
+  const trainingAge = Number(p.experience?.trainingAge ?? 0);
+  const ultraCount = Number(p.experience?.ultraCount ?? 0);
+  const longestRace = Number(p.experience?.longestRace ?? 0);
+  const completedRaces = races.filter(r => r.status === "completed");
+  const hundredMilers = completedRaces.filter(r => Number(r.structure?.distanceKm ?? r.distanceKm ?? 0) >= 160).length
+    || (longestRace >= 160 ? 1 : 0);
+  const terminalStatuses = ["completed", "cancelled", "dnf", "dns"];
+  const raceDateMs = (race) => {
+    try {
+      const d = race.raceDate?.toDate ? race.raceDate.toDate() : new Date(race.raceDate ?? 0);
+      const ms = d.getTime();
+      return Number.isFinite(ms) ? ms : 0;
+    } catch {
+      return 0;
+    }
+  };
+  const activeRaces = [...races]
+    .filter(r => !terminalStatuses.includes(r.status))
+    .sort((a, b) => raceDateMs(a) - raceDateMs(b));
+  const nextRace = activeRaces[0] ?? null;
+  const nextRaceKm = nextRace ? Number(nextRace.structure?.distanceKm ?? nextRace.distanceKm ?? nextRace._snapshot?.distanceKm ?? 0) : 0;
+  const nextRaceDate = nextRace?.raceDate?.toDate ? nextRace.raceDate.toDate() : nextRace?.raceDate ? new Date(nextRace.raceDate) : null;
+  const daysToRace = nextRaceDate && Number.isFinite(nextRaceDate.getTime())
+    ? Math.max(0, Math.ceil((nextRaceDate.getTime() - Date.now()) / 86400000))
+    : null;
+  const nextRaceTag = nextRace?._snapshot?.seriesId || nextRace?._snapshot?.raceCategory || nextRace?.status || "ULTRA";
+  const stats = [
+    [trainingAge || "-", lang === "vi" ? "Năm chạy" : "Years running"],
+    [ultraCount || completedRaces.length || "-", lang === "vi" ? "Cuộc đua" : "Races"],
+    [hundredMilers || "-", "100 milers"],
+  ];
+  const settingsRows = [
+    ["athlete", lang === "vi" ? "Hồ sơ vận động viên" : "Athlete profile"],
+    ["devices", lang === "vi" ? "Thiết bị & đồng bộ" : "Devices & sync"],
+    ["goals", lang === "vi" ? "Mục tiêu mùa giải" : "Season goals"],
+    ["units", lang === "vi" ? "Đơn vị & ngôn ngữ" : "Units & language"],
+    ["privacy", lang === "vi" ? "Quyền riêng tư dữ liệu" : "Data privacy"],
+  ];
+  const profileDetailRows = [
+    [t.profile.height, `${p.physiology?.height ?? "-"} cm`],
+    [t.profile.weight, `${p.physiology?.weight ?? "-"} kg`],
+    [t.profile.age, p.physiology?.age ? `${p.physiology.age}` : "-"],
+    [t.profile.sex, p.physiology?.sex ?? "-"],
+    [t.profile.level, levelLabel],
+    [t.profile.ultraCount, `${ultraCount || 0}`],
+    [t.profile.longestRace, `${longestRace || 0} km`],
+    [t.profile.trainingAge, `${trainingAge || 0}`],
+    [t.profile.footWidth, p.footMorphology?.footWidth ?? "-"],
+    [t.profile.archType, p.footMorphology?.archType ?? "-"],
+    [t.profile.pronation, p.footMorphology?.pronation ?? "-"],
+    [t.profile.avgSleep, `${p.sleepBaseline?.avgHours ?? "-"}h`],
+    [t.profile.recoveryQuality, `${p.sleepBaseline?.recoveryQuality ?? "-"}/10`],
+  ];
+  const plannedProviders = [
+    {
+      id: "garmin",
+      name: "Garmin",
+      logo: "G",
+      color: "#0A78FF",
+      subtitle: lang === "vi" ? "Thiết bị, hoạt động và nhịp tim" : "Device, activity, and heart-rate data",
+    },
+    {
+      id: "coros",
+      name: "COROS",
+      logo: "C",
+      color: "#B8F12D",
+      darkText: true,
+      subtitle: lang === "vi" ? "Đồng hồ GPS và tải tập luyện" : "GPS watch and training-load data",
+    },
+    {
+      id: "suunto",
+      name: "Suunto",
+      logo: "S",
+      color: "#3A8DFF",
+      subtitle: lang === "vi" ? "Hoạt động trail và dữ liệu thiết bị" : "Trail activity and device data",
+    },
+    {
+      id: "apple",
+      name: "Apple Health",
+      logo: "A",
+      color: "var(--z-t1)",
+      darkText: true,
+      subtitle: lang === "vi" ? "Sức khỏe, giấc ngủ và hoạt động" : "Health, sleep, and activity data",
+    },
+  ];
+
+  if (detail) {
+    return (
+      <div style={PR.page}>
+        <div style={SUM.detailHead}>
+          <button style={SUM.backLink} onClick={() => setDetail(null)}>← {lang === "vi" ? "Hồ sơ" : "Profile"}</button>
+          <button style={SUM.iconEditBtn} onClick={onEdit} title={t.profile.editBtn}>
+            <Ic.Edit />
+          </button>
+        </div>
+
+        {detail === "athlete" && (
+          <>
+            <h2 style={SUM.detailTitle}>{lang === "vi" ? "Hồ sơ vận động viên" : "Athlete profile"}</h2>
+            <div style={SUM.detailGrid}>
+              {profileDetailRows.map(([label, value]) => (
+                <div key={label} style={SUM.detailCell}>
+                  <span style={SUM.detailLabel}>{label}</span>
+                  <span style={SUM.detailValue}>{value}</span>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+
+        {detail === "devices" && (
+          <>
+            <h2 style={SUM.detailTitle}>{lang === "vi" ? "Thiết bị & đồng bộ" : "Devices & sync"}</h2>
+            <p style={SUM.detailSub}>
+              {lang === "vi"
+                ? "Quản lý nguồn dữ liệu hoạt động. Strava đã sẵn sàng; Garmin, Coros, Suunto và Apple sẽ được bổ sung sau."
+                : "Manage activity data sources. Strava is available now; Garmin, Coros, Suunto, and Apple are planned next."}
+            </p>
+            <div style={SUM.providerStack}>
+              <StravaConnect uid={uid} />
+              {plannedProviders.map(provider => (
+                <div key={provider.id} style={SUM.providerCard} aria-disabled="true">
+                  <div style={SUM.providerMain}>
+                    <div
+                      style={{
+                        ...SUM.providerLogo,
+                        background: provider.color,
+                        color: provider.darkText ? "#071018" : "#fff",
+                      }}
+                    >
+                      {provider.logo}
+                    </div>
+                    <div>
+                      <p style={SUM.providerName}>{provider.name}</p>
+                      <p style={SUM.providerSub}>{provider.subtitle}</p>
+                    </div>
+                  </div>
+                  <span style={SUM.providerBadge}>{lang === "vi" ? "SẮP CÓ" : "PLANNED"}</span>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+
+        {detail !== "athlete" && detail !== "devices" && (
+          <>
+            <h2 style={SUM.detailTitle}>{settingsRows.find(([id]) => id === detail)?.[1]}</h2>
+            <div style={SUM.placeholderCard}>
+              {lang === "vi" ? "Mục này sẽ được cập nhật trong phiên bản tiếp theo." : "This section will be expanded in a later pass."}
+            </div>
+          </>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div style={PR.page}>
+      <motion.section style={SUM.hero} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
+        <div style={SUM.avatar}>{initial}</div>
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <h2 style={SUM.name}>{displayName}</h2>
+          <p style={SUM.runnerMeta}>
+            {lang === "vi" ? "Vận động viên Ultra" : "Ultra runner"} · {lang === "vi" ? "Cấp" : "Level"} {levelLabel}
+          </p>
+        </div>
+        <button style={SUM.iconEditBtn} onClick={onEdit} title={t.profile.editBtn}>
+          <Ic.Edit />
+        </button>
+      </motion.section>
+
+      <div style={SUM.statGrid}>
+        {stats.map(([value, label]) => (
+          <MetricCard key={label} value={value} label={label} />
+        ))}
+      </div>
+
+      <SectionLabel>{lang === "vi" ? "CUỘC ĐUA TỚI" : "NEXT RACE"}</SectionLabel>
+      <motion.section style={SUM.raceCard} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}>
+        {nextRace ? (
+          <>
+            <div style={{ minWidth: 0 }}>
+              <h3 style={SUM.raceName}>{nextRace.name}</h3>
+              <div style={SUM.raceMeta}>
+                <span style={SUM.raceTag}>{String(nextRaceTag).toUpperCase()}</span>
+                <span>{nextRaceKm ? `${Math.round(nextRaceKm)} km` : "Ultra"}</span>
+              </div>
+            </div>
+            <div style={SUM.raceCountdown}>
+              <span style={SUM.raceDays}>{daysToRace ?? "-"}</span>
+              <span style={SUM.raceDaysUnit}>{lang === "vi" ? "ngày" : "days"}</span>
+            </div>
+          </>
+        ) : (
+          <div>
+            <h3 style={SUM.raceName}>{lang === "vi" ? "Chưa có cuộc đua sắp tới" : "No upcoming race"}</h3>
+            <div style={SUM.raceMeta}>{lang === "vi" ? "Thêm race target ở tab Đua" : "Add a target race in the Race tab"}</div>
+          </div>
+        )}
+      </motion.section>
+
+      <section style={SUM.settingsList}>
+        {settingsRows.map(([id, label], i) => (
+          <SettingRow
+            key={id}
+            label={label}
+            action={<Ic.Chevron />}
+            onClick={() => setDetail(id)}
+            style={{ borderBottom: i === settingsRows.length - 1 ? "none" : "1px solid var(--z-border-muted)", padding: "15px 14px" }}
+          />
+        ))}
+      </section>
+
+      <RaceQualificationsPanel uid={uid} t={t}/>
+
+      <p style={SUM.motto}>MEASURE · MODEL · PREDICT · ADAPT</p>
+    </div>
+  );
+}
+
+function LegacyProfileSummary({ profile: p, uid, onEdit, t }) {
   const rows = [
     { section: t.profile.physiology, items: [
       { label: t.profile.height,  val: `${p.physiology?.height} cm` },
@@ -1259,6 +1490,37 @@ function ProfileSummary({ profile: p, uid, onEdit, t }) {
 }
 
 const SUM = {
+  hero:         { display:"flex", alignItems:"center", gap:14, background:"var(--z-card)", border:"1px solid var(--z-border)", borderRadius:10, padding:"18px 16px", position:"relative" },
+  avatar:       { width:56, height:56, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, background:"rgba(var(--z-accent-rgb), 0.18)", border:"1px solid rgba(var(--z-accent-rgb), 0.32)", color:"var(--z-t1)", fontFamily:"var(--z-font-serif)", fontSize:25, fontWeight:800 },
+  name:         { margin:0, color:"var(--z-t1)", fontFamily:"var(--z-font-serif)", fontSize:24, fontWeight:800, lineHeight:1.05 },
+  runnerMeta:   { margin:"6px 0 0", color:"var(--z-muted)", fontSize:12, fontFamily:"var(--z-font-mono)", letterSpacing:"0.05em" },
+  iconEditBtn:  { width:32, height:32, borderRadius:8, border:"1px solid var(--z-border-muted)", background:"transparent", color:"var(--z-muted)", display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer", flexShrink:0 },
+  statGrid:     { display:"grid", gridTemplateColumns:"repeat(3, 1fr)", gap:8, margin:"16px 0" },
+  raceCard:     { display:"flex", justifyContent:"space-between", alignItems:"center", gap:14, background:"var(--z-card)", border:"1px solid var(--z-border)", borderRadius:9, padding:"16px 14px", marginBottom:16 },
+  raceName:     { margin:0, color:"var(--z-t1)", fontSize:14, fontWeight:700, lineHeight:1.25 },
+  raceMeta:     { display:"flex", alignItems:"center", gap:8, marginTop:8, color:"var(--z-muted)", fontSize:11, fontFamily:"var(--z-font-mono)", letterSpacing:"0.04em" },
+  raceTag:      { color:"var(--z-accent)", background:"rgba(var(--z-accent-rgb), 0.12)", border:"1px solid rgba(var(--z-accent-rgb), 0.25)", borderRadius:4, padding:"2px 6px", fontSize:9, fontWeight:700 },
+  raceCountdown:{ display:"flex", alignItems:"baseline", gap:3, flexShrink:0 },
+  raceDays:     { color:"var(--z-t1)", fontFamily:"var(--z-font-serif)", fontSize:28, fontWeight:800, lineHeight:1 },
+  raceDaysUnit: { color:"var(--z-muted)", fontSize:11, fontFamily:"var(--z-font-mono)" },
+  settingsList: { background:"var(--z-card)", border:"1px solid var(--z-border)", borderRadius:10, overflow:"hidden", marginTop:8, marginBottom:18 },
+  detailHead:    { display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:16 },
+  backLink:      { background:"transparent", border:"none", color:"var(--z-muted)", fontSize:11, fontFamily:"var(--z-font-mono)", letterSpacing:"0.1em", cursor:"pointer", textTransform:"uppercase" },
+  detailTitle:   { margin:"0 0 14px", color:"var(--z-t1)", fontFamily:"var(--z-font-serif)", fontSize:25, fontWeight:800, lineHeight:1.05 },
+  detailSub:     { margin:"-4px 0 14px", color:"var(--z-muted)", fontSize:12, lineHeight:1.55 },
+  detailGrid:    { display:"grid", gridTemplateColumns:"1fr 1fr", gap:8 },
+  detailCell:    { background:"var(--z-card)", border:"1px solid var(--z-border)", borderRadius:8, padding:"12px 11px" },
+  detailLabel:   { display:"block", color:"var(--z-dim)", fontSize:10, fontFamily:"var(--z-font-mono)", letterSpacing:"0.09em", textTransform:"uppercase", marginBottom:6 },
+  detailValue:   { display:"block", color:"var(--z-t1)", fontSize:13, fontWeight:700, textTransform:"capitalize" },
+  placeholderCard:{ background:"var(--z-card)", border:"1px dashed var(--z-border-muted)", borderRadius:10, padding:"18px 14px", color:"var(--z-muted)", fontSize:12, lineHeight:1.5 },
+  providerStack: { display:"flex", flexDirection:"column", gap:10 },
+  providerCard:  { display:"flex", alignItems:"center", justifyContent:"space-between", gap:12, background:"var(--z-card)", border:"1px solid var(--z-border)", borderRadius:9, padding:"14px 16px", opacity:0.82 },
+  providerMain:  { display:"flex", alignItems:"center", gap:10, minWidth:0 },
+  providerLogo:  { width:32, height:32, borderRadius:8, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, fontSize:14, fontWeight:800, fontFamily:"var(--z-font-mono)" },
+  providerName:  { margin:0, color:"var(--z-t1)", fontSize:14, fontWeight:700, lineHeight:1.15 },
+  providerSub:   { margin:"4px 0 0", color:"var(--z-muted)", fontSize:11, lineHeight:1.35 },
+  providerBadge: { flexShrink:0, border:"1px solid var(--z-border-muted)", borderRadius:4, padding:"3px 7px", color:"var(--z-muted)", fontFamily:"var(--z-font-mono)", fontSize:9, fontWeight:700, letterSpacing:"0.1em" },
+  motto:        { textAlign:"center", fontSize:10, color:"var(--z-dim)", letterSpacing:"0.12em", fontFamily:"var(--z-font-mono)", padding:"18px 0 4px" },
   block:        { marginBottom:20 },
   sectionLabel: { fontSize:11, letterSpacing:"0.16em", color:"var(--z-dim)", fontFamily:"monospace", marginBottom:8, fontWeight:700 },
   grid:         { display:"grid", gridTemplateColumns:"1fr 1fr", gap:6 },
@@ -1269,8 +1531,8 @@ const SUM = {
 };
 
 // ── Profile Page ──────────────────────────────────────────────────────────────
-function ProfilePage({ uid, existing, onSaved }) {
-  const { t } = useLang();
+function ProfilePage({ uid, user, existing, onSaved }) {
+  const { t, lang } = useLang();
   // If profile exists → show summary; only enter wizard on explicit edit
   const [editMode, setEditMode] = useState(!existing);
   const profileHydratedRef = useRef(!!existing);
@@ -1324,8 +1586,10 @@ function ProfilePage({ uid, existing, onSaved }) {
       <ProfileSummary
         profile={existing}
         uid={uid}
+        user={user}
         onEdit={() => { setStep(0); setEditMode(true); }}
         t={t}
+        lang={lang}
       />
     );
   }
@@ -1588,7 +1852,7 @@ function ZLoadChart({ weeks }) {
           <text
             x={YLABEL_W - 2} y={yTick(v) + 3}
             textAnchor="end" fill="var(--z-dim)"
-            fontSize="7" fontFamily="'DM Mono', ui-monospace, monospace">
+            fontSize="7" fontFamily="var(--z-font-mono)">
             {v}
           </text>
         </g>
@@ -1608,7 +1872,7 @@ function ZLoadChart({ weeks }) {
             <text
               x={x(i)} y={H + 17} textAnchor="middle"
               fill={current ? "var(--z-accent)" : "var(--z-dim)"}
-              fontSize="8.5" fontFamily="'DM Mono', ui-monospace, monospace">
+              fontSize="8.5" fontFamily="var(--z-font-mono)">
               {w.label}
             </text>
           </g>
@@ -1673,20 +1937,20 @@ const P = {
   focusTop:    { display:"flex",alignItems:"center",gap:16 },
   focusText:   { flex:1,minWidth:0 },
   focusSub:    { fontSize:11,color:"var(--z-muted)",letterSpacing:"0.06em",marginBottom:4 },
-  focusKicker: { fontSize:11,color:"var(--z-dim)",letterSpacing:"0.16em",fontFamily:"'DM Mono', ui-monospace, monospace",fontWeight:500,marginBottom:14 },
+  focusKicker: { fontSize:11,color:"var(--z-dim)",letterSpacing:"0.16em",fontFamily:"var(--z-font-mono)",fontWeight:500,marginBottom:14 },
   focusTitle:  { fontSize:22,fontFamily:"var(--z-font-serif)",fontWeight:400,color:"var(--z-t1)",lineHeight:1.12,marginBottom:8 },
   focusCopy:   { fontSize:12,color:"var(--z-t2)",lineHeight:1.55,margin:0 },
   gaugeWrap:   { position:"relative",width:132,height:132,flexShrink:0 },
   gaugeCenter: { position:"absolute",inset:0,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:3 },
-  gaugeValue:  { fontSize:34,fontFamily:"'DM Mono', ui-monospace, monospace",fontWeight:500,color:"var(--z-t1)",lineHeight:0.98 },
-  gaugeSub:    { fontSize:10,color:"var(--z-dim)",letterSpacing:"0.1em",fontFamily:"'DM Mono', ui-monospace, monospace" },
-  gaugeBand:   { fontSize:10,letterSpacing:"0.14em",fontFamily:"'DM Mono', ui-monospace, monospace",fontWeight:700 },
+  gaugeValue:  { fontSize:34,fontFamily:"var(--z-font-mono)",fontWeight:500,color:"var(--z-t1)",lineHeight:0.98 },
+  gaugeSub:    { fontSize:10,color:"var(--z-dim)",letterSpacing:"0.1em",fontFamily:"var(--z-font-mono)" },
+  gaugeBand:   { fontSize:10,letterSpacing:"0.14em",fontFamily:"var(--z-font-mono)",fontWeight:700 },
   signalStrip: { display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:8,marginTop:14,paddingTop:14,borderTop:"1px solid var(--z-border-muted)" },
   signalMini:  { minWidth:0 },
   signalIcon:  { display:"block",height:16,marginBottom:2 },
   signalValueWrap:{ display:"flex",alignItems:"baseline",gap:2 },
-  signalValue: { display:"block",fontSize:17,fontWeight:600,fontFamily:"'DM Mono', ui-monospace, monospace",lineHeight:1.1 },
-  signalUnit:  { fontSize:9,color:"var(--z-dim)",fontFamily:"'DM Mono', ui-monospace, monospace" },
+  signalValue: { display:"block",fontSize:17,fontWeight:600,fontFamily:"var(--z-font-mono)",lineHeight:1.1 },
+  signalUnit:  { fontSize:9,color:"var(--z-dim)",fontFamily:"var(--z-font-mono)" },
   signalLabel: { display:"block",fontSize:9,color:"var(--z-muted)",letterSpacing:"0.03em",marginTop:4,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis" },
   scoreGrid:   { display:"grid",gridTemplateColumns:"1fr 1fr",gap:8 },
   sCard:       { background:"var(--z-card)",border:"1px solid var(--z-border)",borderRadius:9,padding:"14px 14px 13px" },
@@ -1699,7 +1963,7 @@ const P = {
   loadSection: { display:"flex",flexDirection:"column",gap:8 },
   loadCard:    { background:"var(--z-card)",border:"1px solid var(--z-border)",borderRadius:9,padding:"14px 16px 12px" },
   loadLegend:  { display:"flex",alignItems:"center",gap:14,marginBottom:10 },
-  legendItem:  { display:"inline-flex",alignItems:"center",gap:6,fontSize:10,color:"var(--z-muted)",fontFamily:"'DM Mono', ui-monospace, monospace",letterSpacing:"0.02em" },
+  legendItem:  { display:"inline-flex",alignItems:"center",gap:6,fontSize:10,color:"var(--z-muted)",fontFamily:"var(--z-font-mono)",letterSpacing:"0.02em" },
   legendMark:  { display:"inline-block",height:8 },
   loadChart:   { display:"block",marginBottom:10 },
   loadNote:    { fontSize:11,color:"var(--z-muted)",lineHeight:1.5,margin:"10px 0 0" },

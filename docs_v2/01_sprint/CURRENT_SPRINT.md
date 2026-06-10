@@ -1,5 +1,5 @@
 # ZENX ULTRA — CURRENT SPRINT
-## Last updated: 2026-06-07
+## Last updated: 2026-06-10
 
 ---
 
@@ -221,3 +221,82 @@ Prerequisites: D5 Plan Loop ✅
 ### D5.1 Verification
 - `npm.cmd run build` PASS
 - `npm.cmd test` PASS -- 4 files, 96 tests
+
+
+---
+
+## SESSION 2026-06-10 — zenx.asia Infrastructure + Investor Deck + Athlete Landing
+
+### zenx.asia Domain & Landing ✅ DONE 2026-06-10
+
+| Task | Status | Notes |
+|------|--------|-------|
+| Firebase project `zenx-asia` setup | ✅ DONE | Separate project cho zenx.asia |
+| `firebase.json` + `.firebaserc` | ✅ DONE | Static hosting, no SPA rewrites |
+| DNS TXT verify + A Record | ✅ DONE | zenx.asia live |
+| `index.html` — marketing landing | ✅ DONE | Bỏ investor sections, nav clean (7 links), favicon linked |
+| `deck.html` — investor deck HTML | ✅ DONE | 12 slides, responsive, mobile hamburger drawer |
+| `privacy.html` | ✅ DONE | Singapore jurisdiction, PDPA+GDPR, 10 sections |
+| `terms.html` | ✅ DONE | Singapore law, AI advisory disclaimer, 13 sections |
+| `favicon.svg` | ✅ CONFIRMED | Z mark, green on dark, rx=4 |
+
+### Investor Deck ✅ DONE 2026-06-10
+
+| Asset | Status | Notes |
+|-------|--------|-------|
+| `deck.html` — HTML scroll deck | ✅ DONE | 12 slides, dark theme, ZenX design system |
+| `deck.html` — mobile responsive | ✅ DONE | @media 768px + 480px breakpoints |
+| `deck.html` — hamburger drawer | ✅ DONE | Slide-out from right, 10 nav links, CONTACT CTA |
+| `ZenX_Ultra_Investor_Deck_2026.pptx` | ✅ DONE | 12 slides, pptxgenjs, Cambria/Calibri |
+| `ZenX_Ultra_Investor_Deck_2026.pdf` | ✅ DONE | LibreOffice convert, 247KB |
+| Pitch.com deck | ✅ DONE | Imported, slide 1 confirmed live |
+
+### Athlete Pre-Auth Landing ✅ DONE 2026-06-10
+
+| Task | Status | Notes |
+|------|--------|-------|
+| `AthleteHero.jsx` — Option B | ✅ DONE | Community-focused: 100+ athletes, 47 races, community tags |
+| `App.jsx` patch | ✅ DONE | `showHero` state + AthleteHero → Login flow |
+| `Login.jsx` patch | ✅ DONE | `skipHero` prop; hero screen Option A (product-focused) |
+| Legal links in Login | ✅ DONE | Privacy + Terms `target="_blank"`, `window.close()` |
+
+### User UI Design System Migration 🔄 IN PROGRESS 2026-06-10
+
+| Task | Status | Notes |
+|------|--------|-------|
+| Theme model lock | ✅ DONE | User-facing app ships exactly Dark = cool/dark and Light = warm/light; no brown/warm-dark product theme |
+| Serif font upgrade | ✅ DONE | Official display serif moved to Noto Serif Display with 800 weight for page titles and hero display text |
+| Body/UI font baseline | ✅ DONE | `body` now uses `var(--z-font-sans)` / Hanken Grotesk; mono reserved for data, labels, tabs, and metrics |
+| UI primitive foundation | ✅ DONE | Added `src/components/ui/primitives.jsx`: PageHeader, TabBar, ZCard, MetricCard, Button, EmptyState, SettingRow |
+| UI barrel cleanup | ✅ DONE | `src/components/ui/index.js` is now a JS barrel only; JSX primitives moved out to `.jsx` to avoid Vite import-analysis errors |
+| Training UI primitive migration | ✅ DONE | Training page header and subtabs now use PageHeader + TabBar; input/label fonts moved to tokens |
+| Gear UI primitive migration | ✅ DONE | Gear page header, subtabs, add button, and empty state now use primitives; gear item emoji removed |
+| Profile UI primitive migration | ✅ DONE | Profile stats use MetricCard; settings list uses SettingRow; Devices & sync includes Strava plus Garmin/COROS/Suunto/Apple planned cards |
+| Strava integration card UX | ✅ DONE | Reduced visual clutter: sync status in header, auto-sync as setting row, Disconnect as lighter secondary action |
+| RacePage header/tabs/action hierarchy | ✅ DONE | PageHeader + TabBar applied; top-level Race actions moved to shared Button/EmptyState; RSI/Predict engine flow untouched |
+
+### UI Migration Locked decisions
+- First-level subtabs use underline tabs, not segmented/pill containers.
+- Pill/chip UI is reserved for status, filters, and small toggles only.
+- User-facing body text defaults to Hanken Grotesk; DM Mono is a data/label font, not the default app font.
+- Avoid emoji/text-symbol icons in product UI where font rendering can break; use icon components or text labels.
+- Shared primitives with JSX live in `.jsx`; `index.js` remains a barrel export.
+
+### UI Migration Verification
+- `npm.cmd run build` PASS
+- `npm.cmd test` PASS -- 4 files, 96 tests
+- RacePage header/tabs/action sprint: `npm.cmd run build` PASS; `npm.cmd test` PASS -- 4 files, 96 tests
+
+### Locked decisions — session 2026-06-10
+- `zenx.asia` = marketing/investor. `ultra.zenx.asia` = React app. Hai project Firebase riêng.
+- `deck.html` hosted tại `zenx.asia/deck.html` — không cần subdomain riêng.
+- `privacy.html` + `terms.html` deploy vào `ultra.zenx.asia` (React app public/).
+- AthleteHero là Option B (community-focused, file riêng). Login hero là Option A (product-focused, inside Login.jsx).
+- Legal links mở `target="_blank"` → `window.close()` để về Login Google.
+- `skipHero` prop trên Login.jsx: khi từ AthleteHero → Login thì bỏ qua hero screen.
+
+### NEXT OPTIONS
+- [ ] UI Migration — RacePage deeper card/body cleanup after header/tabs/action pass
+- [ ] D5.x — blockEngine.js (Base/Build/Peak/Taper/Race/Recovery) — prerequisites: D5 ✅
+- [ ] D4-INT-S4 — FIT Parser + Device Adapters (chờ Garmin/COROS approval)
+- [ ] Node.js runtime upgrade nodejs22 (deadline Oct 2026)

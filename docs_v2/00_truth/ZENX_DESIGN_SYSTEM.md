@@ -375,14 +375,14 @@ Z.subtab = "ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace
 
 **Load source:** Google Fonts (`src/index.css`)
 ```css
-@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+Display:ital,wght@0,400;0,600;0,700;1,400;1,600;1,700&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Hanken+Grotesk:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+Display:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600;1,700;1,800&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Hanken+Grotesk:wght@400;500;600;700&display=swap');
 ```
 
 ### 2.2 Type Scale
 
 | Role | Font | Size | Weight | Color | Transform |
 |------|------|------|--------|-------|-----------|
-| Page title | Noto Serif Display italic | 22px | 400 | `#E8F2EE` | — |
+| Page title | Noto Serif Display | 28px | 800 | `#E8F2EE` | — |
 | Section title | Noto Serif Display | 16px | 400 | `#E8F2EE` | — |
 | Metric value (large) | DM Mono | 28px | 500 | `#E8F2EE` | — |
 | Metric value (medium) | DM Mono | 18px | 500 | `#E8F2EE` | — |
@@ -423,7 +423,7 @@ Buttons:            lineHeight 1
 
 ### 2.5 Subtab Typography Exception
 
-Subtab labels and first-level segmented navigation labels use the system monospace stack instead of `DM Mono`. This is intentional: Vietnamese diacritics remain clearer at small uppercase sizes in system monospace.
+Subtab labels and first-level page navigation labels use the system monospace stack instead of `DM Mono`. This is intentional: Vietnamese diacritics remain clearer at small uppercase sizes in system monospace.
 
 ```js
 const Z_SUBTAB_FONT = "ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace";
@@ -433,12 +433,31 @@ const Z_SUBTAB_STYLE = {
   textTransform: "uppercase",
   fontSize: 11,
   fontWeight: 700,
-  letterSpacing: "0.08em",
+  letterSpacing: "0.10em",
   lineHeight: 1.2,
   WebkitFontSmoothing: "antialiased",
   textRendering: "geometricPrecision",
 };
 ```
+
+First-level page subtabs use an underline style, not pill/segmented containers:
+
+```js
+const Z_SUBTAB_WRAP = {
+  display: "flex",
+  borderBottom: "1px solid var(--z-border)",
+};
+
+const Z_SUBTAB_BUTTON = {
+  ...Z_SUBTAB_STYLE,
+  background: "transparent",
+  border: "none",
+  borderBottom: "2px solid transparent",
+  padding: "10px 0",
+};
+```
+
+Active state sets `color: var(--z-accent)` and `borderBottomColor: var(--z-accent)`. Inactive state sets `color: var(--z-muted)`. Use pill/segmented containers only for compact filters, toggles, and status chips, not first-level page subtabs.
 
 Apply this to first-level page subtabs such as Training, Coach, Race, Gear, and Checklist. Keep `DM Mono` / `var(--z-font-mono)` for metrics, badges, inputs, data labels, and short data rows.
 

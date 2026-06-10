@@ -16,6 +16,7 @@ import SectionLabel from "../components/ui/SectionLabel";
 import ScoreBar     from "../components/ui/ScoreBar";
 import ErrorBanner  from "../components/ui/ErrorBanner";
 import SaveButton   from "../components/ui/SaveButton";
+import { Button, EmptyState, PageHeader, TabBar } from "../components/ui";
 import RaceOutcomePanel from "../components/RaceOutcomePanel";
 import ChecklistPage    from "./ChecklistPage";
 
@@ -2892,27 +2893,25 @@ export default function RacePage({ uid }) {
   }
 
   // ── Render ─────────────────────────────────────────────────────────────────
+  const raceTabs = [["races", t.race.myRaces], ["rsi", t.race.rsiCalc], ["predict", t.race.prediction], ["checklist", t.race.checklist ?? "CHECKLIST"]];
+  const handleModeChange = (id) => {
+    setMode(id);
+    setError(null);
+    if (id === "rsi" && uid && activeRaceId) {
+      getEnvironmentSnapshot(uid, activeRaceId)
+        .then(snap => { if (snap) setSavedSnapshot(snap); })
+        .catch(() => {});
+    }
+  };
+
   return (
     <div style={S.page}>
-      {/* Tabs */}
-      <div style={S.tabs}>
-        {[["races", t.race.myRaces], ["rsi", t.race.rsiCalc], ["predict", t.race.prediction], ["checklist", t.race.checklist ?? "CHECKLIST"]].map(([id, label]) => (
-          <button key={id}
-            style={{ ...S.tab, borderBottomColor:mode===id?"var(--z-accent)":"transparent", color:mode===id?"var(--z-accent)":"var(--z-muted)" }}
-            onClick={() => {
-                setMode(id);
-                setError(null);
-                // Reload env snapshot when entering RSI tab
-                if (id === "rsi" && uid && activeRaceId) {
-                  getEnvironmentSnapshot(uid, activeRaceId)
-                    .then(snap => { if (snap) setSavedSnapshot(snap); })
-                    .catch(() => {});
-                }
-              }}>
-            {label}
-          </button>
-        ))}
-      </div>
+      <PageHeader
+        title={lang === "vi" ? "CUỘC ĐUA" : "RACE"}
+        meta={lang === "vi" ? "RSI · DỰ ĐOÁN · CHECKLIST" : "RSI · PREDICTION · CHECKLIST"}
+      />
+
+      <TabBar tabs={raceTabs} active={mode} onChange={handleModeChange} />
 
       <ErrorBanner message={error}/>
 
@@ -2924,17 +2923,10 @@ export default function RacePage({ uid }) {
           {(() => {
             const pickable = races.filter(r => !TERMINAL_STATUSES.includes(r.status));
             if (pickable.length === 0) return (
-              <div style={{ textAlign:"center", padding:"40px 0" }}>
-                <div style={{ fontSize:12, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.1em", marginBottom:16 }}>
-                  {t.race.selectRaceFirst ?? "No active races. Add a race first."}
-                </div>
-                <button onClick={() => setMode("races")} style={{
-                  padding:"8px 20px", background:"rgba(var(--z-accent-rgb), 0.08)",
-                  border:"1px solid rgba(var(--z-accent-rgb), 0.3)", borderRadius:7,
-                  color:"var(--z-accent)", fontSize:12, fontFamily:"monospace",
-                  letterSpacing:"0.1em", cursor:"pointer",
-                }}>← {t.race.myRaces}</button>
-              </div>
+              <EmptyState
+                title={t.race.selectRaceFirst ?? "No active races. Add a race first."}
+                action={<Button variant="primary" onClick={() => setMode("races")}>{t.race.myRaces}</Button>}
+              />
             );
             // If >1 race and none selected yet, show compact picker
             if (pickable.length > 1 && !activeRaceId) return (
@@ -3041,21 +3033,13 @@ export default function RacePage({ uid }) {
                 </div>
 
                 <div style={{ display:"flex", gap:6 }}>
-                  <button onClick={() => {
+                  <Button variant="primary" style={{ flex:1 }} onClick={() => {
                     loadRaceToForm(activeRace);
                     setTimeout(() => setMode("predict"), 80);
-                  }} style={{
-                    flex:1, padding:"7px 0", background:"rgba(var(--z-accent-rgb), 0.08)",
-                    border:"1px solid rgba(var(--z-accent-rgb), 0.3)", borderRadius:6,
-                    color:"var(--z-accent)", fontSize:11, fontFamily:"monospace",
-                    letterSpacing:"0.1em", cursor:"pointer",
-                  }}>→ {t.race.prediction}</button>
-                  <button onClick={() => { loadRaceToForm(activeRace); setFormMode("edit"); setMode("races"); }} style={{
-                    padding:"7px 14px", background:"transparent",
-                    border:"1px solid var(--z-border-muted)", borderRadius:6,
-                    color:"var(--z-muted)", fontSize:11, fontFamily:"monospace",
-                    letterSpacing:"0.1em", cursor:"pointer",
-                  }}>✎ {t.race.editRace}</button>
+                  }}>{t.race.prediction}</Button>
+                  <Button onClick={() => { loadRaceToForm(activeRace); setFormMode("edit"); setMode("races"); }}>
+                    {t.race.editRace}
+                  </Button>
                 </div>
                 {/* Change race link — shown when multiple active races exist */}
                 {races.filter(r => !TERMINAL_STATUSES.includes(r.status)).length > 1 && (
@@ -3101,12 +3085,9 @@ export default function RacePage({ uid }) {
                   <div style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.07em", marginBottom:8 }}>
                     {t.race.noEnvSnapshot ?? "No weather data for this race."}
                   </div>
-                  <button onClick={() => { loadRaceToForm(activeRace); setFormMode("edit"); setMode("races"); }} style={{
-                    padding:"6px 14px", background:"rgba(var(--z-accent-rgb), 0.06)",
-                    border:"1px solid rgba(var(--z-accent-rgb), 0.3)", borderRadius:6,
-                    color:"var(--z-accent)", fontSize:11, fontFamily:"monospace",
-                    letterSpacing:"0.1em", cursor:"pointer",
-                  }}>✎ {t.race.editToAddWeather ?? "EDIT RACE TO ADD WEATHER"}</button>
+                  <Button variant="primary" onClick={() => { loadRaceToForm(activeRace); setFormMode("edit"); setMode("races"); }}>
+                    {t.race.editToAddWeather ?? "EDIT RACE TO ADD WEATHER"}
+                  </Button>
                 </div>
               )}
             </>;
@@ -3232,12 +3213,13 @@ export default function RacePage({ uid }) {
           )}
 
           {!formMode && (
-            <button onClick={() => { resetForm(); setFormMode("new"); setPickerMode("picker"); }} style={{
-              width:"100%", padding:"11px 0", marginBottom:14,
-              background:"rgba(var(--z-accent-rgb), 0.06)", border:"1px dashed rgba(var(--z-accent-rgb), 0.3)",
-              borderRadius:8, color:"var(--z-accent)", fontSize:12,
-              fontFamily:"monospace", letterSpacing:"0.12em", cursor:"pointer",
-            }}>+ {t.race.newRace}</button>
+            <Button
+              variant="primary"
+              onClick={() => { resetForm(); setFormMode("new"); setPickerMode("picker"); }}
+              style={{ width:"100%", marginBottom:14, minHeight:42, borderStyle:"dashed" }}
+            >
+              + {t.race.newRace}
+            </Button>
           )}
 
           {races.length === 0 ? <p style={S.empty}>{t.race.noRaces}</p> : (() => {
@@ -3484,45 +3466,34 @@ export default function RacePage({ uid }) {
                     {/* ── ACTION BAR — compact, tucked at bottom ── */}
                     <div style={{ padding:"10px 16px", display:"flex", gap:6 }}>
                       {!isTerminal ? (<>
-                        <button onClick={() => { loadRaceToForm(race); setFormMode(null); setMode("rsi"); }}
-                          style={{ flex:1, padding:"7px 0", background:"rgba(var(--z-indigo-rgb), 0.08)",
-                            border:"1px solid rgba(var(--z-indigo-rgb), 0.25)", borderRadius:6, color:"var(--z-indigo)",
-                            fontSize:11, fontFamily:"monospace", letterSpacing:"0.1em", cursor:"pointer" }}>
+                        <Button
+                          onClick={() => { loadRaceToForm(race); setFormMode(null); setMode("rsi"); }}
+                          style={{ flex:1, color:"var(--z-indigo)", borderColor:"rgba(var(--z-indigo-rgb), 0.25)", background:"rgba(var(--z-indigo-rgb), 0.08)" }}
+                        >
                           RSI
-                        </button>
-                        <button onClick={() => { loadRaceToForm(race); setFormMode(null); setTimeout(() => setMode("predict"), 80); }}
-                          style={{ flex:2, padding:"7px 0", background:"rgba(var(--z-accent-rgb), 0.08)",
-                            border:"1px solid rgba(var(--z-accent-rgb), 0.25)", borderRadius:6, color:"var(--z-accent)",
-                            fontSize:11, fontFamily:"monospace", letterSpacing:"0.1em", cursor:"pointer" }}>
-                          → {t.race.prediction}
-                        </button>
-                        <button onClick={() => { loadRaceToForm(race); setFormMode("edit"); }}
-                          style={{ padding:"7px 12px", background:"transparent",
-                            border:"1px solid var(--z-border-muted)", borderRadius:6, color:"var(--z-muted)",
-                            fontSize:11, fontFamily:"monospace", letterSpacing:"0.06em", cursor:"pointer" }}>
-                          ✎
-                        </button>
-                        <button onClick={e => { e.stopPropagation();
-                          if (window.confirm(t.race?.deleteConfirm ?? `Xóa "${race.name}"?`)) doDeleteRace(race.id); }}
-                          style={{ padding:"7px 12px", background:"transparent",
-                            border:"1px solid rgba(var(--z-red-rgb), 0.2)", borderRadius:6, color:"var(--z-red)",
-                            fontSize:11, fontFamily:"monospace", cursor:"pointer" }}>
-                          🗑
-                        </button>
+                        </Button>
+                        <Button
+                          variant="primary"
+                          onClick={() => { loadRaceToForm(race); setFormMode(null); setTimeout(() => setMode("predict"), 80); }}
+                          style={{ flex:2 }}
+                        >
+                          {t.race.prediction}
+                        </Button>
+                        <Button onClick={() => { loadRaceToForm(race); setFormMode("edit"); }}>
+                          {t.race.editBtn ?? "EDIT"}
+                        </Button>
+                        <Button variant="danger" onClick={e => { e.stopPropagation();
+                          if (window.confirm(t.race?.deleteConfirm ?? `Xóa "${race.name}"?`)) doDeleteRace(race.id); }}>
+                          {t.race.deleteBtn ?? "DELETE"}
+                        </Button>
                       </>) : (<>
-                        <button onClick={() => { loadRaceToForm(race); setFormMode("edit"); }}
-                          style={{ flex:1, padding:"7px 0", background:"transparent",
-                            border:"1px solid var(--z-border-muted)", borderRadius:6, color:"var(--z-muted)",
-                            fontSize:11, fontFamily:"monospace", letterSpacing:"0.08em", cursor:"pointer" }}>
-                          ✎ {t.race.editBtn ?? "EDIT"}
-                        </button>
-                        <button onClick={e => { e.stopPropagation();
-                          if (window.confirm(t.race?.deleteConfirm ?? `Xóa "${race.name}"?`)) doDeleteRace(race.id); }}
-                          style={{ flex:1, padding:"7px 0", background:"transparent",
-                            border:"1px solid rgba(var(--z-red-rgb), 0.25)", borderRadius:6, color:"var(--z-red)",
-                            fontSize:11, fontFamily:"monospace", letterSpacing:"0.06em", cursor:"pointer" }}>
-                          🗑 {t.race.deleteBtn ?? "DELETE"}
-                        </button>
+                        <Button style={{ flex:1 }} onClick={() => { loadRaceToForm(race); setFormMode("edit"); }}>
+                          {t.race.editBtn ?? "EDIT"}
+                        </Button>
+                        <Button variant="danger" style={{ flex:1 }} onClick={e => { e.stopPropagation();
+                          if (window.confirm(t.race?.deleteConfirm ?? `Xóa "${race.name}"?`)) doDeleteRace(race.id); }}>
+                          {t.race.deleteBtn ?? "DELETE"}
+                        </Button>
                       </>)}
                     </div>
 
@@ -3622,48 +3593,43 @@ export default function RacePage({ uid }) {
                         {!isTerminal ? (
                           <div style={{ display:"flex", flexDirection:"column", gap:6, marginTop:10 }}>
                             <div style={{ display:"flex", gap:6 }}>
-                              <button onClick={e => { e.stopPropagation(); loadRaceToForm(race); setFormMode(null); setMode("rsi"); }} style={{
-                                flex:1, padding:"8px 0", background:"rgba(var(--z-indigo-rgb), 0.08)",
-                                border:"1px solid rgba(var(--z-indigo-rgb), 0.25)", borderRadius:6,
-                                color:"var(--z-indigo)", fontSize:11, fontFamily:"monospace", letterSpacing:"0.1em", cursor:"pointer",
-                              }}>RSI</button>
-                              <button onClick={e => { e.stopPropagation(); loadRaceToForm(race); setFormMode(null); setTimeout(() => setMode("predict"), 80); }} style={{
-                                flex:2, padding:"8px 0", background:"rgba(var(--z-accent-rgb), 0.08)",
-                                border:"1px solid rgba(var(--z-accent-rgb), 0.25)", borderRadius:6,
-                                color:"var(--z-accent)", fontSize:11, fontFamily:"monospace", letterSpacing:"0.1em", cursor:"pointer",
-                              }}>→ {t.race.prediction}</button>
+                              <Button
+                                onClick={e => { e.stopPropagation(); loadRaceToForm(race); setFormMode(null); setMode("rsi"); }}
+                                style={{ flex:1, color:"var(--z-indigo)", borderColor:"rgba(var(--z-indigo-rgb), 0.25)", background:"rgba(var(--z-indigo-rgb), 0.08)" }}
+                              >
+                                RSI
+                              </Button>
+                              <Button
+                                variant="primary"
+                                onClick={e => { e.stopPropagation(); loadRaceToForm(race); setFormMode(null); setTimeout(() => setMode("predict"), 80); }}
+                                style={{ flex:2 }}
+                              >
+                                {t.race.prediction}
+                              </Button>
                             </div>
                             <div style={{ display:"flex", gap:6 }}>
-                              <button onClick={e => { e.stopPropagation(); loadRaceToForm(race); setFormMode("edit"); }} style={{
-                                flex:1, padding:"7px 0", background:"transparent",
-                                border:"1px solid var(--z-border-muted)", borderRadius:6,
-                                color:"var(--z-muted)", fontSize:11, fontFamily:"monospace", letterSpacing:"0.08em", cursor:"pointer",
-                              }}>✎ {t.race.editBtn ?? "EDIT"}</button>
-                              <button onClick={e => {
+                              <Button style={{ flex:1 }} onClick={e => { e.stopPropagation(); loadRaceToForm(race); setFormMode("edit"); }}>
+                                {t.race.editBtn ?? "EDIT"}
+                              </Button>
+                              <Button variant="danger" style={{ flex:1 }} onClick={e => {
                                 e.stopPropagation();
                                 if (window.confirm(t.race?.deleteConfirm ?? `Xóa "${race.name}"?`)) doDeleteRace(race.id);
-                              }} style={{
-                                flex:1, padding:"7px 0", background:"transparent",
-                                border:"1px solid rgba(var(--z-red-rgb), 0.25)", borderRadius:6,
-                                color:"var(--z-red)", fontSize:11, fontFamily:"monospace", letterSpacing:"0.06em", cursor:"pointer",
-                              }}>🗑 {t.race.deleteBtn ?? "DELETE"}</button>
+                              }}>
+                                {t.race.deleteBtn ?? "DELETE"}
+                              </Button>
                             </div>
                           </div>
                         ) : (
                           <div style={{ display:"flex", gap:6, marginTop:10 }}>
-                            <button onClick={e => { e.stopPropagation(); loadRaceToForm(race); setFormMode("edit"); }} style={{
-                              flex:1, padding:"7px 0", background:"transparent",
-                              border:"1px solid var(--z-border-muted)", borderRadius:6,
-                              color:"var(--z-muted)", fontSize:11, fontFamily:"monospace", letterSpacing:"0.08em", cursor:"pointer",
-                            }}>✎ {t.race.editBtn ?? "EDIT"}</button>
-                            <button onClick={e => {
+                            <Button style={{ flex:1 }} onClick={e => { e.stopPropagation(); loadRaceToForm(race); setFormMode("edit"); }}>
+                              {t.race.editBtn ?? "EDIT"}
+                            </Button>
+                            <Button variant="danger" style={{ flex:1 }} onClick={e => {
                               e.stopPropagation();
                               if (window.confirm(t.race?.deleteConfirm ?? `Xóa "${race.name}"?`)) doDeleteRace(race.id);
-                            }} style={{
-                              flex:1, padding:"7px 0", background:"transparent",
-                              border:"1px solid rgba(var(--z-red-rgb), 0.25)", borderRadius:6,
-                              color:"var(--z-red)", fontSize:11, fontFamily:"monospace", letterSpacing:"0.06em", cursor:"pointer",
-                            }}>🗑 {t.race.deleteBtn ?? "DELETE"}</button>
+                            }}>
+                              {t.race.deleteBtn ?? "DELETE"}
+                            </Button>
                           </div>
                         )}
 
@@ -3761,10 +3727,8 @@ export default function RacePage({ uid }) {
 // ── Styles ─────────────────────────────────────────────────────────────────────
 const S = {
   page:    { padding:"14px 16px 0" },
-  tabs:    { display:"flex", borderBottom:"1px solid var(--z-border)", marginBottom:16 },
-  tab:     { flex:1, padding:"10px 0", background:"none", border:"none", borderBottom:"2px solid", fontSize:11, letterSpacing:"0.1em", textTransform:"uppercase", cursor:"pointer", fontFamily:"ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace", fontWeight:700, lineHeight:1.2, WebkitFontSmoothing:"antialiased", textRendering:"geometricPrecision", transition:"all 0.15s" },
-  lbl:     { fontSize:12, letterSpacing:"0.1em", color:"var(--z-label)", fontFamily:"monospace", fontWeight:600 },
-  inp:     { width:"100%", background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:7, color:"var(--z-t1)", fontSize:14, padding:"10px 12px", outline:"none", fontFamily:"monospace", boxSizing:"border-box" },
+  lbl:     { fontSize:12, letterSpacing:"0.1em", color:"var(--z-label)", fontFamily:"var(--z-font-mono)", fontWeight:600 },
+  inp:     { width:"100%", background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:7, color:"var(--z-t1)", fontSize:14, padding:"10px 12px", outline:"none", fontFamily:"var(--z-font-sans)", boxSizing:"border-box" },
   grid2:   { display:"grid", gridTemplateColumns:"1fr 1fr", gap:8, marginBottom:12 },
   raceCard:{ background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:9, padding:"14px 16px", marginBottom:8 },
   predCard:{ background:"var(--z-panel)", border:"1px solid rgba(var(--z-accent-rgb), 0.15)", borderRadius:10, padding:16, marginBottom:12 },

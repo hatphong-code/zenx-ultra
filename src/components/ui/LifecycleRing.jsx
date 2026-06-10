@@ -29,7 +29,7 @@ export default function LifecycleRing({ remaining = 0, size = 80 }) {
       <text
         x={cx} y={cy + 1} textAnchor="middle" dominantBaseline="middle"
         fill={color} fontSize={size < 70 ? 13 : 17}
-        fontFamily="'Noto Serif Display', serif"
+        fontFamily="var(--z-font-serif)"
         fontWeight="400"
       >
         {remaining}
@@ -38,7 +38,7 @@ export default function LifecycleRing({ remaining = 0, size = 80 }) {
       <text
         x={cx} y={cy + (size < 70 ? 13 : 16)} textAnchor="middle" dominantBaseline="middle"
         fill="var(--z-dim)" fontSize={size < 70 ? 8 : 9}
-        fontFamily="monospace" letterSpacing="0.08em"
+        fontFamily="var(--z-font-mono)" letterSpacing="0.08em"
       >
         %
       </text>

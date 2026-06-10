@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>AdminImportTab — Dark Theme Preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<style>
+  html, body { margin:0; padding:0; background:#0A0E12; font-family:'IBM Plex Sans', sans-serif; color:#EAEFE9; min-height:100vh; }
+  select option { background:#0D1217; color:#EAEFE9; }
+  ::placeholder { color:#5C6E73; }
+  textarea, input, select { font-family: inherit; }
+  button:not(:disabled):hover { filter: brightness(1.04); }
+</style>
+</head>
+<body>
+
+<script type="text/babel" data-presets="env,react">
+const { useState, useRef, useEffect } = React;
+
+// ─── adminTokens.topo (inlined) ─────────
+const ADMIN_COLORS = {
+  pageBg:"#0A0E12", surfaceBase:"#11171E", surfaceRaised:"#1A222D",
+  surfaceSunken:"#0D1217", surfaceBorder:"#1E2731", borderStrong:"#2A3540",
+  textPrimary:"#EAEFE9", textSecondary:"#C9D4D2", textMuted:"#9FAEA7",
+  textSubtle:"#5C6E73", textDisabled:"#3C4853",
+  accentGreen:"#F4B860", accentGreenBg:"rgba(244,184,96,0.10)", accentGreenBorder:"rgba(244,184,96,0.30)",
+  accentBlue:"#4FB3A9", accentBlueBg:"rgba(79,179,169,0.10)", accentBlueBorder:"rgba(79,179,169,0.30)",
+  accentAmber:"#E27D60", accentAmberBg:"rgba(226,125,96,0.10)", accentAmberBorder:"rgba(226,125,96,0.30)",
+  accentRed:"#C25450", accentRedBg:"rgba(194,84,80,0.12)", accentRedBorder:"rgba(194,84,80,0.30)",
+};
+const ADMIN_TYPE = {
+  fontFamily:"'IBM Plex Sans', system-ui, sans-serif",
+  fontMono:"'JetBrains Mono', ui-monospace, monospace",
+  fontDisplay:"'Space Grotesk', 'IBM Plex Sans', sans-serif",
+  caption:{ fontSize:10, fontWeight:600, letterSpacing:"0.16em", textTransform:"uppercase", color:"#5C6E73", fontFamily:"'JetBrains Mono', monospace" },
+};
+const ADMIN_SHADOW = { sm:"0 1px 2px rgba(0,0,0,0.40), 0 1px 3px rgba(0,0,0,0.20)" };
+const ADMIN_S = {
+  btn:{ padding:"7px 14px", borderRadius:6, border:"none", cursor:"pointer", fontSize:12, fontWeight:600, letterSpacing:"0.02em", whiteSpace:"nowrap", fontFamily:ADMIN_TYPE.fontFamily },
+  btnPrimary:{ background:ADMIN_COLORS.accentAmber, color:"#0A0E12" },
+  btnSecondary:{ background:ADMIN_COLORS.surfaceSunken, color:ADMIN_COLORS.textSecondary, border:`1px solid ${ADMIN_COLORS.surfaceBorder}` },
+  badge:{ display:"inline-flex", alignItems:"center", gap:3, padding:"2px 8px", borderRadius:4, fontSize:10, fontWeight:600, letterSpacing:"0.08em", textTransform:"uppercase", whiteSpace:"nowrap", fontFamily:ADMIN_TYPE.fontMono },
+};
+
+// ─── Mock adminDb / gpxParser ─────────
+const MOCK_EVENTS = [
+  { id:"vhu", nameShort:"Vietnam Mountain Marathon" },
+  { id:"dmv", nameShort:"Dalat Ultra Trail" },
+  { id:"sng", nameShort:"Sapa Trail" },
+];
+const MOCK_EDITIONS = {
+  vhu: [{ id:"vhu_2026", displayName:"2026 · 12th edition", eventStartDate:"2026-09-19" }, { id:"vhu_2025", displayName:"2025 · 11th edition", eventStartDate:"2025-09-20" }],
+  dmv: [{ id:"dmv_2026", displayName:"2026 · 7th edition", eventStartDate:"2026-03-07" }],
+  sng: [{ id:"sng_2026", displayName:"2026 edition", eventStartDate:"2026-11-14" }],
+};
+const MOCK_RACES = {
+  vhu_2026: [
+    { id:"vhu_2026_100m", name:"VMM 100M", distanceKm:170, totalCutoffHrs:42, dataPhase:"announced" },
+    { id:"vhu_2026_70k", name:"VMM 70K", distanceKm:70, totalCutoffHrs:18, dataPhase:"race_book" },
+    { id:"vhu_2026_42k", name:"VMM 42K", distanceKm:42, totalCutoffHrs:10, dataPhase:"gpx_complete" },
+    { id:"vhu_2026_21k", name:"VMM 21K", distanceKm:21, totalCutoffHrs:5, dataPhase:"announced" },
+  ],
+  vhu_2025: [{ id:"vhu_2025_70k", name:"VMM 70K (2025)", distanceKm:70, totalCutoffHrs:18, dataPhase:"gpx_complete" }],
+  dmv_2026: [{ id:"dmv_2026_100k", name:"DUT 100K", distanceKm:100, totalCutoffHrs:24, dataPhase:"race_book" }],
+  sng_2026: [{ id:"sng_2026_50k", name:"Sapa 50K", distanceKm:50, totalCutoffHrs:14, dataPhase:"announced" }],
+};
+const MOCK_CHECKPOINTS = {
+  vhu_2026_70k: [
+    { id:"cp_000", code:"START", name:"Sapa Town Square", order:0, distanceFromStartKm:0 },
+    { id:"cp_001", code:"CP1", name:"Cat Cat Village", order:1, distanceFromStartKm:8.2 },
+    { id:"cp_002", code:"CP2", name:"Ta Phin", order:2, distanceFromStartKm:18.5 },
+    { id:"cp_003", code:"CP3", name:"Y Linh Ho", order:3, distanceFromStartKm:32.1 },
+    { id:"cp_004", code:"CP4", name:"Ban Khoang", order:4, distanceFromStartKm:48.7 },
+    { id:"cp_005", code:"CP5", name:"Sin Chai", order:5, distanceFromStartKm:62.3 },
+    { id:"cp_006", code:"FINISH", name:"Sapa Town Square", order:6, distanceFromStartKm:70.0 },
+  ],
+};
+const MOCK_EXTRACTED_RACE = {
+  event:{ id:"sng", nameShort:"Sapa Trail", nameLong:"Sapa Trail Challenge 2026", countryCode:"VN", location:"Sapa, Lao Cai", tags:["mountain","technical"] },
+  edition:{ id:"sng_2026", displayName:"2026 edition", eventStartDate:"2026-11-14", eventEndDate:"2026-11-15", organizer:"Topas Travel", status:"announced" },
+  races:[
+    { id:"sng_2026_100k", name:"Sapa 100K", distanceKm:100, elevationGain:5500, totalCutoffHrs:24, difficultyTier:"SS", raceCategory:"100K", dataPhase:"announced" },
+    { id:"sng_2026_50k",  name:"Sapa 50K",  distanceKm:50,  elevationGain:2800, totalCutoffHrs:14, difficultyTier:"S",  raceCategory:"50K",  dataPhase:"announced" },
+  ],
+};
+const MOCK_EXTRACTED_CPS = [
+  { id:"cp_000", code:"START",  name:"Town Square",     order:0, distanceFromStartKm:0,    segmentElevGain:0,    cutoffArrivalDatetime:null },
+  { id:"cp_001", code:"CP1",    name:"Cat Cat",         order:1, distanceFromStartKm:8.2,  segmentElevGain:520,  cutoffArrivalDatetime:"2026-03-07T09:30:00" },
+  { id:"cp_002", code:"CP2",    name:"Ta Phin",         order:2, distanceFromStartKm:18.5, segmentElevGain:1180, cutoffArrivalDatetime:"2026-03-07T12:00:00" },
+  { id:"cp_003", code:"CP3",    name:"Y Linh Ho",       order:3, distanceFromStartKm:32.1, segmentElevGain:1820, cutoffArrivalDatetime:"2026-03-07T15:30:00" },
+  { id:"cp_004", code:"CP4",    name:"Ban Khoang",      order:4, distanceFromStartKm:48.7, segmentElevGain:2100, cutoffArrivalDatetime:"2026-03-07T19:00:00" },
+  { id:"cp_005", code:"CP5",    name:"Sin Chai",        order:5, distanceFromStartKm:62.3, segmentElevGain:1640, cutoffArrivalDatetime:"2026-03-07T23:00:00" },
+  { id:"cp_006", code:"FINISH", name:"Town Square",     order:6, distanceFromStartKm:70.0, segmentElevGain:380,  cutoffArrivalDatetime:"2026-03-08T05:00:00" },
+];
+const MOCK_TRACK_RESULT = {
+  success:true, processingTimeMs:340,
+  distanceKm:70.4, elevationGain:5680, elevationLoss:5680,
+  minElevation:1240, maxElevation:2580,
+  startLat:22.33812, startLon:103.83948,
+  finishLat:22.33815, finishLon:103.83952,
+  trackpointCount:8421,
+};
+const MOCK_STATIONS_RESULT = {
+  success:true, waypointCount:7,
+  waypoints:[
+    { code:"START", name:"Town Square", lat:22.3381, lon:103.8395, elevationM:1542, index:0 },
+    { code:"CP1", name:"Cat Cat", lat:22.3128, lon:103.8244, elevationM:1620, index:1 },
+    { code:"CP2", name:"Ta Phin", lat:22.4081, lon:103.8902, elevationM:1380, index:2 },
+    { code:"CP3", name:"Y Linh Ho", lat:22.3712, lon:103.8118, elevationM:2180, index:3 },
+    { code:"CP4", name:"Ban Khoang", lat:22.3508, lon:103.7724, elevationM:1880, index:4 },
+    { code:"CP5", name:"Sin Chai", lat:22.3258, lon:103.8124, elevationM:1720, index:5 },
+    { code:"FINISH", name:"Town Square", lat:22.3381, lon:103.8395, elevationM:1542, index:6 },
+  ],
+};
+const MOCK_MATCH_RESULT = MOCK_STATIONS_RESULT.waypoints.map((w, i) => ({
+  waypoint:w, waypointCode:w.code,
+  matchedCpId: i === 4 ? null : MOCK_CHECKPOINTS.vhu_2026_70k[i]?.id,
+  matchType: i === 4 ? null : "code",
+}));
+
+const formatFileSize = (b) => b < 1024 ? `${b} B` : b < 1024*1024 ? `${(b/1024).toFixed(1)} KB` : `${(b/(1024*1024)).toFixed(1)} MB`;
+
+// ─── Component (token-driven copy of AdminImportTab.dark.jsx) ─────────
+const G = {
+  upload: (c, s=22) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" /><path d="M17 8l-5-5-5 5" /><path d="M12 3v12" /></svg>,
+  paperclip:(c,s=12)=><svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 11l-9 9a5 5 0 01-7-7l9-9a3 3 0 014 4l-9 9a1 1 0 01-2-2l8-8" /></svg>,
+  check:(c,s=12)=><svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5L20 7" /></svg>,
+  warn:(c,s=14)=><svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3L2 21h20L12 3z" /><path d="M12 10v5" /><circle cx="12" cy="18" r="0.5" fill={c}/></svg>,
+  spark:(c,s=14)=><svg width={s} height={s} viewBox="0 0 24 24" fill={c}><path d="M12 2l1.5 6L20 9l-5.5 3 1.5 6-4-4-4 4 1.5-6L4 9l6.5-1z"/></svg>,
+  map:(c,s=14)=><svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v16M15 6v16"/></svg>,
+  image:(c,s=14)=><svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5-7 7"/></svg>,
+  flag:(c,s=14)=><svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 21V4l8 3 8-3v13l-8 3-8-3z"/><path d="M4 4v17"/></svg>,
+  copy:(c,s=12)=><svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V6a2 2 0 012-2h10"/></svg>,
+};
+
+function Stepper({ steps, current }) {
+  return (
+    <div style={STYLES.stepper}>
+      {steps.map((s, i) => {
+        const done = i < current, active = i === current;
+        const color = done ? ADMIN_COLORS.accentGreen : active ? ADMIN_COLORS.accentAmber : ADMIN_COLORS.textSubtle;
+        return <React.Fragment key={s}>
+          <div style={STYLES.stepItem}>
+            <div style={{ ...STYLES.stepDot, background: done ? ADMIN_COLORS.accentGreenBg : active ? ADMIN_COLORS.accentAmberBg : ADMIN_COLORS.surfaceSunken, color, border:`1px solid ${done?ADMIN_COLORS.accentGreenBorder:active?ADMIN_COLORS.accentAmberBorder:ADMIN_COLORS.surfaceBorder}` }}>
+              {done ? G.check(color,11) : <span style={{fontFamily:ADMIN_TYPE.fontMono}}>{i+1}</span>}
+            </div>
+            <div style={{ ...STYLES.stepLabel, color: active ? ADMIN_COLORS.textPrimary : color }}>{s}</div>
+          </div>
+          {i<steps.length-1 && <div style={{ ...STYLES.stepLine, background: i<current ? ADMIN_COLORS.accentGreenBorder : ADMIN_COLORS.surfaceBorder }}/>}
+        </React.Fragment>;
+      })}
+    </div>
+  );
+}
+
+function Badge({ label, color }) {
+  const c = color || ADMIN_COLORS.textMuted;
+  return <span style={{ ...ADMIN_S.badge, background:`${c}1A`, color:c, border:`1px solid ${c}55`, marginLeft:6 }}>{label}</span>;
+}
+
+function Banner({ kind="info", children, icon }) {
+  const palette = {
+    info:    { bg:"rgba(127,162,200,0.10)", border:"rgba(127,162,200,0.30)", color:"#7FA2C8" },
+    success: { bg:ADMIN_COLORS.accentGreenBg, border:ADMIN_COLORS.accentGreenBorder, color:ADMIN_COLORS.accentGreen },
+    error:   { bg:ADMIN_COLORS.accentRedBg, border:ADMIN_COLORS.accentRedBorder, color:ADMIN_COLORS.accentRed },
+    warning: { bg:ADMIN_COLORS.accentAmberBg, border:ADMIN_COLORS.accentAmberBorder, color:ADMIN_COLORS.accentAmber },
+  }[kind];
+  return <div style={{ display:"flex", alignItems:"flex-start", gap:10, padding:"10px 12px", background:palette.bg, border:`1px solid ${palette.border}`, borderRadius:6, color:palette.color, fontSize:12, lineHeight:1.5, margin:"8px 0" }}>
+    <span style={{flexShrink:0, lineHeight:1, marginTop:1}}>{icon || (kind==="error"||kind==="warning" ? G.warn(palette.color,14) : kind==="success" ? G.check(palette.color,14) : G.spark(palette.color,12))}</span>
+    <div style={{flex:1, minWidth:0}}>{children}</div>
+  </div>;
+}
+
+function Field({ label, hint, children }) {
+  return <div style={{ display:"flex", flexDirection:"column", gap:6, minWidth:0 }}>
+    {label && <label style={{ ...ADMIN_TYPE.caption, color:ADMIN_COLORS.textSubtle, fontSize:9, letterSpacing:"0.18em" }}>{label}</label>}
+    {children}
+    {hint && <div style={{ fontSize:11, color:ADMIN_COLORS.textSubtle }}>{hint}</div>}
+  </div>;
+}
+
+function ModeCard({ icon, title, subtitle, accent, steps, current, children }) {
+  return <div style={STYLES.modeCard}>
+    <div style={STYLES.modeCardHeader}>
+      <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+        <div style={{ width:34, height:34, flexShrink:0, borderRadius:7, background:`${accent}1A`, border:`1px solid ${accent}40`, color:accent, display:"flex", alignItems:"center", justifyContent:"center" }}>{icon}</div>
+        <div>
+          <div style={STYLES.modeCardTitle}>{title}</div>
+          <div style={STYLES.modeCardSubtitle}>{subtitle}</div>
+        </div>
+      </div>
+      {steps && <Stepper steps={steps} current={current}/>}
+    </div>
+    <div style={{ padding:"18px 20px 20px" }}>{children}</div>
+  </div>;
+}
+
+function PrimaryBtn({ children, onClick, disabled, loading, icon }) {
+  return <button onClick={onClick} disabled={disabled||loading} style={{ ...ADMIN_S.btn, ...ADMIN_S.btnPrimary, display:"inline-flex", alignItems:"center", gap:6, opacity:disabled||loading?0.55:1, cursor:disabled||loading?"not-allowed":"pointer", padding:"8px 16px", fontSize:12 }}>
+    {loading ? <Spinner color="#0A0E12" size={11}/> : icon}<span>{children}</span>
+  </button>;
+}
+function SecondaryBtn({ children, onClick, disabled, icon }) {
+  return <button onClick={onClick} disabled={disabled} style={{ ...ADMIN_S.btn, ...ADMIN_S.btnSecondary, display:"inline-flex", alignItems:"center", gap:6, opacity:disabled?0.55:1, cursor:disabled?"not-allowed":"pointer", padding:"8px 14px", fontSize:12 }}>
+    {icon}<span>{children}</span>
+  </button>;
+}
+function Spinner({ color, size=12 }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" style={{ animation:"spin 0.9s linear infinite" }}><circle cx="12" cy="12" r="9" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeDasharray="14 28"/></svg>;
+}
+
+function Dropzone({ accept, onFile, label, hint, accent }) {
+  const [dragOver, setDragOver] = useState(false);
+  const [fileName, setFileName] = useState(null);
+  const inputRef = useRef();
+  const ac = accent || ADMIN_COLORS.accentAmber;
+  function handleFile(file) { if(!file) return; setFileName(`${file.name} · ${formatFileSize(file.size)}`); onFile(file); }
+  return <div style={{ ...STYLES.dropzone, borderColor: dragOver ? ac : ADMIN_COLORS.surfaceBorder, background: dragOver ? `${ac}10` : ADMIN_COLORS.surfaceSunken }}
+    onDragOver={e=>{e.preventDefault(); setDragOver(true);}} onDragLeave={()=>setDragOver(false)}
+    onDrop={e=>{e.preventDefault(); setDragOver(false); handleFile(e.dataTransfer.files[0]);}}
+    onClick={()=>inputRef.current?.click()}>
+    <input ref={inputRef} type="file" accept={accept} style={{display:"none"}} onChange={e=>handleFile(e.target.files[0])}/>
+    <div style={{ display:"flex", flexDirection:"column", alignItems:"center", gap:10 }}>
+      {G.upload(dragOver?ac:ADMIN_COLORS.textSubtle, 26)}
+      <div style={{ fontSize:13, color:ADMIN_COLORS.textSecondary, fontWeight:500 }}>{label || "Drop file or click to browse"}</div>
+      {hint && <div style={{ fontSize:10, color:ADMIN_COLORS.textSubtle, fontFamily:ADMIN_TYPE.fontMono, letterSpacing:"0.06em" }}>{hint}</div>}
+      {fileName && <div style={{ display:"inline-flex", alignItems:"center", gap:6, marginTop:4, padding:"4px 10px", borderRadius:4, background:ADMIN_COLORS.accentGreenBg, border:`1px solid ${ADMIN_COLORS.accentGreenBorder}`, color:ADMIN_COLORS.accentGreen, fontSize:11, fontFamily:ADMIN_TYPE.fontMono }}>
+        {G.paperclip(ADMIN_COLORS.accentGreen,11)}<span>{fileName}</span>
+      </div>}
+    </div>
+  </div>;
+}
+
+function JsonPreview({ data, maxHeight=300 }) {
+  const [copied, setCopied] = useState(false);
+  function copy() { try { navigator.clipboard.writeText(JSON.stringify(data,null,2)); setCopied(true); setTimeout(()=>setCopied(false),1400); } catch(e){} }
+  return <div style={{position:"relative"}}>
+    <button onClick={copy} style={STYLES.copyBtn}>{copied?G.check(ADMIN_COLORS.accentGreen,11):G.copy(ADMIN_COLORS.textSubtle,11)}<span style={{marginLeft:4}}>{copied?"Copied":"Copy"}</span></button>
+    <pre style={{ ...STYLES.preview, maxHeight }}>{JSON.stringify(data,null,2)}</pre>
+  </div>;
+}
+
+function RaceSelector({ events, editions, races, eventId, editionId, raceId, onSelectEvent, onSelectEdition, onSelectRace, selectedRace, raceMeta }) {
+  return <div>
+    <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:10, marginBottom:14 }}>
+      <Field label="Event"><select style={STYLES.select} value={eventId} onChange={e=>onSelectEvent(e.target.value)}><option value="">— select event —</option>{events.map(ev=><option key={ev.id} value={ev.id}>{ev.nameShort}</option>)}</select></Field>
+      <Field label="Edition"><select style={STYLES.select} value={editionId} onChange={e=>onSelectEdition(e.target.value)} disabled={!eventId}><option value="">— select edition —</option>{editions.map(ed=><option key={ed.id} value={ed.id}>{ed.displayName}</option>)}</select></Field>
+      <Field label="Race"><select style={STYLES.select} value={raceId} onChange={e=>onSelectRace(e.target.value)} disabled={!editionId}><option value="">— select race —</option>{races.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></Field>
+    </div>
+    {selectedRace && <div style={STYLES.raceMetaBar}>
+      <span style={{ fontSize:12, color:ADMIN_COLORS.textPrimary, fontWeight:600, fontFamily:ADMIN_TYPE.fontDisplay }}>{selectedRace.name}</span>
+      {raceMeta && <span style={{ fontSize:11, color:ADMIN_COLORS.textMuted, fontFamily:ADMIN_TYPE.fontMono }}>{raceMeta}</span>}
+      <Badge label={selectedRace.dataPhase} color={ADMIN_COLORS.accentAmber}/>
+    </div>}
+  </div>;
+}
+
+// ─── Modes ──────
+function Mode1({ initialStep="input" }) {
+  const [step, setStep] = useState(initialStep);
+  const [text, setText] = useState(initialStep==="input" ? "" : "Sapa Trail Challenge — Nov 14, 2026\nDistances: 100K, 50K, 25K, 10K\nLocation: Sapa, Lao Cai");
+  const [images, setImages] = useState([]);
+  const stepIdx = { input:0, review:1, done:2 }[step];
+
+  return <ModeCard icon={G.flag(ADMIN_COLORS.accentAmber,18)} title="Mode 1 · Full Race Import" subtitle="Upload race poster images or paste announcement text. Claude vision extracts event + edition + races." accent={ADMIN_COLORS.accentAmber} steps={["Input","Review","Done"]} current={stepIdx}>
+    {step==="input" && <>
+      <Field label="Paste text (optional)"><textarea style={{...STYLES.textarea, minHeight:110}} value={text} onChange={e=>setText(e.target.value)} placeholder="Paste race announcement, distances, dates..." /></Field>
+      <div style={{marginTop:14}}/>
+      <Field label="Images" hint="JPG / PNG / WEBP · up to 5 images.">
+        <Dropzone accept="image/*" label="Drop race poster" hint="JPG · PNG · WEBP" accent={ADMIN_COLORS.accentAmber} onFile={f=>setImages(prev=>[...prev.slice(0,4),f])}/>
+      </Field>
+      {images.length>0 && <div style={STYLES.imageList}>{images.map((f,i)=><span key={i} style={STYLES.imageChip}>{G.image(ADMIN_COLORS.accentAmber,11)}<span style={{marginLeft:6}}>{f.name}</span><button onClick={()=>setImages(p=>p.filter((_,j)=>j!==i))} style={STYLES.imageChipX}>✕</button></span>)}</div>}
+      <div style={{marginTop:16}}><PrimaryBtn icon={G.spark("#0A0E12",12)} onClick={()=>setStep("review")}>Extract with AI</PrimaryBtn></div>
+    </>}
+    {step==="review" && <>
+      <Banner kind="success">Extraction complete · review structured data below before writing to Firestore.</Banner>
+      <div style={{marginTop:10}}><JsonPreview data={MOCK_EXTRACTED_RACE} maxHeight={340}/></div>
+      <div style={{marginTop:14, display:"flex", gap:8}}>
+        <SecondaryBtn onClick={()=>setStep("input")}>← Back</SecondaryBtn>
+        <PrimaryBtn onClick={()=>setStep("done")}>Import to Firestore</PrimaryBtn>
+      </div>
+    </>}
+    {step==="done" && <>
+      <Banner kind="success"><div style={{fontWeight:600, marginBottom:2}}>Import complete</div><div style={{color:ADMIN_COLORS.textPrimary, fontSize:12, fontFamily:ADMIN_TYPE.fontMono}}>event: sng · edition: sng_2026 · races: 2</div></Banner>
+      <div style={{marginTop:12}}><SecondaryBtn onClick={()=>{setStep("input"); setImages([]); setText("");}}>Import another</SecondaryBtn></div>
+    </>}
+  </ModeCard>;
+}
+
+function Mode2({ initialStep="select" }) {
+  const [step, setStep] = useState(initialStep);
+  const [eventId, setEventId] = useState(initialStep!=="select"?"vhu":"");
+  const [editionId, setEditionId] = useState(initialStep!=="select"?"vhu_2026":"");
+  const [raceId, setRaceId] = useState(initialStep!=="select"?"vhu_2026_70k":"");
+  const [images, setImages] = useState([]);
+  const [replaceExisting, setReplaceExisting] = useState(true);
+  const editions = eventId ? MOCK_EDITIONS[eventId] : [];
+  const races = editionId ? MOCK_RACES[editionId] : [];
+  const selectedRace = races.find(r=>r.id===raceId);
+  const stepIdx = { select:0, review:1, done:2 }[step];
+
+  return <ModeCard icon={G.image(ADMIN_COLORS.accentBlue,18)} title="Mode 2 · Checkpoints from Image" subtitle="Upload a cut-off table image. Claude vision extracts checkpoints with distances, cutoff times, and services." accent={ADMIN_COLORS.accentBlue} steps={["Select race","Review","Done"]} current={stepIdx}>
+    <RaceSelector events={MOCK_EVENTS} editions={editions} races={races} eventId={eventId} editionId={editionId} raceId={raceId} onSelectEvent={v=>{setEventId(v); setEditionId(""); setRaceId("");}} onSelectEdition={v=>{setEditionId(v); setRaceId("");}} onSelectRace={setRaceId} selectedRace={selectedRace} raceMeta={selectedRace && `${selectedRace.distanceKm} km · ${selectedRace.totalCutoffHrs}h cutoff`} />
+
+    {step==="select" && raceId && <>
+      <Field label="Cut-off table images" hint="1–3 images. Stack landscape pages side-by-side or upload separately.">
+        <Dropzone accept="image/*" label="Drop cut-off table image" hint="JPG · PNG · WEBP" accent={ADMIN_COLORS.accentBlue} onFile={f=>setImages(prev=>[...prev.slice(0,2),f])}/>
+      </Field>
+      {images.length>0 && <div style={STYLES.imageList}>{images.map((f,i)=><span key={i} style={{ ...STYLES.imageChip, background:ADMIN_COLORS.accentBlueBg, border:`1px solid ${ADMIN_COLORS.accentBlueBorder}`, color:ADMIN_COLORS.accentBlue }}>{G.image(ADMIN_COLORS.accentBlue,11)}<span style={{marginLeft:6}}>{f.name}</span><button onClick={()=>setImages(p=>p.filter((_,j)=>j!==i))} style={{ ...STYLES.imageChipX, color:ADMIN_COLORS.accentBlue }}>✕</button></span>)}</div>}
+      <label style={STYLES.checkboxRow}>
+        <input type="checkbox" checked={replaceExisting} onChange={e=>setReplaceExisting(e.target.checked)} style={STYLES.checkbox}/>
+        <span style={{ fontSize:12, color:ADMIN_COLORS.textSecondary }}>Replace existing checkpoints <span style={{ color:ADMIN_COLORS.textSubtle, fontSize:11 }}>(recommended)</span></span>
+      </label>
+      <div style={{marginTop:8}}><PrimaryBtn icon={G.spark("#0A0E12",12)} onClick={()=>setStep("review")}>Extract with AI</PrimaryBtn></div>
+    </>}
+
+    {step==="review" && <>
+      <Banner kind="success"><div style={{fontWeight:600}}>Extracted {MOCK_EXTRACTED_CPS.length} checkpoints</div><div style={{fontSize:11, opacity:0.85}}>Review before importing — distances are cumulative from start.</div></Banner>
+      <div style={STYLES.cpTable}>
+        <div style={STYLES.cpHeaderRow}><span>Code</span><span>Name</span><span style={{textAlign:"right"}}>Km</span><span style={{textAlign:"right"}}>Seg D+</span><span style={{textAlign:"right"}}>Cutoff</span></div>
+        {MOCK_EXTRACTED_CPS.map((cp,i)=>(
+          <div key={cp.id} style={{ ...STYLES.cpRow, background:i%2===0?"transparent":"rgba(255,255,255,0.015)" }}>
+            <span style={STYLES.cpCode}>{cp.code}</span>
+            <span style={STYLES.cpName}>{cp.name||"—"}</span>
+            <span style={STYLES.cpNum}>{cp.distanceFromStartKm}</span>
+            <span style={STYLES.cpElev}>{cp.segmentElevGain?`+${cp.segmentElevGain}m`:"—"}</span>
+            <span style={{ ...STYLES.cpCutoff, color: cp.cutoffArrivalDatetime?ADMIN_COLORS.textPrimary:ADMIN_COLORS.textSubtle }}>{cp.cutoffArrivalDatetime?cp.cutoffArrivalDatetime.slice(11,16):"—"}</span>
+          </div>
+        ))}
+      </div>
+      <div style={{marginTop:12, display:"flex", gap:8}}>
+        <SecondaryBtn onClick={()=>setStep("select")}>← Back</SecondaryBtn>
+        <PrimaryBtn onClick={()=>setStep("done")}>Import {MOCK_EXTRACTED_CPS.length} checkpoints</PrimaryBtn>
+      </div>
+    </>}
+
+    {step==="done" && <>
+      <Banner kind="success"><div style={{fontWeight:600}}>{MOCK_EXTRACTED_CPS.length} checkpoints imported</div><div style={{fontSize:11, opacity:0.85}}>Race <code style={STYLES.code}>dataPhase</code> advanced to <code style={STYLES.code}>race_book</code>.</div></Banner>
+      <div style={{marginTop:12}}><SecondaryBtn onClick={()=>{setStep("select"); setImages([]);}}>Import another race</SecondaryBtn></div>
+    </>}
+  </ModeCard>;
+}
+
+function Mode3({ initialStep="select", initialGpxType="track" }) {
+  const [step, setStep] = useState(initialStep);
+  const [gpxType, setGpxType] = useState(initialStep!=="select"?initialGpxType:null);
+  const [eventId, setEventId] = useState(initialStep!=="select"?"vhu":"");
+  const [editionId, setEditionId] = useState(initialStep!=="select"?"vhu_2026":"");
+  const [raceId, setRaceId] = useState(initialStep!=="select"?"vhu_2026_70k":"");
+  const editions = eventId ? MOCK_EDITIONS[eventId] : [];
+  const races = editionId ? MOCK_RACES[editionId] : [];
+  const selectedRace = races.find(r=>r.id===raceId);
+  const existingCps = MOCK_CHECKPOINTS[raceId] || [];
+  const parseResult = gpxType==="track" ? MOCK_TRACK_RESULT : MOCK_STATIONS_RESULT;
+  const matchResult = gpxType==="stations" ? MOCK_MATCH_RESULT : null;
+  const stepIdx = { select:0, parsed:1, done:2 }[step];
+
+  return <ModeCard icon={G.map(ADMIN_COLORS.accentGreen,18)} title="Mode 3 · GPX Import" subtitle={<><strong style={{ color:ADMIN_COLORS.textPrimary, fontWeight:600 }}>Track file:</strong> cumulative distance, D+/D−, elevation range, start/finish coords. <strong style={{ color:ADMIN_COLORS.textPrimary, fontWeight:600 }}>Stations file:</strong> CP waypoints matched to existing checkpoints by code.</>} accent={ADMIN_COLORS.accentGreen} steps={["Select race","Parse GPX","Done"]} current={stepIdx}>
+    <RaceSelector events={MOCK_EVENTS} editions={editions} races={races} eventId={eventId} editionId={editionId} raceId={raceId} onSelectEvent={v=>{setEventId(v); setEditionId(""); setRaceId("");}} onSelectEdition={v=>{setEditionId(v); setRaceId("");}} onSelectRace={setRaceId} selectedRace={selectedRace} raceMeta={selectedRace && `${existingCps.length} checkpoints in DB`}/>
+
+    {raceId && step==="select" && <Field label="GPX file" hint=".gpx — auto-detected as track or stations">
+      <Dropzone accept=".gpx" label="Drop .gpx file" hint="Track · Stations" accent={ADMIN_COLORS.accentGreen} onFile={()=>setStep("parsed")}/>
+    </Field>}
+
+    {step==="parsed" && gpxType==="track" && <>
+      <Banner kind="success"><div style={{fontWeight:600}}>Track parsed</div><div style={{fontSize:11, opacity:0.85}}>{parseResult.processingTimeMs}ms · {parseResult.trackpointCount.toLocaleString()} trackpoints</div></Banner>
+      <div style={STYLES.statGrid}>
+        {[["Distance",`${parseResult.distanceKm} km`],["D+",`${parseResult.elevationGain} m`],["D−",`${parseResult.elevationLoss} m`],["Min elev.",`${parseResult.minElevation} m`],["Max elev.",`${parseResult.maxElevation} m`],["Trackpoints",parseResult.trackpointCount.toLocaleString()],["Start",`${parseResult.startLat.toFixed(5)}, ${parseResult.startLon.toFixed(5)}`],["Finish",`${parseResult.finishLat.toFixed(5)}, ${parseResult.finishLon.toFixed(5)}`]].map(([k,v])=>(
+          <div key={k} style={STYLES.statRowInline}><span style={STYLES.statKey}>{k}</span><span style={STYLES.statVal}>{v}</span></div>
+        ))}
+      </div>
+      <div style={{marginTop:12}}><PrimaryBtn onClick={()=>setStep("done")}>Apply to race doc</PrimaryBtn></div>
+    </>}
+
+    {step==="parsed" && gpxType==="stations" && <>
+      <Banner kind="success"><div style={{fontWeight:600}}>{parseResult.waypointCount} waypoints parsed</div>{matchResult && <div style={{fontSize:11, opacity:0.85}}>Matched {matchResult.filter(m=>m.matchedCpId).length}/{matchResult.length} to existing CPs</div>}</Banner>
+      <div style={STYLES.cpTable}>
+        <div style={{ ...STYLES.cpHeaderRow, gridTemplateColumns:"70px 1fr 100px 140px" }}><span>Code</span><span>Name</span><span>Match</span><span style={{textAlign:"right"}}>Coords</span></div>
+        {matchResult.map((m,i)=>(
+          <div key={i} style={{ ...STYLES.cpRow, gridTemplateColumns:"70px 1fr 100px 140px" }}>
+            <span style={STYLES.cpCode}>{m.waypointCode}</span>
+            <span style={STYLES.cpName}>{m.waypoint.name||"—"}</span>
+            <span style={{ fontSize:10, fontFamily:ADMIN_TYPE.fontMono, letterSpacing:"0.08em", textTransform:"uppercase", color: m.matchedCpId?ADMIN_COLORS.accentGreen:ADMIN_COLORS.accentRed, display:"inline-flex", alignItems:"center", gap:4 }}>{m.matchedCpId?<>{G.check(ADMIN_COLORS.accentGreen,10)} {m.matchType}</>:"unmatched"}</span>
+            <span style={{ ...STYLES.cpCoords, textAlign:"right" }}>{m.waypoint.lat.toFixed(4)}, {m.waypoint.lon.toFixed(4)}</span>
+          </div>
+        ))}
+      </div>
+      <div style={{marginTop:12}}><PrimaryBtn onClick={()=>setStep("done")}>Apply {matchResult.filter(m=>m.matchedCpId).length} matches to checkpoints</PrimaryBtn></div>
+    </>}
+
+    {step==="done" && <>
+      <Banner kind="success">GPX data applied · race doc updated.</Banner>
+      <div style={{marginTop:12}}><SecondaryBtn onClick={()=>{setStep("select"); setGpxType(null);}}>Import another</SecondaryBtn></div>
+    </>}
+  </ModeCard>;
+}
+
+function AdminImportTab() {
+  const [mode, setMode] = useState(1);
+  const [m1Step, setM1Step] = useState("input");
+  const [m2Step, setM2Step] = useState("select");
+  const [m3Step, setM3Step] = useState("select");
+  const [gpxType, setGpxType] = useState("track");
+  const MODES = [
+    { id:1, label:"Race Import", desc:"Event + edition + races from poster", icon:G.flag, accent:ADMIN_COLORS.accentAmber },
+    { id:2, label:"Checkpoints", desc:"From cut-off table image", icon:G.image, accent:ADMIN_COLORS.accentBlue },
+    { id:3, label:"GPX", desc:"Track or stations file", icon:G.map, accent:ADMIN_COLORS.accentGreen },
+  ];
+  return <div style={STYLES.root}>
+    <div style={STYLES.header}>
+      <div>
+        <div style={STYLES.kicker}>Admin · Ingestion</div>
+        <h2 style={STYLES.title}>AI Import</h2>
+        <div style={STYLES.subtitle}>Three pipelines: poster → race, cut-off table → checkpoints, GPX → coordinates &amp; stats.</div>
+      </div>
+    </div>
+
+    <div style={STYLES.modeBar}>
+      {MODES.map(m=>{
+        const active = mode===m.id;
+        return <button key={m.id} onClick={()=>setMode(m.id)} style={{ ...STYLES.modeTab, background:active?`${m.accent}14`:ADMIN_COLORS.surfaceBase, border:`1px solid ${active?`${m.accent}55`:ADMIN_COLORS.surfaceBorder}` }}>
+          <div style={{ width:28, height:28, flexShrink:0, borderRadius:6, background:active?`${m.accent}20`:ADMIN_COLORS.surfaceSunken, border:`1px solid ${active?`${m.accent}55`:ADMIN_COLORS.surfaceBorder}`, color:active?m.accent:ADMIN_COLORS.textSubtle, display:"flex", alignItems:"center", justifyContent:"center" }}>{m.icon(active?m.accent:ADMIN_COLORS.textSubtle,14)}</div>
+          <div style={{textAlign:"left", minWidth:0}}>
+            <div style={{ fontFamily:ADMIN_TYPE.fontMono, fontSize:9, fontWeight:600, letterSpacing:"0.14em", textTransform:"uppercase", color:active?m.accent:ADMIN_COLORS.textSubtle, marginBottom:2 }}>Mode {m.id}</div>
+            <div style={{ fontFamily:ADMIN_TYPE.fontDisplay, fontSize:13, fontWeight:600, color:active?ADMIN_COLORS.textPrimary:ADMIN_COLORS.textSecondary, letterSpacing:"-0.005em" }}>{m.label}</div>
+            <div style={{ fontSize:11, color:ADMIN_COLORS.textSubtle }}>{m.desc}</div>
+          </div>
+        </button>;
+      })}
+    </div>
+
+    {/* Demo state selector */}
+    <div style={STYLES.demoBar}>
+      <span style={{ ...ADMIN_TYPE.caption, color:ADMIN_COLORS.textSubtle, marginRight:6 }}>Demo state:</span>
+      {mode===1 && ["input","review","done"].map(s=><DemoChip key={s} active={m1Step===s} onClick={()=>setM1Step(s)} label={s}/>)}
+      {mode===2 && ["select","review","done"].map(s=><DemoChip key={s} active={m2Step===s} onClick={()=>setM2Step(s)} label={s}/>)}
+      {mode===3 && <>
+        {["select","parsed","done"].map(s=><DemoChip key={s} active={m3Step===s} onClick={()=>setM3Step(s)} label={s}/>)}
+        {m3Step!=="select" && <>
+          <span style={{ width:1, height:14, background:ADMIN_COLORS.surfaceBorder, margin:"0 6px" }}/>
+          <DemoChip active={gpxType==="track"} onClick={()=>setGpxType("track")} label="track"/>
+          <DemoChip active={gpxType==="stations"} onClick={()=>setGpxType("stations")} label="stations"/>
+        </>}
+      </>}
+    </div>
+
+    {mode===1 && <Mode1 key={m1Step} initialStep={m1Step}/>}
+    {mode===2 && <Mode2 key={m2Step} initialStep={m2Step}/>}
+    {mode===3 && <Mode3 key={`${m3Step}-${gpxType}`} initialStep={m3Step} initialGpxType={gpxType}/>}
+  </div>;
+}
+
+function DemoChip({ label, active, onClick }) {
+  return <button onClick={onClick} style={{ padding:"3px 9px", borderRadius:4, fontSize:9, fontFamily:ADMIN_TYPE.fontMono, fontWeight:600, letterSpacing:"0.14em", textTransform:"uppercase", background:active?ADMIN_COLORS.accentGreenBg:"transparent", border:`1px solid ${active?ADMIN_COLORS.accentGreenBorder:ADMIN_COLORS.surfaceBorder}`, color:active?ADMIN_COLORS.accentGreen:ADMIN_COLORS.textMuted, cursor:"pointer" }}>{label}</button>;
+}
+
+const STYLES = {
+  root:{ padding:"0 0 40px", color:ADMIN_COLORS.textPrimary, fontFamily:ADMIN_TYPE.fontFamily },
+  header:{ marginBottom:20, paddingBottom:18, borderBottom:`1px solid ${ADMIN_COLORS.surfaceBorder}` },
+  kicker:{ ...ADMIN_TYPE.caption, color:ADMIN_COLORS.accentGreen, marginBottom:6 },
+  title:{ margin:0, fontFamily:ADMIN_TYPE.fontDisplay, fontSize:24, fontWeight:700, color:ADMIN_COLORS.textPrimary, letterSpacing:"-0.01em" },
+  subtitle:{ marginTop:6, color:ADMIN_COLORS.textMuted, fontSize:12, maxWidth:600, lineHeight:1.5 },
+  modeBar:{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(260px, 1fr))", gap:10, marginBottom:16 },
+  modeTab:{ display:"flex", alignItems:"center", gap:10, padding:"12px 14px", borderRadius:8, cursor:"pointer", transition:"background 0.15s, border-color 0.15s", fontFamily:ADMIN_TYPE.fontFamily, textAlign:"left" },
+  demoBar:{ display:"flex", alignItems:"center", gap:4, padding:"8px 12px", marginBottom:16, background:ADMIN_COLORS.surfaceBase, border:`1px dashed ${ADMIN_COLORS.surfaceBorder}`, borderRadius:6, flexWrap:"wrap" },
+  modeCard:{ background:ADMIN_COLORS.surfaceBase, border:`1px solid ${ADMIN_COLORS.surfaceBorder}`, borderRadius:10, boxShadow:ADMIN_SHADOW.sm, overflow:"hidden" },
+  modeCardHeader:{ padding:"14px 20px", borderBottom:`1px solid ${ADMIN_COLORS.surfaceBorder}`, background:ADMIN_COLORS.surfaceSunken, display:"flex", alignItems:"center", justifyContent:"space-between", gap:16, flexWrap:"wrap" },
+  modeCardTitle:{ fontFamily:ADMIN_TYPE.fontDisplay, fontSize:14, fontWeight:700, color:ADMIN_COLORS.textPrimary, letterSpacing:"-0.005em" },
+  modeCardSubtitle:{ marginTop:2, fontSize:11, color:ADMIN_COLORS.textMuted, maxWidth:540, lineHeight:1.5 },
+  stepper:{ display:"flex", alignItems:"center", gap:0, flexShrink:0 },
+  stepItem:{ display:"flex", alignItems:"center", gap:6 },
+  stepDot:{ width:22, height:22, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:10, fontWeight:700, transition:"all 0.2s" },
+  stepLabel:{ fontSize:10, fontFamily:ADMIN_TYPE.fontMono, fontWeight:600, letterSpacing:"0.12em", textTransform:"uppercase" },
+  stepLine:{ flex:"0 0 24px", height:1, margin:"0 8px", transition:"background 0.2s" },
+  select:{ background:ADMIN_COLORS.surfaceSunken, border:`1px solid ${ADMIN_COLORS.surfaceBorder}`, borderRadius:6, color:ADMIN_COLORS.textPrimary, fontSize:13, padding:"8px 10px", width:"100%", outline:"none", fontFamily:ADMIN_TYPE.fontFamily, cursor:"pointer" },
+  textarea:{ background:ADMIN_COLORS.surfaceSunken, border:`1px solid ${ADMIN_COLORS.surfaceBorder}`, borderRadius:6, color:ADMIN_COLORS.textPrimary, fontSize:12, padding:"10px", width:"100%", outline:"none", boxSizing:"border-box", resize:"vertical", fontFamily:ADMIN_TYPE.fontMono, lineHeight:1.55 },
+  raceMetaBar:{ display:"flex", alignItems:"center", gap:10, padding:"8px 12px", background:ADMIN_COLORS.surfaceSunken, border:`1px solid ${ADMIN_COLORS.surfaceBorder}`, borderRadius:6, marginBottom:14, flexWrap:"wrap" },
+  dropzone:{ border:"2px dashed", borderRadius:8, padding:"28px 20px", textAlign:"center", cursor:"pointer", transition:"border-color 0.15s, background 0.15s" },
+  imageList:{ display:"flex", gap:6, flexWrap:"wrap", marginTop:10, marginBottom:8 },
+  imageChip:{ display:"inline-flex", alignItems:"center", fontSize:11, fontFamily:ADMIN_TYPE.fontMono, padding:"4px 4px 4px 8px", borderRadius:4, background:ADMIN_COLORS.accentAmberBg, border:`1px solid ${ADMIN_COLORS.accentAmberBorder}`, color:ADMIN_COLORS.accentAmber, maxWidth:220 },
+  imageChipX:{ background:"transparent", border:"none", color:ADMIN_COLORS.accentAmber, cursor:"pointer", fontSize:11, padding:"2px 6px", marginLeft:4, opacity:0.7 },
+  checkboxRow:{ display:"flex", alignItems:"center", gap:8, margin:"12px 0", cursor:"pointer", userSelect:"none" },
+  checkbox:{ accentColor:ADMIN_COLORS.accentAmber, width:14, height:14, cursor:"pointer" },
+  preview:{ background:ADMIN_COLORS.surfaceSunken, border:`1px solid ${ADMIN_COLORS.surfaceBorder}`, borderRadius:6, padding:"12px 14px", fontSize:11, color:ADMIN_COLORS.textSecondary, fontFamily:ADMIN_TYPE.fontMono, overflow:"auto", lineHeight:1.5, margin:0, whiteSpace:"pre-wrap", wordBreak:"break-word" },
+  copyBtn:{ position:"absolute", top:8, right:8, display:"inline-flex", alignItems:"center", background:ADMIN_COLORS.surfaceBase, border:`1px solid ${ADMIN_COLORS.surfaceBorder}`, borderRadius:4, color:ADMIN_COLORS.textMuted, fontSize:10, fontFamily:ADMIN_TYPE.fontMono, letterSpacing:"0.06em", textTransform:"uppercase", padding:"3px 8px", cursor:"pointer", zIndex:1 },
+  cpTable:{ background:ADMIN_COLORS.surfaceSunken, border:`1px solid ${ADMIN_COLORS.surfaceBorder}`, borderRadius:6, overflow:"hidden", maxHeight:360, overflowY:"auto", marginTop:10 },
+  cpHeaderRow:{ display:"grid", gridTemplateColumns:"70px 1fr 70px 70px 70px", gap:8, alignItems:"center", padding:"8px 12px", background:ADMIN_COLORS.surfaceBase, borderBottom:`1px solid ${ADMIN_COLORS.surfaceBorder}`, fontSize:9, fontWeight:600, letterSpacing:"0.14em", textTransform:"uppercase", color:ADMIN_COLORS.textSubtle, fontFamily:ADMIN_TYPE.fontMono },
+  cpRow:{ display:"grid", gridTemplateColumns:"70px 1fr 70px 70px 70px", gap:8, alignItems:"center", padding:"8px 12px", fontSize:12, borderBottom:`1px solid ${ADMIN_COLORS.surfaceBorder}30` },
+  cpCode:{ fontSize:11, fontWeight:700, color:ADMIN_COLORS.accentAmber, fontFamily:ADMIN_TYPE.fontMono, letterSpacing:"0.04em" },
+  cpName:{ fontSize:12, color:ADMIN_COLORS.textPrimary, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" },
+  cpNum:{ fontSize:11, color:ADMIN_COLORS.textSecondary, fontFamily:ADMIN_TYPE.fontMono, textAlign:"right" },
+  cpElev:{ fontSize:11, color:ADMIN_COLORS.textMuted, fontFamily:ADMIN_TYPE.fontMono, textAlign:"right" },
+  cpCutoff:{ fontSize:11, fontFamily:ADMIN_TYPE.fontMono, textAlign:"right" },
+  cpCoords:{ fontSize:10, color:ADMIN_COLORS.textMuted, fontFamily:ADMIN_TYPE.fontMono },
+  statGrid:{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(200px, 1fr))", gap:4, background:ADMIN_COLORS.surfaceSunken, border:`1px solid ${ADMIN_COLORS.surfaceBorder}`, borderRadius:6, padding:"10px 14px", marginTop:10 },
+  statRowInline:{ display:"flex", justifyContent:"space-between", alignItems:"baseline", padding:"4px 0", gap:8, minWidth:0 },
+  statKey:{ fontSize:10, fontFamily:ADMIN_TYPE.fontMono, color:ADMIN_COLORS.textSubtle, letterSpacing:"0.10em", textTransform:"uppercase", flexShrink:0 },
+  statVal:{ fontSize:12, color:ADMIN_COLORS.textPrimary, fontWeight:600, fontFamily:ADMIN_TYPE.fontMono, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" },
+  code:{ fontFamily:ADMIN_TYPE.fontMono, fontSize:11, padding:"1px 6px", borderRadius:3, background:"rgba(0,0,0,0.25)", color:"inherit" },
+};
+
+const sty = document.createElement("style");
+sty.textContent = `@keyframes spin { from {transform:rotate(0)} to {transform:rotate(360deg)} }`;
+document.head.appendChild(sty);
+
+function App() {
+  return <div style={{ maxWidth:1280, margin:"0 auto", padding:"28px 32px 80px" }}>
+    <header style={{ marginBottom:24, paddingBottom:16, borderBottom:"1px solid #1E2731" }}>
+      <div style={{ fontFamily:ADMIN_TYPE.fontMono, fontSize:10, fontWeight:600, letterSpacing:"0.18em", textTransform:"uppercase", color:"#F4B860", marginBottom:6 }}>Admin · Tab · Component</div>
+      <h1 style={{ margin:0, fontFamily:ADMIN_TYPE.fontDisplay, fontSize:26, fontWeight:700, color:"#EAEFE9", letterSpacing:"-0.01em" }}>AdminImportTab <span style={{ color:"#5C6E73", fontWeight:400 }}>v2.1 · dark</span></h1>
+      <div style={{ marginTop:8, color:"#9FAEA7", fontSize:13, lineHeight:1.5, maxWidth:620 }}>Drop-in dark refresh of the 3-mode AI import flow. Adds a visual step indicator, banner system (info/success/error/warning), JSON copy button, image chip preview, and matches the Topo Atlas palette throughout. <strong style={{color:"#EAEFE9"}}>Demo state chips</strong> below the mode tabs let you jump between input/review/done states without uploading real files.</div>
+    </header>
+    <div style={{ background:"#0A0E12", border:"1px solid #1E2731", borderRadius:8, padding:"24px 28px", boxShadow:"0 4px 16px rgba(0,0,0,0.50)" }}>
+      <AdminImportTab/>
+    </div>
+    <footer style={{ marginTop:28, paddingTop:16, borderTop:"1px solid #1E2731", fontFamily:ADMIN_TYPE.fontMono, fontSize:10, letterSpacing:"0.14em", textTransform:"uppercase", color:"#5C6E73", display:"flex", justifyContent:"space-between" }}>
+      <span>AdminImportTab.dark.jsx</span><span>Topo Atlas · v2.1</span>
+    </footer>
+  </div>;
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+<div id="root"></div>
+</body>
+</html>

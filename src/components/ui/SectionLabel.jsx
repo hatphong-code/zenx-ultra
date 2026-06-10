@@ -1,4 +1,6 @@
 export default function SectionLabel({ children, color, style, variant = "default" }) {
+  const mono = "var(--z-font-mono)";
+
   if (variant === "group") {
     return (
       <div style={{
@@ -9,7 +11,7 @@ export default function SectionLabel({ children, color, style, variant = "defaul
         <div style={{ width: 3, height: 12, borderRadius: 2, background: "var(--z-accent)", flexShrink: 0 }}/>
         <p style={{
           fontSize: 10, letterSpacing: "0.18em",
-          fontFamily: "monospace", fontWeight: 700,
+          fontFamily: mono, fontWeight: 700,
           color: "var(--z-muted)",
           margin: 0, textTransform: "uppercase",
         }}>
@@ -24,7 +26,7 @@ export default function SectionLabel({ children, color, style, variant = "defaul
     return (
       <p style={{
         fontSize: 11, letterSpacing: "0.18em",
-        fontFamily: "monospace", fontWeight: 700,
+        fontFamily: mono, fontWeight: 700,
         marginBottom: 12, marginTop: 20,
         color: color ?? "var(--z-dim)",
         textTransform: "uppercase",
@@ -39,7 +41,7 @@ export default function SectionLabel({ children, color, style, variant = "defaul
   return (
     <p style={{
       fontSize: 11, letterSpacing: "0.16em",
-      fontFamily: "monospace", fontWeight: 700,
+      fontFamily: mono, fontWeight: 700,
       marginBottom: 10, marginTop: 4,
       color: color ?? "var(--z-muted)",
       textTransform: "uppercase",

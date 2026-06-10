@@ -1,0 +1,1089 @@
+import { useState, useEffect, useRef } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { GoogleAuthProvider, signInWithPopup } from "firebase/auth";
+import { auth } from "../firebase";
+import { useLang } from "../lib/i18n";
+import { getAthleteProfile, saveAthleteProfile } from "../lib/db/profileDb";
+import { ensureUserDoc } from "../lib/db/userDb";
+import { getRaces } from "../lib/db/userRaceDb";
+import { getRecentWeeklySignals } from "../lib/db/trainingDb";
+import { computeAthleteFeatures } from "../lib/engines/athleteEngine";
+import { aggregateAthleteQuals, QUAL_SYSTEMS, getQualBadges, UTMB_CAT_COLOR } from "../lib/engines/qualificationSystems.js";
+import { toNum } from "../lib/utils";
+import { doc, getDoc } from "firebase/firestore";
+import { db } from "../firebase";
+import LangToggle    from "../components/ui/LangToggle";
+import SectionLabel  from "../components/ui/SectionLabel";
+import TrainingPage  from "./TrainingPage";
+import RacePage      from "./RacePage";
+import GearPage      from "./GearPage";
+import CoachPage     from "./CoachPage";
+
+// ── Icons ─────────────────────────────────────────────────────────────────────
+const Ic = {
+  Activity: () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>,
+  Mountain: () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M8 3L2 21h20L14 3z"/></svg>,
+  Target:   () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>,
+  Brain:    () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/></svg>,
+  Shoe:     () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M2 16l2-8h6l2 4h4l2-4h2l2 8H2z"/></svg>,
+  User:     () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>,
+  LogOut:   () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>,
+  Chevron:  () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18l6-6-6-6"/></svg>,
+  Switch:   () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>,
+  Edit:     () => <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>,
+  // Action icons
+  PenLine:  () => <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>,
+  Flag:     () => <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>,
+  MessageCircle: () => <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>,
+  Shield:   () => <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>,
+};
+
+const NAV_ITEMS = [
+  { id: "overview",  key: "home",     Icon: Ic.Activity },
+  { id: "training",  key: "training", Icon: Ic.Mountain },
+  { id: "race",      key: "race",     Icon: Ic.Target   },
+  { id: "coach",     key: "coach",    Icon: Ic.Brain    },
+  { id: "gear",      key: "gear",     Icon: Ic.Shoe     },
+  { id: "profile",   key: "profile",  Icon: Ic.User     },
+];
+
+// ── Root Dashboard ─────────────────────────────────────────────────────────────
+export default function Dashboard({ user, onSignOut }) {
+  const { t } = useLang();
+  const [tab,          setTab]          = useState("overview");
+  const [profile,      setProfile]      = useState(null);
+  const [ready,        setReady]        = useState(false);
+  const [showUserMenu, setShowUserMenu] = useState(false);
+  const [userRole,     setUserRole]     = useState(null);
+  const menuRef = useRef(null);
+
+  useEffect(() => {
+    if (!user?.uid) return;
+    (async () => {
+      try {
+        await ensureUserDoc(user.uid, user.email, user.displayName, user.photoURL);
+        const p = await getAthleteProfile(user.uid);
+        setProfile(p);
+        // Fetch role — only used to show/hide Admin link
+        const snap = await getDoc(doc(db, "users", user.uid));
+        if (snap.exists()) setUserRole(snap.data().role ?? null);
+      } catch (e) {
+        console.error("Dashboard init error:", e);
+      } finally {
+        setReady(true);
+      }
+    })();
+  }, [user?.uid]);
+
+  // Close menu on outside click
+  useEffect(() => {
+    function handleClick(e) {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setShowUserMenu(false);
+      }
+    }
+    if (showUserMenu) document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, [showUserMenu]);
+
+  async function handleSwitchAccount() {
+    setShowUserMenu(false);
+    try {
+      await auth.signOut();
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      await signInWithPopup(auth, provider);
+      // onAuthStateChanged in App.jsx will handle user update
+    } catch (e) {
+      console.error("Switch account error:", e);
+    }
+  }
+
+  const hasProfile = !!profile;
+
+  return (
+    <div style={S.root}>
+      {/* Header */}
+      <header style={S.header}>
+        <div style={S.wordmarkRow}>
+          <ZMark />
+          <div>
+            <span style={S.brand}>ZENX</span>
+            <span style={S.brandSub}>ULTRA</span>
+          </div>
+        </div>
+        <div style={S.headerRight}>
+          {ready && !hasProfile && (
+            <div style={S.warnDot} onClick={() => setTab("profile")} title="Setup required"/>
+          )}
+          {hasProfile && (
+            <div style={S.activePill}>
+              <span style={S.activeDot}/><span style={S.activeLabel}>{t.common.active}</span>
+            </div>
+          )}
+          <LangToggle />
+
+          {/* Avatar + Account Menu */}
+          <div ref={menuRef} style={{ position: "relative" }}>
+            {user?.photoURL ? (
+              <img
+                src={user.photoURL}
+                style={{ ...S.avatar, cursor: "pointer" }}
+                referrerPolicy="no-referrer"
+                alt=""
+                onClick={() => setShowUserMenu(v => !v)}
+              />
+            ) : (
+              <button style={S.iconBtn} onClick={() => setShowUserMenu(v => !v)}>
+                <Ic.User />
+              </button>
+            )}
+
+            <AnimatePresence>
+              {showUserMenu && (
+                <motion.div
+                  style={S.userMenu}
+                  initial={{ opacity: 0, y: -6, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -4, scale: 0.97 }}
+                  transition={{ duration: 0.14 }}
+                >
+                  <p style={S.menuEmail}>{user?.email}</p>
+                  <div style={S.menuDivider}/>
+                  <button style={S.menuItem} onClick={() => { setShowUserMenu(false); setTab("profile"); }}>
+                    <Ic.User /><span>{t.userMenu.profile}</span>
+                  </button>
+                  {userRole === "admin" && (
+                    <button style={{ ...S.menuItem, color:"#8B6FD4" }} onClick={() => { window.location.href = "/admin"; }}>
+                      <Ic.Shield /><span>Admin</span>
+                    </button>
+                  )}
+                  <button style={S.menuItem} onClick={handleSwitchAccount}>
+                    <Ic.Switch /><span>{t.userMenu.switchAccount}</span>
+                  </button>
+                  <div style={S.menuDivider}/>
+                  <button style={{ ...S.menuItem, color: "#E05555" }} onClick={() => { setShowUserMenu(false); onSignOut(); }}>
+                    <Ic.LogOut /><span>{t.userMenu.signOut}</span>
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        </div>
+      </header>
+
+      {/* Pages */}
+      <main style={S.main}>
+        <AnimatePresence mode="wait">
+          <motion.div key={tab}
+            initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -3 }} transition={{ duration: 0.16 }}
+            style={{ minHeight: "100%" }}>
+            {tab === "overview" && <OverviewPage user={user} profile={profile} ready={ready} goTo={setTab}/>}
+            {tab === "training" && (hasProfile ? <TrainingPage uid={user?.uid} onCoachTrigger={() => setTab("coach")}/> : <Gate label="Signal Engine" goTo={setTab}/>)}
+            {tab === "race"     && (hasProfile ? <RacePage     uid={user?.uid}/> : <Gate label="Race Intelligence" goTo={setTab}/>)}
+            {tab === "coach"    && (hasProfile ? <CoachPage    uid={user?.uid}/> : <Gate label="AI Coach" goTo={setTab}/>)}
+            {tab === "gear"     && (hasProfile ? <GearPage     uid={user?.uid} athleteProfile={profile}/> : <Gate label="Gear Engine" goTo={setTab}/>)}
+            {tab === "profile"  && (
+              <ProfilePage
+                uid={user?.uid}
+                existing={profile}
+                onSaved={p => { setProfile(p); setTab("overview"); }}
+              />
+            )}
+          </motion.div>
+        </AnimatePresence>
+      </main>
+
+      {/* Bottom Nav */}
+      <nav style={S.nav}>
+        {NAV_ITEMS.map(({ id, key, Icon }) => {
+          const active = tab === id;
+          const dim    = !hasProfile && id !== "overview" && id !== "profile";
+          const col    = active ? "#00C896" : dim ? "#3A5A52" : "#7FA898";
+          return (
+            <button key={id} style={S.navBtn} onClick={() => setTab(id)}>
+              <span style={{ color: col }}><Icon /></span>
+              <span style={{ ...S.navLabel, color: col }}>{t.nav[key]}</span>
+            </button>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}
+
+// ── Score card status helpers ─────────────────────────────────────────────────
+function scoreStatus(val, invert = false) {
+  const high = invert ? val <= 30 : val >= 75;
+  const mid  = invert ? val <= 55 : val >= 45;
+  if (high) return { label: "OPTIMAL", col: "#00C896" };
+  if (mid)  return { label: "WATCH",   col: "#EF9F27" };
+  return      { label: "CRITICAL",  col: "#E05555" };
+}
+
+// ── Overview ──────────────────────────────────────────────────────────────────
+function OverviewPage({ user, profile, ready, goTo }) {
+  const { t }  = useLang();
+  const f      = profile?._features;
+  const name   = user?.displayName?.split(" ")[0] ?? "Athlete";
+  const h      = new Date().getHours();
+  const hi     = h < 12 ? t.overview.goodMorning : h < 18 ? t.overview.goodAfternoon : t.overview.goodEvening;
+  const [lastWeek, setLastWeek] = useState(null);
+
+  // Monday banner: show if today is Mon + profile exists + no plan this week
+  const isMonday    = new Date().getDay() === 1;
+  const [showBanner, setShowBanner] = useState(false);
+
+  useEffect(() => {
+    if (!user?.uid || !profile || !isMonday) return;
+    getRecentWeeklySignals(user.uid, 1)
+      .then(rows => {
+        if (rows.length) setLastWeek(rows[0]);
+      })
+      .catch(() => {});
+  }, [user?.uid, profile]);
+
+  // Show Monday banner if Monday + has profile + has training data
+  useEffect(() => {
+    if (isMonday && profile && lastWeek) setShowBanner(true);
+  }, [isMonday, profile, lastWeek]);
+
+  return (
+    <div style={P.page}>
+      {/* Greeting */}
+      <div style={P.greetRow}>
+        <div>
+          <p style={P.greetSub}>{hi}</p>
+          <h1 style={P.greetName}>{name}</h1>
+        </div>
+        <div style={P.dateBadge}>
+          <span style={P.dateText}>
+            {new Date().toLocaleDateString("vi-VN", { day: "2-digit", month: "short" }).toUpperCase()}
+          </span>
+        </div>
+      </div>
+
+      {/* Setup CTA */}
+      {ready && !profile && (
+        <motion.div style={P.setupCard} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+          <div style={P.setupTop}>
+            <span style={P.pulse}/>
+            <span style={P.setupLabel}>{t.overview.intelligenceOffline}</span>
+          </div>
+          <p style={P.setupDesc}>{t.overview.setupDesc}</p>
+          <button style={P.setupBtn} onClick={() => goTo("profile")}>
+            <span>{t.overview.setupBtn}</span><Ic.Chevron />
+          </button>
+        </motion.div>
+      )}
+
+      {/* Monday banner — new week plan prompt */}
+      <AnimatePresence>
+        {showBanner && (
+          <motion.div
+            style={P.mondayBanner}
+            initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
+          >
+            <div style={{ display:"flex", alignItems:"flex-start", justifyContent:"space-between", gap:8 }}>
+              <div style={{ flex:1 }}>
+                <div style={{ display:"flex", alignItems:"center", gap:6, marginBottom:5 }}>
+                  <span style={{ width:5, height:5, borderRadius:"50%", background:"#8B6FD4", display:"inline-block" }}/>
+                  <span style={{ fontSize:11, letterSpacing:"0.14em", color:"#8B6FD4", fontFamily:"monospace", fontWeight:700 }}>
+                    {t.mondayBanner.title}
+                  </span>
+                </div>
+                <p style={{ fontSize:12, color:"#7FA898", fontFamily:"monospace", lineHeight:1.6, margin:0, marginBottom:10 }}>
+                  {t.mondayBanner.desc}
+                </p>
+                <button
+                  style={{ padding:"8px 12px", background:"rgba(139,111,212,0.1)", border:"1px solid rgba(139,111,212,0.25)", borderRadius:6, color:"#8B6FD4", fontSize:12, letterSpacing:"0.08em", fontFamily:"monospace", fontWeight:700, cursor:"pointer" }}
+                  onClick={() => goTo("coach")}
+                >
+                  {t.mondayBanner.cta}
+                </button>
+              </div>
+              <button
+                style={{ background:"none", border:"none", color:"#4A5E72", cursor:"pointer", fontSize:16, padding:0, lineHeight:1, flexShrink:0 }}
+                onClick={() => setShowBanner(false)}
+              >✕</button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Score cards */}
+      {f && (
+        <>
+          <div style={P.scoreGrid}>
+            <SCard
+              label={t.profile.adaptation}
+              val={f.adaptationCapacityScore}
+              col="#00C896"
+              status={scoreStatus(f.adaptationCapacityScore)}
+              hint={t.overview.hintAdaptation}
+            />
+            <SCard
+              label={t.profile.fatigueTol}
+              val={f.fatigueTolerance}
+              col="#6C7EF0"
+              status={scoreStatus(f.fatigueTolerance)}
+              hint={t.overview.hintFatigue}
+            />
+            <SCard
+              label={t.profile.expFactor}
+              val={Math.round(f.experienceWeightFactor * 100)}
+              col="#8B6FD4"
+              status={scoreStatus(Math.round(f.experienceWeightFactor * 100))}
+              hint={t.overview.hintExp}
+            />
+            <SCard
+              label={t.profile.injRisk}
+              val={f.injuryRiskSensitivity}
+              col={f.injuryRiskSensitivity > 50 ? "#E05555" : "#EF9F27"}
+              status={scoreStatus(f.injuryRiskSensitivity, true)}
+              hint={t.overview.hintInjury}
+            />
+          </div>
+
+          {/* Weekly training snapshot */}
+          {lastWeek && (
+            <motion.div
+              style={P.weekBlock}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3, delay: 0.1 }}
+            >
+              <div style={P.weekHeader}>
+                <span style={P.weekTitle}>{t.overview.lastWeek}</span>
+                <span style={P.weekId}>{lastWeek.weekId}</span>
+              </div>
+              <div style={P.weekStats}>
+                <WeekStat value={lastWeek.totalDistance ?? "—"} unit={lastWeek.totalDistance ? "km" : ""} label={t.overview.wkKm} />
+                <WeekStatDivider />
+                <WeekStat value={lastWeek.totalVertical ?? "—"} unit={lastWeek.totalVertical ? "m+" : ""} label={t.overview.wkVert} />
+                <WeekStatDivider />
+                <WeekStat
+                  value={lastWeek._features?.overallWeeklyReadiness ?? "—"}
+                  unit="/100"
+                  label={t.overview.wkReadiness}
+                  valueCol={
+                    (lastWeek._features?.overallWeeklyReadiness ?? 0) >= 70 ? "#00C896" :
+                    (lastWeek._features?.overallWeeklyReadiness ?? 0) >= 45 ? "#EF9F27" : "#E05555"
+                  }
+                />
+              </div>
+            </motion.div>
+          )}
+
+          <SectionLabel>{t.overview.quickActions}</SectionLabel>
+          <div style={P.actionList}>
+            {[
+              { label: t.overview.logTraining, hint: "Signal Engine",   tab: "training", Icon: Ic.PenLine,        accentCol: "#00C896" },
+              { label: t.overview.calcRSI,     hint: "RSI v1.0",        tab: "race",     Icon: Ic.Flag,           accentCol: "#6C7EF0" },
+              { label: t.overview.askCoach,    hint: "Claude Sonnet 4", tab: "coach",    Icon: Ic.MessageCircle,  accentCol: "#8B6FD4" },
+              { label: t.overview.checkGear,   hint: "Gear Engine",     tab: "gear",     Icon: Ic.Shield,         accentCol: "#EF9F27" },
+            ].map(a => (
+              <motion.button key={a.tab} style={P.actionBtn} onClick={() => goTo(a.tab)} whileTap={{ scale: 0.98 }}>
+                <div style={P.actionLeft}>
+                  <div style={{ ...P.actionIconWrap, background: `${a.accentCol}12`, color: a.accentCol }}>
+                    <a.Icon />
+                  </div>
+                  <div>
+                    <span style={P.actionLabel}>{a.label}</span>
+                    <span style={P.actionHint}>{a.hint}</span>
+                  </div>
+                </div>
+                <Ic.Chevron/>
+              </motion.button>
+            ))}
+          </div>
+        </>
+      )}
+
+      <p style={P.motto}>{t.overview.motto}</p>
+    </div>
+  );
+}
+
+function WeekStat({ value, unit, label, valueCol }) {
+  return (
+    <div style={P.weekStat}>
+      <div style={{ display: "flex", alignItems: "baseline", gap: 2 }}>
+        <span style={{ ...P.weekStatVal, color: valueCol ?? "#E8F2EE" }}>{value}</span>
+        <span style={P.weekStatUnit}>{unit}</span>
+      </div>
+      <span style={P.weekStatLabel}>{label}</span>
+    </div>
+  );
+}
+function WeekStatDivider() {
+  return <div style={{ width: 1, height: 32, background: "#2D3A4F", flexShrink: 0 }} />;
+}
+
+function SCard({ label, val, col, status, hint }) {
+  return (
+    <div style={P.sCard}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 2 }}>
+        <span style={{ ...P.sVal, color: col }}>{val}</span>
+        <span style={{ ...P.sStatus, color: status.col, borderColor: `${status.col}30`, background: `${status.col}0d` }}>
+          {status.label}
+        </span>
+      </div>
+      <span style={P.sLabel}>{label}</span>
+      {hint && <span style={P.sHint}>{hint}</span>}
+      <div style={{ ...P.sTrack, marginTop: 8 }}>
+        <motion.div style={{ ...P.sFill, background: col }}
+          initial={{ width: 0 }} animate={{ width: `${Math.min(val, 100)}%` }}
+          transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}/>
+      </div>
+    </div>
+  );
+}
+
+// ── Gate ──────────────────────────────────────────────────────────────────────
+function Gate({ label, goTo }) {
+  const { t } = useLang();
+  return (
+    <div style={{ display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", minHeight:"55vh", gap:16, padding:"0 32px" }}>
+      <p style={{ fontSize:13, color:"#4A5E72", letterSpacing:"0.16em", fontFamily:"monospace" }}>{t.overview.engineLocked}</p>
+      <p style={{ fontSize:20, color:"#3A4A5E", fontFamily:"'DM Serif Display',serif", textAlign:"center" }}>{label}</p>
+      <p style={{ fontSize:13, color:"#4A5E72", fontFamily:"monospace", textAlign:"center" }}>{t.overview.requiresProfile}</p>
+      <button style={gateBtn} onClick={() => goTo("profile")}>
+        <span>{t.overview.setupBtn}</span><Ic.Chevron/>
+      </button>
+    </div>
+  );
+}
+const gateBtn = {
+  display:"flex", alignItems:"center", justifyContent:"space-between",
+  padding:"11px 16px", background:"rgba(0,200,150,0.06)",
+  border:"1px solid rgba(0,200,150,0.2)", borderRadius:8,
+  color:"#00C896", fontSize:13, letterSpacing:"0.08em",
+  cursor:"pointer", fontFamily:"monospace", fontWeight:600,
+  width:"100%", maxWidth:280,
+};
+
+// ── Race Qualifications Panel ─────────────────────────────────────────────────
+/**
+ * Athlete's qualification overview across all completed races.
+ * Shows: UTMB Running Stones total, ITRA max points, WTM finishes, TOR points, ATM points.
+ * Analogous to the UTMB "My Achievements" page — runner sees journey + vision.
+ *
+ * Part C of D3-S2 scope.
+ */
+function RaceQualificationsPanel({ uid, t }) {
+  const [quals,   setQuals]   = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!uid) return;
+    getRaces(uid)
+      .then(races => {
+        const agg = aggregateAthleteQuals(races);
+        setQuals(agg);
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [uid]);
+
+  if (loading) return (
+    <div style={{ textAlign:"center", padding:"16px 0",
+      fontSize:11, color:"#4A5E72", fontFamily:"monospace", letterSpacing:"0.1em" }}>
+      ...
+    </div>
+  );
+
+  if (!quals || quals.completedRaceCount === 0) return (
+    <div style={{ background:"rgba(0,0,0,0.15)", border:"1px dashed #2D3A4F",
+      borderRadius:8, padding:"14px", marginBottom:16, textAlign:"center" }}>
+      <div style={{ fontSize:11, color:"#4A5E72", fontFamily:"monospace",
+        letterSpacing:"0.07em", marginBottom:4 }}>
+        {t.profile.noQuals ?? "No qualification data yet"}
+      </div>
+      <div style={{ fontSize:10, color:"#3A5A52", fontFamily:"monospace", letterSpacing:"0.05em" }}>
+        {t.profile.qualsHint ?? "Complete races linked to registry to track qualifications"}
+      </div>
+    </div>
+  );
+
+  // Build display cards for systems with data
+  const cards = [];
+
+  if (quals.utmb.stonesTotal > 0) {
+    cards.push({
+      system: "UTMB",
+      icon:   "◈",
+      color:  "#00AEEF",
+      main:   quals.utmb.stonesTotal,
+      unit:   "Running Stones",
+      sub:    `${quals.utmb.races.length} race${quals.utmb.races.length > 1 ? "s" : ""}`,
+      races:  quals.utmb.races.map(r => ({
+        label: r.name,
+        detail: `${r.category ?? ""} ◈${r.stones}`,
+        year:  r.year,
+        color: UTMB_CAT_COLOR[r.category] ?? "#00AEEF",
+      })),
+    });
+  }
+
+  if (quals.itra.pointsMax > 0) {
+    cards.push({
+      system: "ITRA",
+      icon:   "★",
+      color:  "#E94B35",
+      main:   quals.itra.pointsMax,
+      unit:   "ITRA Points (best)",
+      sub:    `${quals.itra.races.length} qualified race${quals.itra.races.length > 1 ? "s" : ""}`,
+      races:  quals.itra.races.map(r => ({
+        label:  r.name,
+        detail: `${r.points}pts ${r.rating ? `★${r.rating}` : ""}`,
+        year:   r.year,
+        color:  "#E94B35",
+      })),
+    });
+  }
+
+  if (quals.atm.pointsTotal > 0) {
+    cards.push({
+      system: "ATM",
+      icon:   "▲",
+      color:  "#EF9F27",
+      main:   quals.atm.pointsTotal,
+      unit:   "Asia Trail Master pts",
+      sub:    `${quals.atm.races.length} race${quals.atm.races.length > 1 ? "s" : ""}`,
+      races:  quals.atm.races.map(r => ({
+        label:  r.name,
+        detail: `${r.points}pts${r.tier ? ` · ${r.tier}` : ""}`,
+        year:   r.year,
+        color:  "#EF9F27",
+      })),
+    });
+  }
+
+  if (quals.tor.pointsTotal > 0) {
+    cards.push({
+      system: "TOR",
+      icon:   "◉",
+      color:  "#8B6FD4",
+      main:   quals.tor.pointsTotal,
+      unit:   "Tor des Géants pts",
+      sub:    `${quals.tor.races.length} qualifier${quals.tor.races.length > 1 ? "s" : ""}`,
+      races:  quals.tor.races.map(r => ({
+        label:  r.name,
+        detail: `${r.series ?? "TOR"} · ${r.points}pts`,
+        year:   r.year,
+        color:  "#8B6FD4",
+      })),
+    });
+  }
+
+  if (quals.wtm.count > 0) {
+    cards.push({
+      system: "WTM",
+      icon:   "⛰",
+      color:  "#1DB954",
+      main:   quals.wtm.count,
+      unit:   "World Trail Major finish",
+      sub:    quals.wtm.races.map(r => r.name).join(", "),
+      races:  quals.wtm.races.map(r => ({
+        label:  r.name,
+        detail: "World Trail Major",
+        year:   r.year,
+        color:  "#1DB954",
+      })),
+    });
+  }
+
+  if (!cards.length) return null;
+
+  return (
+    <div style={{ marginBottom:20 }}>
+      <p style={SUM.sectionLabel}>{t.profile.qualifications ?? "RACE QUALIFICATIONS"}</p>
+
+      {cards.map(card => (
+        <QualCard key={card.system} card={card}/>
+      ))}
+
+      <div style={{ fontSize:10, color:"#3A5A52", fontFamily:"monospace",
+        letterSpacing:"0.05em", textAlign:"center", marginTop:6 }}>
+        {t.profile.qualsFooter ?? `${quals.completedRaceCount} completed race${quals.completedRaceCount > 1 ? "s" : ""} tracked`}
+      </div>
+    </div>
+  );
+}
+
+function QualCard({ card }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <motion.div
+      style={{ background:"#1E2535", border:`1px solid ${card.color}25`,
+        borderRadius:8, padding:"12px 14px", marginBottom:8,
+        cursor: card.races.length > 0 ? "pointer" : "default" }}
+      onClick={() => card.races.length > 0 && setExpanded(p => !p)}
+      whileTap={{ scale: 0.99 }}
+    >
+      <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+        {/* Icon */}
+        <div style={{ width:36, height:36, borderRadius:8, flexShrink:0,
+          background:`${card.color}15`, border:`1px solid ${card.color}30`,
+          display:"flex", alignItems:"center", justifyContent:"center",
+          fontSize:18, color:card.color }}>
+          {card.icon}
+        </div>
+        {/* Main value */}
+        <div style={{ flex:1, minWidth:0 }}>
+          <div style={{ display:"flex", alignItems:"baseline", gap:5 }}>
+            <span style={{ fontSize:24, fontFamily:"'DM Serif Display',serif",
+              color:card.color, lineHeight:1 }}>
+              {card.main}
+            </span>
+            <span style={{ fontSize:10, color:`${card.color}99`, fontFamily:"monospace",
+              letterSpacing:"0.06em" }}>
+              {card.unit}
+            </span>
+          </div>
+          <div style={{ fontSize:10, color:"#4A5E72", fontFamily:"monospace",
+            letterSpacing:"0.05em", marginTop:1 }}>
+            {card.sub}
+          </div>
+        </div>
+        {/* System label */}
+        <div style={{ fontSize:11, color:card.color, fontFamily:"monospace",
+          letterSpacing:"0.12em", fontWeight:700, flexShrink:0 }}>
+          {card.system}
+          {card.races.length > 0 && (
+            <span style={{ fontSize:9, color:"#4A5E72", marginLeft:4 }}>
+              {expanded ? "▲" : "▼"}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Race breakdown */}
+      <AnimatePresence>
+        {expanded && (
+          <motion.div initial={{ opacity:0, height:0 }} animate={{ opacity:1, height:"auto" }}
+            exit={{ opacity:0, height:0 }} style={{ overflow:"hidden" }}>
+            <div style={{ borderTop:`1px solid ${card.color}20`, marginTop:10, paddingTop:8 }}>
+              {card.races.map((r, i) => (
+                <div key={i} style={{ display:"flex", justifyContent:"space-between",
+                  alignItems:"center", padding:"4px 0",
+                  borderBottom: i < card.races.length-1 ? "1px solid #1E2D3A" : "none" }}>
+                  <div>
+                    <span style={{ fontSize:11, color:"#C8DED8", fontFamily:"monospace" }}>
+                      {r.label}
+                    </span>
+                    {r.year && (
+                      <span style={{ fontSize:10, color:"#4A5E72", fontFamily:"monospace",
+                        marginLeft:6 }}>
+                        {r.year}
+                      </span>
+                    )}
+                  </div>
+                  <span style={{ fontSize:11, color:r.color, fontFamily:"monospace",
+                    letterSpacing:"0.06em", fontWeight:600 }}>
+                    {r.detail}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
+  );
+}
+
+// ── Profile Summary (read mode) ───────────────────────────────────────────────
+function ProfileSummary({ profile: p, uid, onEdit, t }) {
+  const rows = [
+    { section: t.profile.physiology, items: [
+      { label: t.profile.height,  val: `${p.physiology?.height} cm` },
+      { label: t.profile.weight,  val: `${p.physiology?.weight} kg` },
+      { label: t.profile.age,     val: `${p.physiology?.age} y.o.` },
+      { label: t.profile.sex,     val: p.physiology?.sex },
+    ]},
+    { section: t.profile.experience, items: [
+      { label: t.profile.level,       val: p.experience?.level },
+      { label: t.profile.ultraCount,  val: `${p.experience?.ultraCount} races` },
+      { label: t.profile.longestRace, val: `${p.experience?.longestRace} km` },
+      { label: t.profile.trainingAge, val: `${p.experience?.trainingAge} yrs` },
+    ]},
+    { section: t.profile.morphology, items: [
+      { label: t.profile.footWidth, val: p.footMorphology?.footWidth },
+      { label: t.profile.archType,  val: p.footMorphology?.archType },
+      { label: t.profile.pronation, val: p.footMorphology?.pronation },
+    ]},
+    { section: t.profile.recovery, items: [
+      { label: t.profile.avgSleep,        val: `${p.sleepBaseline?.avgHours}h` },
+      { label: t.profile.recoveryQuality, val: `${p.sleepBaseline?.recoveryQuality}/10` },
+    ]},
+  ];
+
+  return (
+    <div style={PR.page}>
+      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:20 }}>
+        <h2 style={{ ...PR.title, marginBottom:0 }}>{t.profile.title}</h2>
+        <motion.button
+          style={SUM.editBtn}
+          onClick={onEdit}
+          whileTap={{ scale: 0.96 }}
+        >
+          <Ic.Edit /><span>{t.profile.editBtn}</span>
+        </motion.button>
+      </div>
+
+      {rows.map(({ section, items }) => (
+        <div key={section} style={SUM.block}>
+          <p style={SUM.sectionLabel}>{section}</p>
+          <div style={SUM.grid}>
+            {items.map(({ label, val }) => (
+              <div key={label} style={SUM.cell}>
+                <span style={SUM.cellLabel}>{label}</span>
+                <span style={SUM.cellVal}>{val ?? "—"}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+
+      {p._features && (
+        <div style={{ marginTop:8, marginBottom:16 }}>
+          <p style={SUM.sectionLabel}>{t.profile.engineScores}</p>
+          <div style={SUM.grid}>
+            <div style={SUM.cell}>
+              <span style={SUM.cellLabel}>{t.profile.adaptation}</span>
+              <span style={{ ...SUM.cellVal, color:"#00C896" }}>{p._features.adaptationCapacityScore}</span>
+            </div>
+            <div style={SUM.cell}>
+              <span style={SUM.cellLabel}>{t.profile.fatigueTol}</span>
+              <span style={{ ...SUM.cellVal, color:"#6C7EF0" }}>{p._features.fatigueTolerance}</span>
+            </div>
+            <div style={SUM.cell}>
+              <span style={SUM.cellLabel}>{t.profile.expFactor}</span>
+              <span style={{ ...SUM.cellVal, color:"#8B6FD4" }}>{Math.round(p._features.experienceWeightFactor * 100)}</span>
+            </div>
+            <div style={SUM.cell}>
+              <span style={SUM.cellLabel}>{t.profile.injRisk}</span>
+              <span style={{ ...SUM.cellVal, color: p._features.injuryRiskSensitivity > 50 ? "#E05555" : "#EF9F27" }}>
+                {p._features.injuryRiskSensitivity}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Race Qualifications Overview — Part C D3-S2 */}
+      <RaceQualificationsPanel uid={uid} t={t}/>
+    </div>
+  );
+}
+
+const SUM = {
+  block:        { marginBottom:20 },
+  sectionLabel: { fontSize:11, letterSpacing:"0.16em", color:"#4A5E72", fontFamily:"monospace", marginBottom:8, fontWeight:700 },
+  grid:         { display:"grid", gridTemplateColumns:"1fr 1fr", gap:6 },
+  cell:         { background:"#1E2535", border:"1px solid #2D3A4F", borderRadius:7, padding:"10px 12px" },
+  cellLabel:    { display:"block", fontSize:11, letterSpacing:"0.1em", color:"#4A5E72", fontFamily:"monospace", marginBottom:4 },
+  cellVal:      { display:"block", fontSize:14, color:"#E8F2EE", fontFamily:"monospace", fontWeight:600, textTransform:"capitalize" },
+  editBtn:      { display:"flex", alignItems:"center", gap:5, padding:"7px 12px", background:"rgba(0,200,150,0.06)", border:"1px solid rgba(0,200,150,0.2)", borderRadius:6, color:"#00C896", fontSize:11, letterSpacing:"0.12em", fontFamily:"monospace", fontWeight:700, cursor:"pointer" },
+};
+
+// ── Profile Page ──────────────────────────────────────────────────────────────
+function ProfilePage({ uid, existing, onSaved }) {
+  const { t } = useLang();
+  // If profile exists → show summary; only enter wizard on explicit edit
+  const [editMode, setEditMode] = useState(!existing);
+  const [step,     setStep]     = useState(0);
+  const [saving,   setSaving]   = useState(false);
+  const [error,    setError]    = useState(null);
+  const [form,     setForm]     = useState({
+    height: existing?.physiology?.height ?? "",
+    weight: existing?.physiology?.weight ?? "",
+    sex:    existing?.physiology?.sex    ?? "",
+    age:    existing?.physiology?.age    ?? "",
+    level:       existing?.experience?.level       ?? "",
+    ultraCount:  existing?.experience?.ultraCount  ?? "0",
+    longestRace: existing?.experience?.longestRace ?? "0",
+    trainingAge: existing?.experience?.trainingAge ?? "1",
+    footWidth:  existing?.footMorphology?.footWidth ?? "",
+    archType:   existing?.footMorphology?.archType  ?? "",
+    pronation:  existing?.footMorphology?.pronation ?? "",
+    avgSleep:        existing?.sleepBaseline?.avgHours        ?? "7",
+    recoveryQuality: existing?.sleepBaseline?.recoveryQuality ?? "7",
+  });
+
+  const u = (k, v) => setForm(p => ({ ...p, [k]: v }));
+
+  // Show summary if profile exists and not in edit mode
+  if (existing && !editMode) {
+    return (
+      <ProfileSummary
+        profile={existing}
+        uid={uid}
+        onEdit={() => { setStep(0); setEditMode(true); }}
+        t={t}
+      />
+    );
+  }
+
+  async function finish() {
+    if (!uid) return;
+    setSaving(true); setError(null);
+    try {
+      const data = {
+        physiology:    { height: toNum(form.height), weight: toNum(form.weight), sex: form.sex, age: toNum(form.age) },
+        experience:    { level: form.level, ultraCount: toNum(form.ultraCount), longestRace: toNum(form.longestRace), trainingAge: toNum(form.trainingAge) },
+        injuries:      existing?.injuries ?? [],
+        footMorphology:{ footWidth: form.footWidth, archType: form.archType, pronation: form.pronation },
+        sleepBaseline: { avgHours: toNum(form.avgSleep), recoveryQuality: toNum(form.recoveryQuality) },
+      };
+      await saveAthleteProfile(uid, data);
+      onSaved({ ...data, _features: computeAthleteFeatures(data) });
+    } catch (e) {
+      console.error("saveProfile error:", e);
+      setError(t.errors.saveFailed + ": " + e.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const STEPS = [t.profile.physiology, t.profile.experience, t.profile.morphology, t.profile.recovery];
+
+  return (
+    <div style={PR.page}>
+      {/* Edit mode header — show cancel if editing existing */}
+      {existing && editMode && (
+        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:16 }}>
+          <span style={{ fontSize:11, letterSpacing:"0.14em", color:"#EF9F27", fontFamily:"monospace", fontWeight:700 }}>{t.profile.editingProfile}</span>
+          <button
+            style={{ background:"none", border:"1px solid #2D3A4F", borderRadius:6, color:"#7FA898", fontSize:11, letterSpacing:"0.1em", fontFamily:"monospace", padding:"5px 10px", cursor:"pointer" }}
+            onClick={() => setEditMode(false)}
+          >
+            {t.profile.cancelEdit}
+          </button>
+        </div>
+      )}
+
+      {/* Steps */}
+      <div style={PR.steps}>
+        {STEPS.map((label, i) => (
+          <div key={i} style={PR.stepItem}>
+            <div style={{ ...PR.dot, background: i < step ? "#00C896" : "transparent", borderColor: i <= step ? "#00C896" : "#2D3A4F" }}>
+              {i < step
+                ? <span style={{ color:"#080C14", fontSize:11, fontWeight:700 }}>✓</span>
+                : <span style={{ fontSize:11, color: i === step ? "#00C896" : "#4A5E72", fontFamily:"monospace" }}>{String(i+1).padStart(2,"0")}</span>
+              }
+            </div>
+            <span style={{ fontSize:12, fontFamily:"monospace", letterSpacing:"0.08em", color: i===step?"#E8F2EE":i<step?"#00C896":"#4A5E72" }}>{label}</span>
+          </div>
+        ))}
+      </div>
+
+      {error && <div style={{ background:"rgba(224,85,85,0.12)", border:"1px solid rgba(224,85,85,0.3)", borderRadius:7, padding:"10px 14px", marginBottom:12, fontSize:13, color:"#E05555", fontFamily:"monospace" }}>{error}</div>}
+
+      <AnimatePresence mode="wait">
+        {step === 0 && (
+          <Slide key="s0">
+            <StepHead title={t.profile.physiology} sub={t.profile.physiologySub}/>
+            <Grid2>
+              <NI label={t.profile.height} val={form.height} set={v=>u("height",v)} ph="170"/>
+              <NI label={t.profile.weight} val={form.weight} set={v=>u("weight",v)} ph="65"/>
+              <NI label={t.profile.age}    val={form.age}    set={v=>u("age",v)}    ph="32"/>
+            </Grid2>
+            <SI label={t.profile.sex} val={form.sex} set={v=>u("sex",v)}
+              opts={[["","—"],["male",t.profile.male],["female",t.profile.female],["other",t.profile.other]]}/>
+            <PNav onNext={()=>setStep(1)} ok={form.height&&form.weight&&form.age&&form.sex} t={t}/>
+          </Slide>
+        )}
+        {step === 1 && (
+          <Slide key="s1">
+            <StepHead title={t.profile.experience} sub={t.profile.experienceSub}/>
+            <OG label={t.profile.level} val={form.level} set={v=>u("level",v)}
+              opts={["beginner","intermediate","advanced","elite"]}
+              labels={Object.values(t.profile.levels)}/>
+            <Grid2>
+              <NI label={t.profile.ultraCount}  val={form.ultraCount}  set={v=>u("ultraCount",v)}  ph="0"/>
+              <NI label={t.profile.longestRace} val={form.longestRace} set={v=>u("longestRace",v)} ph="50"/>
+              <NI label={t.profile.trainingAge} val={form.trainingAge} set={v=>u("trainingAge",v)} ph="2"/>
+            </Grid2>
+            <PNav onBack={()=>setStep(0)} onNext={()=>setStep(2)} ok={form.level} t={t}/>
+          </Slide>
+        )}
+        {step === 2 && (
+          <Slide key="s2">
+            <StepHead title={t.profile.morphology} sub={t.profile.morphologySub}/>
+            <OG label={t.profile.footWidth} val={form.footWidth} set={v=>u("footWidth",v)}
+              opts={["narrow","standard","wide","extra-wide"]}
+              labels={["Narrow","Standard","Wide","Extra Wide"]} sm/>
+            <OG label={t.profile.archType} val={form.archType} set={v=>u("archType",v)}
+              opts={["flat","neutral","high"]} labels={["Flat","Neutral","High"]}/>
+            <OG label={t.profile.pronation} val={form.pronation} set={v=>u("pronation",v)}
+              opts={["supination","neutral","overpronation"]} labels={["Supination","Neutral","Overpronation"]} sm/>
+            <PNav onBack={()=>setStep(1)} onNext={()=>setStep(3)} ok={form.footWidth&&form.archType&&form.pronation} t={t}/>
+          </Slide>
+        )}
+        {step === 3 && (
+          <Slide key="s3">
+            <StepHead title={t.profile.recovery} sub={t.profile.recoverySub}/>
+            <SLR label={t.profile.avgSleep} min={4} max={10} step={0.5} val={form.avgSleep} set={v=>u("avgSleep",v)} display={`${form.avgSleep}h`}/>
+            <SLR label={t.profile.recoveryQuality} min={1} max={10} val={form.recoveryQuality} set={v=>u("recoveryQuality",v)} display={`${form.recoveryQuality}/10`}/>
+            <PNav onBack={()=>setStep(2)} onNext={finish} ok={true} t={t}
+              label={saving ? t.profile.saving : existing ? t.profile.saveChanges : t.profile.initEngines}/>
+          </Slide>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+// ── Profile micro-components ──────────────────────────────────────────────────
+const Slide = ({children}) => (
+  <motion.div initial={{opacity:0,x:10}} animate={{opacity:1,x:0}} exit={{opacity:0,x:-10}} transition={{duration:0.18}} style={{paddingBottom:32}}>
+    {children}
+  </motion.div>
+);
+const StepHead = ({title,sub}) => (
+  <>
+    <h2 style={PR.title}>{title}</h2>
+    <p style={PR.sub}>{sub}</p>
+  </>
+);
+const Grid2 = ({children}) => <div style={PR.g2}>{children}</div>;
+const NI = ({label,val,set,ph}) => (
+  <div>
+    <label style={PR.lbl}>{label}</label>
+    <input style={{...PR.inp,marginTop:5}} type="number" inputMode="decimal" value={val} onChange={e=>set(e.target.value)} placeholder={ph}/>
+  </div>
+);
+const SI = ({label,val,set,opts}) => (
+  <div style={{marginBottom:14}}>
+    <label style={PR.lbl}>{label}</label>
+    <select style={{...PR.inp,marginTop:5}} value={val} onChange={e=>set(e.target.value)}>
+      {opts.map(([v,l])=><option key={v} value={v}>{l}</option>)}
+    </select>
+  </div>
+);
+const OG = ({label,val,set,opts,labels,sm}) => (
+  <div style={{marginBottom:14}}>
+    <label style={PR.lbl}>{label}</label>
+    <div style={{display:"grid",gridTemplateColumns:`repeat(${opts.length<=3?opts.length:2},1fr)`,gap:6,marginTop:6}}>
+      {opts.map((o,i)=>(
+        <button key={o} style={{...PR.optBtn,fontSize:sm?12:13,borderColor:val===o?"rgba(0,200,150,0.3)":"#2D3A4F",color:val===o?"#00C896":"#A0BEB6",background:val===o?"rgba(0,200,150,0.06)":"transparent"}} onClick={()=>set(o)}>
+          {labels?.[i]??(o.charAt(0).toUpperCase()+o.slice(1))}
+        </button>
+      ))}
+    </div>
+  </div>
+);
+const SLR = ({label,min,max,step=1,val,set,display}) => (
+  <div style={{marginBottom:16}}>
+    <div style={{display:"flex",justifyContent:"space-between",marginBottom:5}}>
+      <label style={PR.lbl}>{label}</label>
+      <span style={{fontSize:13,color:"#00C896",fontFamily:"monospace"}}>{display}</span>
+    </div>
+    <input type="range" min={min} max={max} step={step} value={val} onChange={e=>set(e.target.value)} style={{width:"100%",accentColor:"#00C896"}}/>
+  </div>
+);
+const PNav = ({onBack,onNext,ok,t,label}) => (
+  <div style={PR.nav}>
+    {onBack && <button style={PR.backBtn} onClick={onBack}>← {t.common.back}</button>}
+    <button style={{...PR.nextBtn,opacity:ok?1:0.35,cursor:ok?"pointer":"not-allowed"}} onClick={ok?onNext:undefined} disabled={!ok}>
+      {label??`${t.common.next} →`}
+    </button>
+  </div>
+);
+
+// ── ZenX Logo mark ────────────────────────────────────────────────────────────
+function ZMark() {
+  return (
+    <svg width="26" height="26" viewBox="0 0 28 28" fill="none">
+      <rect width="28" height="28" rx="3" fill="#00C896" fillOpacity="0.08" stroke="#00C896" strokeWidth="1"/>
+      <path d="M7 8h14L7 20h14" stroke="#00C896" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+    </svg>
+  );
+}
+
+// ── Styles ────────────────────────────────────────────────────────────────────
+const S = {
+  root:        { height:"100vh",display:"flex",flexDirection:"column",background:"#080C14",color:"#E8F2EE",fontFamily:"'DM Mono','Courier New',monospace",maxWidth:480,margin:"0 auto" },
+  header:      { display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 16px 10px",borderBottom:"1px solid #1E2D42",background:"rgba(8,12,20,0.96)",backdropFilter:"blur(10px)",position:"sticky",top:0,zIndex:50,flexShrink:0 },
+  wordmarkRow: { display:"flex",alignItems:"center",gap:8 },
+  brand:       { fontSize:14,fontWeight:700,letterSpacing:"0.14em",color:"#E8F2EE" },
+  brandSub:    { display:"block",fontSize:10,letterSpacing:"0.18em",color:"#4A5E72",marginTop:-1 },
+  headerRight: { display:"flex",alignItems:"center",gap:8 },
+  warnDot:     { width:8,height:8,borderRadius:"50%",background:"#EF9F27",boxShadow:"0 0 6px rgba(239,159,39,0.5)",cursor:"pointer",animation:"pulse 2s ease-in-out infinite" },
+  activePill:  { display:"flex",alignItems:"center",gap:4,background:"rgba(0,200,150,0.06)",border:"1px solid rgba(0,200,150,0.15)",borderRadius:12,padding:"3px 8px" },
+  activeDot:   { width:4,height:4,borderRadius:"50%",background:"#00C896" },
+  activeLabel: { fontSize:11,letterSpacing:"0.12em",color:"#00C896",fontFamily:"monospace" },
+  avatar:      { width:26,height:26,borderRadius:"50%",border:"1px solid rgba(0,200,150,0.2)" },
+  iconBtn:     { background:"none",border:"none",cursor:"pointer",color:"#4A5E72",display:"flex",alignItems:"center",padding:4 },
+  main:        { flex:1,overflowY:"auto",overflowX:"hidden",paddingBottom:64,WebkitOverflowScrolling:"touch" },
+  nav:         { position:"fixed",bottom:0,left:"50%",transform:"translateX(-50%)",width:"100%",maxWidth:480,background:"rgba(8,12,20,0.97)",backdropFilter:"blur(12px)",borderTop:"1px solid #1E2D42",display:"flex",padding:"6px 0 calc(6px + env(safe-area-inset-bottom))",zIndex:100 },
+  navBtn:      { flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:3,padding:"7px 2px",background:"none",border:"none",cursor:"pointer" },
+  navLabel:    { fontSize:12,letterSpacing:"0.07em",fontFamily:"monospace",fontWeight:500 },
+  // Account menu
+  userMenu:    { position:"absolute",top:"calc(100% + 8px)",right:0,width:200,background:"#0D1622",border:"1px solid #1E2D42",borderRadius:9,padding:"6px 0",zIndex:200,boxShadow:"0 8px 24px rgba(0,0,0,0.5)" },
+  menuEmail:   { fontSize:11,color:"#4A5E72",fontFamily:"monospace",letterSpacing:"0.06em",padding:"6px 14px 8px",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" },
+  menuDivider: { height:1,background:"#1E2D42",margin:"2px 0" },
+  menuItem:    { display:"flex",alignItems:"center",gap:8,width:"100%",padding:"9px 14px",background:"none",border:"none",color:"#A0BEB6",fontSize:12,letterSpacing:"0.08em",fontFamily:"monospace",cursor:"pointer",textAlign:"left" },
+};
+
+const P = {
+  page:        { padding:"16px 16px 0" },
+  greetRow:    { display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:20 },
+  greetSub:    { fontSize:13,color:"#7FA898",letterSpacing:"0.1em",fontFamily:"monospace",marginBottom:3 },
+  greetName:   { fontSize:28,fontFamily:"'DM Serif Display',serif",fontWeight:400,color:"#E8F2EE" },
+  dateBadge:   { background:"#1E2535",border:"1px solid #2D3A4F",borderRadius:8,padding:"8px 12px" },
+  dateText:    { fontSize:13,color:"#7FA898",letterSpacing:"0.1em",fontFamily:"monospace" },
+  setupCard:   { background:"#1E2535",border:"1px solid rgba(239,159,39,0.25)",borderRadius:10,padding:16,marginBottom:20 },
+  setupTop:    { display:"flex",alignItems:"center",gap:8,marginBottom:10 },
+  pulse:       { width:6,height:6,borderRadius:"50%",background:"#EF9F27",display:"inline-block",animation:"pulse 2s ease-in-out infinite" },
+  setupLabel:  { fontSize:13,letterSpacing:"0.14em",color:"#EF9F27",fontFamily:"monospace",fontWeight:700 },
+  setupDesc:   { fontSize:13,color:"#7FA898",lineHeight:1.6,marginBottom:14,fontFamily:"monospace" },
+  setupBtn:    { display:"flex",alignItems:"center",justifyContent:"space-between",width:"100%",padding:"11px 14px",background:"rgba(0,200,150,0.06)",border:"1px solid rgba(0,200,150,0.2)",borderRadius:7,color:"#00C896",fontSize:13,letterSpacing:"0.08em",cursor:"pointer",fontFamily:"monospace",fontWeight:700 },
+  scoreGrid:   { display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:14 },
+  sCard:       { background:"#1E2535",border:"1px solid #2D3A4F",borderRadius:8,padding:"12px 14px 12px" },
+  sVal:        { display:"block",fontSize:26,fontFamily:"'DM Serif Display',serif",lineHeight:1 },
+  sStatus:     { fontSize:10,letterSpacing:"0.1em",fontFamily:"monospace",fontWeight:700,padding:"2px 6px",borderRadius:4,border:"1px solid",flexShrink:0,marginTop:2 },
+  sLabel:      { display:"block",fontSize:11,color:"#7FA898",letterSpacing:"0.12em",fontFamily:"monospace",marginTop:5,marginBottom:2 },
+  sHint:       { display:"block",fontSize:10,color:"#4A5E72",letterSpacing:"0.06em",fontFamily:"monospace",lineHeight:1.4,marginBottom:4 },
+  sTrack:      { height:2,background:"#2D3A4F",borderRadius:1,overflow:"hidden" },
+  sFill:       { height:"100%",borderRadius:1 },
+  // Weekly block
+  weekBlock:   { background:"#1E2535",border:"1px solid #2D3A4F",borderRadius:8,padding:"12px 14px",marginBottom:16 },
+  weekHeader:  { display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12 },
+  weekTitle:   { fontSize:11,letterSpacing:"0.14em",color:"#4A5E72",fontFamily:"monospace",fontWeight:700 },
+  weekId:      { fontSize:11,color:"#2D3A4F",fontFamily:"monospace",letterSpacing:"0.08em" },
+  weekStats:   { display:"flex",alignItems:"center",gap:0,justifyContent:"space-around" },
+  weekStat:    { display:"flex",flexDirection:"column",alignItems:"center",gap:3,flex:1 },
+  weekStatVal: { fontSize:20,fontFamily:"'DM Serif Display',serif",fontWeight:400,lineHeight:1 },
+  weekStatUnit:{ fontSize:10,color:"#4A5E72",fontFamily:"monospace",letterSpacing:"0.06em" },
+  weekStatLabel:{ fontSize:10,color:"#4A5E72",letterSpacing:"0.1em",fontFamily:"monospace",textAlign:"center" },
+  // Actions
+  actionList:  { display:"flex",flexDirection:"column",gap:8,marginBottom:20 },
+  actionBtn:   { display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 14px",background:"#1E2535",border:"1px solid #2D3A4F",borderRadius:9,cursor:"pointer",color:"#7FA898",textAlign:"left" },
+  actionLeft:  { display:"flex",alignItems:"center",gap:12 },
+  actionIconWrap: { width:34,height:34,borderRadius:8,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0 },
+  actionLabel: { display:"block",fontSize:13,color:"#C8DED8",fontFamily:"monospace",marginBottom:2 },
+  actionHint:  { display:"block",fontSize:11,color:"#7FA898",letterSpacing:"0.08em",fontFamily:"monospace" },
+  motto:       { textAlign:"center",fontSize:12,color:"#4A5E72",letterSpacing:"0.12em",fontFamily:"monospace",paddingTop:16,paddingBottom:8,borderTop:"1px solid #1E2D42" },
+  mondayBanner:{ background:"rgba(139,111,212,0.06)",border:"1px solid rgba(139,111,212,0.2)",borderRadius:10,padding:"12px 14px",marginBottom:16 },
+};
+
+const PR = {
+  page:    { padding:"16px 16px 0" },
+  steps:   { display:"flex",marginBottom:24 },
+  stepItem:{ flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:5 },
+  dot:     { width:24,height:24,borderRadius:"50%",border:"1px solid",display:"flex",alignItems:"center",justifyContent:"center",transition:"all 0.3s" },
+  title:   { fontSize:22,fontFamily:"'DM Serif Display',serif",fontWeight:400,color:"#E8F2EE",marginBottom:6 },
+  sub:     { fontSize:13,color:"#7FA898",lineHeight:1.6,fontFamily:"monospace",marginBottom:20 },
+  lbl:     { fontSize:12,letterSpacing:"0.12em",color:"#A0BEB6",fontFamily:"monospace",fontWeight:600 },
+  g2:      { display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:14 },
+  inp:     { width:"100%",background:"#1E2535",border:"1px solid #2D3A4F",borderRadius:7,color:"#E8F2EE",fontSize:14,padding:"10px 12px",outline:"none",fontFamily:"monospace",boxSizing:"border-box" },
+  optBtn:  { padding:"10px 8px",background:"transparent",border:"1px solid",borderRadius:7,cursor:"pointer",letterSpacing:"0.04em",fontFamily:"monospace",transition:"all 0.15s",textAlign:"center" },
+  nav:     { display:"flex",gap:8,marginTop:24,paddingTop:16,borderTop:"1px solid #1E2D42" },
+  backBtn: { padding:"11px 16px",background:"transparent",border:"1px solid #2D3A4F",borderRadius:7,color:"#7FA898",fontSize:13,letterSpacing:"0.1em",cursor:"pointer",fontFamily:"monospace" },
+  nextBtn: { flex:1,padding:"11px",background:"rgba(0,200,150,0.08)",border:"1px solid rgba(0,200,150,0.25)",borderRadius:7,color:"#00C896",fontSize:13,letterSpacing:"0.1em",fontFamily:"monospace",fontWeight:700,transition:"opacity 0.2s" },
+};

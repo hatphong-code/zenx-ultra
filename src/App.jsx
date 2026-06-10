@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { auth } from "./firebase";
-import Login     from "./components/Login";
+import Login        from "./components/Login";
+import AthleteHero  from "./components/AthleteHero";
 import Dashboard from "./pages/Dashboard";
 import AdminApp  from "./pages/admin/AdminApp";
 import { LangProvider } from "./lib/i18n/index.jsx";
@@ -12,6 +13,7 @@ const IS_ADMIN_ROUTE = window.location.pathname.startsWith("/admin");
 export default function App() {
   const [user,    setUser]    = useState(undefined);
   const [loading, setLoading] = useState(true);
+  const [showHero, setShowHero] = useState(true);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (u) => {
@@ -31,10 +33,19 @@ export default function App() {
   const uid = user?.uid ?? null;
 
   if (!user) {
+    if (showHero) {
+      return (
+        <LangProvider uid={null}>
+          <ThemeProvider>
+            <AthleteHero onEnter={() => setShowHero(false)} />
+          </ThemeProvider>
+        </LangProvider>
+      );
+    }
     return (
       <LangProvider uid={null}>
         <ThemeProvider>
-          <Login setUser={setUser} />
+          <Login setUser={setUser} skipHero />
         </ThemeProvider>
       </LangProvider>
     );

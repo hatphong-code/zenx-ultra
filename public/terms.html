@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Terms of Service — ZenX Ultra</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg"/>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&display=swap');
+:root {
+  --bg: #070C14; --bg2: #0A1018; --surface: #101E2C;
+  --border: #1A2840; --green: #00C896;
+  --text: #F0F8F4; --text2: #B8D4CC; --text3: #7A9FAF;
+  --mono: 'DM Mono', monospace;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--bg); color: var(--text2);
+  font-family: var(--mono); font-size: 14px;
+  line-height: 1.9; -webkit-font-smoothing: antialiased;
+}
+body::before {
+  content: ''; position: fixed; inset: 0; z-index: 0;
+  background-image:
+    linear-gradient(rgba(0,200,150,0.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,200,150,0.02) 1px, transparent 1px);
+  background-size: 44px 44px; pointer-events: none;
+}
+nav {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 48px; height: 52px;
+  background: rgba(7,12,20,0.92); backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--border);
+}
+.nav-logo { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+.nav-mark {
+  width: 26px; height: 26px; border-radius: 4px;
+  border: 1px solid var(--green); background: rgba(0,200,150,0.06);
+  display: flex; align-items: center; justify-content: center;
+}
+.nav-brand { font-size: 11px; font-weight: 500; letter-spacing: 0.16em; color: var(--text); }
+.nav-brand span { color: var(--green); }
+.nav-back {
+  font-size: 11px; letter-spacing: 0.1em; color: var(--text3);
+  background: none; border: 1px solid var(--border); border-radius: 6px;
+  padding: 5px 12px; cursor: pointer; font-family: var(--mono);
+  transition: color 0.2s, border-color 0.2s;
+}
+.nav-back:hover { color: var(--green); border-color: rgba(0,200,150,0.3); }
+main { position: relative; z-index: 1; max-width: 720px; margin: 0 auto; padding: 100px 32px 80px; }
+.doc-eyebrow { font-size: 10px; letter-spacing: 0.22em; color: var(--green); text-transform: uppercase; margin-bottom: 12px; }
+h1 { font-size: 28px; color: var(--text); font-weight: 400; letter-spacing: -0.01em; margin-bottom: 8px; line-height: 1.2; }
+.doc-meta { font-size: 11px; color: var(--text3); letter-spacing: 0.08em; margin-bottom: 48px; padding-bottom: 24px; border-bottom: 1px solid var(--border); }
+h2 { font-size: 13px; font-weight: 500; color: var(--text); letter-spacing: 0.12em; text-transform: uppercase; margin: 40px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+p { margin-bottom: 14px; color: var(--text2); }
+ul { margin: 0 0 14px 20px; color: var(--text2); }
+ul li { margin-bottom: 6px; }
+a { color: var(--green); text-decoration: underline; text-underline-offset: 3px; opacity: 0.85; }
+a:hover { opacity: 1; }
+.highlight { padding: 14px 18px; border: 1px solid rgba(0,200,150,0.15); border-left: 3px solid var(--green); border-radius: 0 6px 6px 0; background: rgba(0,200,150,0.03); margin: 20px 0; font-size: 13px; }
+.warning { padding: 14px 18px; border: 1px solid rgba(239,159,39,0.2); border-left: 3px solid #EF9F27; border-radius: 0 6px 6px 0; background: rgba(239,159,39,0.03); margin: 20px 0; font-size: 13px; color: var(--text2); }
+footer { position: relative; z-index: 1; padding: 24px 48px; border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.footer-text { font-size: 11px; color: var(--text3); letter-spacing: 0.08em; }
+@media (max-width: 600px) { nav { padding: 0 20px; } main { padding: 88px 20px 60px; } footer { padding: 20px; } }
+</style>
+</head>
+<body>
+
+<nav>
+  <a class="nav-logo" href="/">
+    <div class="nav-mark">
+      <svg width="16" height="16" viewBox="0 0 18 18" fill="none">
+        <path d="M3 4.5h12L3 13.5h12" stroke="#00C896" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <span class="nav-brand">ZENX <span>ULTRA</span></span>
+  </a>
+  <button class="nav-back" onclick="window.close()">✕ Close</button>
+</nav>
+
+<main>
+  <p class="doc-eyebrow">Legal</p>
+  <h1>Terms of Service</h1>
+  <p class="doc-meta">Effective date: June 10, 2026 · ZenX · Singapore</p>
+
+  <div class="highlight">
+    By accessing or using ZenX Ultra, you agree to be bound by these Terms of Service. Please read them carefully.
+  </div>
+
+  <h2>1. Acceptance of Terms</h2>
+  <p>These Terms of Service ("Terms") govern your use of ZenX Ultra ("the Service"), operated by ZenX ("we", "us", "our"), incorporated in Singapore. By creating an account or using ZenX Ultra, you agree to these Terms.</p>
+  <p>If you do not agree to these Terms, do not use the Service.</p>
+
+  <h2>2. Description of Service</h2>
+  <p>ZenX Ultra is a human performance intelligence platform for ultra trail runners. The Service provides:</p>
+  <ul>
+    <li>Training signal analysis and block classification.</li>
+    <li>Race Severity Index (RSI) computation and race readiness assessment.</li>
+    <li>Performance predictions and finish probability modelling.</li>
+    <li>AI-powered coaching recommendations (advisory only — see Section 5).</li>
+    <li>Training plan generation and weekly execution tracking.</li>
+    <li>Race checklist and fueling strategy tools.</li>
+  </ul>
+  <p>The Service is currently in open beta. Features may change, be added, or removed without notice.</p>
+
+  <h2>3. Eligibility & Account</h2>
+  <p>You must be at least 13 years of age to use ZenX Ultra. By using the Service, you represent that you meet this requirement.</p>
+  <p>You are responsible for maintaining the security of your account and for all activities that occur under your account. Notify us immediately at <a href="mailto:hp@zenx.asia">hp@zenx.asia</a> if you suspect unauthorised access.</p>
+
+  <h2>4. Acceptable Use</h2>
+  <p>You agree not to:</p>
+  <ul>
+    <li>Use the Service for any unlawful purpose.</li>
+    <li>Attempt to reverse engineer, decompile, or extract the source code of the Service.</li>
+    <li>Scrape, crawl, or harvest data from the Service using automated means.</li>
+    <li>Interfere with or disrupt the integrity or performance of the Service.</li>
+    <li>Share your account credentials with any third party.</li>
+    <li>Use the Service to build a competing product or service.</li>
+  </ul>
+
+  <h2>5. AI Coach — Advisory Only</h2>
+  <div class="warning">
+    ZenX Ultra's AI Coach provides recommendations for fitness purposes only. It is not a substitute for professional medical advice, diagnosis, or treatment. Always consult a qualified physician or sports medicine professional before making significant changes to your training or nutrition programme.
+  </div>
+  <p>All scores and metrics displayed in ZenX Ultra are computed by deterministic engines. The AI Coach acts strictly as an adviser and interpreter of these outputs. ZenX is not liable for any training or racing decisions made based on AI Coach recommendations.</p>
+
+  <h2>6. Connected Devices & Third-Party Services</h2>
+  <p>ZenX Ultra allows you to connect third-party services including Strava, Garmin, COROS, and Suunto. By connecting these services, you authorise ZenX to access your data from those platforms in accordance with their respective terms and our <a href="/privacy">Privacy Policy</a>.</p>
+  <p>You may disconnect any integration at any time from within the app. Upon disconnection, data from that provider will be deleted within 24 hours.</p>
+
+  <h2>7. Intellectual Property</h2>
+  <p>ZenX Ultra, including its engines, scoring models, UI, and all content, is owned by ZenX and protected by applicable intellectual property laws. You are granted a limited, non-exclusive, non-transferable licence to use the Service for your personal athletic purposes.</p>
+  <p>You retain ownership of all training data and personal information you provide. By using the Service, you grant ZenX a licence to use this data solely for the purpose of providing and improving the Service, as described in our <a href="/privacy">Privacy Policy</a>.</p>
+
+  <h2>8. Beta Service & Availability</h2>
+  <p>ZenX Ultra is currently in open beta. The Service is provided "as is" without warranty of any kind. We do not guarantee uninterrupted or error-free operation. We reserve the right to modify, suspend, or discontinue any part of the Service at any time.</p>
+
+  <h2>9. Limitation of Liability</h2>
+  <p>To the maximum extent permitted by applicable law, ZenX shall not be liable for any indirect, incidental, special, consequential, or punitive damages, including but not limited to loss of data, personal injury, or physical harm arising from your use of or reliance on the Service.</p>
+  <p>ZenX's total liability to you for any claim arising out of these Terms shall not exceed the amount you have paid to ZenX in the twelve months preceding the claim (or SGD $100 if no payment has been made).</p>
+
+  <h2>10. Indemnification</h2>
+  <p>You agree to indemnify and hold harmless ZenX and its officers, directors, and employees from any claims, damages, or expenses arising from your use of the Service or violation of these Terms.</p>
+
+  <h2>11. Governing Law</h2>
+  <p>These Terms are governed by the laws of Singapore. Any disputes arising under these Terms shall be subject to the exclusive jurisdiction of the courts of Singapore.</p>
+
+  <h2>12. Changes to Terms</h2>
+  <p>We may update these Terms from time to time. Material changes will be communicated via the app or email at least 14 days before taking effect. Continued use of ZenX Ultra after changes constitutes acceptance of the updated Terms.</p>
+
+  <h2>13. Contact</h2>
+  <p>For questions about these Terms: <a href="mailto:hp@zenx.asia">hp@zenx.asia</a><br/>ZenX · Singapore</p>
+</main>
+
+<footer>
+  <span class="footer-text">ZENX ULTRA · Terms of Service</span>
+  <span class="footer-text">© 2026 ZenX · Singapore</span>
+</footer>
+
+</body>
+</html>

@@ -6,8 +6,9 @@ import { useLang } from "../lib/i18n";
 // Theme: canonical ZenX warm tokens via --z-* CSS variables
 // Font: Noto Serif Display (display) + DM Mono (data)
 
-export default function Login({ setUser }) {
+export default function Login({ setUser, skipHero = false }) {
   const { t } = useLang();
+  const [showHero, setShowHero] = useState(!skipHero);
   const [loading, setLoading] = useState(false);
   const [error,   setError]   = useState(null);
 
@@ -25,6 +26,84 @@ export default function Login({ setUser }) {
       setLoading(false);
     }
   }
+
+  if (showHero) return (
+    <div style={styles.root}>
+      <div style={styles.grain} />
+      <div style={styles.accentLine} />
+
+      {/* Top bar */}
+      <motion.div
+        style={styles.topBar}
+        initial={{ opacity: 0, y: -8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, ease: "easeOut" }}
+      >
+        <span style={styles.topBarLabel}>ZENX</span>
+        <span style={styles.topBarSub}>ULTRA</span>
+      </motion.div>
+
+      {/* Hero center */}
+      <div style={styles.center}>
+        <motion.div
+          style={styles.logoWrap}
+          initial={{ opacity: 0, scale: 0.88 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+        >
+          <svg width="56" height="56" viewBox="0 0 48 48" fill="none">
+            <rect width="48" height="48" rx="4" fill="var(--z-accent)" fillOpacity="0.08" stroke="var(--z-accent)" strokeWidth="0.5"/>
+            <path d="M12 14h24L12 34h24" stroke="var(--z-accent)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none"/>
+          </svg>
+        </motion.div>
+
+        <motion.div
+          style={{ textAlign: "center" }}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
+        >
+          <h1 style={{ ...styles.headline, fontSize: "clamp(28px,6vw,42px)", marginBottom: 8 }}>
+            Train with intelligence.<br />
+            <span style={styles.headlineAccent}>Race with certainty.</span>
+          </h1>
+          <p style={{ ...styles.sub, fontSize: 13, color: "var(--z-label)", marginTop: 6 }}>
+            From training signals to race day — your performance intelligence system for ultra trail running.
+          </p>
+        </motion.div>
+
+        <motion.button
+          style={{
+            ...styles.loginBtn,
+            marginTop: 8,
+            padding: "13px 32px",
+            background: "rgba(var(--z-accent-rgb), 0.08)",
+            borderColor: "rgba(var(--z-accent-rgb), 0.3)",
+            color: "var(--z-accent)",
+            letterSpacing: "0.1em",
+            fontSize: 13,
+          }}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.3 }}
+          onClick={() => setShowHero(false)}
+        >
+          ENTER APP →
+        </motion.button>
+      </div>
+
+      {/* Bottom bar */}
+      <motion.div
+        style={styles.bottomBar}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.6, delay: 0.5 }}
+      >
+        <span style={styles.bottomBarText}>System over Emotion · Stillness in Motion</span>
+        <span style={styles.bottomBarText}>ultra.zenx.asia</span>
+      </motion.div>
+    </div>
+  );
 
   return (
     <div style={styles.root}>
@@ -95,8 +174,8 @@ export default function Login({ setUser }) {
         >
           {[
             { label: "RSI", hint: "Race Severity Index" },
-            { label: "FTP", hint: "Fatigue Trajectory" },
-            { label: "ACS", hint: "Adaptation Capacity" },
+            { label: "BLOCK", hint: "Training Phase" },
+            { label: "SIGNAL", hint: "Weekly Readiness" },
           ].map((m) => (
             <div key={m.label} style={styles.metricChip}>
               <span style={styles.metricLabel}>{m.label}</span>
@@ -155,6 +234,24 @@ export default function Login({ setUser }) {
           transition={{ duration: 0.6, delay: 0.6 }}
         >
           {t.login.footerNote}
+        </motion.p>
+
+        {/* Legal */}
+        <motion.p
+          style={styles.legalNote}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.6, delay: 0.7 }}
+        >
+          By continuing you agree to our{" "}
+          <a href="https://ultra.zenx.asia/privacy" target="_blank" rel="noopener noreferrer" style={styles.legalLink}>
+            Privacy Policy
+          </a>
+          {" "}and{" "}
+          <a href="https://ultra.zenx.asia/terms" target="_blank" rel="noopener noreferrer" style={styles.legalLink}>
+            Terms of Service
+          </a>
+          .
         </motion.p>
       </div>
 
@@ -352,6 +449,22 @@ const styles = {
     letterSpacing: "0.08em",
     textAlign: "center",
     fontFamily: "'DM Mono', monospace",
+  },
+  legalNote: {
+    fontSize: 11,
+    color: "var(--z-label)",
+    letterSpacing: "0.04em",
+    textAlign: "center",
+    lineHeight: 1.6,
+    fontFamily: "'DM Mono', monospace",
+    maxWidth: 320,
+    margin: 0,
+  },
+  legalLink: {
+    color: "var(--z-accent)",
+    textDecoration: "underline",
+    textUnderlineOffset: 3,
+    opacity: 0.7,
   },
   bottomBar: {
     position: "absolute",

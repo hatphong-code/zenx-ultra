@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>ZenX Admin — Print</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Archivo+Black&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #FFFFFF; }
+  body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Each tab gets a 16:9 landscape page */
+  @page {
+    size: 1400px 900px;
+    margin: 0;
+  }
+
+  .print-page {
+    width: 1400px;
+    height: 900px;
+    overflow: hidden;
+    position: relative;
+    break-after: page;
+    page-break-after: always;
+    background: #0A0E12;
+  }
+  .print-page:last-child { break-after: auto; page-break-after: auto; }
+
+  /* Hide tweaks panel in print */
+  .twk-panel, .twk-launch, .twk-toggle, [class*="twk-"] { display: none !important; }
+
+  /* Disable animations for clean snapshot */
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  /* Scrollbars hidden — content already laid out */
+  ::-webkit-scrollbar { display: none; }
+
+  @keyframes zenx-pulse {
+    0% { transform: scale(1); opacity: 0.7; }
+    70% { transform: scale(2); opacity: 0; }
+    100% { transform: scale(2.2); opacity: 0; }
+  }
+
+  input:focus { outline: none; }
+</style>
+
+</head>
+<body>
+<div id="pages"></div>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+<script src="data.js"></script>
+<script type="text/babel" src="theme.jsx"></script>
+<script type="text/babel" src="tweaks-panel.jsx"></script>
+<script type="text/babel" src="atoms.jsx"></script>
+<script type="text/babel" src="races-tab.jsx"></script>
+<script type="text/babel" src="other-tabs.jsx"></script>
+<script type="text/babel" src="app.jsx"></script>
+
+<script type="text/babel">
+  const PRINT_TABS = [
+    { id: "races",  label: "Races" },
+    { id: "gear",   label: "Gear Registry" },
+    { id: "users",  label: "Users" },
+    { id: "import", label: "Import" },
+    { id: "seed",   label: "Seed" },
+  ];
+
+  function whenReady(cb) {
+    if (window.App && window.I && window.I.flag && window.ZENX && window.RacesTab) {
+      cb();
+    } else {
+      setTimeout(() => whenReady(cb), 50);
+    }
+  }
+
+  whenReady(() => {
+    const host = document.getElementById("pages");
+    PRINT_TABS.forEach(tab => {
+      const page = document.createElement("div");
+      page.className = "print-page";
+      page.id = "page-" + tab.id;
+      host.appendChild(page);
+      const root = ReactDOM.createRoot(page);
+      root.render(<window.App initialTab={tab.id} />);
+    });
+
+    // Wait for fonts + render, then auto-print (skip if URL has ?noprint)
+    Promise.all([
+      document.fonts ? document.fonts.ready : Promise.resolve(),
+      new Promise(r => setTimeout(r, 1500)),
+    ]).then(() => {
+      if (!location.search.includes("noprint")) window.print();
+    });
+  });
+</script>
+</body>
+</html>

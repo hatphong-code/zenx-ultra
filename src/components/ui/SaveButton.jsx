@@ -13,7 +13,7 @@ export default function SaveButton({ onClick, disabled, saving, saved, label, sa
         background: saved ? "rgba(var(--z-accent-rgb), 0.10)" : "rgba(var(--z-accent-rgb), 0.07)",
         border: `1px solid ${saved ? "rgba(var(--z-accent-rgb), 0.55)" : "rgba(var(--z-accent-rgb), 0.25)"}`,
         borderRadius: 9, fontSize: 13,
-        letterSpacing: "0.1em", fontFamily: "monospace",
+        letterSpacing: "0.1em", fontFamily: "var(--z-font-mono)",
         fontWeight: 700, color: "var(--z-accent)",
         opacity: isDisabled ? 0.35 : 1,
         cursor: isDisabled ? "not-allowed" : "pointer",
@@ -25,7 +25,7 @@ export default function SaveButton({ onClick, disabled, saving, saved, label, sa
       }}
     >
       {saved ? (
-        <><span style={{ fontSize: 14 }}>✓</span>{savedLabel ?? "SAVED"}</>
+        <>{savedLabel ?? "SAVED"}</>
       ) : saving ? (
         <>
           <span style={S.dot}/>

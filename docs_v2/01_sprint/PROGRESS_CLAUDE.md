@@ -1,5 +1,5 @@
 # ZENX ULTRA — PROGRESS LOG
-## Maintained by Claude | Updated: 2026-06-07
+## Maintained by Claude | Updated: 2026-06-10
 
 ---
 
@@ -48,6 +48,71 @@
 ## [D4-INT-S1 — Strava OAuth Connect] — DONE 2026-06-03
 ## [D4-INT-S2 — Activity Sync + Dedup] — DONE 2026-06-03
 ## [D4 - Training Pipeline Fix] — DONE 2026-06-04
+## [UI Migration — Font Baseline + Primitives + Profile/Gear/Training] — IN PROGRESS 2026-06-10
+
+---
+
+## [UI Migration — Font Baseline + Primitives + Profile/Gear/Training] — IN PROGRESS 2026-06-10
+### Vấn đề gặp phải
+- User-facing UI had strong visual direction, but code-level styling was fragmented across pages.
+- `body` defaulted to mono, making normal body/UI copy feel too terminal-like and less readable in Vietnamese.
+- `src/components/ui/index.js` contained JSX while using `.js`; once imported as a barrel, Vite import analysis failed.
+- First-level subtabs were mostly aligned visually, but primitive support was missing.
+- Profile/Gear/Training still duplicated page header, tab, metric card, setting row, and empty state styles.
+- Gear item labels used emoji/text-symbol icons, which can break font rendering and conflict with the new typography standard.
+
+### Giải pháp đã chọn
+- Set global body font to `var(--z-font-sans)` / Hanken Grotesk.
+- Keep `DM Mono` reserved for tabs, labels, metrics, and data-like UI.
+- Added `src/components/ui/primitives.jsx` for JSX primitives:
+  - `PageHeader`
+  - `TabBar`
+  - `ZCard`
+  - `MetricCard`
+  - `Button`
+  - `EmptyState`
+  - `SettingRow`
+- Converted `src/components/ui/index.js` into a pure JS barrel export.
+- Migrated Training header + subtabs to `PageHeader` + `TabBar`.
+- Migrated Gear header + subtabs + add button + empty state to primitives.
+- Migrated Profile stat cards + settings list to `MetricCard` + `SettingRow`.
+- Reduced StravaConnect visual clutter: sync status moved to header, auto-sync becomes a setting row, Disconnect becomes a lighter secondary action.
+- Added planned provider cards for Garmin, COROS, Suunto, and Apple Health under Devices & sync.
+- Migrated RacePage page header and first-level subtabs to shared `PageHeader` + `TabBar`.
+- Normalized RacePage top-level race actions with shared `Button` and `EmptyState`, removing edit/delete glyph labels from those action rows.
+- Kept RSI/Predict engine flow, form logic, and status outcome panels untouched in this pass.
+
+### Files changed
+- `src/index.css`
+- `src/components/ui/primitives.jsx`
+- `src/components/ui/index.js`
+- `src/components/ui/SectionLabel.jsx`
+- `src/components/ui/ScoreBar.jsx`
+- `src/components/ui/SaveButton.jsx`
+- `src/components/ui/ErrorBanner.jsx`
+- `src/components/ui/LifecycleRing.jsx`
+- `src/components/StravaConnect.jsx`
+- `src/pages/Dashboard.jsx`
+- `src/pages/TrainingPage.jsx`
+- `src/pages/GearPage.jsx`
+- `src/pages/RacePage.jsx`
+
+### Locked decisions
+- User-facing app has exactly two themes: Dark = cool/dark, Light = warm/light.
+- First-level subtabs use underline tabs, not segmented/pill containers.
+- Pills/chips are reserved for status, filters, and small toggles.
+- Body/UI copy defaults to Hanken Grotesk; mono is not the global app font.
+- Avoid emoji/text-symbol icons in product UI where font rendering can break.
+- JSX primitives must live in `.jsx`; `index.js` remains a barrel.
+
+### Verification
+- `npm.cmd run build` PASS
+- `npm.cmd test` PASS -- 4 files, 96 tests
+- RacePage header/tabs/action sprint: `npm.cmd run build` PASS; `npm.cmd test` PASS -- 4 files, 96 tests
+
+### Next
+- RacePage deeper card/body cleanup can continue after this header/tabs/action pass.
+- Continue to keep RSI/Predict engine changes separate from visual cleanup.
 
 ---
 
@@ -1210,3 +1275,60 @@ weeklySignals/{weekId}  _features → Signal Engine → Prediction → AI Coach
 ### Verification
 - `npm.cmd run build` PASS
 - `npm.cmd test` PASS -- 4 files, 96 tests
+
+---
+
+## [Session — zenx.asia Infrastructure + Investor Materials + Athlete Landing] — DONE 2026-06-10
+
+### Vấn đề gặp phải
+- `firebase.json` cũ của zenx-asia dùng SPA rewrites (copy từ React app) → cần strip rewrite rule cho static landing
+- Nav trong `deck.html` không responsive → Market + Investors links còn sót sau regex replace
+- PPTX: pptxgenjs không chấp nhận 8-digit hex màu (alpha suffix) → phải strip về 6-digit
+- PPTX slide 4: pipeline bar đè lên headline (y coordinate conflict)
+- Mobile drawer: `<nav>` tag conflict với CSS → đổi thành `<div>`, thêm `display:flex; flex-direction:column`
+- `history.back()` về AthleteHero thay vì Login → fix bằng `target="_blank"` + `window.close()`
+
+### Giải pháp đã chọn
+- Static hosting: bỏ `rewrites` block trong `firebase.json`, giữ `"public":"public"` + `ignore`
+- Nav fix: dùng Python regex thay vì string replace để handle whitespace
+- PPTX alpha colors: Python regex strip 2-char alpha suffix toàn bộ file trước khi run
+- Deck HTML responsive: `@media 768px` + `480px`, grid `auto-fit minmax`, nav hamburger drawer
+- Drawer: `<div class="nav-drawer-links">` + `display:flex !important; flex-direction:column !important`
+- Legal links: `target="_blank"` + `window.close()` — user đọc xong đóng tab về Login Google
+
+### Implementation Notes
+
+**Files ảnh hưởng — zenx-asia project (D:\Projects\zenx\public\):**
+- `index.html` — marketing landing (bỏ System Status, Market, Business Model, Investor, Competitor sections)
+- `deck.html` — investor HTML deck (12 slides + responsive + hamburger drawer)
+- `favicon.svg` — confirmed correct, linked trong index.html
+- `firebase.json` — static hosting config (no SPA rewrites)
+- `.firebaserc` — project: zenx-asia
+- `privacy.html` — Privacy Policy (Singapore, PDPA+GDPR)
+- `terms.html` — Terms of Service (Singapore, AI advisory disclaimer)
+
+**Files ảnh hưởng — zenx-ultra project (React app):**
+- `src/App.jsx` — thêm `showHero` state + AthleteHero import + conditional render
+- `src/components/Login.jsx` — thêm `skipHero` prop + hero screen Option A + legal links
+- `src/components/AthleteHero.jsx` — NEW file, community-focused pre-auth landing
+
+**Output assets:**
+- `ZenX_Ultra_Investor_Deck_2026.pptx` — 12 slides pptxgenjs
+- `ZenX_Ultra_Investor_Deck_2026.pdf` — LibreOffice convert
+
+### Logic quan trọng
+- AthleteHero nhận `onEnter` prop → `App.jsx` set `showHero=false` → render `<Login skipHero />`
+- `Login.jsx` với `skipHero=true`: `useState(!skipHero)` = `useState(false)` → bỏ qua hero screen
+- `Login.jsx` standalone (không qua AthleteHero): `useState(true)` → hiện hero screen Option A trước
+- PPTX Z mark: favicon SVG base64-encoded, embedded trực tiếp qua `sl.addImage({ data: svgB64 })`
+
+### Edge cases
+- DNS propagation: TXT record host phải là `@` không phải `zenx.asia` (Namecheap tự append domain)
+- 8-digit hex trong pptxgenjs: bất kỳ alpha suffix nào đều fail → strip toàn bộ về 6-digit
+- `<nav>` element trong drawer conflict với global `nav` CSS selector → dùng `<div>` thay thế
+
+### Lưu ý cho Phase tiếp theo
+- `privacy.html` + `terms.html` nằm trong `ultra.zenx.asia` public/ — cần update links khi domain thay đổi
+- Khi có logo chính thức (transparent PNG), swap vào `deck.html` slide 1 và PPTX — layout không đổi
+- `AthleteHero.jsx` stats (100+, 47, D5) cần update thủ công khi traction tăng
+- blockEngine.js là next priority — prerequisites đã đủ (D5 Plan Loop ✅)

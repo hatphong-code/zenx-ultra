@@ -16,6 +16,7 @@ import SectionLabel from "../components/ui/SectionLabel";
 import ErrorBanner  from "../components/ui/ErrorBanner";
 import SaveButton   from "../components/ui/SaveButton";
 import ScoreBar     from "../components/ui/ScoreBar";
+import { PageHeader, TabBar } from "../components/ui";
 
 // ── Score status ───────────────────────────────────────────────────────────────
 function scoreStatus(score, invert = false) {
@@ -980,22 +981,14 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
 
   return (
     <div style={F.page}>
-      <div style={F.pageHead}>
-        <h1 style={F.pageTitle}>{lang === "vi" ? "TẬP LUYỆN" : "TRAINING"}</h1>
-        <div style={F.pageMeta}>{getWeekId()}</div>
-      </div>
+      <PageHeader title={lang === "vi" ? "TẬP LUYỆN" : "TRAINING"} meta={getWeekId()} />
 
       {/* Tabs */}
-      <div style={F.tabs}>
-        {[["training", t.training.tabOverview], ["log", t.training.weekLog], ["session", t.training.session], ["history", t.training.history]].map(([id, label]) => (
-          <button key={id} style={{ ...F.tab,
-            background: mode === id ? "rgba(var(--z-accent-rgb), 0.14)" : "transparent",
-            borderColor: mode === id ? "rgba(var(--z-accent-rgb), 0.45)" : "transparent",
-            color: mode === id ? "var(--z-accent)" : "var(--z-muted)",
-          }}
-            onClick={() => { setMode(id); setError(null); }}>{label}</button>
-        ))}
-      </div>
+      <TabBar
+        tabs={[["training", t.training.tabOverview], ["log", t.training.weekLog], ["session", t.training.session], ["history", t.training.history]]}
+        active={mode}
+        onChange={(id) => { setMode(id); setError(null); }}
+      />
 
       <ErrorBanner message={error}/>
 
@@ -1813,13 +1806,8 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
 
 const F = {
   page:      { padding: "14px 16px 0" },
-  pageHead:  { margin: "2px 0 16px" },
-  pageTitle: { margin: 0, color: "var(--z-t1)", fontSize: 28, lineHeight: 1, fontFamily: "var(--z-font-serif)", fontWeight: 700, letterSpacing: 0 },
-  pageMeta:  { marginTop: 6, color: "var(--z-muted)", fontSize: 12, fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em" },
-  tabs:      { display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 4, background: "var(--z-panel)", border: "1px solid var(--z-border-muted)", borderRadius: 10, padding: 4, marginBottom: 16 },
-  tab:       { padding: "11px 4px", background: "transparent", border: "1px solid transparent", borderRadius: 7, fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase", cursor: "pointer", fontFamily: "ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace", fontWeight: 700, lineHeight: 1.2, WebkitFontSmoothing: "antialiased", textRendering: "geometricPrecision", transition: "all 0.15s" },
-  lbl:       { fontSize: 12, letterSpacing: "0.1em", color: "var(--z-muted)", fontFamily: "monospace", fontWeight: 600 },
-  inp:       { width: "100%", background: "var(--z-panel)", border: "1px solid var(--z-border-muted)", borderRadius: 7, color: "var(--z-t1)", fontSize: 14, padding: "10px 12px", outline: "none", fontFamily: "monospace", boxSizing: "border-box" },
+  lbl:       { fontSize: 12, letterSpacing: "0.1em", color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", fontWeight: 600 },
+  inp:       { width: "100%", background: "var(--z-panel)", border: "1px solid var(--z-border-muted)", borderRadius: 7, color: "var(--z-t1)", fontSize: 14, padding: "10px 12px", outline: "none", fontFamily: "var(--z-font-sans)", boxSizing: "border-box" },
   grid2:     { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 14 },
   signalCard:{ background: "var(--z-panel)", border: "1px solid var(--z-border-muted)", borderRadius: 10, padding: 16, marginBottom: 16 },
   readRow:   { display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 16, paddingTop: 14, borderTop: "1px solid var(--z-border-muted)" },

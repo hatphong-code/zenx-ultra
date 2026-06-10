@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>QualificationEditor — Dark Theme Preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+<style>
+  html, body { margin: 0; padding: 0; background: #0A0E12; font-family: 'IBM Plex Sans', sans-serif; color: #EAEFE9; min-height: 100vh; }
+  select, input, button { font-family: inherit; }
+  select option { background: #0D1217; color: #EAEFE9; }
+  select:focus, input:focus { border-color: #2A3540 !important; }
+  button:hover { filter: brightness(1.08); }
+  ::placeholder { color: #5C6E73; }
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  input[type="number"] { -moz-appearance: textfield; }
+</style>
+</head>
+<body>
+
+<script type="text/babel" data-presets="env,react">
+const { useState } = React;
+
+// ─── Mock the qualificationBodies engine ──────────────────────
+const QUALIFICATION_BODIES = [
+  {
+    id: "utmb",
+    name: "Ultra-Trail du Mont-Blanc",
+    shortName: "UTMB",
+    icon: "▲",
+    hasNumericValue: true,
+    valueUnit: "stones",
+    valueLabel: "Running stones (1–6)",
+    description: "UTMB World Series — Running Stones for World Series Finals entry.",
+  },
+  {
+    id: "itra",
+    name: "International Trail Running Association",
+    shortName: "ITRA",
+    icon: "◆",
+    hasNumericValue: true,
+    valueUnit: "pts",
+    valueLabel: "Performance points (1–6)",
+    description: "ITRA performance points based on course difficulty rating.",
+  },
+  {
+    id: "vts",
+    name: "Vietnam Trail Series",
+    shortName: "VTS",
+    icon: "●",
+    hasNumericValue: true,
+    valueUnit: "pts",
+    valueLabel: "VTS series points",
+    description: "Vietnam Trail Series national ranking qualifier.",
+  },
+  {
+    id: "urs",
+    name: "Ultra Race Series",
+    shortName: "URS",
+    icon: "✦",
+    hasNumericValue: false,
+    description: "Ultra Race Series certified event.",
+  },
+  {
+    id: "aim",
+    name: "Association of International Marathons",
+    shortName: "AIMS",
+    icon: "★",
+    hasNumericValue: false,
+    description: "AIMS-measured course (road events).",
+  },
+];
+
+const getAllQualificationBodies = () => QUALIFICATION_BODIES;
+const getQualificationBody = (id) => QUALIFICATION_BODIES.find(b => b.id === id);
+const formatQualificationLabel = (q) => {
+  const body = getQualificationBody(q.body);
+  if (!body) return q.body;
+  if (body.hasNumericValue && q.value != null) {
+    return `${q.value} ${body.valueUnit}`;
+  }
+  return "Certified";
+};
+
+// ─── adminTokens.topo (inlined) ──────────────────────────────
+const ADMIN_COLORS = {
+  pageBg: "#0A0E12", surfaceBase: "#11171E", surfaceRaised: "#1A222D",
+  surfaceSunken: "#0D1217", surfaceBorder: "#1E2731", borderStrong: "#2A3540",
+  textPrimary: "#EAEFE9", textSecondary: "#C9D4D2", textMuted: "#9FAEA7",
+  textSubtle: "#5C6E73", textDisabled: "#3C4853",
+  accentGreen: "#F4B860", accentGreenBg: "rgba(244,184,96,0.10)", accentGreenBorder: "rgba(244,184,96,0.30)",
+  accentBlue: "#4FB3A9", accentBlueBg: "rgba(79,179,169,0.10)", accentBlueBorder: "rgba(79,179,169,0.30)",
+  accentAmber: "#E27D60", accentAmberBg: "rgba(226,125,96,0.10)", accentAmberBorder: "rgba(226,125,96,0.30)",
+  accentRed: "#C25450", accentRedBg: "rgba(194,84,80,0.12)", accentRedBorder: "rgba(194,84,80,0.30)",
+  accentPurple: "#A78BC9", accentPurpleBg: "rgba(167,139,201,0.10)",
+  utmbColor: "#7FA2C8", itraColor: "#4FB3A9", vtsColor: "#C25450", ursColor: "#A78BC9", aimColor: "#F4B860",
+};
+
+const ADMIN_TYPE = {
+  fontFamily: "'IBM Plex Sans', system-ui, sans-serif",
+  fontMono: "'JetBrains Mono', ui-monospace, monospace",
+  fontDisplay: "'Space Grotesk', 'IBM Plex Sans', sans-serif",
+  caption: { fontSize: 10, fontWeight: 600, letterSpacing: "0.16em", textTransform: "uppercase", color: ADMIN_COLORS.textSubtle, fontFamily: "'JetBrains Mono', monospace" },
+};
+
+const ADMIN_SHADOW = {
+  sm: "0 1px 2px rgba(0,0,0,0.40), 0 1px 3px rgba(0,0,0,0.20)",
+};
+
+const ADMIN_S = {
+  input: { background: ADMIN_COLORS.surfaceSunken, border: `1px solid ${ADMIN_COLORS.surfaceBorder}`, borderRadius: 6, color: ADMIN_COLORS.textPrimary, fontSize: 13, padding: "8px 10px", width: "100%", outline: "none", boxSizing: "border-box", fontFamily: ADMIN_TYPE.fontFamily },
+  select: { background: ADMIN_COLORS.surfaceSunken, border: `1px solid ${ADMIN_COLORS.surfaceBorder}`, borderRadius: 6, color: ADMIN_COLORS.textPrimary, fontSize: 13, padding: "8px 10px", width: "100%", outline: "none" },
+  btn: { padding: "7px 14px", borderRadius: 6, border: "none", cursor: "pointer", fontSize: 12, fontWeight: 600, letterSpacing: "0.02em", whiteSpace: "nowrap", fontFamily: ADMIN_TYPE.fontFamily },
+  btnPrimary: { background: ADMIN_COLORS.accentAmber, color: "#0A0E12" },
+  badge: { display: "inline-flex", alignItems: "center", gap: 3, padding: "2px 8px", borderRadius: 4, fontSize: 10, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", whiteSpace: "nowrap", fontFamily: ADMIN_TYPE.fontMono },
+  countPill: { background: ADMIN_COLORS.surfaceSunken, color: ADMIN_COLORS.textMuted, borderRadius: 999, fontSize: 10, fontWeight: 600, padding: "1px 6px", minWidth: 18, textAlign: "center", fontFamily: ADMIN_TYPE.fontMono },
+};
+
+const getQualBadgeStyle = (id) => ({
+  utmb: { background: "rgba(127,162,200,0.10)", color: ADMIN_COLORS.utmbColor, border: "1px solid rgba(127,162,200,0.30)" },
+  itra: { background: ADMIN_COLORS.accentBlueBg, color: ADMIN_COLORS.itraColor, border: `1px solid ${ADMIN_COLORS.accentBlueBorder}` },
+  vts:  { background: ADMIN_COLORS.accentRedBg,  color: ADMIN_COLORS.vtsColor,  border: `1px solid ${ADMIN_COLORS.accentRedBorder}` },
+  urs:  { background: ADMIN_COLORS.accentPurpleBg, color: ADMIN_COLORS.ursColor, border: "1px solid rgba(167,139,201,0.30)" },
+  aim:  { background: ADMIN_COLORS.accentGreenBg, color: ADMIN_COLORS.aimColor, border: `1px solid ${ADMIN_COLORS.accentGreenBorder}` },
+}[id] ?? { background: ADMIN_COLORS.surfaceSunken, color: ADMIN_COLORS.textMuted, border: `1px solid ${ADMIN_COLORS.surfaceBorder}` });
+
+// ─── MountainGlyph ──────────────────────────────────────────
+function MountainGlyph({ color = "currentColor", size = 14 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+      <path d="M3 20l5-9 4 7 3-5 6 7H3z" />
+    </svg>
+  );
+}
+
+// ─── QualificationEditor (the v2.0 dark component) ──────────
+function QualificationEditor({ qualifications = [], onChange }) {
+  const bodies = getAllQualificationBodies();
+  const [newBody, setNewBody] = useState(bodies[0]?.id ?? "utmb");
+  const [newValue, setNewValue] = useState("");
+  const [newNotes, setNewNotes] = useState("");
+  const [hoverIdx, setHoverIdx] = useState(null);
+  const [removeHoverIdx, setRemoveHoverIdx] = useState(null);
+
+  const selectedBody = getQualificationBody(newBody);
+
+  function handleAdd() {
+    if (!newBody) return;
+    const entry = {
+      body: newBody,
+      value: selectedBody?.hasNumericValue && newValue !== "" ? Number(newValue) : null,
+      notes: newNotes.trim() || null,
+    };
+    onChange([...qualifications, entry]);
+    setNewValue("");
+    setNewNotes("");
+  }
+
+  function handleRemove(idx) {
+    onChange(qualifications.filter((_, i) => i !== idx));
+  }
+
+  return (
+    <div style={{ marginTop: 14 }}>
+      <div style={{ ...ADMIN_TYPE.caption, color: ADMIN_COLORS.textMuted, marginBottom: 8, display: "flex", alignItems: "center", gap: 8 }}>
+        <span>Qualifications</span>
+        {qualifications.length > 0 && <span style={ADMIN_S.countPill}>{qualifications.length}</span>}
+      </div>
+
+      {qualifications.length === 0 ? (
+        <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 14px", marginBottom: 10, background: ADMIN_COLORS.surfaceSunken, border: `1px dashed ${ADMIN_COLORS.surfaceBorder}`, borderRadius: 6, color: ADMIN_COLORS.textSubtle, fontSize: 12, fontStyle: "italic" }}>
+          <MountainGlyph color={ADMIN_COLORS.textDisabled} size={14} />
+          <span>No qualifications — race is not certified by any body.</span>
+        </div>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 5, marginBottom: 10 }}>
+          {qualifications.map((q, idx) => {
+            const body = getQualificationBody(q.body);
+            const badgeStyle = getQualBadgeStyle(q.body);
+            const isHover = hoverIdx === idx;
+            const isRemoveHover = removeHoverIdx === idx;
+            return (
+              <div key={idx}
+                onMouseEnter={() => setHoverIdx(idx)}
+                onMouseLeave={() => setHoverIdx(null)}
+                style={{ display: "flex", alignItems: "center", gap: 10, background: isHover ? ADMIN_COLORS.surfaceRaised : ADMIN_COLORS.surfaceBase, border: `1px solid ${isHover ? ADMIN_COLORS.borderStrong : ADMIN_COLORS.surfaceBorder}`, borderRadius: 6, padding: "8px 10px", boxShadow: ADMIN_SHADOW.sm, transition: "background 0.12s, border-color 0.12s" }}>
+                <span style={{ ...ADMIN_S.badge, ...badgeStyle, fontSize: 10, padding: "2px 8px", flexShrink: 0 }}>
+                  {body?.icon ?? "▲"} {body?.shortName ?? q.body.toUpperCase()}
+                </span>
+                <span style={{ fontSize: 12, color: ADMIN_COLORS.textPrimary, fontWeight: 500, fontFamily: ADMIN_TYPE.fontFamily, whiteSpace: "nowrap" }}>
+                  {formatQualificationLabel(q)}
+                </span>
+                {q.notes && (
+                  <span style={{ fontSize: 11, color: ADMIN_COLORS.textMuted, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", paddingLeft: 4, borderLeft: `1px solid ${ADMIN_COLORS.surfaceBorder}` }} title={q.notes}>
+                    {q.notes}
+                  </span>
+                )}
+                {!q.notes && <span style={{ flex: 1 }} />}
+                <button onClick={() => handleRemove(idx)}
+                  onMouseEnter={() => setRemoveHoverIdx(idx)}
+                  onMouseLeave={() => setRemoveHoverIdx(null)}
+                  style={{ background: isRemoveHover ? ADMIN_COLORS.accentRedBg : "transparent", border: `1px solid ${isRemoveHover ? ADMIN_COLORS.accentRedBorder : "transparent"}`, color: isRemoveHover ? ADMIN_COLORS.accentRed : ADMIN_COLORS.textSubtle, cursor: "pointer", fontSize: 12, padding: "3px 6px", borderRadius: 4, lineHeight: 1, flexShrink: 0, transition: "background 0.12s, color 0.12s, border-color 0.12s", fontFamily: ADMIN_TYPE.fontMono }}
+                  title="Remove qualification" aria-label="Remove qualification">
+                  ✕
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <div style={{ background: ADMIN_COLORS.surfaceSunken, border: `1px solid ${ADMIN_COLORS.surfaceBorder}`, borderRadius: 6, padding: "10px 12px" }}>
+        <div style={{ ...ADMIN_TYPE.caption, color: ADMIN_COLORS.textMuted, marginBottom: 8, display: "flex", alignItems: "center", gap: 6 }}>
+          <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 14, height: 14, borderRadius: 3, background: ADMIN_COLORS.accentAmberBg, color: ADMIN_COLORS.accentAmber, fontFamily: ADMIN_TYPE.fontMono, fontSize: 11, fontWeight: 700, lineHeight: 1 }}>+</span>
+          Add Qualification
+        </div>
+
+        <div style={{ display: "flex", gap: 6, marginBottom: 8, flexWrap: "wrap" }}>
+          <select style={{ ...ADMIN_S.select, flex: "1 1 180px", minWidth: 0, fontSize: 12, height: 32, padding: "0 10px" }} value={newBody} onChange={e => { setNewBody(e.target.value); setNewValue(""); }}>
+            {bodies.map(b => <option key={b.id} value={b.id}>{b.shortName} — {b.name}</option>)}
+          </select>
+          {selectedBody?.hasNumericValue && (
+            <input style={{ ...ADMIN_S.input, width: 84, flexShrink: 0, fontSize: 12, height: 32, padding: "0 10px", fontFamily: ADMIN_TYPE.fontMono, textAlign: "center" }} type="number" min={0} placeholder={selectedBody.valueUnit ?? "value"} value={newValue} onChange={e => setNewValue(e.target.value)} title={selectedBody.valueLabel} />
+          )}
+          <input style={{ ...ADMIN_S.input, flex: "1 1 160px", minWidth: 0, fontSize: 12, height: 32, padding: "0 10px" }} type="text" placeholder="Notes (optional)" value={newNotes} onChange={e => setNewNotes(e.target.value)} />
+          <button style={{ ...ADMIN_S.btn, ...ADMIN_S.btnPrimary, flexShrink: 0, fontSize: 12, height: 32, padding: "0 16px" }} onClick={handleAdd}>Add</button>
+        </div>
+
+        {selectedBody && (
+          <div style={{ fontSize: 11, color: ADMIN_COLORS.textSubtle, lineHeight: 1.5, fontFamily: ADMIN_TYPE.fontFamily }}>
+            {selectedBody.description}
+            {selectedBody.hasNumericValue && (
+              <span style={{ marginLeft: 6, paddingLeft: 6, borderLeft: `1px solid ${ADMIN_COLORS.surfaceBorder}`, color: ADMIN_COLORS.textMuted, fontFamily: ADMIN_TYPE.fontMono, fontSize: 10, letterSpacing: "0.04em" }}>
+                {selectedBody.valueLabel}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── DEMO SHELL ─────────────────────────────────────────────
+function DemoPanel({ title, badge, children }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 13, fontWeight: 600, color: "#EAEFE9", letterSpacing: "-0.005em" }}>{title}</div>
+        <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 9, fontWeight: 600, letterSpacing: "0.14em", textTransform: "uppercase", color: "#5C6E73" }}>{badge}</div>
+      </div>
+      <div style={{ background: "#0A0E12", border: "1px solid #1E2731", borderRadius: 8, padding: "16px 18px 18px", boxShadow: "0 4px 16px rgba(0,0,0,0.50)" }}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function App() {
+  const [a, setA] = useState([]);
+  const [b, setB] = useState([
+    { body: "utmb", value: 3, notes: "UTMB World Series qualifier" },
+    { body: "itra", value: 5 },
+  ]);
+  const [c, setC] = useState([
+    { body: "utmb", value: 6, notes: "Required for UTMB Mont-Blanc finals entry" },
+    { body: "itra", value: 6, notes: "Maximum performance index" },
+    { body: "vts", value: 100 },
+    { body: "urs", notes: "Certified course since 2024" },
+    { body: "aim" },
+  ]);
+
+  return (
+    <div style={{ maxWidth: 880, margin: "0 auto", padding: "40px 32px 80px" }}>
+      <header style={{ marginBottom: 28, paddingBottom: 16, borderBottom: "1px solid #1E2731" }}>
+        <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 10, fontWeight: 600, letterSpacing: "0.18em", textTransform: "uppercase", color: "#F4B860", marginBottom: 6 }}>
+          Admin · Race Drawer · Component
+        </div>
+        <h1 style={{ margin: 0, fontFamily: "'Space Grotesk', sans-serif", fontSize: 26, fontWeight: 700, color: "#EAEFE9", letterSpacing: "-0.01em" }}>
+          QualificationEditor <span style={{ color: "#5C6E73", fontWeight: 400 }}>v2.0 · dark</span>
+        </h1>
+        <div style={{ marginTop: 8, color: "#9FAEA7", fontSize: 13, lineHeight: 1.5, maxWidth: 620 }}>
+          Drop-in replacement. Same imports, same props, same behavior — refreshed for the Topo Atlas dark palette with hover states, sharper shadows, and a trail-orange primary CTA.
+        </div>
+      </header>
+
+      <div style={{ display: "flex", flexDirection: "column", gap: 32 }}>
+        <DemoPanel title="Empty state" badge="00 / 03">
+          <QualificationEditor qualifications={a} onChange={setA} />
+        </DemoPanel>
+
+        <DemoPanel title="Two qualifications · one with notes" badge="01 / 03">
+          <QualificationEditor qualifications={b} onChange={setB} />
+        </DemoPanel>
+
+        <DemoPanel title="Full house — five bodies, mixed numeric / non-numeric" badge="02 / 03">
+          <QualificationEditor qualifications={c} onChange={setC} />
+        </DemoPanel>
+      </div>
+
+      <footer style={{ marginTop: 40, paddingTop: 20, borderTop: "1px solid #1E2731", fontFamily: "'JetBrains Mono', monospace", fontSize: 10, letterSpacing: "0.14em", textTransform: "uppercase", color: "#5C6E73", display: "flex", justifyContent: "space-between" }}>
+          <span>QualificationEditor.dark.jsx</span>
+          <span>Topo Atlas · v2.0</span>
+      </footer>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+
+<div id="root"></div>
+</body>
+</html>

@@ -15,7 +15,7 @@ import { parsePlanItems, stripPlanJson, matchPlanToActuals } from "../lib/engine
 
 /* ============================================================================
  * CoachPage — VISUAL PORT of the design prototype (ZenX Ultra Home.html · Coach).
- * Presentation rebuilt to the prototype's card/segmented system on theme tokens
+ * Presentation rebuilt to the prototype's card system on theme tokens
  * (var(--z-*)); ALL data wiring, Cloud Functions, prompts, adherence and i18n
  * keys are preserved 1:1 from production.
  * ========================================================================== */
@@ -775,14 +775,15 @@ export default function CoachPage({ uid, initialTab }) {
         </div>
       </div>
 
-      {/* Segmented subtabs */}
+      {/* Underline subtabs */}
       <div style={C.segWrap}>
         {SUBTABS.map(([id, label]) => {
           const on = activeTab === id;
           return (
             <button key={id} onClick={() => setActiveTab(id)}
-              style={{ ...C.segBtn, background: on ? tint("accent", 0.15) : "transparent",
-                border: `1px solid ${on ? tint("accent", 0.3) : "transparent"}`, color: on ? "var(--z-accent)" : "var(--z-muted)" }}>
+              style={{ ...C.segBtn,
+                borderBottomColor: on ? "var(--z-accent)" : "transparent",
+                color: on ? "var(--z-accent)" : "var(--z-muted)" }}>
               {label}
             </button>
           );
@@ -1053,14 +1054,14 @@ export default function CoachPage({ uid, initialTab }) {
   );
 }
 
-// ── Styles (prototype card/segmented system on theme tokens) ───────────────────
+// ── Styles (prototype card system on theme tokens) ─────────────────────────────
 const C = {
   root:       { display: "flex", flexDirection: "column", height: "calc(100vh - 110px)", overflow: "hidden", padding: "16px 16px 0", gap: 14 },
   identity:   { display: "flex", alignItems: "center", gap: 12, flexShrink: 0 },
   avatarChip: { width: 40, height: 40, borderRadius: 11, background: "rgba(var(--z-accent-rgb), 0.12)", border: "1px solid rgba(var(--z-accent-rgb), 0.3)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 },
   onlinePill: { display: "flex", alignItems: "center", gap: 4, background: "rgba(var(--z-accent-rgb), 0.1)", border: "1px solid rgba(var(--z-accent-rgb), 0.25)", borderRadius: 999, padding: "2px 7px" },
-  segWrap:    { display: "flex", gap: 3, background: "var(--z-panel)", border: "1px solid var(--z-border)", borderRadius: 9, padding: 3, flexShrink: 0 },
-  segBtn:     { flex: 1, borderRadius: 7, fontSize: 11, fontFamily: "ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", lineHeight: 1.2, WebkitFontSmoothing: "antialiased", textRendering: "geometricPrecision", padding: "8px 2px", cursor: "pointer", minHeight: 38, transition: "all .15s", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
+  segWrap:    { display: "flex", borderBottom: "1px solid var(--z-border)", flexShrink: 0 },
+  segBtn:     { flex: 1, background: "transparent", border: "none", borderBottom: "2px solid transparent", fontSize: 11, fontFamily: "ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace", fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", lineHeight: 1.2, WebkitFontSmoothing: "antialiased", textRendering: "geometricPrecision", padding: "10px 0", cursor: "pointer", minHeight: 34, transition: "all .15s", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
   scroll:     { flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 14, paddingBottom: 20, WebkitOverflowScrolling: "touch" },
   thread:     { flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 12, paddingBottom: 8, WebkitOverflowScrolling: "touch" },
   suggestWrap:{ display: "flex", flexWrap: "wrap", gap: 7, flexShrink: 0, paddingBottom: 6 },

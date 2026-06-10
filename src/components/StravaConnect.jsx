@@ -20,13 +20,13 @@ const CF_BASE = import.meta.env.VITE_CF_BASE ?? "https://asia-southeast1-zenx-ul
 
 const S = {
   card: {
-    background: "var(--z-panel)",
+    background: "var(--z-card)",
     borderRadius: 9,
     border: "1px solid var(--z-border)",
-    padding: "20px 24px",
+    padding: "14px 16px",
     display: "flex",
     flexDirection: "column",
-    gap: 16,
+    gap: 12,
   },
   header: {
     display: "flex",
@@ -42,7 +42,7 @@ const S = {
   logoBox: {
     width: 32,
     height: 32,
-    borderRadius: 6,
+    borderRadius: 8,
     background: "#FC4C02",
     display: "flex",
     alignItems: "center",
@@ -60,6 +60,11 @@ const S = {
     color: "var(--z-muted)",
     margin: 0,
   },
+  meta: {
+    fontSize: 11,
+    color: "var(--z-muted)",
+    margin: "4px 0 0",
+  },
   badge: (connected) => ({
     fontSize: 10,
     fontWeight: 600,
@@ -71,12 +76,6 @@ const S = {
     color: connected ? "var(--z-accent)" : "var(--z-dim)",
     flexShrink: 0,
   }),
-  syncRow: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-  },
   syncStatus: {
     fontSize: 11,
     color: "var(--z-muted)",
@@ -124,10 +123,10 @@ const S = {
   btnDisconnect: {
     background: "transparent",
     color: "var(--z-red)",
-    border: "1px solid rgba(var(--z-red-rgb), 0.25)",
+    border: "none",
     borderRadius: 7,
-    padding: "7px 16px",
-    fontSize: 12,
+    padding: "7px 8px",
+    fontSize: 11,
     fontWeight: 600,
     cursor: "pointer",
     minHeight: 36,
@@ -138,10 +137,19 @@ const S = {
     alignItems: "center",
     justifyContent: "space-between",
     gap: 12,
+    borderTop: "1px solid var(--z-border-muted)",
+    borderBottom: "1px solid var(--z-border-muted)",
+    padding: "11px 0",
   },
   toggleLabel: {
     fontSize: 12,
     color: "var(--z-label)",
+  },
+  toggleHint: {
+    display: "block",
+    marginTop: 3,
+    fontSize: 10,
+    color: "var(--z-dim)",
   },
   toggle: (on) => ({
     width: 36,
@@ -164,15 +172,24 @@ const S = {
     background: "#fff",
     transition: "left 0.2s",
   }),
-  divider: {
-    height: 1,
-    background: "var(--z-border)",
-    margin: "0 -24px",
+  footer: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    flexWrap: "wrap",
   },
-  attribution: {
-    fontSize: 10,
-    color: "var(--z-dim)",
-    textAlign: "right",
+  footerMeta: {
+    fontSize: 11,
+    color: "var(--z-muted)",
+    margin: 0,
+  },
+  actionGroup: {
+    display: "flex",
+    alignItems: "center",
+    gap: 8,
+    flexWrap: "wrap",
+    justifyContent: "flex-end",
   },
 };
 
@@ -299,6 +316,13 @@ export default function StravaConnect({ uid }) {
   const lastSyncStatus = integration?.lastSyncStatus;
   const lastSyncCount = integration?.lastSyncCount ?? 0;
   const athleteName = integration?.athleteName;
+  const syncSummary = lastSyncAt
+    ? lastSyncStatus === "error"
+      ? `⚠ ${t.integrations?.syncFailed ?? "Sync failed"} · ${formatSyncTime(lastSyncAt)}`
+      : lastSyncStatus === "rate_limited"
+      ? `⚠ ${t.integrations?.syncRateLimited ?? "Rate limited"} · ${formatSyncTime(lastSyncAt)}`
+      : `✓ ${formatSyncTime(lastSyncAt)}${lastSyncCount > 0 ? ` · ${lastSyncCount} ${t.integrations?.activities ?? "activities"}` : ""}`
+    : (connected ? (t.integrations?.neverSynced ?? "Not synced yet") : null);
 
   return (
     <div style={S.card}>
@@ -309,6 +333,11 @@ export default function StravaConnect({ uid }) {
           <div>
             <p style={S.title}>Strava</p>
             {connected && athleteName && <p style={S.subtitle}>{athleteName}</p>}
+            {connected && syncSummary && (
+              <p style={lastSyncStatus === "error" || lastSyncStatus === "rate_limited" ? S.syncStatusError : S.meta}>
+                {syncSummary}
+              </p>
+            )}
           </div>
         </div>
         <span style={S.badge(connected)}>
@@ -329,33 +358,28 @@ export default function StravaConnect({ uid }) {
           <div style={S.toggleRow}>
             <span style={S.toggleLabel}>
               {t.integrations?.autoSync ?? "Sync activities"}
+              <span style={S.toggleHint}>
+                {syncEnabled
+                  ? (t.integrations?.autoSyncOn ?? "Auto import is on")
+                  : (t.integrations?.autoSyncOff ?? "Manual sync only")}
+              </span>
             </span>
             <button style={S.toggle(syncEnabled)} onClick={handleToggleSync} aria-label="Toggle sync">
               <span style={S.toggleThumb(syncEnabled)} />
             </button>
           </div>
 
-          <div style={S.divider} />
-
           {/* Sync row */}
-          <div style={S.syncRow}>
-            <div>
-              {lastSyncAt && (
-                <p style={lastSyncStatus === "error" ? S.syncStatusError : S.syncStatus}>
-                  {lastSyncStatus === "error"
-                    ? `⚠ ${t.integrations?.syncFailed ?? "Sync failed"} · ${formatSyncTime(lastSyncAt)}`
-                    : lastSyncStatus === "rate_limited"
-                    ? `⚠ ${t.integrations?.syncRateLimited ?? "Rate limited"} · ${formatSyncTime(lastSyncAt)}`
-                    : `✓ ${formatSyncTime(lastSyncAt)}${lastSyncCount > 0 ? ` · ${lastSyncCount} ${t.integrations?.activities ?? "activities"}` : ""}`}
-                </p>
-              )}
+          <div style={S.footer}>
+            <div style={{ flex: "1 1 140px", minWidth: 0 }}>
               {syncMsg && (
                 <p style={syncMsg.type === "error" ? S.syncStatusError : { ...S.syncStatus, color: "var(--z-accent)" }}>
                   {syncMsg.text}
                 </p>
               )}
+              {!syncMsg && <p style={S.footerMeta}>Powered by Strava</p>}
             </div>
-            <div style={{ display: "flex", gap: 8 }}>
+            <div style={S.actionGroup}>
               <button
                 style={syncing ? S.btnSyncing : S.btnSync}
                 onClick={handleSync}
@@ -375,8 +399,6 @@ export default function StravaConnect({ uid }) {
             </div>
           </div>
 
-          {/* Attribution — required by Strava terms */}
-          <p style={S.attribution}>Powered by Strava</p>
         </>
       )}
     </div>

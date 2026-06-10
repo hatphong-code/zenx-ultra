@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>ZenX Ultra — RACE (prototype port)</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Mono:wght@400;500&family=Hanken+Grotesk:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+:root{--z-bg:#080C14;--z-bg-rgb:8,12,20;--z-card:#1A2335;--z-card-rgb:26,35,53;--z-panel:#1E2535;--z-panel-rgb:30,37,53;--z-border:#1E2D42;--z-border-rgb:30,45,66;--z-border-muted:#2D3A4F;--z-border-muted-rgb:45,58,79;--z-t1:#E8F2EE;--z-t1-rgb:232,242,238;--z-t2:#CFE3DC;--z-t2-rgb:207,227,220;--z-label:#AECEC4;--z-label-rgb:174,206,196;--z-muted:#90B5AA;--z-muted-rgb:144,181,170;--z-dim:#728E84;--z-dim-rgb:114,142,132;--z-accent:#00C896;--z-accent-rgb:0,200,150;--z-green:#00C896;--z-green-rgb:0,200,150;--z-indigo:#6C7EF0;--z-indigo-rgb:108,126,240;--z-purple:#8B6FD4;--z-purple-rgb:139,111,212;--z-amber:#EF9F27;--z-amber-rgb:239,159,39;--z-yellow:#F7C940;--z-yellow-rgb:247,201,64;--z-red:#E05555;--z-red-rgb:224,85,85;--z-font-serif:'DM Serif Display',serif;--z-font-sans:'Hanken Grotesk',system-ui,sans-serif;--z-font-mono:'DM Mono',monospace;--z-body-bg:radial-gradient(1100px 700px at 50% -10%, #10161f 0%, #06080d 55%, #04060a 100%);}
+:root.light{--z-bg:#EEF3F1;--z-bg-rgb:238,243,241;--z-card:#FFFFFF;--z-card-rgb:255,255,255;--z-panel:#F4F8F6;--z-panel-rgb:244,248,246;--z-border:#D7E4DE;--z-border-rgb:215,228,222;--z-border-muted:#E3EDE8;--z-border-muted-rgb:227,237,232;--z-t1:#13201B;--z-t1-rgb:19,32,27;--z-t2:#2C3D35;--z-t2-rgb:44,61,53;--z-label:#3C5249;--z-label-rgb:60,82,73;--z-muted:#496055;--z-muted-rgb:73,96,85;--z-dim:#6B8479;--z-dim-rgb:107,132,121;--z-accent:#0E9E78;--z-accent-rgb:14,158,120;--z-green:#0E9E78;--z-green-rgb:14,158,120;--z-indigo:#4F5FD6;--z-indigo-rgb:79,95,214;--z-purple:#6E54C0;--z-purple-rgb:110,84,192;--z-amber:#C77B12;--z-amber-rgb:199,123,18;--z-yellow:#C99A06;--z-yellow-rgb:201,154,6;--z-red:#C8443F;--z-red-rgb:200,68,63;--z-body-bg:radial-gradient(1100px 700px at 50% -10%, #f3f7f5 0%, #e6efea 60%, #dde8e2 100%);}
+*{box-sizing:border-box}
+body{margin:0;background:var(--z-body-bg);font-family:var(--z-font-sans);min-height:100vh;display:flex;justify-content:center;align-items:flex-start;padding:24px 12px;}
+.frame{width:390px;background:var(--z-bg);border:1px solid var(--z-border);border-radius:24px;overflow:hidden;height:812px;box-shadow:0 30px 80px rgba(0,0,0,.4);display:flex;flex-direction:column;}
+.screen{flex:1;overflow-y:auto;overflow-x:hidden;color:var(--z-t1);}
+.screen::-webkit-scrollbar{width:0;background:transparent;}
+#root{min-height:100%;}
+.bar{position:fixed;top:14px;right:14px;display:flex;gap:6px;z-index:10}
+.bar button{font:500 12px/1 'DM Mono',monospace;letter-spacing:.06em;color:var(--z-t1);background:var(--z-card);border:1px solid var(--z-border);border-radius:8px;padding:8px 12px;cursor:pointer}
+input,select,textarea,button{font-family:var(--z-font-mono);}
+input[type=range]{accent-color:var(--z-accent);}
+@keyframes zpulse{0%,100%{opacity:1}50%{opacity:.3}}
+.boot{padding:48px 20px;text-align:center;color:var(--z-dim);font-family:var(--z-font-mono);font-size:12px;letter-spacing:.14em;}
+</style></head><body>
+<div class="bar"><button id="tg">☀ / 🌙</button></div>
+<template id="__bundler_thumbnail">
+<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+  <rect width="100" height="100" rx="18" fill="#080C14"/>
+  <polyline points="20,62 32,46 42,54 52,34 62,50 72,40 80,58" fill="none" stroke="#00C896" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="50" cy="78" r="3.2" fill="#00C896"/>
+  <text x="50" y="30" font-family="monospace" font-size="13" font-weight="700" fill="#00C896" text-anchor="middle" letter-spacing="2">RACE</text>
+</svg>
+</template>
+<div class="frame"><div class="screen"><div id="root"><div class="boot">LOADING RACE INTELLIGENCE…</div></div></div></div>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+<script>
+/* Global setup (classic): React hooks + framer-motion shim + theme toggle */
+const { useState, useEffect, useCallback, useRef, useMemo, useLayoutEffect } = React;
+const MOTION_PROPS = new Set(["initial","animate","exit","transition","whileHover","whileTap","whileInView","whileFocus","whileDrag","layout","layoutId","variants","drag","dragConstraints","dragElastic","viewport","custom","onAnimationComplete","onAnimationStart"]);
+const motion = new Proxy({}, { get: (_t, tag) => React.forwardRef(function MotionShim(props, ref){
+  const clean = {};
+  for (const k in props){ if (k === "children" || MOTION_PROPS.has(k)) continue; clean[k] = props[k]; }
+  if (ref) clean.ref = ref;
+  return React.createElement(tag, clean, props.children);
+})});
+const AnimatePresence = function(props){ return React.createElement(React.Fragment, null, props.children); };
+document.getElementById("tg").onclick = () => document.documentElement.classList.toggle("light");
+</script>
+
+<!-- Engines + data (classic, real logic) -->
+<script src="race-preview/engines.js"></script>
+<script src="race-preview/i18n.js"></script>
+<script src="race-preview/stubs.js"></script>
+
+<!-- Components (babel) — production sources, mounted to window -->
+<script type="text/babel" data-presets="react" src="race-preview/ui.jsx"></script>
+<script type="text/babel" data-presets="react" src="race-preview/RaceOutcomePanel.app.jsx"></script>
+<script type="text/babel" data-presets="react" src="race-preview/ChecklistPage.app.jsx"></script>
+<script type="text/babel" data-presets="react" src="race-preview/RacePage.app.jsx"></script>
+
+<!-- Mount -->
+<script type="text/babel" data-presets="react">
+const _root = ReactDOM.createRoot(document.getElementById("root"));
+_root.render(React.createElement(RacePage, { uid: window.RACE_PREVIEW_UID }));
+</script>
+</body></html>

@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>AdminUsersTab — Dark Theme Preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+<style>
+  html, body { margin: 0; padding: 0; background: #0A0E12; font-family: 'IBM Plex Sans', sans-serif; color: #EAEFE9; min-height: 100vh; }
+  ::placeholder { color: #5C6E73; }
+  button:not(:disabled):hover { filter: brightness(1.05); }
+</style>
+</head>
+<body>
+
+<script type="text/babel" data-presets="env,react">
+const { useState, useEffect, useMemo } = React;
+
+// ─── adminTokens.topo (inlined) ──────────────────────────────
+const ADMIN_COLORS = {
+  pageBg: "#0A0E12", surfaceBase: "#11171E", surfaceRaised: "#1A222D",
+  surfaceSunken: "#0D1217", surfaceBorder: "#1E2731", borderStrong: "#2A3540",
+  textPrimary: "#EAEFE9", textSecondary: "#C9D4D2", textMuted: "#9FAEA7",
+  textSubtle: "#5C6E73", textDisabled: "#3C4853",
+  accentGreen: "#F4B860", accentGreenBg: "rgba(244,184,96,0.10)", accentGreenBorder: "rgba(244,184,96,0.30)",
+  accentBlue: "#4FB3A9", accentBlueBg: "rgba(79,179,169,0.10)", accentBlueBorder: "rgba(79,179,169,0.30)",
+  accentAmber: "#E27D60", accentAmberBg: "rgba(226,125,96,0.10)", accentAmberBorder: "rgba(226,125,96,0.30)",
+  accentRed: "#C25450", accentRedBg: "rgba(194,84,80,0.12)", accentRedBorder: "rgba(194,84,80,0.30)",
+};
+
+const ADMIN_TYPE = {
+  fontFamily: "'IBM Plex Sans', system-ui, sans-serif",
+  fontMono: "'JetBrains Mono', ui-monospace, monospace",
+  fontDisplay: "'Space Grotesk', 'IBM Plex Sans', sans-serif",
+  caption: { fontSize: 10, fontWeight: 600, letterSpacing: "0.16em", textTransform: "uppercase", color: ADMIN_COLORS.textSubtle, fontFamily: "'JetBrains Mono', monospace" },
+};
+
+const ADMIN_SHADOW = {
+  sm: "0 1px 2px rgba(0,0,0,0.40), 0 1px 3px rgba(0,0,0,0.20)",
+};
+
+const ADMIN_S = {
+  btn: { padding: "7px 14px", borderRadius: 6, border: "none", cursor: "pointer", fontSize: 12, fontWeight: 600, letterSpacing: "0.02em", whiteSpace: "nowrap", fontFamily: ADMIN_TYPE.fontFamily },
+  badge: { display: "inline-flex", alignItems: "center", gap: 3, padding: "2px 8px", borderRadius: 4, fontSize: 10, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", whiteSpace: "nowrap", fontFamily: ADMIN_TYPE.fontMono },
+  countPill: { borderRadius: 999, fontSize: 10, fontWeight: 600, padding: "1px 6px", minWidth: 18, textAlign: "center", fontFamily: ADMIN_TYPE.fontMono },
+};
+
+// ─── Mock adminDb ──────────────────────────────────────────────
+const MOCK_USERS = [
+  { id: "uid_8h2nVcKj9Lpq", email: "minh.tran@zenxultra.vn", displayName: "Trần Minh", role: "admin" },
+  { id: "uid_3kFp9zXn2Bwq", email: "hoa.le@trailrunners.io", displayName: "Lê Thị Hoa", role: "admin" },
+  { id: "uid_7mNxQ4tVbR8s", email: "thao.nguyen@vietnamtrails.com", displayName: "Nguyễn Thảo", role: "admin" },
+  { id: "uid_Qa8zP9LwK4nm", email: "anh.pham@gmail.com", displayName: "Anh Pham", role: "user" },
+  { id: "uid_W7xRtY2mLk5p", email: "kien.do@hotmail.com", displayName: "Kiên Đỗ", role: "user" },
+  { id: "uid_5jHvB3nCgT9d", email: "linh.bui@yahoo.com", displayName: null, role: "user" },
+  { id: "uid_Z6kPqL8wYr3f", email: "duc.vu@protonmail.com", displayName: "Đức Vũ", role: "user" },
+  { id: "uid_X2cMnB9pK7tq", email: "huong.dang@outlook.com", displayName: "Hương Đặng", role: "user" },
+  { id: "uid_F4gHj7Lp2Vqs", email: "tuan.hoang@me.com", displayName: null, role: "user" },
+  { id: "uid_Y9rTm3KqWp6n", email: "mai.cao@icloud.com", displayName: "Mai Cao", role: "user" },
+  { id: "uid_D8sJk2NbVr4w", email: "phong.ly@runner.club", displayName: "Phong Lý", role: "user" },
+  { id: "uid_E5tHj9MnXp7z", email: "an.truong@aol.com", displayName: null, role: "user" },
+];
+
+async function getUsers() {
+  await new Promise(r => setTimeout(r, 350));
+  return [...MOCK_USERS];
+}
+async function setUserRole(_, id, role) {
+  await new Promise(r => setTimeout(r, 450));
+}
+
+// ─── Component: AdminUsersTab (v2.0 dark) ─────────────────────
+function AdminUsersTab({ db, forceState }) {
+  const [users, setUsers]     = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError]     = useState(null);
+  const [saving, setSaving]   = useState(null);
+  const [hoverId, setHoverId] = useState(null);
+  const [search, setSearch]   = useState("");
+  const [filter, setFilter]   = useState("all");
+
+  useEffect(() => {
+    if (forceState === "loading") { setLoading(true); return; }
+    if (forceState === "error") { setLoading(false); setError("Permission denied: Firestore rules rejected request for /users"); return; }
+    if (forceState === "empty") { setLoading(false); setUsers([]); return; }
+    load();
+  }, [forceState]);
+
+  async function load() {
+    setLoading(true); setError(null);
+    try {
+      const list = await getUsers(db);
+      list.sort((a, b) => {
+        if (a.role === "admin" && b.role !== "admin") return -1;
+        if (b.role === "admin" && a.role !== "admin") return 1;
+        return (a.email || "").localeCompare(b.email || "");
+      });
+      setUsers(list);
+    } catch (e) { setError(e.message); }
+    finally { setLoading(false); }
+  }
+
+  async function toggleRole(user) {
+    const newRole = user.role === "admin" ? "user" : "admin";
+    setSaving(user.id);
+    try {
+      await setUserRole(db, user.id, newRole);
+      setUsers(prev => prev.map(u => u.id === user.id ? { ...u, role: newRole } : u));
+    } finally { setSaving(null); }
+  }
+
+  const counts = useMemo(() => {
+    const admins = users.filter(u => u.role === "admin").length;
+    return { total: users.length, admins, users: users.length - admins };
+  }, [users]);
+
+  const filtered = useMemo(() => {
+    let list = users;
+    if (filter !== "all") list = list.filter(u => filter === "admin" ? u.role === "admin" : u.role !== "admin");
+    if (search.trim()) {
+      const s = search.toLowerCase();
+      list = list.filter(u =>
+        (u.email || "").toLowerCase().includes(s) ||
+        (u.displayName || "").toLowerCase().includes(s) ||
+        (u.id || "").toLowerCase().includes(s)
+      );
+    }
+    return list;
+  }, [users, filter, search]);
+
+  return (
+    <div style={STYLES.root}>
+      <div style={STYLES.header}>
+        <div>
+          <div style={STYLES.kicker}>Admin · Access</div>
+          <h2 style={STYLES.title}>Users</h2>
+        </div>
+        <div style={STYLES.statRow}>
+          <Stat label="Total"  value={counts.total}  color={ADMIN_COLORS.textPrimary} />
+          <Stat label="Admins" value={counts.admins} color={ADMIN_COLORS.accentGreen} />
+          <Stat label="Users"  value={counts.users}  color={ADMIN_COLORS.textMuted} />
+        </div>
+      </div>
+
+      <div style={STYLES.toolbar}>
+        <div style={STYLES.searchBox}>
+          <SearchGlyph color={ADMIN_COLORS.textSubtle} size={13} />
+          <input type="text" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search email, name, or UID…" style={STYLES.searchInput} />
+          {search && <button onClick={() => setSearch("")} style={STYLES.searchClear}>✕</button>}
+        </div>
+
+        <div style={STYLES.segmented}>
+          {[
+            { id: "all",   label: "All",    n: counts.total  },
+            { id: "admin", label: "Admins", n: counts.admins },
+            { id: "user",  label: "Users",  n: counts.users  },
+          ].map(opt => {
+            const active = filter === opt.id;
+            return (
+              <button key={opt.id} onClick={() => setFilter(opt.id)} style={{ ...STYLES.segBtn, ...(active ? STYLES.segBtnActive : null) }}>
+                {opt.label}
+                <span style={{ ...ADMIN_S.countPill, background: active ? "rgba(244,184,96,0.12)" : ADMIN_COLORS.surfaceSunken, color: active ? ADMIN_COLORS.accentGreen : ADMIN_COLORS.textMuted }}>{opt.n}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {loading ? <SkeletonRows />
+        : error ? <ErrorState message={error} onRetry={load} />
+        : filtered.length === 0 ? <EmptyState search={search} filter={filter} />
+        : (
+        <div style={STYLES.tableWrap}>
+          <table style={STYLES.table}>
+            <thead>
+              <tr>
+                <th style={STYLES.th}>User</th>
+                <th style={STYLES.th}>Role</th>
+                <th style={STYLES.th}>Display Name</th>
+                <th style={{ ...STYLES.th, textAlign: "right" }}>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map(u => {
+                const isAdmin = u.role === "admin";
+                const isHover = hoverId === u.id;
+                const isSaving = saving === u.id;
+                return (
+                  <tr key={u.id} onMouseEnter={() => setHoverId(u.id)} onMouseLeave={() => setHoverId(null)} style={{ ...STYLES.tr, background: isHover ? ADMIN_COLORS.surfaceBase : "transparent" }}>
+                    <td style={STYLES.td}>
+                      <div style={STYLES.userRow}>
+                        <Avatar email={u.email} isAdmin={isAdmin} />
+                        <div style={{ minWidth: 0 }}>
+                          <div style={STYLES.email} title={u.email}>{u.email || "—"}</div>
+                          <div style={STYLES.uid} title={u.id}>{u.id}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td style={STYLES.td}><RoleBadge role={u.role} /></td>
+                    <td style={STYLES.td}>
+                      <span style={{ color: u.displayName ? ADMIN_COLORS.textSecondary : ADMIN_COLORS.textSubtle, fontStyle: u.displayName ? "normal" : "italic" }}>
+                        {u.displayName || "—"}
+                      </span>
+                    </td>
+                    <td style={{ ...STYLES.td, textAlign: "right" }}>
+                      <RoleToggleBtn isAdmin={isAdmin} saving={isSaving} onClick={() => toggleRole(u)} />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Stat({ label, value, color }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>
+      <div style={{ fontFamily: ADMIN_TYPE.fontDisplay, fontSize: 22, fontWeight: 700, color, lineHeight: 1, letterSpacing: "-0.01em" }}>{value}</div>
+      <div style={{ ...ADMIN_TYPE.caption, color: ADMIN_COLORS.textSubtle, fontSize: 9, letterSpacing: "0.18em" }}>{label}</div>
+    </div>
+  );
+}
+function Avatar({ email, isAdmin }) {
+  const initial = (email || "?").trim().charAt(0).toUpperCase();
+  return (
+    <div style={{ width: 30, height: 30, flexShrink: 0, borderRadius: 6, background: isAdmin ? ADMIN_COLORS.accentGreenBg : ADMIN_COLORS.surfaceSunken, border: `1px solid ${isAdmin ? ADMIN_COLORS.accentGreenBorder : ADMIN_COLORS.surfaceBorder}`, color: isAdmin ? ADMIN_COLORS.accentGreen : ADMIN_COLORS.textMuted, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: ADMIN_TYPE.fontDisplay, fontSize: 13, fontWeight: 700 }}>{initial}</div>
+  );
+}
+function RoleBadge({ role }) {
+  const isAdmin = role === "admin";
+  return (
+    <span style={{ ...ADMIN_S.badge, background: isAdmin ? ADMIN_COLORS.accentGreenBg : "rgba(255,255,255,0.04)", color: isAdmin ? ADMIN_COLORS.accentGreen : ADMIN_COLORS.textMuted, border: `1px solid ${isAdmin ? ADMIN_COLORS.accentGreenBorder : ADMIN_COLORS.surfaceBorder}` }}>
+      {isAdmin && <span style={{ display: "inline-block", width: 5, height: 5, borderRadius: "50%", background: ADMIN_COLORS.accentGreen, marginRight: 4 }} />}
+      {role || "user"}
+    </span>
+  );
+}
+function RoleToggleBtn({ isAdmin, saving, onClick }) {
+  const [hover, setHover] = useState(false);
+  const bg = isAdmin ? (hover ? "rgba(194,84,80,0.18)" : ADMIN_COLORS.accentRedBg) : (hover ? "rgba(244,184,96,0.18)" : ADMIN_COLORS.accentGreenBg);
+  const color = isAdmin ? ADMIN_COLORS.accentRed : ADMIN_COLORS.accentGreen;
+  const border = isAdmin ? ADMIN_COLORS.accentRedBorder : ADMIN_COLORS.accentGreenBorder;
+  return (
+    <button onClick={onClick} disabled={saving} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} style={{ ...ADMIN_S.btn, background: bg, color, border: `1px solid ${border}`, fontFamily: ADMIN_TYPE.fontMono, fontSize: 10, letterSpacing: "0.12em", textTransform: "uppercase", padding: "5px 12px", cursor: saving ? "wait" : "pointer", opacity: saving ? 0.6 : 1, transition: "background 0.12s, border-color 0.12s, opacity 0.12s", display: "inline-flex", alignItems: "center", gap: 6 }}>
+      {saving ? <><Spinner color={color} size={10} /><span>Saving…</span></> : isAdmin ? "Remove Admin" : "Make Admin"}
+    </button>
+  );
+}
+function SkeletonRows() {
+  return (
+    <div style={STYLES.tableWrap}>
+      <table style={STYLES.table}>
+        <thead><tr><th style={STYLES.th}>User</th><th style={STYLES.th}>Role</th><th style={STYLES.th}>Display Name</th><th style={{ ...STYLES.th, textAlign: "right" }}>Action</th></tr></thead>
+        <tbody>
+          {Array.from({ length: 6 }).map((_, i) => (
+            <tr key={i} style={STYLES.tr}>
+              <td style={STYLES.td}>
+                <div style={STYLES.userRow}>
+                  <div style={{ ...STYLES.skel, width: 30, height: 30, borderRadius: 6 }} />
+                  <div>
+                    <div style={{ ...STYLES.skel, width: 180, height: 11, marginBottom: 6 }} />
+                    <div style={{ ...STYLES.skel, width: 120, height: 9 }} />
+                  </div>
+                </div>
+              </td>
+              <td style={STYLES.td}><div style={{ ...STYLES.skel, width: 50, height: 16, borderRadius: 4 }} /></td>
+              <td style={STYLES.td}><div style={{ ...STYLES.skel, width: 100, height: 11 }} /></td>
+              <td style={{ ...STYLES.td, textAlign: "right" }}><div style={{ ...STYLES.skel, width: 90, height: 22, borderRadius: 6, display: "inline-block" }} /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+function EmptyState({ search, filter }) {
+  const reason = search ? "No users match your search." : filter === "admin" ? "No admins yet — promote any user to grant access." : filter === "user" ? "Every user is currently an admin." : "No users have signed in yet.";
+  return (
+    <div style={STYLES.empty}>
+      <UserGlyph color={ADMIN_COLORS.textDisabled} size={28} />
+      <div style={{ marginTop: 10, color: ADMIN_COLORS.textMuted, fontSize: 13 }}>{reason}</div>
+    </div>
+  );
+}
+function ErrorState({ message, onRetry }) {
+  return (
+    <div style={{ padding: "20px 20px", background: ADMIN_COLORS.accentRedBg, border: `1px solid ${ADMIN_COLORS.accentRedBorder}`, borderRadius: 8, color: ADMIN_COLORS.accentRed, display: "flex", alignItems: "center", gap: 14 }}>
+      <div style={{ flexShrink: 0, fontSize: 18 }}>⚠</div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 4 }}>Failed to load users</div>
+        <div style={{ fontSize: 12, opacity: 0.85 }}>{message}</div>
+      </div>
+      <button onClick={onRetry} style={{ ...ADMIN_S.btn, background: "transparent", color: ADMIN_COLORS.accentRed, border: `1px solid ${ADMIN_COLORS.accentRedBorder}`, fontSize: 11, padding: "5px 12px" }}>Retry</button>
+    </div>
+  );
+}
+function SearchGlyph({ color, size }) { return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.5-4.5" /></svg>; }
+function UserGlyph({ color, size }) { return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" /></svg>; }
+function Spinner({ color, size }) { return <svg width={size} height={size} viewBox="0 0 24 24" style={{ animation: "spin 0.9s linear infinite" }}><circle cx="12" cy="12" r="9" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeDasharray="14 28" opacity="0.85" /></svg>; }
+
+const STYLES = {
+  root: { padding: "0 0 40px", color: ADMIN_COLORS.textPrimary, fontFamily: ADMIN_TYPE.fontFamily },
+  header: { display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 24, marginBottom: 20, paddingBottom: 18, borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}` },
+  kicker: { ...ADMIN_TYPE.caption, color: ADMIN_COLORS.accentGreen, marginBottom: 6 },
+  title: { margin: 0, fontFamily: ADMIN_TYPE.fontDisplay, fontSize: 24, fontWeight: 700, color: ADMIN_COLORS.textPrimary, letterSpacing: "-0.01em" },
+  statRow: { display: "flex", gap: 32, alignItems: "flex-end" },
+  toolbar: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 14, flexWrap: "wrap" },
+  searchBox: { display: "flex", alignItems: "center", gap: 8, background: ADMIN_COLORS.surfaceSunken, border: `1px solid ${ADMIN_COLORS.surfaceBorder}`, borderRadius: 6, padding: "0 10px", minWidth: 280, flex: "1 1 320px", maxWidth: 480, height: 34 },
+  searchInput: { flex: 1, minWidth: 0, background: "transparent", border: "none", outline: "none", color: ADMIN_COLORS.textPrimary, fontFamily: ADMIN_TYPE.fontFamily, fontSize: 13, padding: "8px 0" },
+  searchClear: { background: "transparent", border: "none", color: ADMIN_COLORS.textSubtle, cursor: "pointer", fontSize: 11, padding: "2px 4px", borderRadius: 3, flexShrink: 0 },
+  segmented: { display: "flex", background: ADMIN_COLORS.surfaceSunken, border: `1px solid ${ADMIN_COLORS.surfaceBorder}`, borderRadius: 6, padding: 2, gap: 2, flexShrink: 0 },
+  segBtn: { display: "inline-flex", alignItems: "center", gap: 6, background: "transparent", border: "1px solid transparent", color: ADMIN_COLORS.textMuted, fontFamily: ADMIN_TYPE.fontFamily, fontSize: 11, fontWeight: 600, padding: "5px 10px", borderRadius: 4, cursor: "pointer", letterSpacing: "0.02em", transition: "background 0.12s" },
+  segBtnActive: { background: ADMIN_COLORS.surfaceBase, border: `1px solid ${ADMIN_COLORS.borderStrong}`, color: ADMIN_COLORS.textPrimary, boxShadow: ADMIN_SHADOW.sm },
+  tableWrap: { background: ADMIN_COLORS.surfaceSunken, border: `1px solid ${ADMIN_COLORS.surfaceBorder}`, borderRadius: 8, overflow: "hidden", boxShadow: ADMIN_SHADOW.sm },
+  table: { width: "100%", borderCollapse: "collapse" },
+  th: { textAlign: "left", fontFamily: ADMIN_TYPE.fontMono, fontSize: 10, fontWeight: 600, color: ADMIN_COLORS.textSubtle, letterSpacing: "0.16em", textTransform: "uppercase", padding: "10px 16px", background: ADMIN_COLORS.surfaceBase, borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}` },
+  tr: { borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}`, transition: "background 0.1s" },
+  td: { padding: "12px 16px", fontSize: 12, color: ADMIN_COLORS.textSecondary, verticalAlign: "middle" },
+  userRow: { display: "flex", alignItems: "center", gap: 10, minWidth: 0 },
+  email: { color: ADMIN_COLORS.textPrimary, fontSize: 13, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 320 },
+  uid: { fontSize: 10, color: ADMIN_COLORS.textSubtle, fontFamily: ADMIN_TYPE.fontMono, marginTop: 2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 280, letterSpacing: "0.02em" },
+  empty: { padding: "56px 20px", textAlign: "center", background: ADMIN_COLORS.surfaceSunken, border: `1px dashed ${ADMIN_COLORS.surfaceBorder}`, borderRadius: 8, display: "flex", flexDirection: "column", alignItems: "center" },
+  skel: { display: "block", background: `linear-gradient(90deg, ${ADMIN_COLORS.surfaceBase} 0%, ${ADMIN_COLORS.surfaceRaised} 50%, ${ADMIN_COLORS.surfaceBase} 100%)`, backgroundSize: "200% 100%", borderRadius: 3, animation: "skel 1.4s ease-in-out infinite" },
+};
+
+// inject anims
+const sty = document.createElement("style");
+sty.textContent = `@keyframes spin { from {transform:rotate(0)} to {transform:rotate(360deg)} } @keyframes skel { 0%,100%{opacity:.5} 50%{opacity:.85} }`;
+document.head.appendChild(sty);
+
+// ─── DEMO SHELL ─────────────────────────────────────────────
+function App() {
+  const [tab, setTab] = useState("populated");
+  const tabs = [
+    { id: "populated", label: "Populated (12 users)" },
+    { id: "loading",   label: "Loading" },
+    { id: "empty",     label: "Empty" },
+    { id: "error",     label: "Error" },
+  ];
+  return (
+    <div style={{ maxWidth: 1100, margin: "0 auto", padding: "28px 32px 80px" }}>
+      <header style={{ marginBottom: 24, paddingBottom: 16, borderBottom: "1px solid #1E2731" }}>
+        <div style={{ fontFamily: ADMIN_TYPE.fontMono, fontSize: 10, fontWeight: 600, letterSpacing: "0.18em", textTransform: "uppercase", color: "#F4B860", marginBottom: 6 }}>
+          Admin · Tab · Component
+        </div>
+        <h1 style={{ margin: 0, fontFamily: ADMIN_TYPE.fontDisplay, fontSize: 26, fontWeight: 700, color: "#EAEFE9", letterSpacing: "-0.01em" }}>
+          AdminUsersTab <span style={{ color: "#5C6E73", fontWeight: 400 }}>v2.0 · dark</span>
+        </h1>
+        <div style={{ marginTop: 8, color: "#9FAEA7", fontSize: 13, lineHeight: 1.5, maxWidth: 620 }}>
+          Drop-in dark-theme refresh. Adds search, role filter, hover states, loading skeleton, empty/error states. Same props, same imports, same exports as v1.
+        </div>
+
+        <div style={{ display: "flex", gap: 6, marginTop: 18 }}>
+          {tabs.map(t => {
+            const active = tab === t.id;
+            return (
+              <button key={t.id} onClick={() => setTab(t.id)} style={{
+                ...ADMIN_S.btn,
+                background: active ? ADMIN_COLORS.accentGreenBg : "transparent",
+                color: active ? ADMIN_COLORS.accentGreen : ADMIN_COLORS.textMuted,
+                border: `1px solid ${active ? ADMIN_COLORS.accentGreenBorder : ADMIN_COLORS.surfaceBorder}`,
+                fontSize: 11, padding: "6px 12px",
+              }}>{t.label}</button>
+            );
+          })}
+        </div>
+      </header>
+
+      <div style={{ background: "#0A0E12", border: "1px solid #1E2731", borderRadius: 8, padding: "24px 28px", boxShadow: "0 4px 16px rgba(0,0,0,0.50)" }}>
+        <AdminUsersTab key={tab} db={{}} forceState={tab === "populated" ? null : tab} />
+      </div>
+
+      <footer style={{ marginTop: 28, paddingTop: 16, borderTop: "1px solid #1E2731", fontFamily: ADMIN_TYPE.fontMono, fontSize: 10, letterSpacing: "0.14em", textTransform: "uppercase", color: "#5C6E73", display: "flex", justifyContent: "space-between" }}>
+        <span>AdminUsersTab.dark.jsx</span>
+        <span>Topo Atlas · v2.0</span>
+      </footer>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+<div id="root"></div>
+</body>
+</html>

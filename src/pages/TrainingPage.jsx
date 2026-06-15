@@ -978,10 +978,12 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
 
   const currentWeek = preview ?? weeks[0] ?? null;
   const weekActivities = buildWeekActivities(syncedActivities, sessions);
+  const currentWeekId = getWeekId();
+  const currentActivePlan = activePlan?.weekId === currentWeekId ? activePlan : null;
 
   return (
     <div style={F.page}>
-      <PageHeader title={lang === "vi" ? "TẬP LUYỆN" : "TRAINING"} meta={getWeekId()} />
+      <PageHeader title={lang === "vi" ? "TẬP LUYỆN" : "TRAINING"} meta={currentWeekId} />
 
       {/* Tabs */}
       <TabBar
@@ -1036,11 +1038,9 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
           <TrendPanel weeks={weeks} />
 
           {/* Week label */}
-          <SectionLabel>KẾ HOẠCH TUẦN · {getWeekId()}</SectionLabel>
-
-          {activePlan?.planItems?.length > 0 && (() => {
-            const planWeekId = activePlan.weekId ?? getWeekId();
-            const planAdherence = matchPlanToActuals(activePlan.planItems, planWeekId, sessionSignals);
+          {currentActivePlan?.planItems?.length > 0 && (() => {
+            const planWeekId = currentActivePlan.weekId;
+            const planAdherence = matchPlanToActuals(currentActivePlan.planItems, planWeekId, sessionSignals);
             const statusColor = {
               done: "var(--z-accent)", over: "var(--z-dim)", short: "var(--z-amber)",
               missed: "var(--z-red)", today: "var(--z-accent)", upcoming: "var(--z-dim)",
@@ -1053,9 +1053,9 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
             };
             const dayOrder = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
             const todayKey = dayOrder[new Date().getDay()];
-            const todayIndex = activePlan.planItems.findIndex(item => item.day === todayKey);
-            const todayItem = activePlan.planItems[todayIndex >= 0 ? todayIndex : 0];
-            const nextItem = activePlan.planItems
+            const todayIndex = currentActivePlan.planItems.findIndex(item => item.day === todayKey);
+            const todayItem = currentActivePlan.planItems[todayIndex >= 0 ? todayIndex : 0];
+            const nextItem = currentActivePlan.planItems
               .slice(Math.max(todayIndex + 1, 0))
               .find(item => item.type !== "rest");
             const visibleItems = [todayItem, nextItem]
@@ -1064,6 +1064,8 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
             const completed = planAdherence.weekSummary.completedCount ?? 0;
             const planned = planAdherence.weekSummary.plannedActiveCount ?? 0;
             return (
+              <>
+              <SectionLabel>KẾ HOẠCH TUẦN · {currentWeekId}</SectionLabel>
               <div style={{ background:"var(--z-panel)", border:"1px solid var(--z-border-muted)",
                 borderRadius:10, padding:"12px 14px", marginBottom:18 }}>
                 <div style={{ display:"flex", justifyContent:"space-between",
@@ -1124,10 +1126,11 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                     PLAN TARGET
                   </span>
                   <span style={{ fontSize:11, color:"var(--z-muted)", fontFamily:"monospace", textAlign:"right" }}>
-                    {activePlan.weekTargets?.totalKm ?? 0}km · {activePlan.weekTargets?.sessionCount ?? planned} sessions · long {activePlan.weekTargets?.longRunKm ?? 0}km
+                    {currentActivePlan.weekTargets?.totalKm ?? 0}km · {currentActivePlan.weekTargets?.sessionCount ?? planned} sessions · long {currentActivePlan.weekTargets?.longRunKm ?? 0}km
                   </span>
                 </div>
               </div>
+              </>
             );
           })()}
 

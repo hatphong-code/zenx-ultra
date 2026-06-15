@@ -531,15 +531,16 @@ function OverviewPage({ user, profile, ready, goTo }) {
   const [liveWeekAgg, setLiveWeekAgg] = useState(null);
   const [todayPlan,   setTodayPlan]   = useState(null); // today's planItem from active plan
   const [hasActivePlan, setHasActivePlan] = useState(false);
+  const [planStatusReady, setPlanStatusReady] = useState(false);
   const [blockResult,  setBlockResult]  = useState(null); // Training Block Engine output
 
-  // Monday banner: show if today is Mon + profile exists + no plan this week
-  const isMonday    = new Date().getDay() === 1;
   const [showBanner, setShowBanner] = useState(false);
 
   useEffect(() => {
     if (!user?.uid || !profile) return;
     setHasActivePlan(false);
+    setPlanStatusReady(false);
+    setTodayPlan(null);
     getRecentWeeklySignals(user.uid, 12)
       .then(rows => {
         setRecentWeeks(rows);
@@ -554,13 +555,15 @@ function OverviewPage({ user, profile, ready, goTo }) {
     getActivePlan(user.uid)
       .then(plan => {
         if (!plan?.planItems?.length) return;
+        if ((plan.weekId ?? null) !== getWeekId()) return;
         setHasActivePlan(true);
         const JS_TO_KEY = ["sun","mon","tue","wed","thu","fri","sat"];
         const todayKey  = JS_TO_KEY[new Date().getDay()];
         const item      = plan.planItems.find(i => i.day === todayKey);
         if (item) setTodayPlan(item);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setPlanStatusReady(true));
     // Training Block Engine
     getWeeklySignalsRecent(user.uid, 4)
       .then(weeks => {
@@ -569,14 +572,14 @@ function OverviewPage({ user, profile, ready, goTo }) {
       .catch(() => {});
   }, [user?.uid, profile]);
 
-  // Show Monday banner if Monday + has profile + has training data
+  // Show new-week plan prompt whenever current week has no active plan.
   useEffect(() => {
-    if (hasActivePlan) {
+    if (!planStatusReady || hasActivePlan) {
       setShowBanner(false);
       return;
     }
-    if (isMonday && profile && lastWeek && !hasActivePlan) setShowBanner(true);
-  }, [isMonday, profile, lastWeek, hasActivePlan]);
+    if (profile && lastWeek) setShowBanner(true);
+  }, [planStatusReady, profile, lastWeek, hasActivePlan]);
 
   // For current week: overlay live activity metrics on top of saved signal.
   // Saved signal may be stale (snapshot from last "Save" click).
@@ -686,7 +689,7 @@ function OverviewPage({ user, profile, ready, goTo }) {
                 </p>
                 <button
                   style={{ padding:"8px 12px", background:"rgba(var(--z-purple-rgb), 0.1)", border:"1px solid rgba(var(--z-purple-rgb), 0.25)", borderRadius:6, color:"var(--z-purple)", fontSize:12, letterSpacing:"0.08em", fontFamily:"monospace", fontWeight:700, cursor:"pointer" }}
-                  onClick={() => goTo("coach")}
+                  onClick={() => goTo("coach", "plan")}
                 >
                   {t.mondayBanner.cta}
                 </button>

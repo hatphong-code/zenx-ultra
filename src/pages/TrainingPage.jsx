@@ -129,18 +129,35 @@ function activityIntensity(item) {
   return "easy";
 }
 
+function isoWeekIdFromDate(date) {
+  if (!(date instanceof Date) || isNaN(date.getTime())) return null;
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  d.setDate(d.getDate() + 4 - (d.getDay() || 7));
+  const yearStart = new Date(d.getFullYear(), 0, 1);
+  const weekNo = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+  return `${d.getFullYear()}-W${String(weekNo).padStart(2, "0")}`;
+}
+
+function activityDateLabel(ts) {
+  const d = new Date(ts);
+  if (isNaN(d.getTime())) return "—";
+  const day = d.toLocaleDateString("vi-VN", { weekday: "short" });
+  const date = d.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" });
+  return `${day} · ${date}`;
+}
+
 function buildWeekActivities(syncedActivities, sessions) {
-  const cutoff = Date.now() - 8 * 86400000;
+  const currentWeekId = getWeekId();
   const synced = syncedActivities
     .filter(a => a.provider !== "manual")
     .map(a => ({ type: "synced", data: a, ts: new Date(a.startDate ?? a.startDateLocal).getTime() }))
-    .filter(a => Number.isFinite(a.ts) && a.ts >= cutoff);
+    .filter(a => Number.isFinite(a.ts) && isoWeekIdFromDate(new Date(a.ts)) === currentWeekId);
   const manual = sessions
     .map(s => {
       const d = s.date?.toDate ? s.date.toDate() : s.date ? new Date(s.date) : null;
       return { type: "manual", data: s, ts: d?.getTime?.() ?? 0 };
     })
-    .filter(s => s.ts >= cutoff);
+    .filter(s => Number.isFinite(s.ts) && isoWeekIdFromDate(new Date(s.ts)) === currentWeekId);
   return [...synced, ...manual].sort((a, b) => b.ts - a.ts);
 }
 
@@ -441,8 +458,7 @@ function ActivityWeekPanel({ activities, t }) {
           : (s.name || s.activityType || s.type || "Activity");
         const intensity = activityIntensity(item);
         const color = intensity === "hard" ? "var(--z-amber)" : intensity === "moderate" ? "var(--z-indigo)" : "var(--z-accent)";
-        const d = new Date(item.ts);
-        const day = d.toLocaleDateString("vi-VN", { weekday:"short" });
+        const dateLabel = activityDateLabel(item.ts);
         const km = activityKm(item);
         const vert = activityVert(item);
         const mins = activityTime(item);
@@ -452,7 +468,7 @@ function ActivityWeekPanel({ activities, t }) {
             <div style={{ flex:1, minWidth:0 }}>
               <div style={{ color:"var(--z-t1)", fontWeight:700, fontSize:13, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{name}</div>
               <div style={{ display:"flex", gap:6, alignItems:"center", marginTop:4, color:"var(--z-dim)", fontSize:10, fontFamily:"var(--z-font-mono)" }}>
-                <span>{day}</span>{item.type !== "manual" ? <SourceBadge provider={s.provider} /> : <Badge label="Thủ công" color="var(--z-muted)" />}
+                <span>{dateLabel}</span>{item.type !== "manual" ? <SourceBadge provider={s.provider} /> : <Badge label="Thủ công" color="var(--z-muted)" />}
               </div>
             </div>
             <div style={{ textAlign:"right", flexShrink:0 }}>

@@ -43,10 +43,18 @@ async function callCoach(systemPrompt, messages) {
 }
 
 async function callPlan(systemPrompt, messages) {
+  const safeMessages = Array.isArray(messages)
+    ? messages
+        .filter(m => (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim())
+        .map(m => ({ role: m.role, content: m.content.trim() }))
+    : [];
+  const engineFallback = safeMessages.length === 0
+    ? [{ role: "user", content: "Generate a structured weekly training plan from the engine outputs in the system prompt." }]
+    : safeMessages;
   const res = await fetch(PLAN_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ system: systemPrompt, messages, max_tokens: 4000 }),
+    body: JSON.stringify({ system: systemPrompt, messages: engineFallback, max_tokens: 4000 }),
   });
   if (!res.ok) throw new Error(`Plan HTTP ${res.status}`);
   const data = await res.json();
@@ -701,7 +709,9 @@ export default function CoachPage({ uid, initialTab }) {
         ? `Tạo kế hoạch tập luyện chi tiết cho tuần ${weekId} dựa trên tất cả engine outputs trong system prompt.`
         : `Generate a detailed training plan for week ${weekId} based on all engine outputs in the system prompt.`;
       const overrideNote = `\n\nIMPORTANT: The plan MUST be for week ${weekId} exactly. Ignore any "next week" references in the conversation above - the target weekId has been resolved by the engine as ${weekId}.`;
-      const chatMsgs = historyRef.current.slice(-6);
+      const chatMsgs = historyRef.current
+        .slice(-6)
+        .filter(m => (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim());
       const planMessages = chatMsgs.length >= 2
         ? [...chatMsgs, { role: "user", content: promptText + overrideNote + (isVi
             ? "\n\nDựa trên cuộc thảo luận trên, tạo plan cuối cùng có cấu trúc."

@@ -476,7 +476,20 @@ exports.generatePlan = onRequest(
     setCORS(req, res);
     if (req.method === "OPTIONS") return res.status(204).send("");
     try {
-      const { system, messages, max_tokens = 1500 } = req.body;
+      const { system, messages, prompt, max_tokens = 1500 } = req.body;
+      const safeMessages = Array.isArray(messages)
+        ? messages
+            .filter(m => (m?.role === "user" || m?.role === "assistant") && typeof m?.content === "string" && m.content.trim())
+            .map(m => ({ role: m.role, content: m.content.trim() }))
+        : [];
+      const planMessages = safeMessages.length > 0
+        ? safeMessages
+        : [{
+            role: "user",
+            content: typeof prompt === "string" && prompt.trim()
+              ? prompt.trim()
+              : "Generate a structured weekly training plan using only the engine outputs and constraints in the system prompt.",
+          }];
       const response = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
         headers: {
@@ -484,7 +497,7 @@ exports.generatePlan = onRequest(
           "x-api-key":    anthropicKey.value(),
           "anthropic-version": "2023-06-01",
         },
-        body: JSON.stringify({ model: "claude-sonnet-4-5", max_tokens, system, messages }),
+        body: JSON.stringify({ model: "claude-sonnet-4-5", max_tokens, system, messages: planMessages }),
       });
       res.json(await response.json());
     } catch (err) {

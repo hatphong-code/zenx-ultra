@@ -246,6 +246,39 @@ function SecLabel({ children, why }) {
   );
 }
 
+function planTime(plan) {
+  return plan.activatedAt?.toDate?.()?.getTime?.()
+    ?? plan.generatedAt?.toDate?.()?.getTime?.()
+    ?? 0;
+}
+
+function normalizePlanHistory(plans) {
+  const rank = { archived: 3, draft: 2, active: 1 };
+  const byWeek = new Map();
+  for (const plan of plans) {
+    if (!plan?.weekId) continue;
+    if (plan.status === "active") continue;
+    if (plan.type === "chat_plan" || plan.source === "chat") continue;
+    if (!plan.planItems?.length) continue;
+
+    const prev = byWeek.get(plan.weekId);
+    if (!prev) {
+      byWeek.set(plan.weekId, plan);
+      continue;
+    }
+
+    const planRank = rank[plan.status] ?? 0;
+    const prevRank = rank[prev.status] ?? 0;
+    if (planRank > prevRank || (planRank === prevRank && planTime(plan) > planTime(prev))) {
+      byWeek.set(plan.weekId, plan);
+    }
+  }
+
+  return [...byWeek.values()].sort((a, b) =>
+    String(b.weekId).localeCompare(String(a.weekId)) || planTime(b) - planTime(a)
+  );
+}
+
 // ── History plan card (prototype card style) ──────────────────────────────────
 function PlanCard({ plan, t, s, sessionSignals = [] }) {
   const [expanded, setExpanded] = useState(false);
@@ -600,7 +633,7 @@ export default function CoachPage({ uid, initialTab }) {
     setHistLoading(true);
     const q = query(plansCol(uid), orderBy("generatedAt", "desc"), limit(20));
     getDocs(q)
-      .then(snap => setPlans(snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(p => p.status !== "active")))
+      .then(snap => setPlans(normalizePlanHistory(snap.docs.map(d => ({ id: d.id, ...d.data() })))))
       .catch(() => {})
       .finally(() => setHistLoading(false));
   }, [activeTab, uid]);

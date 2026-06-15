@@ -247,10 +247,13 @@ function SecLabel({ children, why }) {
 }
 
 // ── History plan card (prototype card style) ──────────────────────────────────
-function PlanCard({ plan, t, s }) {
+function PlanCard({ plan, t, s, sessionSignals = [] }) {
   const [expanded, setExpanded] = useState(false);
   const date    = plan.generatedAt?.toDate?.() ?? new Date();
   const dateStr = date.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  const execution = plan.planItems?.length
+    ? matchPlanToActuals(plan.planItems, plan.weekId ?? getWeekId(), sessionSignals)
+    : null;
 
   return (
     <motion.div style={C.planCard} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
@@ -282,6 +285,11 @@ function PlanCard({ plan, t, s }) {
           {expanded ? t.coach.historyClose : t.coach.historyView}
         </button>
       </div>
+      {execution && (
+        <div style={{ marginTop: 12 }}>
+          <AdherenceBadge weekSummary={execution.weekSummary} s={s} />
+        </div>
+      )}
       <AnimatePresence>
         {expanded && (
           <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }}
@@ -1057,7 +1065,9 @@ export default function CoachPage({ uid, initialTab }) {
           {!histLoading && plans.length === 0 && (
             <p style={{ fontSize: 13, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", lineHeight: 1.6 }}>{t.coach.historyEmpty}</p>
           )}
-          {!histLoading && plans.map(plan => <PlanCard key={plan.id} plan={plan} t={t} s={s} />)}
+          {!histLoading && plans.map(plan => (
+            <PlanCard key={plan.id} plan={plan} t={t} s={s} sessionSignals={ctx.sessionSignals ?? []} />
+          ))}
         </div>
       )}
     </div>

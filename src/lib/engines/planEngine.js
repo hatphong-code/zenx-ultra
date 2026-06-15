@@ -163,6 +163,7 @@ export function matchPlanToActuals(planItems, weekId, sessionSignals) {
       : null;
 
     // Completion threshold: ±20% on km target; or just "done" if no km target
+    completedCount++;
     let status;
     if (item.targetKm === 0) {
       status = "done";
@@ -170,10 +171,8 @@ export function matchPlanToActuals(planItems, weekId, sessionSignals) {
       status = "short";   // did less than 80% of target
     } else if (deviation !== null && deviation > 20) {
       status = "over";    // exceeded by >20% (flag, not failure)
-      completedCount++;
     } else {
       status = "done";
-      completedCount++;
     }
 
     return { ...item, actuals: [best], status, deviation, actualKm };
@@ -270,5 +269,5 @@ export function isPlanFinalWorkoutCompleted(planItems, weekId, sessionSignals) {
   if (!lastDay) return true;
   const adherence = matchPlanToActuals(planItems, weekId, sessionSignals);
   const result = adherence.dayResults.find(d => d.day === lastDay);
-  return ["done", "over"].includes(result?.status);
+  return ["done", "over", "short"].includes(result?.status);
 }

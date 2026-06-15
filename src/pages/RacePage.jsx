@@ -16,7 +16,7 @@ import SectionLabel from "../components/ui/SectionLabel";
 import ScoreBar     from "../components/ui/ScoreBar";
 import ErrorBanner  from "../components/ui/ErrorBanner";
 import SaveButton   from "../components/ui/SaveButton";
-import { Button, EmptyState, PageHeader, TabBar } from "../components/ui";
+import { Button, EmptyState, PageHeader, TabBar, ZCard } from "../components/ui";
 import RaceOutcomePanel from "../components/RaceOutcomePanel";
 import ChecklistPage    from "./ChecklistPage";
 
@@ -2984,32 +2984,23 @@ export default function RacePage({ uid }) {
 
             return <>
               {/* Race info card — READ ONLY */}
-              <div style={{ background:"var(--z-card)", border:"1px solid rgba(var(--z-accent-rgb), 0.2)", borderRadius:10, padding:"16px", marginBottom:16 }}>
+              <ZCard style={{ marginBottom:16 }}>
                 <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:12 }}>
                   <div style={{ flex:1 }}>
-                    <div style={{ fontSize:17, color:"var(--z-t1)", fontFamily:"monospace", fontWeight:700, marginBottom:4 }}>{activeRace.name}</div>
+                    <div style={{ fontSize:18, color:"var(--z-t1)", fontFamily:"var(--z-font-sans)", fontWeight:800, marginBottom:4 }}>{activeRace.name}</div>
                     <div style={{ fontSize:12, color:"var(--z-muted)", fontFamily:"monospace", marginBottom:6 }}>
-                      {raceDateStr && <span style={{ marginRight:10 }}>📅 {raceDateStr}</span>}
-                      <span style={{ marginRight:10 }}>🏔 {s.distanceKm}km · {s.verticalGainM}m D+</span>
+                      {raceDateStr && <span style={{ marginRight:10 }}>{raceDateStr}</span>}
+                      <span style={{ marginRight:10 }}>· {s.distanceKm}km · {s.verticalGainM}m D+</span>
                     </div>
-                    <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
+                    <div style={{ display:"grid", gridTemplateColumns:"repeat(3, minmax(0, 1fr))", gap:8, marginTop:10 }}>
                       {activeRace.totalCutoffHrs && (
-                        <span style={{ fontSize:11, color:"var(--z-label)", fontFamily:"monospace",
-                          background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", padding:"2px 7px", borderRadius:4 }}>
-                          ⏱ {activeRace.totalCutoffHrs}h COT
-                        </span>
+                        <div style={S.miniStat}><span>COT</span><strong>{activeRace.totalCutoffHrs}h</strong></div>
                       )}
                       {activeRace.startTime && (
-                        <span style={{ fontSize:11, color:"var(--z-label)", fontFamily:"monospace",
-                          background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", padding:"2px 7px", borderRadius:4 }}>
-                          🕗 {activeRace.startTime}
-                        </span>
+                        <div style={S.miniStat}><span>START</span><strong>{activeRace.startTime}</strong></div>
                       )}
                       {s.checkpointCount && (
-                        <span style={{ fontSize:11, color:"var(--z-label)", fontFamily:"monospace",
-                          background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", padding:"2px 7px", borderRadius:4 }}>
-                          📍 {s.checkpointCount} CPs
-                        </span>
+                        <div style={S.miniStat}><span>CP</span><strong>{s.checkpointCount}</strong></div>
                       )}
                       {cutoffLabel && (
                         <span style={{ fontSize:11, fontFamily:"monospace", padding:"2px 7px", borderRadius:4, ...cutoffStyle }}>
@@ -3052,10 +3043,10 @@ export default function RacePage({ uid }) {
                     ↩ {t.race.changeRace ?? "CHANGE RACE"}
                   </button>
                 )}
-              </div>
+              </ZCard>
 
               {/* RSI gauge */}
-              <div style={{ background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:10, padding:"14px", marginBottom:16 }}>
+              <ZCard style={{ marginBottom:16 }}>
                 <SectionLabel>{t.race.rsiTitle}</SectionLabel>
                 {liveRSI ? <>
                   <RSIGauge rsi={liveRSI}/>
@@ -3070,7 +3061,7 @@ export default function RacePage({ uid }) {
                     <span style={{ fontSize:12, color:"var(--z-dim)", letterSpacing:"0.1em", fontFamily:"monospace" }}>{t.race.enterData}</span>
                   </div>
                 )}
-              </div>
+              </ZCard>
 
               {/* ── Option A: Read-only env snapshot instead of WeatherPanel fetch ── */}
               {savedSnapshot?.envFeatures ? (
@@ -3080,15 +3071,14 @@ export default function RacePage({ uid }) {
                 />
               ) : (
                 // No snapshot yet — nudge user to edit race to fetch weather
-                <div style={{ background:"rgba(var(--z-bg-rgb), 0.15)", border:"1px dashed var(--z-border-muted)",
-                  borderRadius:8, padding:"12px 14px", marginBottom:14, textAlign:"center" }}>
-                  <div style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.07em", marginBottom:8 }}>
-                    {t.race.noEnvSnapshot ?? "No weather data for this race."}
-                  </div>
-                  <Button variant="primary" onClick={() => { loadRaceToForm(activeRace); setFormMode("edit"); setMode("races"); }}>
-                    {t.race.editToAddWeather ?? "EDIT RACE TO ADD WEATHER"}
-                  </Button>
-                </div>
+                <EmptyState
+                  title={t.race.noEnvSnapshot ?? "No weather data for this race."}
+                  action={
+                    <Button variant="primary" onClick={() => { loadRaceToForm(activeRace); setFormMode("edit"); setMode("races"); }}>
+                      {t.race.editToAddWeather ?? "EDIT RACE TO ADD WEATHER"}
+                    </Button>
+                  }
+                />
               )}
             </>;
           })()}
@@ -3294,11 +3284,11 @@ export default function RacePage({ uid }) {
                 return (
                   <motion.div key={race.id}
                     initial={{ opacity:0, y:6 }} animate={{ opacity:1, y:0 }}
-                    style={{ background:"var(--z-card)", border:"1px solid rgba(var(--z-accent-rgb), 0.2)",
-                      borderRadius:10, marginBottom:10, overflow:"hidden" }}>
+                    style={{ background:"var(--z-card)", border:"1px solid var(--z-border-muted)",
+                      borderRadius:8, marginBottom:12, overflow:"hidden" }}>
 
                     {/* ── TOP BAND: identity + countdown ── */}
-                    <div style={{ padding:"14px 16px 10px", borderBottom:"1px solid var(--z-border)" }}>
+                    <div style={{ padding:"16px 16px 12px", borderBottom:"1px solid var(--z-border)" }}>
                       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start" }}>
                         <div style={{ flex:1, marginRight:12 }}>
                           {/* Status + countdown */}
@@ -3323,15 +3313,15 @@ export default function RacePage({ uid }) {
                             )}
                           </div>
                           {/* Name */}
-                          <div style={{ fontSize:17, color:"var(--z-t1)", fontFamily:"monospace",
-                            fontWeight:700, letterSpacing:"0.02em", marginBottom:3 }}>
+                          <div style={{ fontSize:18, color:"var(--z-t1)", fontFamily:"var(--z-font-sans)",
+                            fontWeight:800, letterSpacing:0, marginBottom:4 }}>
                             {race.name}
                           </div>
                           {/* Date + location */}
                           <div style={{ fontSize:11, color:"var(--z-muted)", fontFamily:"monospace" }}>
-                            📅 {dateLabel}
+                            {dateLabel}
                             {snap.location && (
-                              <span style={{ color:"var(--z-dim)", marginLeft:8 }}>📍 {snap.location}</span>
+                              <span style={{ color:"var(--z-dim)", marginLeft:8 }}>· {snap.location}</span>
                             )}
                           </div>
                         </div>
@@ -3517,10 +3507,10 @@ export default function RacePage({ uid }) {
 
                   {/* Collapsed row — always visible */}
                   <div onClick={() => setExpandedRaceId(isExpanded ? null : race.id)}
-                    style={{ display:"flex", alignItems:"center", gap:10, padding:"10px 14px",
+                    style={{ display:"flex", alignItems:"center", gap:10, padding:"11px 14px",
                       background: isExpanded ? "var(--z-card)" : "var(--z-panel)",
-                      border:`1px solid ${isExpanded ? "rgba(var(--z-indigo-rgb), 0.25)" : "var(--z-border-muted)"}`,
-                      borderRadius: isExpanded ? "9px 9px 0 0" : 9,
+                      border:`1px solid ${isExpanded ? "var(--z-border-muted)" : "var(--z-border-muted)"}`,
+                      borderRadius: isExpanded ? "8px 8px 0 0" : 8,
                       cursor:"pointer", marginBottom: isExpanded ? 0 : 6,
                       transition:"all 0.15s" }}>
                     {/* Status dot */}
@@ -3529,7 +3519,7 @@ export default function RacePage({ uid }) {
                     {/* Name + date */}
                     <div style={{ flex:1, minWidth:0 }}>
                       <div style={{ fontSize:13, color: isTerminal ? "var(--z-dim)" : "var(--z-t2)",
-                        fontFamily:"monospace", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
+                        fontFamily:"var(--z-font-sans)", fontWeight:700, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
                         {race.name}
                       </div>
                       <div style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"monospace", marginTop:1 }}>
@@ -3553,14 +3543,14 @@ export default function RacePage({ uid }) {
                       <motion.div initial={{ height:0, opacity:0 }} animate={{ height:"auto", opacity:1 }}
                         exit={{ height:0, opacity:0 }} transition={{ duration:0.2 }}
                         style={{ overflow:"hidden", background:"var(--z-card)",
-                          border:"1px solid rgba(var(--z-indigo-rgb), 0.25)", borderTop:"none",
-                          borderRadius:"0 0 9px 9px", padding:"12px 14px", marginBottom:6 }}>
+                          border:"1px solid var(--z-border-muted)", borderTop:"none",
+                          borderRadius:"0 0 8px 8px", padding:"12px 14px", marginBottom:8 }}>
 
                         {/* Date + stats */}
                         <div style={{ fontSize:11, color:"var(--z-muted)", fontFamily:"monospace", marginBottom:8 }}>
-                          📅 {dateLabel}
-                          {race.totalCutoffHrs && ` · ⏱ ${race.totalCutoffHrs}h COT`}
-                          {race.startTime && ` · 🕗 ${race.startTime}`}
+                          {dateLabel}
+                          {race.totalCutoffHrs && ` · ${race.totalCutoffHrs}h COT`}
+                          {race.startTime && ` · ${race.startTime}`}
                         </div>
 
                         {/* Badges */}
@@ -3667,7 +3657,7 @@ export default function RacePage({ uid }) {
 
               {envFeatures && (
                 <motion.div initial={{ opacity:0 }} animate={{ opacity:1 }}
-                  style={{ background:"var(--z-card)", border:"1px solid rgba(var(--z-amber-rgb), 0.2)", borderRadius:9, padding:"12px 14px", marginBottom:12 }}>
+                  style={{ background:"var(--z-card)", border:"1px solid var(--z-border-muted)", borderRadius:8, padding:"14px", marginBottom:12 }}>
                   <SectionLabel variant="group" style={{ marginBottom:8 }}>{t.race.envSignalsActive}</SectionLabel>
                   <ScoreBar label={t.race.heatStressLoad} value={envFeatures.heatStressLoad}  color="var(--z-amber)"/>
                   <ScoreBar label={t.race.humidityLoad}   value={envFeatures.humidityLoad}    color="var(--z-indigo)"/>
@@ -3685,7 +3675,7 @@ export default function RacePage({ uid }) {
               <FuelingPanel plan={liveFueling}/>
               <CarryPanel   carry={liveCarry}/>
 
-              <div style={{ background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:10, padding:"14px", marginTop:12 }}>
+              <ZCard style={{ marginTop:12 }}>
                 <SectionLabel variant="group">{t.race.athleteSigs}</SectionLabel>
                 <ScoreBar label={t.race.predAdaptation} value={athlFeat.adaptationCapacityScore}              color="var(--z-accent)"/>
                 <ScoreBar label={t.race.predFatigue}    value={athlFeat.fatigueTolerance}                     color="var(--z-indigo)"/>
@@ -3698,7 +3688,7 @@ export default function RacePage({ uid }) {
                 <SectionLabel variant="group">{t.race.raceSeverity}</SectionLabel>
                 <ScoreBar label={t.race.predRSI}        value={liveRSI.raceSeverityIndex}  color="var(--z-red)"/>
                 <ScoreBar label={t.race.predThermal}    value={liveRSI.thermalStressIndex} color="var(--z-amber)"/>
-              </div>
+              </ZCard>
               <p style={{ textAlign:"center", fontSize:12, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.06em", marginTop:12 }}>
                 {t.race.predVersion} · {livePred?.confidenceScore}% confidence
                 {envFeatures && ` · ${t.race.envActive}`}
@@ -3729,9 +3719,10 @@ const S = {
   page:    { padding:"14px 16px 0" },
   lbl:     { fontSize:12, letterSpacing:"0.1em", color:"var(--z-label)", fontFamily:"var(--z-font-mono)", fontWeight:600 },
   inp:     { width:"100%", background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:7, color:"var(--z-t1)", fontSize:14, padding:"10px 12px", outline:"none", fontFamily:"var(--z-font-sans)", boxSizing:"border-box" },
+  miniStat:{ background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:7, padding:"7px 8px", display:"flex", flexDirection:"column", gap:3, color:"var(--z-muted)", fontFamily:"var(--z-font-mono)", fontSize:9, letterSpacing:"0.1em" },
   grid2:   { display:"grid", gridTemplateColumns:"1fr 1fr", gap:8, marginBottom:12 },
-  raceCard:{ background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:9, padding:"14px 16px", marginBottom:8 },
-  predCard:{ background:"var(--z-panel)", border:"1px solid rgba(var(--z-accent-rgb), 0.15)", borderRadius:10, padding:16, marginBottom:12 },
+  raceCard:{ background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:8, padding:"14px 16px", marginBottom:8 },
+  predCard:{ background:"var(--z-card)", border:"1px solid var(--z-border-muted)", borderRadius:8, padding:16, marginBottom:12 },
   empty:   { fontSize:13, color:"var(--z-muted)", fontFamily:"monospace", textAlign:"center", padding:"32px 0", letterSpacing:"0.04em" },
   fetchBtn:{ padding:"10px 14px", background:"rgba(var(--z-accent-rgb), 0.08)", border:"1px solid rgba(var(--z-accent-rgb), 0.3)", borderRadius:7, color:"var(--z-accent)", fontSize:12, letterSpacing:"0.1em", fontFamily:"monospace", fontWeight:700, cursor:"pointer", whiteSpace:"nowrap" },
 };

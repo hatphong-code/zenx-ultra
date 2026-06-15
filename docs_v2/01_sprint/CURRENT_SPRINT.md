@@ -274,6 +274,7 @@ Prerequisites: D5 Plan Loop ✅
 | Profile UI primitive migration | ✅ DONE | Profile stats use MetricCard; settings list uses SettingRow; Devices & sync includes Strava plus Garmin/COROS/Suunto/Apple planned cards |
 | Strava integration card UX | ✅ DONE | Reduced visual clutter: sync status in header, auto-sync as setting row, Disconnect as lighter secondary action |
 | RacePage header/tabs/action hierarchy | ✅ DONE | PageHeader + TabBar applied; top-level Race actions moved to shared Button/EmptyState; RSI/Predict engine flow untouched |
+| RacePage deeper card/body cleanup | ✅ DONE | Cleaned race list cards, RSI read-only summary, and Prediction presentation cards; RSI/Predict engine flow untouched |
 
 ### UI Migration Locked decisions
 - First-level subtabs use underline tabs, not segmented/pill containers.
@@ -286,6 +287,7 @@ Prerequisites: D5 Plan Loop ✅
 - `npm.cmd run build` PASS
 - `npm.cmd test` PASS -- 4 files, 96 tests
 - RacePage header/tabs/action sprint: `npm.cmd run build` PASS; `npm.cmd test` PASS -- 4 files, 96 tests
+- RacePage deeper card/body sprint: `npm.cmd run build` PASS; `npm.cmd test` PASS -- 4 files, 96 tests
 
 ### Locked decisions — session 2026-06-10
 - `zenx.asia` = marketing/investor. `ultra.zenx.asia` = React app. Hai project Firebase riêng.
@@ -296,7 +298,7 @@ Prerequisites: D5 Plan Loop ✅
 - `skipHero` prop trên Login.jsx: khi từ AthleteHero → Login thì bỏ qua hero screen.
 
 ### NEXT OPTIONS
-- [ ] UI Migration — RacePage deeper card/body cleanup after header/tabs/action pass
+- [ ] UI Migration — RacePage visual QA in browser + next tab cleanup
 - [ ] D5.x — blockEngine.js (Base/Build/Peak/Taper/Race/Recovery) — prerequisites: D5 ✅
 - [ ] D4-INT-S4 — FIT Parser + Device Adapters (chờ Garmin/COROS approval)
 - [ ] Node.js runtime upgrade nodejs22 (deadline Oct 2026)

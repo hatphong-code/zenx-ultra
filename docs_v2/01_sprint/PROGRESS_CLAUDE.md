@@ -80,6 +80,9 @@
 - Added planned provider cards for Garmin, COROS, Suunto, and Apple Health under Devices & sync.
 - Migrated RacePage page header and first-level subtabs to shared `PageHeader` + `TabBar`.
 - Normalized RacePage top-level race actions with shared `Button` and `EmptyState`, removing edit/delete glyph labels from those action rows.
+- Cleaned RacePage race list card presentation: calmer borders, clearer race names, less emoji/text-symbol metadata, and more consistent primary/secondary card hierarchy.
+- Cleaned RSI tab read-only summary: moved race summary and RSI block onto shared `ZCard`, converted missing weather state to shared `EmptyState`.
+- Cleaned Prediction tab presentation: moved env/signal surfaces toward shared card styling while leaving prediction/fueling/carry calculations untouched.
 - Kept RSI/Predict engine flow, form logic, and status outcome panels untouched in this pass.
 
 ### Files changed
@@ -109,10 +112,11 @@
 - `npm.cmd run build` PASS
 - `npm.cmd test` PASS -- 4 files, 96 tests
 - RacePage header/tabs/action sprint: `npm.cmd run build` PASS; `npm.cmd test` PASS -- 4 files, 96 tests
+- RacePage deeper card/body sprint: `npm.cmd run build` PASS; `npm.cmd test` PASS -- 4 files, 96 tests
 
 ### Next
-- RacePage deeper card/body cleanup can continue after this header/tabs/action pass.
-- Continue to keep RSI/Predict engine changes separate from visual cleanup.
+- RacePage visual QA in browser remains useful once browser automation is available.
+- Continue tab-by-tab cleanup with the same rule: visual presentation changes stay separate from engine/data-flow changes.
 
 ---
 

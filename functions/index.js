@@ -16,6 +16,9 @@ const anthropicKey    = defineSecret("ANTHROPIC_API_KEY");
 const openWeatherKey  = defineSecret("OPENWEATHER_API_KEY");
 const stravaSecret    = defineSecret("STRAVA_CLIENT_SECRET");
 
+const COACH_CHAT_MODEL = "claude-sonnet-4-5";
+const COACH_PLAN_MODEL = "claude-haiku-4-5";
+
 // ── Strava integration constants ────────────────────────────────────────────
 // Client ID is public per OAuth spec. Secret lives in Secret Manager.
 const STRAVA_CLIENT_ID   = "254801";
@@ -467,7 +470,7 @@ exports.askCoach = onRequest(
           "x-api-key":    anthropicKey.value(),
           "anthropic-version": "2023-06-01",
         },
-        body: JSON.stringify({ model: "claude-sonnet-4-5", max_tokens, system, messages }),
+        body: JSON.stringify({ model: COACH_CHAT_MODEL, max_tokens, system, messages }),
       });
       const data = await response.json();
       if (!response.ok || data.error) {
@@ -511,7 +514,7 @@ exports.generatePlan = onRequest(
           "x-api-key":    anthropicKey.value(),
           "anthropic-version": "2023-06-01",
         },
-        body: JSON.stringify({ model: "claude-sonnet-4-5", max_tokens, system, messages: planMessages }),
+        body: JSON.stringify({ model: COACH_PLAN_MODEL, max_tokens, system, messages: planMessages }),
       });
       const data = await response.json();
       if (!response.ok || data.error) {

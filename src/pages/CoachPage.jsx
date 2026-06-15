@@ -11,7 +11,7 @@ import { getSessionSignalsRecent } from "../lib/db/integrationDb";
 import { buildSessionContext } from "../lib/integrations/activityTransform";
 import { getRaces } from "../lib/db/userRaceDb";
 import { getWeekId } from "../lib/utils";
-import { parsePlanItems, stripPlanJson, matchPlanToActuals } from "../lib/engines/planEngine";
+import { parsePlanItems, stripPlanJson, matchPlanToActuals, buildWeeklyPlanBlueprint, isPlanFinalWorkoutCompleted } from "../lib/engines/planEngine";
 
 /* ============================================================================
  * CoachPage — VISUAL PORT of the design prototype (ZenX Ultra Home.html · Coach).
@@ -21,7 +21,8 @@ import { parsePlanItems, stripPlanJson, matchPlanToActuals } from "../lib/engine
  * ========================================================================== */
 
 const plansCol   = (uid) => collection(db, `users/${uid}/coachPlans`);
-const COACH_MODEL = "claude-sonnet-4-5";
+const COACH_CHAT_MODEL = "claude-sonnet-4-5";
+const COACH_PLAN_MODEL = "claude-haiku-4-5";
 const COACH_URL   = "https://asia-southeast1-zenx-ultra.cloudfunctions.net/askCoach";
 const PLAN_URL    = "https://asia-southeast1-zenx-ultra.cloudfunctions.net/generatePlan";
 
@@ -122,8 +123,23 @@ RULES:
 }
 
 // ── System prompt: Plan Generator (structured output) ─────────────────────────
+function planBlueprintText(blueprint) {
+  if (!blueprint) return "No deterministic blueprint available.";
+  return JSON.stringify({
+    version: blueprint.version,
+    targetWeekId: blueprint.targetWeekId,
+    block: blueprint.block,
+    riskLevel: blueprint.riskLevel,
+    riskFlags: blueprint.riskFlags,
+    guardrails: blueprint.guardrails,
+    engineInputs: blueprint.engineInputs,
+    planItems: blueprint.planItems,
+    weekTargets: blueprint.weekTargets,
+  }, null, 2);
+}
+
 function buildPlanSystem(ctx) {
-  const { athlete, weekly, races, lang, blockResult, targetWeekId } = ctx;
+  const { athlete, weekly, races, lang, blockResult, targetWeekId, engineBlueprint } = ctx;
   const isVi = lang === "vi";
   const blockLine = blockResult
     ? `\nTRAINING BLOCK ENGINE: ${blockResult.currentBlock} (week ${blockResult.blockWeek}, confidence ${Math.round(blockResult.blockConfidence * 100)}%). ${blockResult.blockReason}. Avg load: ${blockResult.weeklyTrend.avgKm}km/week.\nBlock-aware coaching rules: Base=aerobic foundation focus (keep easy), Build=progressive overload (push volume), Peak=intensity validation (sharpen), Taper=protect & sharpen (drop volume 20-30%), Race=race-day execution, Recovery=enforce rest (cap at 50% normal load).`
@@ -137,8 +153,13 @@ Respond in ${isVi ? "Vietnamese" : "English"}.${blockLine}${weekPin}
 CRITICAL RULES:
 - Recommendations MUST cite which engine signal they are based on.
 - Do NOT override deterministic engine outputs.
+- The deterministic ENGINE PLAN BLUEPRINT below is the source of truth.
+- Copy its planItems and weekTargets exactly into <PLAN_JSON>; only edit human-readable wording and short notes.
 - Flag risks BEFORE volume recommendations.
 - Be specific with distances, intensity, and rest — no vague advice.
+
+ENGINE PLAN BLUEPRINT (source of truth, generated before AI):
+${planBlueprintText(engineBlueprint)}
 
 ATHLETE ENGINE OUTPUTS (source of truth):
 - Adaptation Capacity: ${athlete?._features?.adaptationCapacityScore ?? "N/A"} / 100
@@ -686,7 +707,7 @@ export default function CoachPage({ uid, initialTab }) {
           weeklyFeatures:  ctx.weekly?._features ?? null,
           readiness:       ctx.weekly?._features?.overallWeeklyReadiness ?? null,
         },
-        llmModel: COACH_MODEL,
+        llmModel: COACH_CHAT_MODEL,
       });
       setChatPlanState("saved");
     } catch { setChatPlanState("idle"); }
@@ -753,10 +774,11 @@ export default function CoachPage({ uid, initialTab }) {
       }
       const weekId = eligibility.targetWeekId;
       setPlanTargetWeekId(weekId);
+      const engineBlueprint = buildWeeklyPlanBlueprint({ athlete: ctx.athlete, weekly: ctx.weekly, blockResult, targetWeekId: weekId });
       const isVi   = lang === "vi";
       let promptText = isVi
-        ? `Tạo kế hoạch tập luyện chi tiết cho tuần ${weekId} dựa trên tất cả engine outputs trong system prompt.`
-        : `Generate a detailed training plan for week ${weekId} based on all engine outputs in the system prompt.`;
+        ? `Bien tap ke hoach tuan ${weekId} dua tren ENGINE PLAN BLUEPRINT. Khong thay doi planItems hoac weekTargets.`
+        : `Edit the weekly plan for ${weekId} from the ENGINE PLAN BLUEPRINT. Do not change planItems or weekTargets.`;
       const overrideNote = `\n\nIMPORTANT: The plan MUST be for week ${weekId} exactly. Ignore any "next week" references in the conversation above - the target weekId has been resolved by the engine as ${weekId}.`;
       const chatMsgs = historyRef.current
         .slice(-6)
@@ -766,21 +788,24 @@ export default function CoachPage({ uid, initialTab }) {
             ? "\n\nDựa trên cuộc thảo luận trên, tạo plan cuối cùng có cấu trúc."
             : "\n\nBased on our discussion above, generate the final structured plan.") }]
         : [{ role: "user", content: promptText + overrideNote }];
-      const reply = await callPlan(buildPlanSystem({ ...ctx, lang, blockResult, targetWeekId: weekId }), planMessages);
+      const reply = await callPlan(buildPlanSystem({ ...ctx, lang, blockResult, targetWeekId: weekId, engineBlueprint }), planMessages);
       const parsed = parsePlanItems(reply);
       const displayText = stripPlanJson(reply);
       setPlanText(displayText);
-      if (parsed) { setPlanItems(parsed.planItems); setWeekTargets(parsed.weekTargets); }
+      const finalPlanItems = parsed?.planItems ?? engineBlueprint.planItems;
+      const finalWeekTargets = parsed?.weekTargets ?? engineBlueprint.weekTargets;
+      setPlanItems(finalPlanItems);
+      setWeekTargets(finalWeekTargets);
       const docRef = await addDoc(plansCol(uid), {
         weekId, generatedAt: serverTimestamp(), prompt: promptText, response: reply,
         type: "structured_plan", source: "plan_tab", status: "draft",
-        planItems: parsed?.planItems ?? null, weekTargets: parsed?.weekTargets ?? null,
+        planItems: finalPlanItems, weekTargets: finalWeekTargets, engineBlueprint,
         contextSnapshot: {
           athleteFeatures: ctx.athlete?._features ?? null,
           weeklyFeatures:  ctx.weekly?._features ?? null,
           readiness:       ctx.weekly?._features?.overallWeeklyReadiness ?? null,
         },
-        llmModel: COACH_MODEL,
+        llmModel: COACH_PLAN_MODEL,
       });
       setPlanDocId(docRef.id);
       setPlanSaved(true);

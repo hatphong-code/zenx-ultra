@@ -46,6 +46,14 @@ function setCORS(req, res) {
   res.set("Access-Control-Allow-Headers", "Content-Type,Authorization");
 }
 
+function anthropicErrorMessage(data, fallback) {
+  if (!data) return fallback;
+  if (typeof data.error === "string") return data.error;
+  if (typeof data.error?.message === "string") return data.error.message;
+  if (typeof data.message === "string") return data.message;
+  try { return JSON.stringify(data.error ?? data); } catch (_) { return fallback; }
+}
+
 // ── rebuildRaceHealth ─────────────────────────────────────────────────────────
 // Trigger: any write to raceEvents/{eventId}/editions/{editionId}/races/{raceId}
 // Action: rebuild adminSummary/raceHealth (full rebuild, ~300 races max)
@@ -461,7 +469,13 @@ exports.askCoach = onRequest(
         },
         body: JSON.stringify({ model: "claude-sonnet-4-5", max_tokens, system, messages }),
       });
-      res.json(await response.json());
+      const data = await response.json();
+      if (!response.ok || data.error) {
+        const message = anthropicErrorMessage(data, `Anthropic HTTP ${response.status}`);
+        logger.error("askCoach upstream error", { status: response.status, message, error: data.error ?? null });
+        return res.status(response.status || 500).json({ error: message });
+      }
+      res.json(data);
     } catch (err) {
       logger.error("askCoach error", err);
       res.status(500).json({ error: err.message });
@@ -499,7 +513,13 @@ exports.generatePlan = onRequest(
         },
         body: JSON.stringify({ model: "claude-sonnet-4-5", max_tokens, system, messages: planMessages }),
       });
-      res.json(await response.json());
+      const data = await response.json();
+      if (!response.ok || data.error) {
+        const message = anthropicErrorMessage(data, `Anthropic HTTP ${response.status}`);
+        logger.error("generatePlan upstream error", { status: response.status, message, error: data.error ?? null });
+        return res.status(response.status || 500).json({ error: message });
+      }
+      res.json(data);
     } catch (err) {
       logger.error("generatePlan error", err);
       res.status(500).json({ error: err.message });

@@ -28,6 +28,14 @@ const PLAN_URL    = "https://asia-southeast1-zenx-ultra.cloudfunctions.net/gener
 // small inline tint helper (token name + alpha) — replaces hand-mixed hex
 const tint = (tok, a) => `rgba(var(--z-${tok}-rgb), ${a})`;
 
+function errorMessage(err, fallback = "Request failed.") {
+  if (!err) return fallback;
+  if (typeof err === "string") return err;
+  if (typeof err.message === "string") return err.message;
+  if (typeof err.error?.message === "string") return err.error.message;
+  try { return JSON.stringify(err); } catch { return fallback; }
+}
+
 // ── Cloud Function proxies ────────────────────────────────────────────────────
 async function callCoach(systemPrompt, messages) {
   const res = await fetch(COACH_URL, {
@@ -38,7 +46,7 @@ async function callCoach(systemPrompt, messages) {
   if (!res.ok) throw new Error(`Coach HTTP ${res.status}`);
   const data = await res.json();
   if (data.content?.[0]?.text) return data.content[0].text;
-  if (data.error) throw new Error(data.error);
+  if (data.error) throw new Error(errorMessage(data.error, "Coach request failed."));
   throw new Error("Unexpected response format from coach.");
 }
 
@@ -56,10 +64,10 @@ async function callPlan(systemPrompt, messages) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ system: systemPrompt, messages: engineFallback, max_tokens: 4000 }),
   });
-  if (!res.ok) throw new Error(`Plan HTTP ${res.status}`);
   const data = await res.json();
+  if (!res.ok) throw new Error(errorMessage(data.error, `Plan HTTP ${res.status}`));
   if (data.content?.[0]?.text) return data.content[0].text;
-  if (data.error) throw new Error(data.error);
+  if (data.error) throw new Error(errorMessage(data.error, "Plan request failed."));
   throw new Error("Unexpected response format from plan generator.");
 }
 

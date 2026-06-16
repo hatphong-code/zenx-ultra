@@ -125,7 +125,10 @@ export function buildWeeklyPlanBlueprint({
   if (loadDensity >= 75) riskFlags.push("high_load_density");
   if (longRunReadiness < 35) riskFlags.push("low_long_run_readiness");
 
-  const riskLevel = riskFlags.includes("high_injury_risk") || riskFlags.includes("readiness_below_35")
+  const criticalReadiness =
+    readiness < 25 ||
+    (readiness < 35 && (loadDensity >= 75 || longRunReadiness < 35));
+  const riskLevel = riskFlags.includes("high_injury_risk") || criticalReadiness
     ? "high"
     : riskFlags.length > 0
     ? "moderate"
@@ -134,7 +137,7 @@ export function buildWeeklyPlanBlueprint({
   const maxIncrease = riskLevel === "high"
     ? -0.25
     : riskLevel === "moderate"
-    ? 0
+    ? adaptation >= 75 && fatigueTolerance >= 65 && injuryRisk < 50 ? -0.10 : -0.15
     : adaptation >= 75 && fatigueTolerance >= 65
     ? 0.12
     : 0.08;

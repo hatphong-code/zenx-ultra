@@ -39,6 +39,16 @@ const WEEKLY_FATIGUED = {
   },
 };
 
+const WEEKLY_LOW_READINESS_ONLY = {
+  totalDistance: 50,
+  totalVertical: 900,
+  _features: {
+    overallWeeklyReadiness: 31,
+    weeklyLoadDensity: 28,
+    longRunReadinessScore: 44,
+  },
+};
+
 describe("buildWeeklyPlanBlueprint", () => {
   it("builds a deterministic build-week frame inside progression guardrails", () => {
     const blueprint = buildWeeklyPlanBlueprint({
@@ -69,6 +79,22 @@ describe("buildWeeklyPlanBlueprint", () => {
     expect(blueprint.riskFlags).toContain("readiness_below_35");
     expect(blueprint.riskFlags).toContain("high_injury_risk");
     expect(blueprint.weekTargets.totalKm).toBeLessThan(64);
+    expect(blueprint.guardrails.allowHighIntensity).toBe(false);
+    expect(blueprint.planItems.some(item => item.type === "tempo" || item.type === "interval")).toBe(false);
+  });
+
+  it("keeps ultra base volume viable when readiness is low but injury load is controlled", () => {
+    const blueprint = buildWeeklyPlanBlueprint({
+      athlete: ATHLETE_STRONG,
+      weekly: WEEKLY_LOW_READINESS_ONLY,
+      blockResult: { currentBlock: "Base" },
+      targetWeekId: "2026-W25",
+    });
+
+    expect(blueprint.riskLevel).toBe("moderate");
+    expect(blueprint.riskFlags).toContain("readiness_below_35");
+    expect(blueprint.weekTargets.totalKm).toBeGreaterThanOrEqual(44);
+    expect(blueprint.weekTargets.totalKm).toBeLessThanOrEqual(46);
     expect(blueprint.guardrails.allowHighIntensity).toBe(false);
     expect(blueprint.planItems.some(item => item.type === "tempo" || item.type === "interval")).toBe(false);
   });

@@ -4,7 +4,7 @@ import { collection, addDoc, getDocs, query, orderBy, limit, serverTimestamp } f
 import { db } from "../firebase";
 import { useLang } from "../lib/i18n/index.jsx";
 import { getAthleteProfile } from "../lib/db/profileDb";
-import { getRecentWeeklySignals, saveActivePlan, getActivePlan, getPlansForWeek, getWeeklySignalsRecent } from "../lib/db/trainingDb";
+import { getRecentWeeklySignals, saveActivePlan, deleteCoachPlan, getActivePlan, getPlansForWeek, getWeeklySignalsRecent } from "../lib/db/trainingDb";
 import { detectTrainingBlock } from "../lib/engines/blockEngine";
 import BlockBadge from "../components/ui/BlockBadge";
 import { getSessionSignalsRecent } from "../lib/db/integrationDb";
@@ -883,6 +883,28 @@ export default function CoachPage({ uid, initialTab }) {
     } catch { /* non-critical */ }
   }
 
+  async function deleteDraftPlan() {
+    if (!planDocId || planActivated) return;
+    const ok = window.confirm(lang === "vi"
+      ? "Xoa ban nhap plan nay? Plan dang active se khong bi anh huong."
+      : "Delete this draft plan? The active plan will not be affected.");
+    if (!ok) return;
+    try {
+      await deleteCoachPlan(uid, planDocId);
+      setPlanDocId(null);
+      setPlanSaved(false);
+      setPlanText(null);
+      setPlanItems(null);
+      setWeekTargets(null);
+      setPlanTargetWeekId(null);
+      setPlanError(null);
+    } catch (e) {
+      setPlanError(e.message?.includes("permission")
+        ? (lang === "vi" ? "Khong co quyen xoa draft plan nay." : "You do not have permission to delete this draft plan.")
+        : `${t.coach.errorConnect}: ${e.message}`);
+    }
+  }
+
   const hasCtx    = ctx.athlete && ctx.weekly;
   const suggested = t.coach.suggested;
   const chatSuggestions = messages.length <= 1 ? suggested : buildSmartSuggestions(messages, lang, suggested);
@@ -967,7 +989,6 @@ export default function CoachPage({ uid, initialTab }) {
                       <span style={{ fontSize: 14, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", fontWeight: 600, letterSpacing: "0.08em" }}>{wp.weekId}</span>
                       <span style={{ fontSize: 8.5, color: "var(--z-accent)", background: tint("accent", 0.1), border: `1px solid ${tint("accent", 0.25)}`, borderRadius: 999, padding: "2px 8px", fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em" }}>ACTIVE</span>
                     </div>
-                    <button onClick={() => setActiveTab("plan")} style={C.ghostBtn}>{t.coach.tabPlan} →</button>
                   </div>
                   {weekAdherence && (
                     <div style={{ marginTop: 13 }}>
@@ -1135,7 +1156,12 @@ export default function CoachPage({ uid, initialTab }) {
                     {planItems && <span style={{ color: "var(--z-muted)", marginLeft: 6 }}>· {planItems.filter(i => i.type !== "rest").length} sessions parsed</span>}
                   </span>
                 )}
-                {planDocId && !planActivated && <button onClick={activatePlan} style={C.activateBtn}>{s.planActivate}</button>}
+                {planDocId && !planActivated && (
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                    <button onClick={deleteDraftPlan} style={C.dangerBtn}>{lang === "vi" ? "Xoa Draft" : "Delete Draft"}</button>
+                    <button onClick={activatePlan} style={C.activateBtn}>{s.planActivate}</button>
+                  </div>
+                )}
                 {planActivated && <span style={{ ...C.activateBtn, cursor: "default" }}>{s.planActivated}</span>}
               </div>
 
@@ -1220,6 +1246,7 @@ const C = {
   ghostBtn:   { fontSize: 10, color: "var(--z-muted)", background: "none", border: "1px solid var(--z-border-muted)", borderRadius: 6, padding: "5px 10px", cursor: "pointer", fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em", minHeight: 32, flexShrink: 0 },
   primaryBtn: { display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: "rgba(var(--z-accent-rgb), 0.1)", border: "1px solid rgba(var(--z-accent-rgb), 0.28)", borderRadius: 10, color: "var(--z-accent)", fontSize: 11.5, fontFamily: "var(--z-font-mono)", fontWeight: 500, letterSpacing: "0.06em", padding: "13px 16px", cursor: "pointer", minHeight: 46 },
   activateBtn:{ fontSize: 11, color: "var(--z-accent)", background: "rgba(var(--z-accent-rgb), 0.1)", border: "1px solid rgba(var(--z-accent-rgb), 0.28)", borderRadius: 7, padding: "8px 14px", cursor: "pointer", fontFamily: "var(--z-font-mono)", letterSpacing: "0.05em", minHeight: 36 },
+  dangerBtn:  { fontSize: 11, color: "var(--z-red)", background: "rgba(var(--z-red-rgb), 0.08)", border: "1px solid rgba(var(--z-red-rgb), 0.24)", borderRadius: 7, padding: "8px 14px", cursor: "pointer", fontFamily: "var(--z-font-mono)", letterSpacing: "0.05em", minHeight: 36 },
   expandBtn:  { display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", background: "none", border: "1px solid var(--z-border-muted)", borderRadius: 9, padding: "11px 13px", cursor: "pointer", color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", fontSize: 11, letterSpacing: "0.08em", minHeight: 42 },
   targetsRow: { display: "flex", gap: 16, background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: 10, padding: "13px 16px", flexWrap: "wrap" },
   planCard:   { background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: 11, padding: "14px 15px" },

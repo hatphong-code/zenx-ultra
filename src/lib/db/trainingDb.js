@@ -2,7 +2,7 @@
 // v2.0: aggregateWeekFromSessions() — weekly signal now computed FROM sessions
 // v2.1: writeWeeklySignalsFromSessionSignals() — roll up from sessionSignals collection
 import {
-  collection, doc, addDoc, setDoc, getDoc, getDocs, updateDoc,
+  collection, doc, addDoc, setDoc, getDoc, getDocs, updateDoc, deleteDoc,
   query, orderBy, limit, where, serverTimestamp, Timestamp, writeBatch,
 } from "firebase/firestore";
 import { db } from "../../firebase";
@@ -478,6 +478,17 @@ export async function saveActivePlan(uid, planDocId) {
     activatedAt: serverTimestamp(),
   });
   await batch.commit();
+}
+
+/**
+ * deleteCoachPlan
+ * Removes a coach plan document. Callers should only use this for drafts.
+ *
+ * @param {string} uid
+ * @param {string} planDocId
+ */
+export async function deleteCoachPlan(uid, planDocId) {
+  await deleteDoc(planRef(uid, planDocId));
 }
 
 /**

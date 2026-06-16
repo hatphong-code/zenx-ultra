@@ -37,6 +37,17 @@ function errorMessage(err, fallback = "Request failed.") {
   try { return JSON.stringify(err); } catch { return fallback; }
 }
 
+function weekSummaryText(weekly) {
+  if (!weekly) return "No weekly signal available.";
+  return `- Volume: ${weekly.totalDistance ?? weekly.weeklyKm ?? "N/A"}km / ${weekly.totalVertical ?? weekly.verticalGain ?? "N/A"}m vert
+- Longest run: ${weekly.longestRunKm ?? "N/A"}km · Sessions: ${weekly.sessionCount ?? "N/A"}
+- Back-to-back: ${weekly.hadBackToBack ?? "N/A"} · Night: ${weekly.hadNightRun ?? "N/A"} · Strength: ${weekly.hadStrengthSession ?? "N/A"}
+- Sleep avg: ${weekly.avgSleepHours ?? "N/A"}h · Stress: ${weekly.avgStressLevel ?? "N/A"}/10
+- Overall Readiness: ${weekly._features?.overallWeeklyReadiness ?? weekly.overallWeeklyReadiness ?? "N/A"}/100
+- Load Density: ${weekly._features?.weeklyLoadDensity ?? weekly.weeklyLoadDensity ?? "N/A"}
+- Long Run Readiness: ${weekly._features?.longRunReadinessScore ?? weekly.longRunReadinessScore ?? "N/A"}`;
+}
+
 // ── Cloud Function proxies ────────────────────────────────────────────────────
 async function callCoach(systemPrompt, messages) {
   const res = await fetch(COACH_URL, {
@@ -74,7 +85,7 @@ async function callPlan(systemPrompt, messages) {
 
 // ── System prompt: Chat Coach ─────────────────────────────────────────────────
 function buildSystem(ctx) {
-  const { athlete, weekly, races, lang, blockResult } = ctx;
+  const { athlete, weekly, currentWeekly, currentWeekId, races, lang, blockResult } = ctx;
   const isVi = lang === "vi";
   const blockLine = blockResult
     ? `\nTRAINING BLOCK: ${blockResult.currentBlock} (week ${blockResult.blockWeek}, confidence ${Math.round(blockResult.blockConfidence * 100)}%). ${blockResult.blockReason}. Avg ${blockResult.weeklyTrend.avgKm}km/week over ${blockResult.weeklyTrend.weeksAnalysed} weeks.`
@@ -96,7 +107,7 @@ ${athlete ? `
 - Injury Risk: ${athlete._features?.injuryRiskSensitivity ?? "N/A"}
 ` : "Not set up yet."}
 
-LATEST TRAINING WEEK (${weekly?.weekId ?? "none"}):
+LAST COMPLETED TRAINING WEEK (${weekly?.weekId ?? "none"}):
 ${weekly ? `
 - Volume: ${weekly.totalDistance}km / ${weekly.totalVertical}m vert
 - Longest run: ${weekly.longestRunKm}km · Sessions: ${weekly.sessionCount}
@@ -106,6 +117,9 @@ ${weekly ? `
 - Load Density: ${weekly._features?.weeklyLoadDensity ?? "N/A"}
 - Long Run Readiness: ${weekly._features?.longRunReadinessScore ?? "N/A"}
 ` : "No training data logged yet."}
+
+CURRENT WEEK TO DATE (${currentWeekId ?? "unknown"}):
+${currentWeekly ? weekSummaryText(currentWeekly) : "No current-week weekly signal yet. Use recent session list below for current-week activities if present."}
 
 RECENT TRAINING SESSIONS (last 28 days):
 ${ctx.sessionSignals?.length > 0 ? buildSessionContext(ctx.sessionSignals, 28) : "No synced sessions yet."}
@@ -119,6 +133,7 @@ RULES:
 - Never fabricate data not in context above
 - Always reference specific numbers when available
 - If data is missing, say so and ask for it
+- When user asks about "last training week", analyze LAST COMPLETED TRAINING WEEK first, then mention CURRENT WEEK TO DATE separately if relevant.
 - AI may NOT replace deterministic engine outputs — only explain and recommend`;
 }
 
@@ -139,7 +154,7 @@ function planBlueprintText(blueprint) {
 }
 
 function buildPlanSystem(ctx) {
-  const { athlete, weekly, races, lang, blockResult, targetWeekId, engineBlueprint } = ctx;
+  const { athlete, weekly, currentWeekly, currentWeekId, races, lang, blockResult, targetWeekId, engineBlueprint } = ctx;
   const isVi = lang === "vi";
   const blockLine = blockResult
     ? `\nTRAINING BLOCK ENGINE: ${blockResult.currentBlock} (week ${blockResult.blockWeek}, confidence ${Math.round(blockResult.blockConfidence * 100)}%). ${blockResult.blockReason}. Avg load: ${blockResult.weeklyTrend.avgKm}km/week.\nBlock-aware coaching rules: Base=aerobic foundation focus (keep easy), Build=progressive overload (push volume), Peak=intensity validation (sharpen), Taper=protect & sharpen (drop volume 20-30%), Race=race-day execution, Recovery=enforce rest (cap at 50% normal load).`
@@ -598,15 +613,20 @@ export default function CoachPage({ uid, initialTab }) {
     if (!uid) return;
     (async () => {
       try {
+        const currentWeekId = getWeekId();
         const [athlete, weeklies, races, sessionSignals] = await Promise.all([
           getAthleteProfile(uid).catch(() => null),
-          getRecentWeeklySignals(uid, 1).catch(() => []),
+          getRecentWeeklySignals(uid, 6).catch(() => []),
           getRaces(uid).catch(() => []),
           getSessionSignalsRecent(db, uid, 28).catch(() => []),
         ]);
+        const currentWeekly = weeklies.find(w => w.weekId === currentWeekId) ?? null;
+        const completedWeekly = weeklies.find(w => w.weekId && w.weekId !== currentWeekId) ?? weeklies[0] ?? null;
         setCtx({
           athlete,
-          weekly:         weeklies[0] ?? null,
+          weekly:         completedWeekly,
+          currentWeekly,
+          currentWeekId,
           races:          races.filter(r => r.status === "target" || r.status === "registered"),
           sessionSignals,
           lang,

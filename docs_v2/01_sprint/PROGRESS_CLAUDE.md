@@ -1,5 +1,5 @@
 # ZENX ULTRA — PROGRESS LOG
-## Maintained by Claude | Updated: 2026-06-10
+## Maintained by Claude | Updated: 2026-06-16
 
 ---
 
@@ -49,6 +49,41 @@
 ## [D4-INT-S2 — Activity Sync + Dedup] — DONE 2026-06-03
 ## [D4 - Training Pipeline Fix] — DONE 2026-06-04
 ## [UI Migration — Font Baseline + Primitives + Profile/Gear/Training] — IN PROGRESS 2026-06-10
+## [D5.2 - Coach Plan Draft/Active Flow + Engine Guardrails] - DONE 2026-06-16
+
+---
+
+## [D5.2 - Coach Plan Draft/Active Flow + Engine Guardrails] - DONE 2026-06-16
+
+### Problems
+- Coach > This Week showed a `PLAN ->` button on the active current-week plan. This was misleading because the athlete was already viewing the official active week.
+- Generated plans were saved before activation. The product needed a clearer distinction between draft plans and official weekly plans.
+- User needed a way to discard a generated plan draft before activation when the volume or structure looked wrong.
+- The plan engine treated `readiness < 35` as high risk by itself. For an ultra athlete with low injury risk, high adaptation, and controlled load density, this created an overly light deload plan.
+- Mid-week plan generation needed to include completed activities from the target week as locked actuals.
+
+### Solution
+- Removed the `PLAN ->` action from the active week card in Coach > This Week.
+- Added `Delete Draft` in Coach > Plan for non-activated draft plans.
+- Kept the canonical lifecycle explicit: `draft -> active -> archived`.
+- Active plans are not deleted directly from This Week. To replace an active plan, generate/review a new draft and activate it.
+- Adjusted plan engine risk classification:
+  - low readiness alone => moderate risk: no quality intensity, controlled deload;
+  - high injury risk, very low readiness, or low readiness combined with high load density/low long-run readiness => high risk deload.
+- Current-week completed `sessionSignals` are locked into the generated blueprint through `lockedActuals` and fixed plan items before distributing remaining volume.
+
+### Files changed
+- `src/pages/CoachPage.jsx`
+- `src/lib/db/trainingDb.js`
+- `src/lib/engines/planEngine.js`
+- `src/lib/engines/planEngine.test.js`
+
+### Verification
+- `npm.cmd run test -- --run src/lib/engines/planEngine.test.js` PASS -- 4 tests
+- `npm.cmd run test -- --run` PASS -- 5 files, 100 tests
+- `npm.cmd run build` PASS
+- Firebase Hosting deployed: `https://zenx-ultra.web.app`
+- Commit: `59ac94d Refine coach plan review flow`
 
 ---
 

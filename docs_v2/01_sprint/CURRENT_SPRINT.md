@@ -1,5 +1,5 @@
 # ZENX ULTRA — CURRENT SPRINT
-## Last updated: 2026-06-10
+## Last updated: 2026-06-16
 
 ---
 
@@ -222,6 +222,35 @@ Prerequisites: D5 Plan Loop ✅
 - `npm.cmd run build` PASS
 - `npm.cmd test` PASS -- 4 files, 96 tests
 
+---
+
+## PHASE D5.2 -- Coach Plan Draft/Active Flow + Engine Guardrails DONE 2026-06-16
+
+| Module | Status | Notes |
+|--------|--------|-------|
+| This Week active card cleanup | DONE | Removed misleading `PLAN ->` button from Coach > This Week active plan card |
+| Draft delete flow | DONE | Coach > Plan now supports deleting a non-activated draft plan |
+| Draft vs active lifecycle | DONE | Plan is official only after `Activate This Plan`; draft can be reviewed, deleted, or regenerated |
+| History lifecycle cleanup | DONE | Draft plans are not treated as official plan history; archived/active plans remain the canonical history |
+| Current-week locked actuals | DONE | Generate Plan locks completed target-week activities from sessionSignals into the new blueprint |
+| Haiku editor role | DONE | Generate Plan can use chat context when present; without chat, engine blueprint remains sufficient |
+| Low-readiness guardrail | DONE | Readiness <35 alone becomes moderate risk: no quality intensity, controlled deload, not an automatic heavy volume cut |
+| High-risk guardrail | DONE | High deload is reserved for high injury risk, very low readiness, or low readiness combined with high load density/poor long-run readiness |
+
+### D5.2 Locked decisions
+- Weekly plan lifecycle is explicit: `draft -> active -> archived`.
+- Active plan replacement should happen by generating/reviewing a new draft and activating it.
+- Direct active-plan delete/edit is not exposed yet because Training depends on active plan as the current execution source of truth.
+- Haiku should mainly edit/explain; deterministic engine owns planItems, weekTargets, locked actuals, and guardrails.
+- Ultra base volume should not collapse solely because readiness is low when injury/load signals are controlled.
+
+### D5.2 Verification
+- `npm.cmd run test -- --run src/lib/engines/planEngine.test.js` PASS -- 4 tests
+- `npm.cmd run test -- --run` PASS -- 5 files, 100 tests
+- `npm.cmd run build` PASS
+- Firebase Hosting deployed: `https://zenx-ultra.web.app`
+- Commit: `59ac94d Refine coach plan review flow`
+
 
 ---
 
@@ -298,6 +327,7 @@ Prerequisites: D5 Plan Loop ✅
 - `skipHero` prop trên Login.jsx: khi từ AthleteHero → Login thì bỏ qua hero screen.
 
 ### NEXT OPTIONS
+- [ ] Coach Plan Review/Edit v2 -- structured per-day edit controls before activation, plus regenerate-with-adjustment prompts
 - [ ] UI Migration — RacePage visual QA in browser + next tab cleanup
 - [ ] D5.x — blockEngine.js (Base/Build/Peak/Taper/Race/Recovery) — prerequisites: D5 ✅
 - [ ] D4-INT-S4 — FIT Parser + Device Adapters (chờ Garmin/COROS approval)

@@ -1005,9 +1005,14 @@ export default function CoachPage({ uid, initialTab }) {
             <div ref={bottomRef} />
           </div>
 
-          {messages.length <= 1 && !loading && hasCtx && (
-            <div style={C.suggestWrap}>
-              {suggested.map(p => <button key={p} style={C.suggestBtn} onClick={() => send(p)}>{p}</button>)}
+          {!loading && hasCtx && (
+            <div style={C.chatAssistWrap}>
+              <div style={C.suggestWrap}>
+                {suggested.slice(0, messages.length <= 1 ? 6 : 3).map(p => <button key={p} style={C.suggestBtn} onClick={() => send(p)}>{p}</button>)}
+              </div>
+              <button style={C.planCtaBtn} onClick={() => setActiveTab("plan")}>
+                {lang === "vi" ? "Sang Plan để Generate Plan →" : "Go to Plan to Generate Plan →"}
+              </button>
             </div>
           )}
 
@@ -1170,8 +1175,10 @@ const C = {
   segBtn:     { flex: 1, background: "transparent", border: "none", borderBottom: "2px solid transparent", fontSize: 11, fontFamily: "ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace", fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", lineHeight: 1.2, WebkitFontSmoothing: "antialiased", textRendering: "geometricPrecision", padding: "10px 0", cursor: "pointer", minHeight: 34, transition: "all .15s", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
   scroll:     { flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 14, paddingBottom: 20, WebkitOverflowScrolling: "touch" },
   thread:     { flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 12, paddingBottom: 8, WebkitOverflowScrolling: "touch" },
-  suggestWrap:{ display: "flex", flexWrap: "wrap", gap: 7, flexShrink: 0, paddingBottom: 6 },
+  chatAssistWrap:{ display: "flex", flexDirection: "column", gap: 8, flexShrink: 0, padding: "0 0 2px" },
+  suggestWrap:{ display: "flex", flexWrap: "wrap", gap: 7, flexShrink: 0 },
   suggestBtn: { background: "rgba(var(--z-accent-rgb), 0.07)", border: "1px solid rgba(var(--z-accent-rgb), 0.22)", borderRadius: 999, color: "var(--z-t2)", fontSize: 11, fontFamily: "var(--z-font-sans)", padding: "7px 12px", cursor: "pointer", minHeight: 34, lineHeight: 1.2, textAlign: "left" },
+  planCtaBtn: { width: "100%", background: "rgba(var(--z-accent-rgb), 0.1)", border: "1px solid rgba(var(--z-accent-rgb), 0.28)", borderRadius: 9, color: "var(--z-accent)", fontSize: 11, fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em", padding: "10px 12px", cursor: "pointer", minHeight: 38, textAlign: "center" },
   inputArea:  { display: "flex", gap: 8, alignItems: "flex-end", padding: "8px 0 14px", flexShrink: 0 },
   input:      { flex: 1, minWidth: 0, background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: 11, color: "var(--z-t1)", fontSize: 13, padding: "11px 13px", outline: "none", fontFamily: "var(--z-font-sans)", resize: "none", lineHeight: 1.5, maxHeight: 100, overflow: "auto" },
   sendBtn:    { width: 40, height: 40, borderRadius: 10, flexShrink: 0, background: "var(--z-accent)", border: "none", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", transition: "opacity .2s" },

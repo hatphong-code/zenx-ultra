@@ -1126,8 +1126,6 @@ export default function CoachPage({ uid, initialTab }) {
             </div>
           )}
 
-          {planItems && adherence && <AdherenceBadge weekSummary={adherence.weekSummary} s={s} />}
-
           {planText && (
             <motion.div style={{ display: "flex", flexDirection: "column", gap: 14 }} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>

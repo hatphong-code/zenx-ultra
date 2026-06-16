@@ -771,7 +771,7 @@ checklist: {
     planAdapt:      "Năng lực thích nghi",
     planRSI:        "RSI mục tiêu đua",
     planNote:       "Kế hoạch là gợi ý từ AI dựa trên output engine — không thay thế quyết định của vận động viên.",
-    planSaved:      "✓ ĐÃ LƯU VÀO LỊCH SỬ",
+    planSaved:      "BẢN NHÁP ĐÃ SẴN SÀNG",
     // History tab
     historyTitle:   "LỊCH SỬ KẾ HOẠCH",
     historyEmpty:   "Chưa có kế hoạch nào. Tạo kế hoạch đầu tiên trong tab KẾ HOẠCH.",

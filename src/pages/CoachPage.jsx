@@ -335,11 +335,10 @@ function planTime(plan) {
 }
 
 function normalizePlanHistory(plans) {
-  const rank = { archived: 3, draft: 2, active: 1 };
   const byWeek = new Map();
   for (const plan of plans) {
     if (!plan?.weekId) continue;
-    if (plan.status === "active") continue;
+    if (plan.status !== "archived") continue;
     if (plan.type === "chat_plan" || plan.source === "chat") continue;
     if (!plan.planItems?.length) continue;
 
@@ -349,9 +348,7 @@ function normalizePlanHistory(plans) {
       continue;
     }
 
-    const planRank = rank[plan.status] ?? 0;
-    const prevRank = rank[prev.status] ?? 0;
-    if (planRank > prevRank || (planRank === prevRank && planTime(plan) > planTime(prev))) {
+    if (planTime(plan) > planTime(prev)) {
       byWeek.set(plan.weekId, plan);
     }
   }
@@ -804,8 +801,7 @@ export default function CoachPage({ uid, initialTab }) {
 
     const existingPlans = await getPlansForWeek(uid, targetWeekId).catch(() => []);
     const existingLivePlan = existingPlans.find(p =>
-      (p.status === "active" || p.status === "draft") &&
-      p.type !== "chat_plan"
+      p.status === "active" && p.type !== "chat_plan"
     );
     if (existingLivePlan) {
       return {

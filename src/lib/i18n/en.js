@@ -785,7 +785,7 @@ checklist: {
     planAdapt:      "Adaptation Capacity",
     planRSI:        "Race target RSI",
     planNote:       "Plan is an AI recommendation based on engine outputs — does not replace athlete judgment.",
-    planSaved:      "✓ SAVED TO HISTORY",
+    planSaved:      "DRAFT READY",
  
     // History tab
     historyTitle:   "PLAN HISTORY",

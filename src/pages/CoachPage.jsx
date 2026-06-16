@@ -153,6 +153,44 @@ function planBlueprintText(blueprint) {
   }, null, 2);
 }
 
+function buildSmartSuggestions(messages, lang, fallback = []) {
+  const isVi = lang === "vi";
+  const lastAssistant = [...messages].reverse().find(m => m.role === "assistant" && m.id !== "greet");
+  if (!lastAssistant?.content) return fallback;
+  const text = lastAssistant.content.toLowerCase();
+  const picks = [];
+  const add = (en, vi) => {
+    const value = isVi ? vi : en;
+    if (!picks.includes(value)) picks.push(value);
+  };
+
+  if (text.includes("readiness") || text.includes("sẵn sàng") || text.includes("recovery")) {
+    add("What caused the readiness drop?", "Điều gì làm readiness tụt?");
+  }
+  if (text.includes("sleep") || text.includes("stress") || text.includes("recovery") || text.includes("missing data")) {
+    add("How should I track sleep and stress this week?", "Tuần này nên theo dõi sleep/stress thế nào?");
+  }
+  if (text.includes("vertical") || text.includes("vert") || text.includes("d+")) {
+    add("How much vertical gain should I add next?", "Tuần tới nên thêm bao nhiêu D+?");
+  }
+  if (text.includes("long run") || text.includes("long-run") || text.includes("chạy dài")) {
+    add("How should I progress the next long run?", "Buổi long run tiếp theo nên tăng thế nào?");
+  }
+  if (text.includes("race") || text.includes("ccc") || text.includes("utmb") || text.includes("target")) {
+    add("What blocks me most from the target race?", "Điểm nghẽn lớn nhất với race mục tiêu là gì?");
+  }
+  if (text.includes("risk") || text.includes("red flag") || text.includes("critical") || text.includes("injury")) {
+    add("Which risk should I fix first?", "Nên xử lý risk nào trước?");
+  }
+  if (text.includes("plan") || text.includes("immediate action") || text.includes("next week")) {
+    add("Turn this into next week's plan structure", "Chuyển phân tích này thành cấu trúc tuần tới");
+  }
+
+  add("What should I do in the next 48 hours?", "48 giờ tới tôi nên làm gì?");
+  add("Summarize this into 3 priorities", "Tóm tắt thành 3 ưu tiên");
+  return picks.slice(0, 3);
+}
+
 function buildPlanSystem(ctx) {
   const { athlete, weekly, currentWeekly, currentWeekId, races, lang, blockResult, targetWeekId, engineBlueprint } = ctx;
   const isVi = lang === "vi";
@@ -850,6 +888,7 @@ export default function CoachPage({ uid, initialTab }) {
 
   const hasCtx    = ctx.athlete && ctx.weekly;
   const suggested = t.coach.suggested;
+  const chatSuggestions = messages.length <= 1 ? suggested : buildSmartSuggestions(messages, lang, suggested);
   const showChatSave = !loading && messages.length >= 4 && hasCtx;
   const onlineLabel = lang === "vi" ? "TRỰC TUYẾN" : "ONLINE";
 
@@ -1008,7 +1047,7 @@ export default function CoachPage({ uid, initialTab }) {
           {!loading && hasCtx && (
             <div style={C.chatAssistWrap}>
               <div style={C.suggestWrap}>
-                {suggested.slice(0, messages.length <= 1 ? 6 : 3).map(p => <button key={p} style={C.suggestBtn} onClick={() => send(p)}>{p}</button>)}
+                {chatSuggestions.slice(0, messages.length <= 1 ? 6 : 3).map(p => <button key={p} style={C.suggestBtn} onClick={() => send(p)}>{p}</button>)}
               </div>
               <button style={C.planCtaBtn} onClick={() => setActiveTab("plan")}>
                 {lang === "vi" ? "Sang Plan để Generate Plan →" : "Go to Plan to Generate Plan →"}

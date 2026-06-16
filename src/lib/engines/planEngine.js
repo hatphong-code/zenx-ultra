@@ -103,6 +103,7 @@ export function buildWeeklyPlanBlueprint({
   weekly = null,
   blockResult = null,
   targetWeekId = null,
+  sessionSignals = [],
 } = {}) {
   const features = weekly?._features ?? {};
   const athleteFeatures = athlete?._features ?? {};
@@ -156,7 +157,8 @@ export function buildWeeklyPlanBlueprint({
   const longRunKm = round1(Math.max(6, targetKm * longRunShare));
   const qualityType = riskLevel === "normal" ? rule.quality : "none";
 
-  const planItems = distributePlanItems({
+  const lockedItems = buildLockedActualItems(sessionSignals, targetWeekId);
+  const planItems = fitPlanAroundLockedItems(distributePlanItems({
     targetKm,
     targetVertM,
     longRunKm,
@@ -166,7 +168,7 @@ export function buildWeeklyPlanBlueprint({
     includeCrosstrain: rule.crosstrain || riskLevel === "high",
     riskLevel,
     block,
-  });
+  }), lockedItems, targetKm, targetVertM);
 
   return {
     version: "engine_blueprint_v1",
@@ -191,6 +193,13 @@ export function buildWeeklyPlanBlueprint({
       adaptation,
       fatigueTolerance,
     },
+    lockedActuals: lockedItems.map(item => ({
+      day: item.day,
+      type: item.type,
+      actualKm: item.targetKm,
+      actualDurationMin: item.targetDurationMin,
+      actualVertM: item.targetVertM,
+    })),
     planItems,
     weekTargets: deriveWeekTargets(planItems),
   };
@@ -354,6 +363,76 @@ function distributePlanItems({
     }
     return planItem(day, "rest", 0, 0, 0, "none", "Rest or short mobility only.");
   });
+}
+
+function buildLockedActualItems(sessionSignals = [], weekId = null) {
+  if (!weekId || !sessionSignals?.length) return [];
+  const monday = getWeekMonday(weekId);
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+  sunday.setHours(23, 59, 59, 999);
+
+  const byDay = new Map();
+  for (const sig of sessionSignals) {
+    const d = sigToDate(sig);
+    if (!d || d < monday || d > sunday) continue;
+    const day = DAY_KEYS[d.getDay() === 0 ? 6 : d.getDay() - 1];
+    const prev = byDay.get(day) ?? [];
+    prev.push(sig);
+    byDay.set(day, prev);
+  }
+
+  return [...byDay.entries()].map(([day, signals]) => {
+    const best = signals.reduce((a, b) => (num(b.distanceKm, 0) > num(a.distanceKm, 0) ? b : a), signals[0]);
+    const totalKm = round1(signals.reduce((sum, sig) => sum + num(sig.distanceKm, 0), 0));
+    const totalVert = Math.round(signals.reduce((sum, sig) => sum + num(sig.elevationGainM, 0), 0));
+    const totalDurationMin = Math.round(signals.reduce((sum, sig) => sum + num(sig.durationSec, 0) / 60, 0));
+    const type = inferPlanTypeFromSignal(best, totalKm);
+    return planItem(
+      day,
+      type,
+      type === "strength" || type === "crosstrain" ? 0 : totalKm,
+      totalDurationMin,
+      totalVert,
+      type === "rest" ? "none" : type === "tempo" || type === "interval" ? "moderate" : "low",
+      "Completed before plan generation; locked into this week's plan."
+    );
+  });
+}
+
+function fitPlanAroundLockedItems(planItems, lockedItems, targetKm, targetVertM) {
+  if (!lockedItems.length) return planItems;
+  const lockedByDay = new Map(lockedItems.map(item => [item.day, item]));
+  const merged = planItems.map(item => lockedByDay.get(item.day) ?? item);
+  const lockedKm = lockedItems.reduce((sum, item) => sum + num(item.targetKm, 0), 0);
+  const unlockedRunItems = merged.filter(item => !lockedByDay.has(item.day) && num(item.targetKm, 0) > 0);
+  const unlockedKm = unlockedRunItems.reduce((sum, item) => sum + num(item.targetKm, 0), 0);
+  const remainingKm = Math.max(0, targetKm - lockedKm);
+  const kmScale = unlockedKm > 0 ? remainingKm / unlockedKm : 1;
+
+  const lockedVert = lockedItems.reduce((sum, item) => sum + num(item.targetVertM, 0), 0);
+  const unlockedVert = unlockedRunItems.reduce((sum, item) => sum + num(item.targetVertM, 0), 0);
+  const remainingVert = Math.max(0, targetVertM - lockedVert);
+  const vertScale = unlockedVert > 0 ? remainingVert / unlockedVert : kmScale;
+
+  return merged.map(item => {
+    if (lockedByDay.has(item.day) || num(item.targetKm, 0) <= 0) return item;
+    const targetKmScaled = round1(item.targetKm * kmScale);
+    return {
+      ...item,
+      targetKm: targetKmScaled,
+      targetDurationMin: Math.round(durationFor(targetKmScaled, item.type)),
+      targetVertM: Math.round(item.targetVertM * vertScale),
+    };
+  });
+}
+
+function inferPlanTypeFromSignal(sig, totalKm) {
+  const activityType = String(sig?.activityType ?? "").toLowerCase();
+  if (activityType.includes("strength") || activityType.includes("weight")) return "strength";
+  if (activityType.includes("cross") || activityType.includes("ride") || activityType.includes("swim") || activityType.includes("yoga")) return "crosstrain";
+  if (totalKm >= 18) return "long";
+  return "easy";
 }
 
 function planItem(day, type, targetKm, targetDurationMin, targetVertM, intensity, note) {

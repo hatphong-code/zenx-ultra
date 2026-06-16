@@ -72,4 +72,31 @@ describe("buildWeeklyPlanBlueprint", () => {
     expect(blueprint.guardrails.allowHighIntensity).toBe(false);
     expect(blueprint.planItems.some(item => item.type === "tempo" || item.type === "interval")).toBe(false);
   });
+
+  it("locks current-week completed activities into the generated plan frame", () => {
+    const blueprint = buildWeeklyPlanBlueprint({
+      athlete: ATHLETE_STRONG,
+      weekly: WEEKLY_STABLE,
+      blockResult: { currentBlock: "Build" },
+      targetWeekId: "2026-W25",
+      sessionSignals: [{
+        date: new Date(2026, 5, 15),
+        distanceKm: 12.687,
+        elevationGainM: 83,
+        durationSec: 5940,
+        activityType: "Run",
+      }],
+    });
+
+    const monday = blueprint.planItems.find(item => item.day === "mon");
+    expect(monday.type).toBe("easy");
+    expect(monday.targetKm).toBe(12.7);
+    expect(monday.targetVertM).toBe(83);
+    expect(monday.note).toContain("Completed before plan generation");
+    expect(blueprint.lockedActuals).toEqual([
+      expect.objectContaining({ day: "mon", actualKm: 12.7 }),
+    ]);
+    expect(blueprint.weekTargets.totalKm).toBeGreaterThanOrEqual(blueprint.guardrails.minWeeklyKm - 0.5);
+    expect(blueprint.weekTargets.totalKm).toBeLessThanOrEqual(blueprint.guardrails.maxWeeklyKm + 0.5);
+  });
 });

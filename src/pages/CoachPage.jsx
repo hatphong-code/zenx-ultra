@@ -148,6 +148,7 @@ function planBlueprintText(blueprint) {
     riskFlags: blueprint.riskFlags,
     guardrails: blueprint.guardrails,
     engineInputs: blueprint.engineInputs,
+    lockedActuals: blueprint.lockedActuals,
     planItems: blueprint.planItems,
     weekTargets: blueprint.weekTargets,
   }, null, 2);
@@ -828,7 +829,7 @@ export default function CoachPage({ uid, initialTab }) {
       }
       const weekId = eligibility.targetWeekId;
       setPlanTargetWeekId(weekId);
-      const engineBlueprint = buildWeeklyPlanBlueprint({ athlete: ctx.athlete, weekly: ctx.weekly, blockResult, targetWeekId: weekId });
+      const engineBlueprint = buildWeeklyPlanBlueprint({ athlete: ctx.athlete, weekly: ctx.weekly, blockResult, targetWeekId: weekId, sessionSignals: ctx.sessionSignals ?? [] });
       const isVi   = lang === "vi";
       let promptText = isVi
         ? `Bien tap ke hoach tuan ${weekId} dua tren ENGINE PLAN BLUEPRINT. Khong thay doi planItems hoac weekTargets.`

@@ -1,16 +1,16 @@
 # ZENX_CANONICAL_ARCHITECTURE.md
 ## ZenX Canonical Architecture
-### Version: v1.6
-### Status: Canonical -- Coach Plan -> Training Execution architecture added
+### Version: v1.7
+### Status: Canonical -- Deterministic Coach Planning and support-work loop added
 ### Classification: Source of Truth
 
 ---
 ---
 artifact: ZENX_CANONICAL_ARCHITECTURE
 artifact_id: ZX-D0-001
-version: v1.4
+version: v1.7
 status: canonical
-phase: D4 complete → D5 planned → D7 vision locked
+phase: D5.3 deterministic Coach planning complete → D7 vision locked
 order: 01
 
 title: ZenX Canonical Architecture
@@ -561,7 +561,7 @@ Architecture:
 
 ---
 
-## Training Block Engine (v1.0 — planned D5)
+## Training Block Engine (v1.0 — implemented D5.3)
 
 **Purpose:** Detect current periodization phase from training signal patterns; provide block-aware coaching context.
 
@@ -569,9 +569,10 @@ Inputs: weeklySignals (4-week rolling window), race proximity from `users/{uid}/
 Outputs: `currentBlock` (Base | Build | Peak | Taper | Race | Recovery), `blockWeek` (e.g. week 3 of 4), `blockConfidence`.
 
 Architecture:
-- Pure engine function `blockEngine.js` or extension of `signalEngine.js`
-- Output injected into AI Coach system prompt as `currentBlock` context — coach adjusts tone automatically (push harder in Build, protect in Taper)
-- Must be designed before D4-S4 FIT parser lands to ensure clean integration with higher-granularity device data
+- Pure engine function `blockEngine.js`; no APF hard dependency
+- Completed-week filtering prevents a partial current week from creating a false phase transition
+- Output feeds deterministic macro/weekly planning and AI Coach explanation context
+- Provider-normalized `weeklySignals` keep the engine compatible with future higher-granularity device data
 - Block phase detection is deterministic; AI Coach layer consumes it, not produces it
 
 ---
@@ -1317,8 +1318,10 @@ users/{uid}/coachPlans/{planId}
   status: "draft" | "active" | "archived"
   source: "plan_tab" | "chat_plan"
   planItems[]:
+    workoutId
     day
     type
+    focus
     targetKm
     targetDurationMin
     targetVertM
@@ -1365,7 +1368,96 @@ activity sync back into activities/sessionSignals
 
 ---
 
-# 16. FINAL ARCHITECTURAL DEFINITION
+# 16. D5.3 DETERMINISTIC COACH PLANNING ARCHITECTURE
+
+Status: Canonical as of 2026-06-19.
+
+## Planning hierarchy
+
+```txt
+athlete + race + weeklySignals + sessionSignals + planning intake
+        |
+        v
+macroPlanEngine
+  athlete level + race-oriented multi-week trajectory
+        |
+        v
+coachPlanningEngine
+  selects macro week + execution evidence
+        |
+        v
+planEngine weekly blueprint
+  run targets + support prescription + guardrails
+        |
+        v
+planItems[]
+        |
+        v
+Training execution + sessionSignals
+        |
+        v
+executionAssessmentEngine
+        |
+        +------> next weekly blueprint
+```
+
+The deterministic engine hierarchy owns canonical targets and workout structure. AI may explain or edit presentation text, but may not rewrite canonical `planItems`, `weekTargets`, support prescription or safety guardrails.
+
+## Core and Cross-train contract
+
+- Core/Strength and Cross-train are first-class plan workouts.
+- Multiple workouts may share one day; each workout requires a stable `workoutId`.
+- Base and Build fill missing Core capacity.
+- Peak permits short Core maintenance without displacing race-specific work.
+- Recovery may prescribe low-impact Cross-train.
+- High recent support load prevents additional support stacking.
+- Current pain or illness blocks prescriptive support work.
+- Support prescription is based on phase, recent support evidence and risk independently from run kilometers.
+- The blueprint must expose `engineInputs.supportPrescription` with decision, reason and evidence.
+
+## Support signal contract
+
+Weekly signals may include:
+
+```txt
+strengthSessionCount
+strengthDurationMin
+coreDurationMin
+crossTrainSessionCount
+crossTrainDurationMin
+crossTrainLoad
+coreSupportIndex
+crossTrainSupportIndex
+supportLoadIndex
+```
+
+These fields are derived from normalized session facts. Support activities do not inflate running distance, vertical gain or terrain exposure.
+
+## Execution contract
+
+- Actual matching is one-to-one: one activity cannot complete two planned workouts.
+- Run actuals cannot complete Core/Strength or Cross-train workouts.
+- Distance workouts use distance adherence; support workouts use duration adherence.
+- Execution assessment distinguishes capacity, availability, compensated work and repeated under-capacity.
+- Support adherence is reported separately and may influence the next weekly support prescription.
+- A missed calendar day is not evidence of inability when equivalent work is compensated nearby.
+
+## Persistence additions
+
+```txt
+users/{uid}/coachPlanFeedback/{docId}
+users/{uid}/coachPreferences/planCalibration
+users/{uid}/levelAssessments/current
+users/{uid}/macroPlans/{planId}
+users/{uid}/coachPlanningModules/{moduleId}
+users/{uid}/macroPlanReviews/{reviewId}
+```
+
+These records preserve replayability and explainability of planning changes. The active executable weekly plan remains `users/{uid}/coachPlans/{planId}`.
+
+---
+
+# 17. FINAL ARCHITECTURAL DEFINITION
 
 ```txt
 ZenX is a modular intelligence ecosystem
@@ -1388,3 +1480,5 @@ under extreme conditions.
 *v1.5 — Prediction Engine & APF Data Principles (Section 6.8): PRED-01 data threshold gate, PRED-02 road-as-trail-foundation model (not separated), PRED-03 cache under threshold, PRED-04 prediction history as first-class output. Session 2026-06-04.*
 
 *v1.6 -- Coach Plan -> Training Execution Architecture (Section 15): Coach authors weekly plans, Training executes active plans, manual sessions restricted to Strength/Cross-train, provider sync owns GPS/run actuals, weekly plan eligibility gate locked. Session 2026-06-07.*
+
+*v1.7 -- Deterministic Coach Planning Architecture (Section 16): macro-to-weekly hierarchy, Core/Cross-train support prescription, multi-workout adherence, execution feedback and planning persistence contracts locked. Session 2026-06-19.*

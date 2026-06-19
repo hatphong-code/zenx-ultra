@@ -1,5 +1,5 @@
 # ZENX ULTRA — PROGRESS LOG
-## Maintained by Claude | Updated: 2026-06-16
+## Maintained by Claude | Updated: 2026-06-19
 
 ---
 
@@ -50,6 +50,61 @@
 ## [D4 - Training Pipeline Fix] — DONE 2026-06-04
 ## [UI Migration — Font Baseline + Primitives + Profile/Gear/Training] — IN PROGRESS 2026-06-10
 ## [D5.2 - Coach Plan Draft/Active Flow + Engine Guardrails] - DONE 2026-06-16
+## [D5.3 - Deterministic Coach Planning + Core/Cross-train Completion] - DONE 2026-06-19
+
+---
+
+## [D5.3 - Deterministic Coach Planning + Core/Cross-train Completion] - DONE 2026-06-19
+
+### Completion audit scope
+- Traced the full Coach Plan loop from weekly support signals through Core/Cross-train prescription, multi-workout scheduling, actual matching, adherence, execution assessment and next-week adjustment.
+- Verified Base, Build, Peak and Recovery behavior instead of checking render-only behavior.
+
+### Engine completion
+- `signalEngine.js` now models `coreSupportIndex`, `crossTrainSupportIndex` and `supportLoadIndex`.
+- `trainingDb.js` weekly aggregation preserves Strength/Core/Cross-train session counts, duration, focus and RPE-derived load from both manual sessions and normalized sessionSignals.
+- `blockEngine.js` protects completed-week classification from partial current-week distortion.
+- `macroPlanEngine.js` builds race-oriented multi-week phases and supports deterministic recalibration.
+- `coachPlanningEngine.js` establishes the canonical parent/child contract:
+  - parent: macro plan;
+  - child: weekly blueprint;
+  - grandchild: planItems.
+- `planEngine.js` now produces an explicit `supportPrescription`:
+  - Base: fill missing Core, normally 40 minutes;
+  - Build: Core support, normally 35 minutes;
+  - Peak: short Core maintenance, normally 20 minutes;
+  - Recovery: low-impact Cross-train when recent support load permits;
+  - high support load: do not stack additional support work;
+  - current pain/illness: block prescriptive Core/Cross-train.
+- Authoritative macro phases are preserved; a true macro Recovery week is no longer downgraded by tactical stale-block cleanup.
+
+### Execution and adherence completion
+- Stable `workoutId` is carried through parse, generation, persistence and matching.
+- Multiple `planItems` may share a day.
+- Run, Core/Strength and Cross-train actuals are matched independently and cannot consume the same activity twice.
+- Support completion uses duration thresholds rather than distance.
+- `executionAssessmentEngine.js` records support planned/completed/missed/adherence separately.
+- Completed support execution can satisfy next-week maintenance evidence; missed support can preserve a support prescription.
+- Capacity, availability, compensated load and repeated under-capacity remain distinct signals.
+
+### Files completed or extended
+- `src/lib/engines/planEngine.js`
+- `src/lib/engines/signalEngine.js`
+- `src/lib/engines/blockEngine.js`
+- `src/lib/engines/macroPlanEngine.js`
+- `src/lib/engines/coachPlanningEngine.js`
+- `src/lib/engines/executionAssessmentEngine.js`
+- `src/lib/db/trainingDb.js`
+- `src/lib/integrations/activityTransform.js`
+- `src/pages/CoachPage.jsx`
+- `src/pages/TrainingPage.jsx`
+- corresponding Vitest suites and Firestore rules
+
+### Verification
+- `npm test -- --reporter=verbose` PASS — 13 test files, 150 tests.
+- `npm run build` PASS.
+- `git diff --check` PASS.
+- No commit/deploy was made during this audit; the working tree still contains the broader Coach planning work in progress.
 
 ---
 

@@ -191,8 +191,9 @@ export function manualActivityToActivity(sess, providerId) {
   const typeKey = actType === "run" ? `run_${surface}` : actType;
   const activityType = MANUAL_ACTIVITY_TYPE_MAP[typeKey] ?? "Workout";
 
-  // Date: sess.date is "YYYY-MM-DD" string — treat as local date
-  const dateStr  = sess.date ?? new Date().toISOString().split("T")[0];
+  // Date may arrive as a "YYYY-MM-DD" string, JS Date, Firestore Timestamp,
+  // or ISO string. Normalize before building provider-agnostic timestamps.
+  const dateStr = normalizeManualDate(sess.dateKey ?? sess.date);
   // startDate: ISO UTC approximation (midnight UTC of that day)
   const startDate = `${dateStr}T00:00:00.000Z`;
   // startDateLocal: local midnight
@@ -241,6 +242,18 @@ export function manualActivityToActivity(sess, providerId) {
     maxGradient:    sess.maxGradient ? (parseFloat(sess.maxGradient) || null) : null,
     // syncedAt set by caller
   };
+}
+
+function normalizeManualDate(value) {
+  const raw = typeof value?.toDate === "function" ? value.toDate() : value;
+  if (typeof raw === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+  const date = raw instanceof Date ? raw : new Date(raw ?? Date.now());
+  if (isNaN(date.getTime())) return new Date().toISOString().slice(0, 10);
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0"),
+  ].join("-");
 }
 
 // ─── Session Signal Transform ──────────────────────────────────────────────────
@@ -380,7 +393,7 @@ export function activityToSessionSignal(activity) {
  * Skips activities with no valid startDate or zero distance.
  */
 export function activityToSessionSignals(activities) {
-  const NON_DISTANCE_TYPES = new Set(["Strength", "CrossTraining", "Yoga", "Workout"]);
+  const NON_DISTANCE_TYPES = new Set(["Strength", "WeightTraining", "CrossTraining", "Yoga", "Workout"]);
   return (activities ?? [])
     .filter(a => {
       if (!a.id || !(a.startDateLocal || a.startDate)) return false;
@@ -461,6 +474,11 @@ export function buildSessionContext(sessionSignals, recentDays = 28) {
       : null;
     const nightSess  = sigs.filter(s => s.isNightSession).length;
     const trailSess  = sigs.filter(s => s.surface === "trail").length;
+    const strengthSess = sigs.filter(s => String(s.activityType ?? "").toLowerCase().includes("strength"));
+    const crossSess = sigs.filter(s => {
+      const type = String(s.activityType ?? "").toLowerCase();
+      return type.includes("cross") || type.includes("ride") || type.includes("swim") || type.includes("yoga");
+    });
 
     const weekMeta = [
       `${sigs.length} sessions`,
@@ -469,6 +487,8 @@ export function buildSessionContext(sessionSignals, recentDays = 28) {
       avgHr ? `avg HR ${avgHr}` : null,
       nightSess > 0 ? `${nightSess} night` : null,
       trailSess > 0 ? `${trailSess} trail` : null,
+      strengthSess.length > 0 ? `${strengthSess.length} strength` : null,
+      crossSess.length > 0 ? `${crossSess.length} cross-train` : null,
     ].filter(Boolean).join(", ");
 
     lines.push(`  ${weekId}: ${weekMeta}`);
@@ -480,8 +500,12 @@ export function buildSessionContext(sessionSignals, recentDays = 28) {
       const hrStr    = s.avgHr ? ` HR:${s.avgHr}` : "";
       const nightStr = s.isNightSession ? ` 🌙${s.nightHours > 0 ? s.nightHours + "h" : ""}` : "";
       const vertStr  = (s.elevationGainM ?? 0) > 0 ? ` D+${Math.round(s.elevationGainM)}m` : "";
+      const focusStr = Array.isArray(s.strengthFocus) && s.strengthFocus.length
+        ? ` focus:${s.strengthFocus.join("+")}`
+        : "";
+      const rpeStr = s.perceivedEffort != null ? ` RPE:${s.perceivedEffort}` : "";
       lines.push(
-        `    ${dateStr}: ${s.activityType ?? "Run"} ${(s.distanceKm ?? 0).toFixed(1)}km${vertStr} ${durStr}${hrStr}${nightStr}`
+        `    ${dateStr}: ${s.activityType ?? "Run"} ${(s.distanceKm ?? 0).toFixed(1)}km${vertStr} ${durStr}${focusStr}${rpeStr}${hrStr}${nightStr}`
       );
     }
   }

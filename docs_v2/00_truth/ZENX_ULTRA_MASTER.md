@@ -1,6 +1,6 @@
 # ZENX ULTRA MASTER
 ## Architecture & System Reference
-### Version: v4.2 | Status: Active | Last updated: 2026-06-04
+### Version: v4.5 | Status: Active | Last updated: 2026-06-19
 
 > **Source of truth** cho kiến trúc ZenX Ultra.
 > Replaces: `ARCH_MASTER.md` + `SYSTEM_OVERVIEW.md`
@@ -281,6 +281,11 @@ INTEGRATION ENGINE LAYER
 | Environment Engine | `environmentEngine.js` | v1.1 | D2 | OpenWeather, wired vào RSI + Prediction |
 | Qualification Engine | `qualificationSystems.js` | v1.1 | D3-S2 | UTMB/ITRA/VTS/URS/AIM |
 | AI Coach Engine | `functions/index.js` | v1.0 | D1 | Claude Sonnet via Cloud Function |
+| Training Block Engine | `blockEngine.js` | v1.0 | D5.3 | Completed-week-aware periodization phase detection |
+| Macro Plan Engine | `macroPlanEngine.js` | v1.0 | D5.3 | Athlete level + race-oriented multi-week trajectory |
+| Coach Planning Engine | `coachPlanningEngine.js` | v1.0 | D5.3 | Macro parent → weekly blueprint → planItems |
+| Weekly Plan Engine | `planEngine.js` | v2.0 | D5.3 | Deterministic weekly targets, support prescription and adherence |
+| Execution Assessment Engine | `executionAssessmentEngine.js` | v1.0 | D5.3 | Capacity, availability, compensation and next-week evidence |
 | Post-Race Engine | `RaceOutcomePanel.jsx` + CF | v1.1 | D2 | AI re-plan after race |
 | Scoring Engine | _(in athleteEngine)_ | v1.0 | D1 | Primitive scoring |
 
@@ -293,7 +298,6 @@ INTEGRATION ENGINE LAYER
 | Prediction Engine v4.0 (ML-based) | `predictionEngine.js` | D4 | Baseline data collected |
 | AI Coach v2.0 (multi-turn, race week mode) | `functions/index.js` | D4 | — |
 | APF Engine | `apfEngine.js` | D5 | sessionSignals + raceHistory (D4-S2+ data) |
-| Training Block Engine | `blockEngine.js` | D5.x | weeklySignals 4-week rolling (no APF hard-dep) |
 | ZenX Score Engine | `zenxScoreEngine.js` | D5 (data model) / D6 (public) | APF Engine |
 | Offline Bundle Engine | `offlineBundleEngine.js` | D5 | predictionEngine + checklistEngine + race DB |
 | Injury Prevention Engine (ACWR) | _(extend signalEngine)_ | D5 | weeklySignals + gearEngine |
@@ -388,9 +392,10 @@ terrainMatch          ← shoe ↔ terrain compatibility
 **Architecture:**
 - Cloud Function proxy (`askCoach`) → Anthropic API (claude-sonnet-4-5)
 - System prompt: injects athlete profile + training signals + race context
-- Response: structured coaching plan with recommendations
+- Response: explanation/editor layer over deterministic planning outputs
 - History: stored in `users/{uid}/coachPlans`
 - Post-race variant: `generatePostRacePlan` — uses race outcome + AI re-plan
+- AI must not replace canonical macro targets, weekly targets, `planItems`, support prescription or engine guardrails.
 
 ### 6.9 Checklist Engine (v3.0)
 
@@ -415,7 +420,7 @@ Output: apfTier (Beginner → Intermediate → Advanced → Expert → Elite)
 - Output stored to `users/{uid}/ultraProfile/data.apfTier` + `.apfSubScores` on sessionSignal write
 - **Foundation engine** cho: ZenX Score, Copy Ultra, Cohort Benchmark, Race Entry Intel, Elite attribution
 
-### 6.11 Training Block Engine (v1.0 — planned D5.x, sau Coach Plan × Training Loop)
+### 6.11 Training Block Engine (v1.0 — implemented D5.3)
 
 **Periodization Phase Detection:**
 ```
@@ -424,9 +429,35 @@ Output: currentBlock: "Base" | "Build" | "Peak" | "Taper" | "Race" | "Recovery"
         blockWeek: integer (e.g. 3 of 4)
         blockConfidence: 0–100
 ```
-- Pure engine `blockEngine.js` hoặc extension của `signalEngine.js`
-- `currentBlock` injected vào AI Coach system prompt → coach tự điều chỉnh tone
-- Phải thiết kế trước D4-S4 FIT parser để đảm bảo clean integration với device data
+- Pure engine `blockEngine.js`; no APF hard dependency.
+- Uses completed weekly history so a partial current week does not create a false Recovery classification.
+- `currentBlock` feeds macro/weekly deterministic planning and Coach explanation context.
+
+### 6.11A Deterministic Coach Planning Stack (implemented D5.3)
+
+```txt
+macroPlanEngine
+  -> coachPlanningEngine
+  -> planEngine weeklyBlueprint
+  -> planItems
+  -> executionAssessmentEngine
+  -> next weeklyBlueprint
+```
+
+- `macroPlanEngine.js`: athlete level assessment, race demand, Base/Build/Peak/Recovery/Taper trajectory and plan recalibration.
+- `coachPlanningEngine.js`: canonical parent/child relationship between macro plan and tactical weekly blueprint.
+- `planEngine.js`: weekly volume/vertical/long-run targets, locked actuals, schedule constraints and Core/Cross-train support prescription.
+- `executionAssessmentEngine.js`: separates capacity from availability, recognizes compensated load and supplies next-week adjustment evidence.
+- AI/Haiku edits and explains the blueprint; deterministic engine outputs remain canonical.
+
+### 6.11B Core/Cross-train Support Contract
+
+- Core and Cross-train are first-class `planItems`, each with stable `workoutId`.
+- Multiple workouts may share one day and are matched independently.
+- Base/Build fill missing Core; Peak uses short maintenance; Recovery may use low-impact Cross-train.
+- High support load or current pain/illness blocks additional prescriptive support.
+- Weekly signal inputs include support duration/load/index fields without inflating running metrics.
+- `engineInputs.supportPrescription` exposes decision, reason and evidence for replay/audit.
 
 ### 6.12 ZenX Score Engine (v1.0 — planned D5 model / D6 public)
 
@@ -749,8 +780,8 @@ users/{uid}/coachPlans/{planId}
   status: "draft" | "active" | "archived"
   source: "plan_tab" | "chat_plan"
   planItems[]:
-    day, type, targetKm, targetDurationMin, targetVertM,
-    intensity, note
+    workoutId, day, type, focus,
+    targetKm, targetDurationMin, targetVertM, intensity, note
   weekTargets:
     totalKm, sessionCount, longRunKm
 
@@ -781,4 +812,5 @@ users/{uid}/trainingSessions/{sessionId}
 | Version | Date | Milestone |
 |---------|------|-----------|
 | v4.4 / D5.1 | 2026-06-07 | Coach Plan -> Training Execution Loop locked. Manual sessions restricted to Strength/Cross-train. Training Overview converted to execution dashboard. Weekly plan eligibility gate added. |
+| v4.5 / D5.3 | 2026-06-19 | Deterministic macro/weekly Coach planning, Training Block and Execution Assessment engines implemented. Core/Cross-train support prescription and multi-workout adherence locked. |
 

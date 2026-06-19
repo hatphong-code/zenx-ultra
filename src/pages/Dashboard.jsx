@@ -1235,6 +1235,7 @@ function ProfileSummary({ profile: p, uid, user, onEdit, t, lang }) {
     [t.profile.ultraCount, `${ultraCount || 0}`],
     [t.profile.longestRace, `${longestRace || 0} km`],
     [t.profile.trainingAge, `${trainingAge || 0}`],
+    [lang === "vi" ? "Ngay long run" : "Long run day", formatLongRunDay(p.trainingPreferences?.preferredLongRunDay, lang)],
     [t.profile.footWidth, p.footMorphology?.footWidth ?? "-"],
     [t.profile.archType, p.footMorphology?.archType ?? "-"],
     [t.profile.pronation, p.footMorphology?.pronation ?? "-"],
@@ -1408,6 +1409,19 @@ function ProfileSummary({ profile: p, uid, user, onEdit, t, lang }) {
   );
 }
 
+function formatLongRunDay(day, lang) {
+  const labels = {
+    mon: lang === "vi" ? "Thu 2" : "Monday",
+    tue: lang === "vi" ? "Thu 3" : "Tuesday",
+    wed: lang === "vi" ? "Thu 4" : "Wednesday",
+    thu: lang === "vi" ? "Thu 5" : "Thursday",
+    fri: lang === "vi" ? "Thu 6" : "Friday",
+    sat: lang === "vi" ? "Thu 7" : "Saturday",
+    sun: lang === "vi" ? "Chu nhat" : "Sunday",
+  };
+  return labels[day] ?? labels.sat;
+}
+
 function LegacyProfileSummary({ profile: p, uid, onEdit, t }) {
   const rows = [
     { section: t.profile.physiology, items: [
@@ -1551,6 +1565,7 @@ function ProfilePage({ uid, user, existing, onSaved }) {
     ultraCount:  existing?.experience?.ultraCount  ?? "0",
     longestRace: existing?.experience?.longestRace ?? "0",
     trainingAge: existing?.experience?.trainingAge ?? "1",
+    preferredLongRunDay: existing?.trainingPreferences?.preferredLongRunDay ?? "sat",
     footWidth:  existing?.footMorphology?.footWidth ?? "",
     archType:   existing?.footMorphology?.archType  ?? "",
     pronation:  existing?.footMorphology?.pronation ?? "",
@@ -1573,6 +1588,7 @@ function ProfilePage({ uid, user, existing, onSaved }) {
       ultraCount:  existing?.experience?.ultraCount  ?? "0",
       longestRace: existing?.experience?.longestRace ?? "0",
       trainingAge: existing?.experience?.trainingAge ?? "1",
+      preferredLongRunDay: existing?.trainingPreferences?.preferredLongRunDay ?? "sat",
       footWidth:  existing?.footMorphology?.footWidth ?? "",
       archType:   existing?.footMorphology?.archType  ?? "",
       pronation:  existing?.footMorphology?.pronation ?? "",
@@ -1607,6 +1623,7 @@ function ProfilePage({ uid, user, existing, onSaved }) {
         injuries:      existing?.injuries ?? [],
         footMorphology:{ footWidth: form.footWidth, archType: form.archType, pronation: form.pronation },
         sleepBaseline: { avgHours: toNum(form.avgSleep), recoveryQuality: toNum(form.recoveryQuality) },
+        trainingPreferences: { preferredLongRunDay: form.preferredLongRunDay || "sat" },
       };
       await saveAthleteProfile(uid, data);
       onSaved({ ...data, _features: computeAthleteFeatures(data) });
@@ -1677,6 +1694,8 @@ function ProfilePage({ uid, user, existing, onSaved }) {
               <NI label={t.profile.longestRace} val={form.longestRace} set={v=>u("longestRace",v)} ph="50"/>
               <NI label={t.profile.trainingAge} val={form.trainingAge} set={v=>u("trainingAge",v)} ph="2"/>
             </Grid2>
+            <SI label={lang === "vi" ? "Ngay long run" : "Long run day"} val={form.preferredLongRunDay} set={v=>u("preferredLongRunDay",v)}
+              opts={[["sat", lang === "vi" ? "Thu 7" : "Saturday"], ["sun", lang === "vi" ? "Chu nhat" : "Sunday"], ["fri", "Friday"], ["thu", "Thursday"]]}/>
             <PNav onBack={()=>setStep(0)} onNext={()=>setStep(2)} ok={form.level} t={t}/>
           </Slide>
         )}

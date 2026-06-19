@@ -1,13 +1,13 @@
-# ZENX — CANONICAL ROADMAP v1.2
-## Last updated: 2026-06-07
+# ZENX — CANONICAL ROADMAP v1.3
+## Last updated: 2026-06-19
 ### Status: Active Execution
 
 ---
 artifact: ZENX_CANONICAL_ROADMAP
-version: v1.2
+version: v1.3
 status: canonical
-phase: D5.1 complete → D5.x engine extensions next → D7 platform vision locked
-last_updated: 2026-06-07
+phase: D5.3 deterministic Coach planning complete → remaining D5 engine extensions → D7 platform vision locked
+last_updated: 2026-06-19
 
 ---
 
@@ -292,7 +292,7 @@ users/{uid}/coachPlans/{planId}
   weekId
   status: "draft" | "active" | "archived"
   source: "plan_tab" | "chat_plan"
-  planItems[]
+  planItems[]: workoutId, day, type, focus, targets, intensity, note
   weekTargets
 
 users/{uid}/trainingSessions/{sessionId}
@@ -620,12 +620,29 @@ Mode 3: GPX import → elevation profile + CP elevation/coordinate enrichment
 
 ---
 
+### D5.2–D5.3 — DONE: Deterministic Planning & Execution Intelligence ✅ COMPLETE 2026-06-19
+
+| Module | Status | Notes |
+|--------|--------|-------|
+| Training Block Engine | ✅ DONE | Completed-week-aware Base/Build/Peak/Taper/Race/Recovery detection |
+| Macro Plan Engine | ✅ DONE | Athlete-level assessment, race-oriented multi-week trajectory and recalibration |
+| Coach Planning Engine | ✅ DONE | Canonical macro parent → weekly blueprint child → planItems hierarchy |
+| Execution Assessment Engine | ✅ DONE | Capacity vs availability, compensation, over-completion and under-capacity |
+| Support Signal Model | ✅ DONE | Core/Strength/Cross-train duration, focus, RPE load and support indexes |
+| Core/Cross-train Prescription | ✅ DONE | Phase-aware support decisions with high-load and pain guardrails |
+| Multi-workout Adherence | ✅ DONE | Stable workout IDs; independent run/support matching on the same day |
+| Next-week Feedback | ✅ DONE | Execution evidence influences subsequent weekly planning |
+
+---
+
 ### D5 — Engine Extensions (no external dep)
 
 | Module | Status | Notes |
 |--------|--------|-------|
 | APF Engine v1.0 (Athlete Proficiency Framework) | 🔲 | `apfEngine.js` — tier system, foundation cho D6 features |
-| D5.x: Training Block Engine | 🔲 | `blockEngine.js` — phase auto-detect (Base→Build→Peak→Taper→Race→Recovery). Depends on Signal only, no APF. Làm ngay sau Plan Loop. |
+| D5.x: Training Block Engine | ✅ DONE 06-19 | `blockEngine.js` — completed-week-aware phase detection; consumed by deterministic Coach planning |
+| Macro/Weekly Coach Planning | ✅ DONE 06-19 | `macroPlanEngine.js`, `coachPlanningEngine.js`, `planEngine.js` |
+| Execution Assessment | ✅ DONE 06-19 | `executionAssessmentEngine.js` — capacity/availability/compensation feedback |
 | Injury Prevention Signal (ACWR) | 🔲 | extend `signalEngine.js` — ACWR + Load Balance Score |
 | Gear TCO + Rotation Advisor | 🔲 | extend `gearEngine.js` — affiliate trigger tại lifecycle > 80% |
 
@@ -978,5 +995,7 @@ and disciplined execution.
 ---
 
 *v1.2 -- D5.1 Coach Plan -> Training Execution Loop locked: D5 Plan Loop complete, Training manual input restricted to Strength/Cross-train, provider sync owns run/GPS actuals, weekly plan eligibility and device-export boundary added. Last updated: 2026-06-07*
+
+*v1.3 -- D5.3 deterministic Coach planning complete: Training Block, Macro Plan, Coach Planning and Execution Assessment engines implemented; Core/Cross-train support prescription and multi-workout adherence locked. Last updated: 2026-06-19*
 *v1.1 — D4–D7 vision extraction: Dual-track roadmap structure (0B), Strategic direction arc D0→D7 (0C), Platform Track DR-0 to DR-4 (9B), Roadmap Risks R1–R5 (9C). Session 2026-06-04.*
 *v1.0 — D4 INT complete, Product Ideas Backlog (14 ideas) integrated, D5 roadmap structured. Last updated: 2026-06-04*

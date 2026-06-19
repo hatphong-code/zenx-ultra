@@ -12,6 +12,13 @@ export function computeWeeklyFeatures(sig = {}) {
     totalVertical         = 0,
     longestRunKm          = 0,
     sessionCount          = 0,
+    runSessionCount       = sessionCount,
+    strengthSessionCount  = 0,
+    strengthDurationMin   = 0,
+    coreDurationMin       = 0,
+    crossTrainSessionCount = 0,
+    crossTrainDurationMin = 0,
+    crossTrainLoad        = 0,
     hadBackToBack         = false,
     hadNightRun           = false,   // kept for backward compat
     nightTotalHours       = 0,       // NEW — sum of night duration hours
@@ -31,7 +38,7 @@ export function computeWeeklyFeatures(sig = {}) {
   ));
   const verticalStressIndex     = clamp(Math.round(totalVertical / 30));
   const longRunReadinessScore   = clamp(Math.round((longestRunKm / 30) * 100));
-  const technicalTerrainExposureScore = clamp(sessionCount * 12);
+  const technicalTerrainExposureScore = clamp(trailSessionCount * 20);
 
   // ── Modifier scores ─────────────────────────────────────────────────────────
   const backToBackExposureScore = hadBackToBack ? 75 : 0;
@@ -57,7 +64,19 @@ export function computeWeeklyFeatures(sig = {}) {
   const realFoodRatio = 100 - avgGelRatio;
 
   // ── Strength score ───────────────────────────────────────────────────────────
-  const strengthSupportIndex = hadStrengthSession ? 80 : 20;
+  const strengthSupportIndex = hadStrengthSession
+    ? clamp(Math.round(45 + Math.min(strengthDurationMin, 90) * 0.4 + Math.min(strengthSessionCount, 2) * 10))
+    : 20;
+  const coreSupportIndex = coreDurationMin > 0
+    ? clamp(Math.round(35 + Math.min(coreDurationMin, 90) * 0.55))
+    : 15;
+  const crossTrainSupportIndex = crossTrainDurationMin > 0
+    ? clamp(Math.round(25 + Math.min(crossTrainDurationMin, 180) * 0.28))
+    : 10;
+  const supportLoadIndex = clamp(Math.round(
+    Math.min(strengthDurationMin, 120) * 0.25 +
+    Math.min(crossTrainLoad, 900) / 18
+  ));
 
   // ── Recovery context modifiers ───────────────────────────────────────────────
   // Sleep: 8h=optimal(+10), 7h=neutral(0), 6h=warn(-8), <6=critical(-15)
@@ -80,6 +99,7 @@ export function computeWeeklyFeatures(sig = {}) {
     verticalStressIndex     * 0.15 +
     fuelingConsistencyScore * 0.15 +
     strengthSupportIndex    * 0.10 +
+    crossTrainSupportIndex  * 0.05 +
     (hadNightRun || nightTotalHours > 0 ? 5 : 0) +
     (hadBackToBack ? 5 : 0)
   );
@@ -95,6 +115,15 @@ export function computeWeeklyFeatures(sig = {}) {
     nightTotalHours: effectiveNightHours,
     fuelingConsistencyScore,
     strengthSupportIndex,
+    coreSupportIndex,
+    crossTrainSupportIndex,
+    supportLoadIndex,
+    runSessionCount,
+    strengthSessionCount,
+    strengthDurationMin,
+    coreDurationMin,
+    crossTrainSessionCount,
+    crossTrainDurationMin,
     technicalTerrainExposureScore,
     // New v2
     avgGelRatio,

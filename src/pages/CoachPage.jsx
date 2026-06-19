@@ -3,15 +3,27 @@ import { motion, AnimatePresence } from "framer-motion";
 import { collection, addDoc, getDocs, query, orderBy, limit, serverTimestamp } from "firebase/firestore";
 import { db } from "../firebase";
 import { useLang } from "../lib/i18n/index.jsx";
+import viLocale from "../lib/i18n/vi";
+import enLocale from "../lib/i18n/en";
 import { getAthleteProfile } from "../lib/db/profileDb";
-import { getRecentWeeklySignals, saveActivePlan, deleteCoachPlan, getActivePlan, getPlansForWeek, getWeeklySignalsRecent } from "../lib/db/trainingDb";
+import { getRecentWeeklySignals, saveActivePlan, deleteCoachPlan, getActivePlan, getPlansForWeek, getWeeklySignalsRecent, getCoachPlanPreferences, saveCoachPlanFeedback, saveLevelAssessment, saveMacroPlan, saveCoachPlanningModule, applyFullPlanReview } from "../lib/db/trainingDb";
 import { detectTrainingBlock } from "../lib/engines/blockEngine";
 import BlockBadge from "../components/ui/BlockBadge";
 import { getSessionSignalsRecent } from "../lib/db/integrationDb";
 import { buildSessionContext } from "../lib/integrations/activityTransform";
 import { getRaces } from "../lib/db/userRaceDb";
 import { getWeekId } from "../lib/utils";
-import { parsePlanItems, stripPlanJson, matchPlanToActuals, buildWeeklyPlanBlueprint, isPlanFinalWorkoutCompleted } from "../lib/engines/planEngine";
+import { matchPlanToActuals, isPlanFinalWorkoutCompleted } from "../lib/engines/planEngine";
+import { buildCoachPlanningModule } from "../lib/engines/coachPlanningEngine";
+import { recalibrateMacroPlan } from "../lib/engines/macroPlanEngine";
+import {
+  applyPlanningContextToAthlete,
+  extractPlanningContextBlock,
+  inferPlanningContextFromUserText,
+  mergeCoachPlanningContext,
+  mergePlanningContextIntoPreferences,
+  planningContextPrompt,
+} from "../lib/engines/coachChatContext";
 
 /* ============================================================================
  * CoachPage — VISUAL PORT of the design prototype (ZenX Ultra Home.html · Coach).
@@ -25,6 +37,8 @@ const COACH_CHAT_MODEL = "claude-sonnet-4-5";
 const COACH_PLAN_MODEL = "claude-haiku-4-5";
 const COACH_URL   = "https://asia-southeast1-zenx-ultra.cloudfunctions.net/askCoach";
 const PLAN_URL    = "https://asia-southeast1-zenx-ultra.cloudfunctions.net/generatePlan";
+const coachLocale = (lang = "en") => (lang === "vi" ? viLocale : enLocale).coach;
+const planItemIdentity = (item, index = 0) => item?.workoutId ?? `${item?.day}:${item?.type}:${index}`;
 
 // small inline tint helper (token name + alpha) — replaces hand-mixed hex
 const tint = (tok, a) => `rgba(var(--z-${tok}-rgb), ${a})`;
@@ -42,6 +56,7 @@ function weekSummaryText(weekly) {
   return `- Volume: ${weekly.totalDistance ?? weekly.weeklyKm ?? "N/A"}km / ${weekly.totalVertical ?? weekly.verticalGain ?? "N/A"}m vert
 - Longest run: ${weekly.longestRunKm ?? "N/A"}km · Sessions: ${weekly.sessionCount ?? "N/A"}
 - Back-to-back: ${weekly.hadBackToBack ?? "N/A"} · Night: ${weekly.hadNightRun ?? "N/A"} · Strength: ${weekly.hadStrengthSession ?? "N/A"}
+- Support work: Core ${weekly.coreDurationMin ?? 0}min · Strength ${weekly.strengthDurationMin ?? 0}min · Cross-train ${weekly.crossTrainDurationMin ?? 0}min
 - Sleep avg: ${weekly.avgSleepHours ?? "N/A"}h · Stress: ${weekly.avgStressLevel ?? "N/A"}/10
 - Overall Readiness: ${weekly._features?.overallWeeklyReadiness ?? weekly.overallWeeklyReadiness ?? "N/A"}/100
 - Load Density: ${weekly._features?.weeklyLoadDensity ?? weekly.weeklyLoadDensity ?? "N/A"}
@@ -85,7 +100,7 @@ async function callPlan(systemPrompt, messages) {
 
 // ── System prompt: Chat Coach ─────────────────────────────────────────────────
 function buildSystem(ctx) {
-  const { athlete, weekly, currentWeekly, currentWeekId, races, lang, blockResult } = ctx;
+  const { athlete, weekly, currentWeekly, currentWeekId, races, lang, blockResult, chatPlanningContext } = ctx;
   const isVi = lang === "vi";
   const blockLine = blockResult
     ? `\nTRAINING BLOCK: ${blockResult.currentBlock} (week ${blockResult.blockWeek}, confidence ${Math.round(blockResult.blockConfidence * 100)}%). ${blockResult.blockReason}. Avg ${blockResult.weeklyTrend.avgKm}km/week over ${blockResult.weeklyTrend.weeksAnalysed} weeks.`
@@ -112,6 +127,7 @@ ${weekly ? `
 - Volume: ${weekly.totalDistance}km / ${weekly.totalVertical}m vert
 - Longest run: ${weekly.longestRunKm}km · Sessions: ${weekly.sessionCount}
 - Back-to-back: ${weekly.hadBackToBack} · Night: ${weekly.hadNightRun} · Strength: ${weekly.hadStrengthSession}
+- Support work: Core ${weekly.coreDurationMin ?? 0}min · Strength ${weekly.strengthDurationMin ?? 0}min · Cross-train ${weekly.crossTrainDurationMin ?? 0}min
 - Sleep avg: ${weekly.avgSleepHours}h · Stress: ${weekly.avgStressLevel}/10
 - Overall Readiness: ${weekly._features?.overallWeeklyReadiness ?? "N/A"}/100
 - Load Density: ${weekly._features?.weeklyLoadDensity ?? "N/A"}
@@ -128,6 +144,20 @@ TARGET RACES:
 ${races?.length > 0 ? races.map(r =>
   `- ${r.name}: ${r.structure?.distanceKm}km, ${r.structure?.verticalGainM}m D+, RSI: ${r._rsi?.raceSeverityIndex ?? "N/A"}`
 ).join("\n") : "No races set."}
+
+PLANNING INTAKE CAPTURED FROM THIS CHAT:
+${planningContextPrompt(chatPlanningContext)}
+
+ROLE AND INTAKE POLICY:
+- Your primary role in CHAT is to analyze, explain, and help the athlete make decisions. Do not pretend to publish or replace the deterministic plan.
+- When the conversation concerns future training or plan design, identify planning inputs from the user's own words: available/unavailable days, preferred long-run day, sessions per week, weekday/weekend time limits, hill/treadmill access, strength access, current pain/illness, race goal, and preferences for volume, D+, intensity, or recovery.
+- Ask at most ONE focused follow-up question per response, and only when a missing input would materially change the plan. Prioritize safety/health, schedule availability, time limits, then terrain access.
+- Treat user preferences as constraints or calibration signals, never as proof of physical capacity. Engine readiness, injury risk, execution history, and macro phase remain authoritative.
+- If the user reports pain, illness, or injury, explicitly flag it before discussing progression.
+- At the end of every planning-relevant response, append a machine-readable block using the schema below. Include only values explicitly stated by the user or safely extracted from their message; use null/[] for unknowns. This block is hidden by the UI:
+<PLANNING_CONTEXT>
+{"preferredLongRunDay":null,"unavailableDays":[],"preferredSessionCount":null,"maxWeekdayDurationMin":null,"maxWeekendDurationMin":null,"terrainAccess":null,"strengthAccess":null,"currentPainOrIllness":null,"goalNote":null,"volumePreference":null,"verticalPreference":null,"intensityPreference":null,"recoveryPreference":null,"confidence":0,"sources":["assistant_extraction"]}
+</PLANNING_CONTEXT>
 
 RULES:
 - Never fabricate data not in context above
@@ -154,41 +184,193 @@ function planBlueprintText(blueprint) {
   }, null, 2);
 }
 
+function renderEnginePlanText(blueprint, lang = "en") {
+  if (!blueprint) return "";
+  const coach = coachLocale(lang);
+  const ui = coach.ui;
+  const doc = coach.planDocument;
+  const targets = blueprint.weekTargets ?? {};
+  const inputs = blueprint.engineInputs ?? {};
+  const preferredLongRunDay = inputs.preferredLongRunDay ?? inputs.macroWeek?.preferredLongRunDay;
+  const longRun = (preferredLongRunDay && blueprint.planItems?.find(item => item.type === "long" && item.day === preferredLongRunDay))
+    || [...(blueprint.planItems ?? [])].reverse().find(item => item.type === "long")
+    || blueprint.planItems?.find(item => item.type === "long");
+  const moderateCount = blueprint.planItems?.filter(item => item.intensity === "moderate").length ?? 0;
+  const highCount = blueprint.planItems?.filter(item => item.intensity === "high").length ?? 0;
+  const easyCount = blueprint.planItems?.filter(item => item.intensity === "low").length ?? 0;
+  const activeCount = Math.max(1, easyCount + moderateCount + highCount);
+  const riskText = blueprint.riskFlags?.length
+    ? blueprint.riskFlags.map(flag => `- ${localizeRiskFlag(flag, lang)}`).join("\n")
+    : ui.noMajorRisk;
+  const vertical = inputs.verticalModel;
+  const verticalLine = vertical
+    ? ` ${doc.raceVertRate(vertical.raceVertPerKm ?? 0, targets.totalVertM ?? 0)}`
+    : "";
+  const macro = inputs.macroWeek;
+  const level = inputs.levelAssessment;
+  const macroLine = macro
+    ? ` ${doc.macroLine(macro.macroWeek ?? "?", localizePhase(macro.phase ?? blueprint.block, lang), macro.plannedKm ?? 0, macro.plannedVertM ?? 0)}`
+    : "";
+  const levelLine = level
+    ? ` ${doc.levelLine(level.planningLevel ?? coach.riskLevels.unknown, level.selfDeclaredLevel ?? coach.riskLevels.unknown, level.inferredLevel ?? coach.riskLevels.unknown, level.confidence ?? "?")}`
+    : "";
+  const execution = inputs.executionAssessment;
+  const executionLine = execution
+    ? ` ${doc.executionLine(execution.executionScore ?? "?", execution.compensatedCount ?? 0, execution.overCompletedCount ?? 0, execution.underCapacity, localizeEngineValue(execution.recommendation, lang))}`
+    : "";
+
+  const dayLines = (blueprint.planItems ?? []).map(item => {
+    const label = localizeDay(item.day, lang);
+    const km = item.targetKm > 0 ? `${item.targetKm}km` : "0km";
+    const vert = item.targetVertM > 0 ? `D+${item.targetVertM}m` : "D+0m";
+    const mins = item.targetDurationMin > 0 ? `${item.targetDurationMin}min` : "0min";
+    return `**${label}:** ${localizePlanType(item.type, lang)} - ${km}, ${mins}, ${vert}. ${localizePlanNote(item.note, lang)}`;
+  }).join("\n\n");
+
+  return `# ${doc.title} · ${blueprint.targetWeekId ?? ""}
+
+## ${doc.engineAssessment}
+${ui.planSourceOfTruth} ${doc.block}: ${localizePhase(blueprint.block, lang)}; ${doc.riskLevel}: ${localizeRiskLevel(blueprint.riskLevel, lang)}; ${doc.targetLoad}: ${targets.totalKm ?? 0}km / D+${targets.totalVertM ?? 0}m.${verticalLine}${macroLine}${levelLine}${executionLine}
+
+## ${doc.riskFlags}
+${riskText}
+
+## ${doc.structure}
+${dayLines}
+
+## ${doc.keyMetrics}
+- ${doc.targetVolume}: ${targets.totalKm ?? 0}km
+- ${doc.targetVertical}: ${targets.totalVertM ?? 0}m
+- ${doc.longRun}: ${longRun?.targetKm ?? 0}km ${doc.onDay} ${localizeDay(longRun?.day, lang)}
+- ${doc.intensityDistribution}: ${Math.round((easyCount / activeCount) * 100)}% ${doc.easy} / ${Math.round((moderateCount / activeCount) * 100)}% ${doc.moderate} / ${Math.round((highCount / activeCount) * 100)}% ${doc.hard}
+
+## ${doc.coachNote}
+${ui.coachNote}`;
+}
+
+function localizeDay(day, lang = "en") {
+  return coachLocale(lang).planDays[day] ?? "N/A";
+}
+
+function localizePlanType(type, lang = "en") {
+  return coachLocale(lang).planTypes[type] ?? type ?? (lang === "vi" ? "Kế hoạch" : "Plan");
+}
+
+function localizeIntensity(value, lang = "en") {
+  return coachLocale(lang).intensities[value] ?? String(value ?? "").toUpperCase();
+}
+
+function localizeRiskLevel(value, lang = "en") {
+  const copy = coachLocale(lang).riskLevels;
+  return copy[value] ?? value ?? copy.unknown;
+}
+
+function localizePhase(value, lang = "en") {
+  return coachLocale(lang).phases[value] ?? value ?? coachLocale(lang).phases.Base;
+}
+
+function localizeEngineValue(value, lang = "en") {
+  if (lang !== "vi") return value ?? "n/a";
+  return String(value ?? "chưa có").replaceAll("_", " ");
+}
+
+function localizeRiskFlag(flag, lang = "en") {
+  return coachLocale(lang).riskFlags[flag] ?? String(flag).replaceAll("_", " ");
+}
+
+function localizePlanNote(note, lang = "en") {
+  if (!note) return "";
+  const notes = coachLocale(lang).planNotes;
+  const exact = {
+    "Full rest or mobility. Protect freshness before loading.": notes.fullRest,
+    "Strength: hips, calves, posterior chain, trunk stability.": notes.strength,
+    "Core and strength support: trunk stability, hips, calves, posterior chain.": notes.strength,
+    "Low-impact aerobic cross-train. Keep it conversational.": notes.crossTrain,
+    "Easy aerobic run. Keep HR controlled and finish fresh.": notes.easy,
+    "Easy aerobic run with gentle climbing. Keep HR controlled; D+ can be treadmill 12-18%.": notes.easyClimb,
+    "Easy trail / D+ top-up. Hike climbs if needed; treadmill 12-18% or extra time-on-feet is acceptable.": notes.easyTopup,
+    "Controlled hill pickups. Use runnable climbs or treadmill 12-18%; keep mechanics clean.": notes.hillPickup,
+    "Aerobic hill tempo. Accumulate D+ without racing; treadmill 12-18% is acceptable.": notes.hillTempo,
+    "Short controlled pickups. Keep mechanics clean; stop before strain.": notes.pickup,
+    "Controlled tempo block. Moderate effort, no racing.": notes.tempo,
+    "Reduced long run. Keep effort easy; cut short if soreness rises.": notes.reducedLong,
+    "Race-specific long run with D+. Prefer trail; treadmill 12-18% or added time-on-feet can replace missing climbing.": notes.raceLong,
+    "Specific endurance validation. Stay aerobic and avoid late surges.": notes.peakLong,
+    "Long aerobic progression. Steady effort, fuel early.": notes.long,
+    "Rest or short mobility only.": notes.rest,
+    "Rest or mobility. Volume consolidated into more meaningful ultra-specific runs.": notes.consolidatedRest,
+    "Completed before plan generation; locked into this week's plan.": notes.lockedActual,
+  };
+  let result = exact[note] ?? note;
+  result = result.replace("Rest day reserved from athlete availability.", notes.availabilityRest);
+  result = result.replace(/Moved from ([A-Z]{3}) to respect athlete availability\./, (_, day) =>
+    notes.movedAvailability(localizeDay(day.toLowerCase(), lang))
+  );
+  return result;
+}
+
+function localizeMacroFocus(focus, lang = "en") {
+  const copy = coachLocale(lang).macroFocus;
+  return {
+    "aerobic foundation and durable frequency": copy.aerobicFoundation,
+    "progress volume and climbing durability": copy.climbingDurability,
+    "progress aerobic volume": copy.aerobicVolume,
+    "race-specific vertical endurance and long-run specificity": copy.verticalEndurance,
+    "highest sustainable endurance load": copy.sustainableLoad,
+    "absorb load and keep aerobic consistency": copy.absorbLoad,
+    "reduce fatigue while preserving rhythm": copy.reduceFatigue,
+  }[focus] ?? (focus ? String(focus).replaceAll("_", " ") : copy.default);
+}
+
+function renderStoredPlanText(plan, lang = "en") {
+  if (!plan) return "";
+  const blueprint = {
+    ...(plan.engineBlueprint ?? {}),
+    targetWeekId: plan.weekId ?? plan.engineBlueprint?.targetWeekId,
+    planItems: plan.planItems ?? plan.engineBlueprint?.planItems ?? [],
+    weekTargets: plan.weekTargets ?? plan.engineBlueprint?.weekTargets ?? {},
+    block: plan.engineBlueprint?.block ?? plan.block ?? "Plan",
+    riskLevel: plan.engineBlueprint?.riskLevel ?? plan.riskLevel ?? "unknown",
+    riskFlags: plan.engineBlueprint?.riskFlags ?? plan.riskFlags ?? [],
+    engineInputs: plan.engineBlueprint?.engineInputs ?? {},
+  };
+  return renderEnginePlanText(blueprint, lang);
+}
+
 function buildSmartSuggestions(messages, lang, fallback = []) {
-  const isVi = lang === "vi";
+  const suggestions = coachLocale(lang).smartSuggestions;
   const lastAssistant = [...messages].reverse().find(m => m.role === "assistant" && m.id !== "greet");
   if (!lastAssistant?.content) return fallback;
   const text = lastAssistant.content.toLowerCase();
   const picks = [];
-  const add = (en, vi) => {
-    const value = isVi ? vi : en;
-    if (!picks.includes(value)) picks.push(value);
+  const add = (value) => {
+    if (value && !picks.includes(value)) picks.push(value);
   };
 
   if (text.includes("readiness") || text.includes("sẵn sàng") || text.includes("recovery")) {
-    add("What caused the readiness drop?", "Điều gì làm readiness tụt?");
+    add(suggestions.readinessDrop);
   }
   if (text.includes("sleep") || text.includes("stress") || text.includes("recovery") || text.includes("missing data")) {
-    add("How should I track sleep and stress this week?", "Tuần này nên theo dõi sleep/stress thế nào?");
+    add(suggestions.trackRecovery);
   }
   if (text.includes("vertical") || text.includes("vert") || text.includes("d+")) {
-    add("How much vertical gain should I add next?", "Tuần tới nên thêm bao nhiêu D+?");
+    add(suggestions.addVertical);
   }
   if (text.includes("long run") || text.includes("long-run") || text.includes("chạy dài")) {
-    add("How should I progress the next long run?", "Buổi long run tiếp theo nên tăng thế nào?");
+    add(suggestions.progressLongRun);
   }
   if (text.includes("race") || text.includes("ccc") || text.includes("utmb") || text.includes("target")) {
-    add("What blocks me most from the target race?", "Điểm nghẽn lớn nhất với race mục tiêu là gì?");
+    add(suggestions.raceBlocker);
   }
   if (text.includes("risk") || text.includes("red flag") || text.includes("critical") || text.includes("injury")) {
-    add("Which risk should I fix first?", "Nên xử lý risk nào trước?");
+    add(suggestions.fixRisk);
   }
   if (text.includes("plan") || text.includes("immediate action") || text.includes("next week")) {
-    add("Turn this into next week's plan structure", "Chuyển phân tích này thành cấu trúc tuần tới");
+    add(suggestions.planStructure);
   }
 
-  add("What should I do in the next 48 hours?", "48 giờ tới tôi nên làm gì?");
-  add("Summarize this into 3 priorities", "Tóm tắt thành 3 ưu tiên");
+  add(suggestions.next48Hours);
+  add(suggestions.priorities);
   return picks.slice(0, 3);
 }
 
@@ -209,6 +391,8 @@ CRITICAL RULES:
 - Do NOT override deterministic engine outputs.
 - The deterministic ENGINE PLAN BLUEPRINT below is the source of truth.
 - Copy its planItems and weekTargets exactly into <PLAN_JSON>; only edit human-readable wording and short notes.
+- Multiple workouts on the same day are valid and important. Preserve every workout independently.
+- An easy run may be paired with Core/Strength or Cross-train on the same day.
 - Flag risks BEFORE volume recommendations.
 - Be specific with distances, intensity, and rest — no vague advice.
 
@@ -288,7 +472,7 @@ Rules for JSON block:
 - type: "easy" | "long" | "tempo" | "interval" | "strength" | "rest" | "crosstrain"
 - intensity: "low" | "moderate" | "high" | "none"
 - targetKm = 0 for rest and strength days
-- All 7 days (mon–sun) required — no exceptions
+- All 7 days (mon–sun) must be represented. Multiple planItems may share a day.
 - Valid JSON only, no trailing commas`;
 }
 
@@ -306,6 +490,8 @@ const STATUS_TOK = {
   done: "accent", short: "amber", over: "green", missed: "red",
   rest: "border-muted", no_data: "dim", bonus: "green", upcoming: "dim", today: "accent",
 };
+const PLAN_FEEDBACK_OPTIONS = ["too_easy", "too_hard", "need_more_vert", "prefer_longer_long_run", "too_much_intensity", "prefer_more_recovery"];
+const FULL_PLAN_FEEDBACK_OPTIONS = ["more_volume", "less_volume", "more_vert", "longer_long_runs", "more_recovery", "longer_taper"];
 const cvar = (tok) => `var(--z-${tok})`;
 
 // ── ZenX brand mark (coach avatar) ────────────────────────────────────────────
@@ -360,7 +546,7 @@ function normalizePlanHistory(plans) {
 }
 
 // ── History plan card (prototype card style) ──────────────────────────────────
-function PlanCard({ plan, t, s, sessionSignals = [] }) {
+function PlanCard({ plan, t, s, sessionSignals = [], lang = "en" }) {
   const [expanded, setExpanded] = useState(false);
   const date    = plan.generatedAt?.toDate?.() ?? new Date();
   const dateStr = date.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
@@ -384,13 +570,13 @@ function PlanCard({ plan, t, s, sessionSignals = [] }) {
             {plan.status === "active" && (
               <span style={{ fontSize: 9, color: "var(--z-accent)", background: tint("accent", 0.12),
                 border: `1px solid ${tint("accent", 0.28)}`, borderRadius: 999, padding: "2px 8px",
-                fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em" }}>ACTIVE</span>
+                fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em" }}>{s.ui.active}</span>
             )}
           </div>
           <div style={{ fontSize: 10.5, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", marginTop: 5 }}>{dateStr}</div>
           {plan.weekTargets && (
             <div style={{ fontSize: 10.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", marginTop: 4 }}>
-              {plan.weekTargets.totalKm}km · {plan.weekTargets.sessionCount} sessions
+              {plan.weekTargets.totalKm}km · {plan.weekTargets.sessionCount} {s.ui.sessions}
             </div>
           )}
         </div>
@@ -403,6 +589,9 @@ function PlanCard({ plan, t, s, sessionSignals = [] }) {
           <AdherenceBadge weekSummary={execution.weekSummary} s={s} />
         </div>
       )}
+      <div style={{ marginTop: 12 }}>
+        <PlanIntelligencePanel plan={plan} compact lang={lang} />
+      </div>
       <AnimatePresence>
         {expanded && (
           <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }}
@@ -410,7 +599,7 @@ function PlanCard({ plan, t, s, sessionSignals = [] }) {
             <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--z-border-muted)" }}>
               <pre style={{ fontSize: 12, color: "var(--z-t2)", fontFamily: "var(--z-font-mono)",
                 whiteSpace: "pre-wrap", lineHeight: 1.65, margin: 0 }}>
-                {stripPlanJson(plan.response)}
+                {renderStoredPlanText(plan, lang)}
               </pre>
             </div>
           </motion.div>
@@ -440,12 +629,14 @@ function planDayDate(weekId, dayKey) {
   return new Date(monday.getTime() + (DAY_OFFSET[dayKey] ?? 0) * 86400000);
 }
 
-function fmtDayDate(date) {
+function fmtDayDate(date, lang = "en") {
   if (!date) return "";
-  return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Ho_Chi_Minh" });
+  return date.toLocaleDateString(lang === "vi" ? "vi-VN" : "en-GB", { day: "numeric", month: "short", timeZone: "Asia/Ho_Chi_Minh" });
 }
 
-function PlanItemRow({ item, status, actualKm, actual, s, expanded, onToggle, weekId }) {
+function PlanItemRow({ item, status, actualKm, actual, s, expanded, onToggle, weekId, lang = "en" }) {
+  const isVi = lang === "vi";
+  const ui = s.ui;
   const tok    = TYPE_TOK[item.type] ?? "dim";
   const col    = cvar(tok);
   const rest   = item.type === "rest";
@@ -453,13 +644,15 @@ function PlanItemRow({ item, status, actualKm, actual, s, expanded, onToggle, we
   const dayLbl = s.planDays[item.day] ?? item.day.toUpperCase();
   const typLbl = s.planTypes[item.type] ?? item.type;
   const stCol  = status ? cvar(STATUS_TOK[status] ?? "dim") : null;
+  const actualDurationMin = Math.round(Number(actual?.durationSec ?? 0) / 60);
+  const actualLabel = item.targetKm > 0 ? `${actualKm ?? 0}km` : `${actualDurationMin}′`;
 
-  const statusLabel = status === "missed"   ? "MISSED"
-    : status === "done"     ? `✓ ${actualKm}km`
-    : status === "short"    ? `↓ ${actualKm}km`
-    : status === "over"     ? `↑ ${actualKm}km`
+  const statusLabel = status === "missed"   ? ui.missed
+    : status === "done"     ? `✓ ${actualLabel}`
+    : status === "short"    ? `↓ ${actualLabel}`
+    : status === "over"     ? `↑ ${actualLabel}`
     : status === "bonus"    ? `+ ${actualKm}km`
-    : status === "today"    ? "TODAY"
+    : status === "today"    ? ui.today
     : null;
 
   return (
@@ -472,7 +665,7 @@ function PlanItemRow({ item, status, actualKm, actual, s, expanded, onToggle, we
       <div style={{ width: 30, flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4 }}>
         <span style={{ fontSize: 10.5, color: isToday ? "var(--z-accent)" : "var(--z-muted)",
           fontFamily: "var(--z-font-mono)", fontWeight: isToday ? 700 : 400 }}>{dayLbl}</span>
-        {weekId && <span style={{ fontSize: 8.5, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)" }}>{fmtDayDate(planDayDate(weekId, item.day))}</span>}
+        {weekId && <span style={{ fontSize: 8.5, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)" }}>{fmtDayDate(planDayDate(weekId, item.day), lang)}</span>}
         {status === "done"
           ? <span style={{ color: "var(--z-accent)", display: "flex" }}>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
@@ -490,7 +683,7 @@ function PlanItemRow({ item, status, actualKm, actual, s, expanded, onToggle, we
             {item.intensity && item.intensity !== "none" && (
               <span style={{ fontSize: 8.5, color: col, letterSpacing: "0.06em", fontFamily: "var(--z-font-mono)",
                 background: tint(tok, 0.12), border: `1px solid ${tint(tok, 0.28)}`, borderRadius: 4, padding: "1px 6px" }}>
-                {item.intensity.toUpperCase()}
+                {localizeIntensity(item.intensity, lang)}
               </span>
             )}
             {statusLabel && <span style={{ fontSize: 10.5, color: stCol, fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em" }}>{statusLabel}</span>}
@@ -500,7 +693,7 @@ function PlanItemRow({ item, status, actualKm, actual, s, expanded, onToggle, we
         {item.note && (
           <p style={{ fontSize: 10.5, color: "var(--z-muted)", lineHeight: 1.4, margin: "4px 0 0",
             ...(expanded ? {} : { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }) }}>
-            {item.note}
+            {localizePlanNote(item.note, lang)}
           </p>
         )}
         {!rest && (item.targetKm > 0 || item.targetDurationMin > 0 || item.targetVertM > 0) && (
@@ -513,7 +706,7 @@ function PlanItemRow({ item, status, actualKm, actual, s, expanded, onToggle, we
         {/* actual (when expanded + done) */}
         {expanded && actual && (
           <div style={{ display: "flex", gap: 12, marginTop: 8, paddingTop: 8, borderTop: "1px solid var(--z-border-muted)", flexWrap: "wrap" }}>
-            <span style={{ fontSize: 10.5, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)" }}>Actual: {actual.distanceKm}km</span>
+            <span style={{ fontSize: 10.5, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)" }}>{ui.actual}: {actual.distanceKm}km</span>
             {actual.movingTimeSec > 0 && <span style={{ fontSize: 10.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)" }}>{Math.round(actual.movingTimeSec / 60)}min</span>}
             {actual.avgHr > 0 && <span style={{ fontSize: 10.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)" }}>HR {actual.avgHr}</span>}
             {actual.elevationGainM > 0 && <span style={{ fontSize: 10.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)" }}>D+{actual.elevationGainM}m</span>}
@@ -551,7 +744,556 @@ function AdherenceBadge({ weekSummary, s, dayResults }) {
   );
 }
 
+function WeekExecutionPanel({ plan, adherence, onOpenPlan, onReviewWeek, lang = "en" }) {
+  const { t } = useLang();
+  const ui = t.coach.ui;
+  if (!plan?.planItems?.length) return null;
+  const isVi = lang === "vi";
+  const dayResults = adherence?.dayResults ?? plan.planItems;
+  const todayKey = dayKeyForToday(plan.weekId);
+  const today = dayResults.find(item => item.day === todayKey);
+  const next = dayResults.find(item => ["today", "upcoming"].includes(item.status) && item.type !== "rest")
+    ?? dayResults.find(item => item.type !== "rest" && !["done", "over", "short"].includes(item.status));
+  const focus = today?.type !== "rest" ? today : next ?? today;
+  const label = focus?.day === todayKey ? ui.today : ui.nextSession;
+  const status = focus?.status ? (isVi ? {
+    done: ui.done, short: ui.short, over: ui.over, missed: ui.missed, today: ui.today, upcoming: ui.upcoming,
+  }[focus.status] ?? String(focus.status).toUpperCase() : String(focus.status).toUpperCase()) : "";
+  return (
+    <section style={C.executionCard}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>
+        <span style={C.executionKicker}>{plan.weekId} · {label}</span>
+        {status && <span style={C.executionStatus}>{status}</span>}
+      </div>
+      <div style={C.executionTitle}>{localizePlanType(focus?.type, lang)}{focus?.day ? ` · ${localizeDay(focus.day, lang)}` : ""}</div>
+      <div style={C.executionMetrics}>
+        <span>{numFmt(focus?.targetKm)}km</span>
+        <span>{Math.round(Number(focus?.targetDurationMin) || 0)}′</span>
+        <span>D+{numFmt(focus?.targetVertM)}m</span>
+      </div>
+      {focus?.note && <p style={C.executionNote}>{localizePlanNote(focus.note, lang)}</p>}
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+        {adherence?.weekSummary && <div style={C.executionProgress}>{adherence.weekSummary.completedCount}/{adherence.weekSummary.plannedActiveCount} {ui.sessions} · {adherence.weekSummary.adherencePct}%</div>}
+        <div style={{ display: "flex", gap: 7, flexWrap: "wrap", justifyContent: "flex-end" }}>
+          <button type="button" onClick={onReviewWeek} style={C.executionReviewBtn}>{ui.reviewThisWeek}</button>
+          <button type="button" onClick={onOpenPlan} style={C.executionPlanBtn}>{ui.planArchitecture}</button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function dayKeyForToday(weekId) {
+  const monday = weekIdToDayDate(weekId);
+  if (!monday) return null;
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diff = Math.round((today - monday) / 86400000);
+  return Object.entries(DAY_OFFSET).find(([, offset]) => offset === diff)?.[0] ?? null;
+}
+
 // ── Chat bubble (prototype) ───────────────────────────────────────────────────
+function PlanIntelligencePanel({ plan, blueprint, compact = false, lang = "en" }) {
+  const { t } = useLang();
+  const ui = t.coach.ui;
+  const bp = blueprint ?? plan?.engineBlueprint ?? {};
+  const inputs = bp.engineInputs ?? {};
+  const macro = plan?.macroWeek ?? inputs.macroWeek;
+  const level = plan?.levelAssessment ?? inputs.levelAssessment;
+  const execution = plan?.executionAssessment?.summary
+    ? {
+        executionScore: plan.executionAssessment.summary.executionScore,
+        capacityEvidence: plan.executionAssessment.summary.capacityEvidence,
+        compensatedCount: plan.executionAssessment.summary.compensatedCount,
+        overCompletedCount: plan.executionAssessment.summary.overCompletedCount,
+        underCapacity: plan.executionAssessment.summary.underCapacity,
+        availabilityMiss: plan.executionAssessment.summary.availabilityMiss,
+        recommendation: plan.executionAssessment.summary.recommendation,
+      }
+    : inputs.executionAssessment;
+  const vertical = inputs.verticalModel;
+  const hasAny = macro || level || execution || vertical;
+  if (!hasAny) return null;
+
+  const isVi = lang === "vi";
+  const rows = [
+    macro && {
+      key: "macro",
+      label: "MACRO",
+      value: `${macro.phase ?? macro.block ?? "Block"} ${macro.macroWeek ? `W${macro.macroWeek}` : ""}`,
+      detail: `${numFmt(macro.plannedKm)}km / D+${numFmt(macro.plannedVertM)}m`,
+    },
+    level && {
+      key: "level",
+      label: "LEVEL",
+      value: `${level.planningLevel ?? "unknown"}`,
+      detail: `self ${level.selfDeclaredLevel ?? "?"} · inferred ${level.inferredLevel ?? "?"} · ${level.confidence ?? "?"}/100`,
+    },
+    execution && {
+      key: "execution",
+      label: "EXECUTION",
+      value: execution.recommendation ?? "needs_more_data",
+      detail: `score ${execution.executionScore ?? "?"}/100 · comp ${execution.compensatedCount ?? 0} · over ${execution.overCompletedCount ?? 0}`,
+    },
+    vertical && {
+      key: "vertical",
+      label: "D+",
+      value: `${numFmt(vertical.raceVertPerKm)}m/km race`,
+      detail: `week target D+${numFmt(bp.weekTargets?.totalVertM)}m`,
+    },
+  ].filter(Boolean);
+
+  return (
+    <section style={{ background: "rgba(var(--z-bg-rgb), 0.18)", border: "1px solid var(--z-border-muted)", borderRadius: 10, padding: compact ? 10 : 12 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, marginBottom: 9 }}>
+        <span style={{ fontSize: 10, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.12em", fontWeight: 700 }}>{ui.engineContext}</span>
+        <span style={{ fontSize: 9.5, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em" }}>
+          {bp.block ?? "Block"} · {bp.riskLevel ?? "risk n/a"}
+        </span>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: compact ? "1fr" : "repeat(2, minmax(0, 1fr))", gap: 8 }}>
+        {rows.map(row => (
+          <div key={row.key} style={{ border: "1px solid var(--z-border)", background: "var(--z-card)", borderRadius: 8, padding: "9px 10px", minWidth: 0 }}>
+            <div style={{ fontSize: 8.5, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.1em", marginBottom: 5 }}>{row.label}</div>
+            <div style={{ fontSize: 12.5, color: "var(--z-t1)", fontFamily: "var(--z-font-mono)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{row.value}</div>
+            <div style={{ fontSize: 10, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", marginTop: 4, lineHeight: 1.35 }}>{row.detail}</div>
+          </div>
+        ))}
+      </div>
+      {execution?.underCapacity && (
+        <div style={{ marginTop: 8, fontSize: 10.5, color: "var(--z-amber)", fontFamily: "var(--z-font-mono)", lineHeight: 1.45 }}>
+          {ui.underCapacity}
+        </div>
+      )}
+      {execution?.capacityEvidence && !execution?.underCapacity && (
+        <div style={{ marginTop: 8, fontSize: 10.5, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", lineHeight: 1.45 }}>
+          {ui.capacityEvidence}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function PlanOverviewPanel({ planningModule, compact = false, lang = "en" }) {
+  const { t } = useLang();
+  const ui = t.coach.ui;
+  if (!planningModule) return null;
+  const isVi = lang === "vi";
+  const rel = planningModule.relationship ?? {};
+  const timeline = planningModule.timeline ?? {};
+  const race = planningModule.targetRace ?? {};
+  const rationale = planningModule.rationale ?? {};
+  const visibleWeeks = timeline.visibleWeeks ?? [];
+  const deltaColor = rel.adjustmentDirection === "above_macro"
+    ? "var(--z-accent)"
+    : rel.adjustmentDirection === "below_macro"
+    ? "var(--z-amber)"
+    : "var(--z-muted)";
+  const deltaPrefix = rel.kmDelta > 0 ? "+" : "";
+
+  return (
+    <section style={{ background: "rgba(var(--z-accent-rgb), 0.045)", border: `1px solid ${tint("accent", 0.18)}`, borderRadius: 10, padding: compact ? 10 : 12 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, marginBottom: 10 }}>
+        <span style={{ fontSize: 10, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.12em", fontWeight: 700 }}>
+          {ui.longTermPlan}
+        </span>
+        <span style={{ fontSize: 9.5, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em" }}>
+          {timeline.currentMacroWeek ?? 1}/{timeline.totalWeeks ?? "?"} {ui.weeks}
+        </span>
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: compact ? "1fr" : "1fr 1fr", gap: 8 }}>
+        <div style={C.overviewCell}>
+          <span style={C.overviewLabel}>{ui.target}</span>
+          <span style={C.overviewValue}>{race.name || ui.raceTarget}</span>
+          <span style={C.overviewDetail}>{numFmt(race.distanceKm)}km · D+{numFmt(race.verticalGainM)}m</span>
+        </div>
+        <div style={C.overviewCell}>
+          <span style={C.overviewLabel}>{ui.thisWeekRole}</span>
+          <span style={C.overviewValue}>{localizeEngineValue(rel.weeklyPlanRole ?? "weekly_slice", lang)}</span>
+          <span style={C.overviewDetail}>{rel.macroPhase ?? "Base"} · macro W{timeline.currentMacroWeek ?? "?"}</span>
+        </div>
+        <div style={C.overviewCell}>
+          <span style={C.overviewLabel}>{ui.macroTarget}</span>
+          <span style={C.overviewValue}>{numFmt(rel.macroTargetKm)}km · D+{numFmt(rel.macroTargetVertM)}m</span>
+          <span style={C.overviewDetail}>{ui.parentPlan}</span>
+        </div>
+        <div style={C.overviewCell}>
+          <span style={C.overviewLabel}>{ui.weeklyAdjusted}</span>
+          <span style={{ ...C.overviewValue, color: deltaColor }}>{numFmt(rel.adjustedTargetKm)}km · D+{numFmt(rel.adjustedTargetVertM)}m</span>
+          <span style={C.overviewDetail}>{deltaPrefix}{numFmt(rel.kmDelta)}km · {rel.kmDeltaPct ?? 0}% vs macro</span>
+        </div>
+      </div>
+
+      {visibleWeeks.length > 0 && (
+        <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.min(visibleWeeks.length, 4)}, minmax(0, 1fr))`, gap: 5, marginTop: 10 }}>
+          {visibleWeeks.slice(0, 4).map(week => (
+            <div key={week.weekId} style={{
+              border: `1px solid ${week.isCurrent ? "var(--z-accent)" : "var(--z-border-muted)"}`,
+              background: week.isCurrent ? tint("accent", 0.08) : "rgba(var(--z-card-rgb), 0.58)",
+              borderRadius: 7,
+              padding: "7px 6px",
+              minWidth: 0,
+            }}>
+              <div style={{ fontSize: 8.5, color: week.isCurrent ? "var(--z-accent)" : "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em" }}>W{week.macroWeek}</div>
+              <div style={{ fontSize: 10.5, color: "var(--z-t1)", fontFamily: "var(--z-font-mono)", marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{localizePhase(week.phase, lang)}</div>
+              <div style={{ fontSize: 9.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", marginTop: 3 }}>{numFmt(week.plannedKm)}km</div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {rationale.summary && (
+        <div style={{ marginTop: 9, fontSize: 10.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", lineHeight: 1.45 }}>
+          {rationale.summary}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function RaceRoadmapPanel({ planningModule, compact = false, lang = "en" }) {
+  const { t } = useLang();
+  const ui = t.coach.ui;
+  if (!planningModule) return null;
+  const isVi = lang === "vi";
+  const race = planningModule.targetRace ?? {};
+  const weeks = planningModule.macroPlan?.weeks ?? planningModule.roadmap ?? [];
+  const currentWeekId = planningModule.targetWeekId ?? planningModule.relationship?.macroWeekId;
+  if (!weeks.length) return null;
+  const peakKm = Math.max(1, ...weeks.map(w => Number(w.plannedKm) || 0));
+  const phaseColors = {
+    Base: "var(--z-accent)",
+    Build: "var(--z-amber)",
+    Recovery: "var(--z-muted)",
+    Peak: "var(--z-red)",
+    Taper: "var(--z-dim)",
+    Race: "var(--z-accent)",
+  };
+  const currentIndex = Math.max(0, weeks.findIndex(w => w.weekId === currentWeekId));
+  const compactStart = Math.max(0, currentIndex - 1);
+  const displayWeeks = compact ? weeks.slice(compactStart, compactStart + 6) : weeks.slice(0, 16);
+
+  return (
+    <section style={C.roadmapBox}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, marginBottom: 10 }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={C.roadmapTitle}>{ui.planArchitecture}</div>
+          <div style={C.roadmapSub}>{race.name || ui.raceTarget} · {displayWeeks.length} {ui.weeksToExecute}</div>
+        </div>
+        <div style={C.roadmapRace}>{numFmt(race.distanceKm)}km · D+{numFmt(race.verticalGainM)}m</div>
+      </div>
+
+      <div style={C.roadmapRail}>
+        {displayWeeks.map(week => {
+          const current = week.weekId === currentWeekId;
+          const phase = week.phase ?? week.block ?? "Base";
+          const color = phaseColors[phase] ?? "var(--z-muted)";
+          const width = Math.max(18, Math.round(((Number(week.plannedKm) || 0) / peakKm) * 100));
+          return (
+            <div key={week.weekId} style={{ ...C.roadmapWeek, borderColor: current ? "var(--z-accent)" : "var(--z-border-muted)", background: current ? tint("accent", 0.08) : "rgba(var(--z-card-rgb), 0.62)" }}>
+              <div style={C.roadmapWeekHead}>
+                <div style={{ minWidth: 0 }}>
+                  <span style={C.roadmapWeekNo}>W{week.macroWeek} · {week.weekId}</span>
+                  <div style={{ ...C.roadmapPhase, color }}>{localizePhase(phase, lang)}{current ? ` · ${ui.current}` : ""}</div>
+                </div>
+                <div style={C.roadmapMetrics}>
+                  <strong>{numFmt(week.plannedKm)}km</strong>
+                  <span>D+{numFmt(week.plannedVertM)}m</span>
+                  <span>{ui.long.toLowerCase()} {numFmt(week.longRunKm)}km</span>
+                </div>
+              </div>
+              <div style={C.roadmapBarTrack}><span style={{ ...C.roadmapBar, width: `${width}%`, background: color }} /></div>
+              <div style={C.roadmapFocus}>{localizeMacroFocus(week.focus, lang)}</div>
+            </div>
+          );
+        })}
+        <div style={C.roadmapRaceNode}>
+          <div>
+            <div style={C.roadmapWeekNo}>{ui.raceDay}</div>
+            <div style={C.roadmapPhase}>{race.name || ui.raceTarget}</div>
+          </div>
+          <div style={C.roadmapRaceDot} />
+        </div>
+      </div>
+
+      <div style={C.roadmapLegend}>
+        {["Base", "Build", "Recovery", "Peak", "Taper"].map(phase => (
+          <span key={phase} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+            <i style={{ width: 6, height: 6, borderRadius: 2, background: phaseColors[phase], display: "inline-block" }} />
+            {localizePhase(phase, lang)}
+          </span>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function FullPlanIntelligencePanel({ planningModule, lang = "en" }) {
+  const { t } = useLang();
+  const ui = t.coach.ui;
+  if (!planningModule) return null;
+  const isVi = lang === "vi";
+  const weeks = planningModule.macroPlan?.weeks ?? planningModule.roadmap ?? [];
+  if (!weeks.length) return null;
+  const race = planningModule.targetRace ?? {};
+  const strategy = planningModule.macroPlan?.strategy ?? {};
+  const level = planningModule.levelAssessment ?? planningModule.macroPlan?.levelAssessment ?? {};
+  const baseline = weeks[0] ?? {};
+  const peak = weeks.reduce((best, week) => Number(week.plannedKm) > Number(best?.plannedKm ?? 0) ? week : best, weeks[0]);
+  const recoveryWeeks = weeks.filter(week => week.phase === "Recovery").length;
+  const taperWeeks = weeks.filter(week => week.phase === "Taper").length;
+  const totalKm = weeks.reduce((sum, week) => sum + (Number(week.plannedKm) || 0), 0);
+  const totalVertM = weeks.reduce((sum, week) => sum + (Number(week.plannedVertM) || 0), 0);
+  const maxLongRun = Math.max(0, ...weeks.map(week => Number(week.longRunKm) || 0));
+  const progressionPct = Number(baseline.plannedKm) > 0
+    ? Math.round(((Number(peak.plannedKm) - Number(baseline.plannedKm)) / Number(baseline.plannedKm)) * 100)
+    : 0;
+  const raceVertRate = Number(race.distanceKm) > 0 ? Math.round((Number(race.verticalGainM) / Number(race.distanceKm)) * 10) / 10 : 0;
+  const rows = [
+    {
+      label: ui.loadCurve,
+      value: `${numFmt(baseline.plannedKm)} → ${numFmt(peak.plannedKm)}km`,
+      detail: `${progressionPct >= 0 ? "+" : ""}${progressionPct}% · peak W${peak.macroWeek ?? "?"}`,
+    },
+    {
+      label: ui.vertical,
+      value: `D+${numFmt(totalVertM)}m`,
+      detail: `${raceVertRate}m/km race specificity`,
+    },
+    {
+      label: ui.recovery,
+      value: ui.recoveryWeeks(recoveryWeeks, taperWeeks),
+      detail: ui.loadAbsorption,
+    },
+    {
+      label: ui.raceReadiness,
+      value: `${numFmt(totalKm)}km · ${ui.long.toLowerCase()} ${numFmt(maxLongRun)}km`,
+      detail: `${level.planningLevel ?? planningModule.macroPlan?.planningLevel ?? "unknown"} · ${weeks.length} ${ui.weeks}`,
+    },
+  ];
+
+  return (
+    <section style={C.fullIntelligence}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline", marginBottom: 9 }}>
+        <span style={C.fullIntelligenceTitle}>{ui.fullPlanIntelligence}</span>
+        <span style={C.fullIntelligenceMeta}>{strategy.raceDemand?.category ?? "race plan"}</span>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column" }}>
+        {rows.map((row, index) => (
+          <div key={row.label} style={{ ...C.fullIntelligenceRow, borderTop: index ? "1px solid var(--z-border-muted)" : "none" }}>
+            <span style={C.fullIntelligenceLabel}>{row.label}</span>
+            <div style={{ textAlign: "right", minWidth: 0 }}>
+              <div style={C.fullIntelligenceValue}>{row.value}</div>
+              <div style={C.fullIntelligenceDetail}>{row.detail}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function PlanCycleSummary({ planningModule, currentPlan, lang = "en" }) {
+  const { t } = useLang();
+  const ui = t.coach.ui;
+  if (!planningModule) return null;
+  const isVi = lang === "vi";
+  const race = planningModule.targetRace ?? {};
+  const weeks = planningModule.macroPlan?.weeks ?? planningModule.roadmap ?? [];
+  const currentWeekId = currentPlan?.weekId ?? planningModule.targetWeekId;
+  const currentIndex = Math.max(0, weeks.findIndex(week => week.weekId === currentWeekId));
+  const current = weeks[currentIndex] ?? planningModule.currentMacroWeek ?? {};
+  const peak = weeks.reduce((best, week) => Number(week.plannedKm) > Number(best?.plannedKm ?? 0) ? week : best, weeks[0] ?? {});
+  const nextPhase = weeks.slice(currentIndex + 1).find(week => week.phase !== current.phase);
+  const raceDate = dateValue(race.raceDate);
+  const daysToRace = raceDate ? Math.max(0, Math.ceil((raceDate - new Date()) / 86400000)) : null;
+  const cyclePct = weeks.length ? Math.round(((currentIndex + 1) / weeks.length) * 100) : 0;
+
+  return (
+    <section style={C.cycleSummary}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "flex-start" }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={C.cycleKicker}>{ui.racePlan}</div>
+          <div style={C.cycleRace}>{race.name || ui.raceTarget}</div>
+          <div style={C.cycleRaceMeta}>{numFmt(race.distanceKm)}km · D+{numFmt(race.verticalGainM)}m{raceDate ? ` · ${raceDate.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}` : ""}</div>
+        </div>
+        <div style={C.cycleCountdown}>
+          <strong>{daysToRace ?? weeks.length}</strong>
+          <span>{daysToRace == null ? ui.weeks.toUpperCase() : ui.days}</span>
+        </div>
+      </div>
+      <div style={C.cycleProgressTrack}><span style={{ display: "block", height: "100%", width: `${Math.max(4, cyclePct)}%`, background: "var(--z-accent)", borderRadius: 999 }} /></div>
+      <div style={C.cycleMetricGrid}>
+        <div style={C.cycleMetric}>
+          <span style={C.summaryMetricLabel}>{ui.position}</span>
+          <strong style={C.summaryMetricValue}>W{current.macroWeek ?? currentIndex + 1}/{weeks.length || "?"}</strong>
+          <small style={C.summaryMetricDetail}>{localizePhase(current.phase ?? "Base", lang)}</small>
+        </div>
+        <div style={C.cycleMetric}>
+          <span style={C.summaryMetricLabel}>{ui.thisWeek}</span>
+          <strong style={C.summaryMetricValue}>{numFmt(currentPlan?.weekTargets?.totalKm ?? current.plannedKm)}km</strong>
+          <small style={C.summaryMetricDetail}>D+{numFmt(currentPlan?.weekTargets?.totalVertM ?? current.plannedVertM)}m</small>
+        </div>
+        <div style={C.cycleMetric}>
+          <span style={C.summaryMetricLabel}>{ui.peak}</span>
+          <strong style={C.summaryMetricValue}>{numFmt(peak.plannedKm)}km</strong>
+          <small style={C.summaryMetricDetail}>W{peak.macroWeek ?? "?"} · long {numFmt(peak.longRunKm)}km</small>
+        </div>
+      </div>
+      <div style={C.cycleNext}>
+        <span style={C.summaryMetricLabel}>{ui.nextMilestone}</span>
+        <strong style={{ color: "var(--z-t1)", fontSize: 11 }}>{nextPhase ? `${localizePhase(nextPhase.phase, lang)} · W${nextPhase.macroWeek}` : ui.raceDay}</strong>
+        <small style={{ ...C.summaryMetricDetail, gridColumn: "2" }}>{nextPhase ? localizeMacroFocus(nextPhase.focus, lang) : ui.completeCycle}</small>
+      </div>
+    </section>
+  );
+}
+
+function dateValue(value) {
+  if (!value) return null;
+  if (value?.toDate) return value.toDate();
+  if (value instanceof Date) return value;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function FullPlanReviewPanel({
+  open,
+  signals,
+  note,
+  draftModule,
+  loading,
+  error,
+  onToggleSignal,
+  onNoteChange,
+  onPreview,
+  onApply,
+  onCancel,
+  lang = "en",
+}) {
+  if (!open) return null;
+  const { t } = useLang();
+  const ui = t.coach.ui;
+  const isVi = lang === "vi";
+  return (
+    <section style={C.fullReviewBox}>
+      <div>
+        <div style={C.fullReviewTitle}>{ui.reviewFullPlan}</div>
+        <p style={C.fullReviewCopy}>
+          {ui.reviewFullPlanCopy}
+        </p>
+      </div>
+      <div style={C.feedbackGrid}>
+        {FULL_PLAN_FEEDBACK_OPTIONS.map(id => {
+          const selected = signals.includes(id);
+          return (
+            <button key={id} type="button" onClick={() => onToggleSignal(id)}
+              style={{ ...C.feedbackChip, borderColor: selected ? "var(--z-accent)" : "var(--z-border-muted)", color: selected ? "var(--z-accent)" : "var(--z-muted)", background: selected ? tint("accent", 0.08) : "transparent" }}>
+              {t.coach.feedback.full[id]}
+            </button>
+          );
+        })}
+      </div>
+      <textarea value={note} onChange={e => onNoteChange(e.target.value)}
+        placeholder={ui.cycleNotePlaceholder}
+        rows={2} style={C.reviewInput} />
+      {draftModule && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <div style={C.fullReviewPreviewLabel}>{ui.proposedArchitecture}</div>
+          <RaceRoadmapPanel planningModule={draftModule} lang={lang} />
+          <FullPlanIntelligencePanel planningModule={draftModule} lang={lang} />
+        </div>
+      )}
+      {error && <div style={{ color: "var(--z-red)", fontSize: 10.5, fontFamily: "var(--z-font-mono)" }}>{error}</div>}
+      <div style={C.fullReviewActions}>
+        <button type="button" onClick={onCancel} style={C.draftDeleteLink}>{ui.cancel}</button>
+        <button type="button" onClick={onPreview} disabled={!signals.length || loading}
+          style={{ ...C.draftRegenBtn, opacity: !signals.length || loading ? 0.45 : 1 }}>
+          {loading ? ui.calculating : draftModule ? ui.recalculatePreview : ui.previewChanges}
+        </button>
+        {draftModule && (
+          <button type="button" onClick={onApply} disabled={loading} style={C.draftActivateBtn}>
+            {loading ? ui.applying : ui.applyFullPlan}
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function CoachSummaryPanel({ plan, planningModule, blueprint, weekTargets, planItems, lang = "en" }) {
+  const { t } = useLang();
+  const coach = t.coach;
+  const ui = coach.ui;
+  const bp = blueprint ?? plan?.engineBlueprint ?? planningModule?.weeklyBlueprint ?? {};
+  const targets = weekTargets ?? plan?.weekTargets ?? bp.weekTargets ?? {};
+  const items = planItems ?? plan?.planItems ?? bp.planItems ?? [];
+  const rel = planningModule?.relationship ?? plan?.planningModule?.relationship ?? {};
+  const macroWeek = planningModule?.currentMacroWeek ?? plan?.macroWeek ?? bp.engineInputs?.macroWeek ?? {};
+  const race = planningModule?.targetRace ?? plan?.planningModule?.targetRace ?? bp.engineInputs?.raceTarget ?? {};
+  const longRun = [...items].reverse().find(item => item.type === "long");
+  const risk = bp.riskLevel ?? "normal";
+  const riskColor = risk === "high" ? "var(--z-red)" : risk === "moderate" ? "var(--z-amber)" : "var(--z-accent)";
+  const isVi = lang === "vi";
+  const role = String(rel.weeklyPlanRole ?? macroWeek.focus ?? "weekly plan").replace(/_/g, " ");
+  const direction = rel.adjustmentDirection === "above_macro"
+    ? ui.aboveMacro
+    : rel.adjustmentDirection === "below_macro"
+    ? ui.belowMacro
+    : ui.onMacro;
+  const coachLine = ui.summaryLine(
+    localizePhase(macroWeek.phase ?? bp.block ?? "Base", lang),
+    macroWeek.macroWeek ?? "?",
+    localizeEngineValue(role, lang),
+    direction,
+    localizeRiskLevel(risk, lang)
+  );
+
+  return (
+    <section style={C.coachSummary}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={C.summaryKicker}>{race.name || ui.longTermPlan}</div>
+          <div style={C.summaryTitle}>{localizePhase(macroWeek.phase ?? bp.block ?? "Base", lang)} W{macroWeek.macroWeek ?? "?"} · {numFmt(targets.totalKm)}km · D+{numFmt(targets.totalVertM)}m</div>
+        </div>
+        <span style={{ ...C.summaryRisk, color: riskColor, borderColor: riskColor }}>{localizeRiskLevel(risk, lang)}</span>
+      </div>
+      <div style={C.summaryMetricGrid}>
+        <div style={C.summaryMetric}><span style={C.summaryMetricLabel}>{ui.long}</span><strong style={C.summaryMetricValue}>{numFmt(longRun?.targetKm)}km</strong><small style={C.summaryMetricDetail}>{localizeDay(longRun?.day, lang)}</small></div>
+        <div style={C.summaryMetric}><span style={C.summaryMetricLabel}>MACRO</span><strong style={C.summaryMetricValue}>{numFmt(rel.macroTargetKm)}km</strong><small style={C.summaryMetricDetail}>{rel.kmDelta > 0 ? "+" : ""}{numFmt(rel.kmDelta)}km</small></div>
+        <div style={C.summaryMetric}><span style={C.summaryMetricLabel}>D+</span><strong style={C.summaryMetricValue}>{numFmt(targets.totalVertM)}m</strong><small style={C.summaryMetricDetail}>{numFmt(bp.engineInputs?.verticalModel?.raceVertPerKm)}m/km</small></div>
+      </div>
+      <p style={C.summaryLine}>{coachLine}</p>
+    </section>
+  );
+}
+
+function WhyThisPlanPanel({ plan, planningModule, blueprint, expanded, onToggle, lang = "en", title = "PLAN INTELLIGENCE", includeOverview = true }) {
+  const hasDetails = planningModule || blueprint || plan?.engineBlueprint;
+  if (!hasDetails) return null;
+  return (
+    <section style={C.whyBox}>
+      <button type="button" onClick={onToggle} style={C.whyToggle}>
+        <span>{expanded ? `${title} ▲` : `${title} ▼`}</span>
+        <span style={{ color: "var(--z-dim)", fontSize: 9 }}>{expanded ? "ENGINE OPEN" : "DETAILS"}</span>
+      </button>
+      {expanded && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 10 }}>
+          {includeOverview && <PlanOverviewPanel planningModule={planningModule ?? plan?.planningModule} compact lang={lang} />}
+          <PlanIntelligencePanel plan={plan} blueprint={blueprint} compact lang={lang} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+function numFmt(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "0";
+  return Math.round(n * 10) / 10;
+}
+
 function Bubble({ msg }) {
   const isUser = msg.role === "user";
   if (isUser) {
@@ -610,6 +1352,7 @@ function BasisStat({ label, value, unit }) {
 export default function CoachPage({ uid, initialTab }) {
   const { t, lang } = useLang();
   const s = t.coach;
+  const ui = s.ui;
 
   const [activeTab,     setActiveTab]     = useState(initialTab ?? "week");
   const [messages,      setMessages]      = useState([]);
@@ -620,7 +1363,7 @@ export default function CoachPage({ uid, initialTab }) {
 
   const [activePlan,    setActivePlan]    = useState(null);
   const [weekLoading,   setWeekLoading]   = useState(false);
-  const [weekExpanded,  setWeekExpanded]  = useState(false);
+  const [whyExpanded,   setWhyExpanded]   = useState(false);
   const [expandedDay,   setExpandedDay]   = useState(null);
 
   const [planText,      setPlanText]      = useState(null);
@@ -632,6 +1375,19 @@ export default function CoachPage({ uid, initialTab }) {
   const [planActivated, setPlanActivated] = useState(false);
   const [planError,     setPlanError]     = useState(null);
   const [planTargetWeekId, setPlanTargetWeekId] = useState(null);
+  const [planMode, setPlanMode] = useState("new");
+  const [planInsights, setPlanInsights] = useState(null);
+  const [coachPreferences, setCoachPreferences] = useState(null);
+  const [chatPlanningContext, setChatPlanningContext] = useState(null);
+  const [planFeedbackReasons, setPlanFeedbackReasons] = useState([]);
+  const [planFeedbackNote, setPlanFeedbackNote] = useState("");
+  const [planReviewLoading, setPlanReviewLoading] = useState(false);
+  const [fullPlanReviewOpen, setFullPlanReviewOpen] = useState(false);
+  const [fullPlanReviewSignals, setFullPlanReviewSignals] = useState([]);
+  const [fullPlanReviewNote, setFullPlanReviewNote] = useState("");
+  const [fullPlanReviewDraft, setFullPlanReviewDraft] = useState(null);
+  const [fullPlanReviewLoading, setFullPlanReviewLoading] = useState(false);
+  const [fullPlanReviewError, setFullPlanReviewError] = useState(null);
 
   const [adherence,     setAdherence]     = useState(null);
   const [blockResult,   setBlockResult]   = useState(null);
@@ -661,6 +1417,7 @@ export default function CoachPage({ uid, initialTab }) {
         setCtx({
           athlete,
           weekly:         completedWeekly,
+          weeklySignals:  weeklies,
           currentWeekly,
           currentWeekId,
           races:          races.filter(r => r.status === "target" || r.status === "registered"),
@@ -689,26 +1446,35 @@ export default function CoachPage({ uid, initialTab }) {
 
   // ── Recompute adherence ─────────────────────────────────────────────────────
   useEffect(() => {
-    if (!planItems || !ctx.sessionSignals?.length) { setAdherence(null); return; }
-    const weekId = ctx.weekly?.weekId ?? getWeekId();
-    setAdherence(matchPlanToActuals(planItems, weekId, ctx.sessionSignals));
-  }, [planItems, ctx.sessionSignals, ctx.weekly]);
+    setAdherence(null);
+  }, [planItems]);
 
   // ── Load active plan ─────────────────────────────────────────────────────────
   useEffect(() => {
-    if (activeTab !== "week" || !uid) return;
+    if (!uid) return;
     setWeekLoading(true);
     getActivePlan(uid)
       .then(plan => setActivePlan(plan))
       .catch(() => setActivePlan(null))
       .finally(() => setWeekLoading(false));
-  }, [activeTab, uid]);
+  }, [uid]);
+
+  useEffect(() => {
+    if (!uid) return;
+    getCoachPlanPreferences(uid)
+      .then(setCoachPreferences)
+      .catch(() => setCoachPreferences(null));
+  }, [uid]);
 
   // ── Load Training Block ──────────────────────────────────────────────────────
   useEffect(() => {
     if (!uid) return;
     getWeeklySignalsRecent(uid, 4)
-      .then(weeks => { if (weeks.length >= 1) setBlockResult(detectTrainingBlock(weeks, null)); })
+      .then(weeks => {
+        const currentWeekId = getWeekId();
+        const completedWeeks = weeks.filter(w => w.weekId && w.weekId !== currentWeekId);
+        if (completedWeeks.length >= 1) setBlockResult(detectTrainingBlock(completedWeeks, null));
+      })
       .catch(err => console.warn("[CoachPage] blockEngine:", err));
   }, [uid]);
 
@@ -735,11 +1501,27 @@ export default function CoachPage({ uid, initialTab }) {
     setMessages(prev => [...prev, userMsg]);
     setLoading(true);
     historyRef.current = [...historyRef.current, { role: "user", content: txt }];
+    const directPlanningContext = inferPlanningContextFromUserText(txt);
+    if (directPlanningContext) {
+      setChatPlanningContext(prev => mergeCoachPlanningContext(prev, directPlanningContext));
+    }
     try {
-      const reply = await callCoach(buildSystem({ ...ctx, lang, blockResult }), historyRef.current);
-      historyRef.current = [...historyRef.current, { role: "assistant", content: reply }];
+      const reply = await callCoach(buildSystem({
+        ...ctx,
+        lang,
+        blockResult,
+        chatPlanningContext: mergeCoachPlanningContext(chatPlanningContext, directPlanningContext),
+      }), historyRef.current);
+      const parsedReply = extractPlanningContextBlock(reply);
+      if (parsedReply.context) {
+        setChatPlanningContext(prev => mergeCoachPlanningContext(
+          mergeCoachPlanningContext(prev, directPlanningContext),
+          parsedReply.context
+        ));
+      }
+      historyRef.current = [...historyRef.current, { role: "assistant", content: parsedReply.visibleText }];
       if (historyRef.current.length > 20) historyRef.current = historyRef.current.slice(-20);
-      setMessages(prev => [...prev, { id: Date.now() + 1, role: "assistant", content: reply, time: nowTime(lang) }]);
+      setMessages(prev => [...prev, { id: Date.now() + 1, role: "assistant", content: parsedReply.visibleText, time: nowTime(lang) }]);
     } catch (e) {
       const errMsg = e.message?.includes("CORS") || e.message?.includes("fetch")
         ? t.coach.errorProxy
@@ -770,11 +1552,25 @@ export default function CoachPage({ uid, initialTab }) {
   }
 
   // ── Generate Plan ───────────────────────────────────────────────────────────────
-  async function resolvePlanCreationTarget() {
+  async function resolvePlanCreationTarget(options = {}) {
     const now = new Date();
     const day = now.getDay();
     const currentWeekId = getWeekId(now);
     let targetWeekId = currentWeekId;
+    const isReplacement = options.mode === "replacement";
+
+    if (isReplacement) {
+      const currentPlan = activePlan?.weekId ? activePlan : await getActivePlan(uid).catch(() => null);
+      if (!currentPlan?.weekId || currentPlan?.status !== "active") {
+        return {
+          ok: false,
+          message: lang === "vi"
+            ? "Chua co active plan de tao replacement draft."
+            : "No active plan is available for replacement.",
+        };
+      }
+      return { ok: true, targetWeekId: currentPlan.weekId, mode: "replacement", replacingPlanId: currentPlan.id };
+    }
 
     if (day === 0) {
       const currentPlan = activePlan?.weekId === currentWeekId
@@ -817,24 +1613,62 @@ export default function CoachPage({ uid, initialTab }) {
     return { ok: true, targetWeekId };
   }
 
-  async function generatePlan() {
+  async function generatePlan(options = {}) {
     if (planLoading) return;
+    const mode = options.mode ?? planMode;
     setPlanLoading(true); setPlanError(null); setPlanSaved(false);
     setPlanText(null); setPlanItems(null); setWeekTargets(null); setPlanTargetWeekId(null); setPlanActivated(false);
+    setPlanInsights(null);
+    setWhyExpanded(false);
     try {
-      const eligibility = await resolvePlanCreationTarget();
+      const eligibility = await resolvePlanCreationTarget({ ...options, mode });
       if (!eligibility.ok) {
         setPlanError(eligibility.message);
         return;
       }
       const weekId = eligibility.targetWeekId;
       setPlanTargetWeekId(weekId);
-      const engineBlueprint = buildWeeklyPlanBlueprint({ athlete: ctx.athlete, weekly: ctx.weekly, blockResult, targetWeekId: weekId, sessionSignals: ctx.sessionSignals ?? [] });
+      const storedPreferences = options.coachPreferences ?? await getCoachPlanPreferences(uid).catch(() => coachPreferences);
+      const preferences = mergePlanningContextIntoPreferences(storedPreferences, chatPlanningContext);
+      setCoachPreferences(preferences ?? null);
+      const planningAthlete = applyPlanningContextToAthlete(ctx.athlete, chatPlanningContext);
+      const targetRace = ctx.races?.find(r => r.status === "target") ?? ctx.races?.find(r => r.status === "registered") ?? ctx.races?.[0] ?? null;
+      const weeklyHistory = (ctx.weeklySignals ?? []).filter(w => w.weekId && w.weekId !== ctx.currentWeekId);
+      const planningModule = buildCoachPlanningModule({
+        athlete: planningAthlete,
+        weekly: ctx.weekly,
+        weeklySignals: weeklyHistory,
+        sessionSignals: ctx.sessionSignals ?? [],
+        races: ctx.races ?? [],
+        targetRace,
+        targetWeekId: weekId,
+        blockResult,
+        coachPreferences: preferences,
+        planningContext: chatPlanningContext,
+        activePlan: activePlan?.planItems?.length ? activePlan : null,
+        macroPlanOverride: activePlan?.planningModule?.macroPlan ?? null,
+        maxWeeks: 16,
+      });
+      const levelAssessment = planningModule.levelAssessment;
+      const savedLevelAssessment = await saveLevelAssessment(uid, levelAssessment).catch(() => ({ id: "current", ...levelAssessment }));
+      const macroPlan = planningModule.macroPlan;
+      const savedMacroPlan = await saveMacroPlan(uid, macroPlan).catch(() => ({ id: null, ...macroPlan }));
+      const macroWeek = planningModule.currentMacroWeek;
+      const executionAssessment = planningModule.executionAssessment;
+      const engineBlueprint = planningModule.weeklyBlueprint;
+      const savedPlanningModule = await saveCoachPlanningModule(uid, {
+        ...planningModule,
+        macroPlanId: savedMacroPlan.id ?? null,
+        levelAssessmentId: savedLevelAssessment.id ?? "current",
+      }).catch(() => ({ id: null, ...planningModule }));
       const isVi   = lang === "vi";
       let promptText = isVi
         ? `Bien tap ke hoach tuan ${weekId} dua tren ENGINE PLAN BLUEPRINT. Khong thay doi planItems hoac weekTargets.`
         : `Edit the weekly plan for ${weekId} from the ENGINE PLAN BLUEPRINT. Do not change planItems or weekTargets.`;
-      const overrideNote = `\n\nIMPORTANT: The plan MUST be for week ${weekId} exactly. Ignore any "next week" references in the conversation above - the target weekId has been resolved by the engine as ${weekId}.`;
+      const adjustmentNote = options.feedbackReason
+        ? `\n\nUSER REVIEW ADJUSTMENT: ${options.feedbackReason}${options.feedbackNote ? ` - ${options.feedbackNote}` : ""}. The deterministic blueprint already includes updated tolerance calibration; explain the adjustment briefly without changing planItems or weekTargets.`
+        : "";
+      const overrideNote = `\n\nIMPORTANT: The plan MUST be for week ${weekId} exactly. Ignore any "next week" references in the conversation above - the target weekId has been resolved by the engine as ${weekId}.${adjustmentNote}`;
       const chatMsgs = historyRef.current
         .slice(-6)
         .filter(m => (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim());
@@ -843,27 +1677,54 @@ export default function CoachPage({ uid, initialTab }) {
             ? "\n\nDựa trên cuộc thảo luận trên, tạo plan cuối cùng có cấu trúc."
             : "\n\nBased on our discussion above, generate the final structured plan.") }]
         : [{ role: "user", content: promptText + overrideNote }];
-      const reply = await callPlan(buildPlanSystem({ ...ctx, lang, blockResult, targetWeekId: weekId, engineBlueprint }), planMessages);
-      const parsed = parsePlanItems(reply);
-      const displayText = stripPlanJson(reply);
+      const reply = renderEnginePlanText(engineBlueprint, lang);
+      const displayText = reply;
       setPlanText(displayText);
-      const finalPlanItems = parsed?.planItems ?? engineBlueprint.planItems;
-      const finalWeekTargets = parsed?.weekTargets ?? engineBlueprint.weekTargets;
+      const finalPlanItems = engineBlueprint.planItems;
+      const finalWeekTargets = engineBlueprint.weekTargets;
       setPlanItems(finalPlanItems);
       setWeekTargets(finalWeekTargets);
+      setPlanInsights({ engineBlueprint, macroWeek, levelAssessment, executionAssessment, planningModule });
       const docRef = await addDoc(plansCol(uid), {
         weekId, generatedAt: serverTimestamp(), prompt: promptText, response: reply,
-        type: "structured_plan", source: "plan_tab", status: "draft",
+        type: "structured_plan", source: mode === "replacement" ? "replacement_draft" : "plan_tab", status: "draft",
+        replacesPlanId: eligibility.replacingPlanId ?? null,
+        macroPlanId: savedMacroPlan.id ?? null,
+        planningModuleId: savedPlanningModule.id ?? null,
+        macroWeekId: macroWeek?.weekId ?? null,
+        levelAssessmentId: savedLevelAssessment.id ?? "current",
         planItems: finalPlanItems, weekTargets: finalWeekTargets, engineBlueprint,
+        macroWeek: macroWeek ?? null,
+        planningModule: {
+          version: planningModule.version,
+          targetWeekId: planningModule.targetWeekId,
+          targetRace: planningModule.targetRace,
+          relationship: planningModule.relationship,
+          timeline: planningModule.timeline,
+          roadmap: planningModule.macroPlan?.weeks ?? [],
+          macroPlan: planningModule.macroPlan,
+          rationale: planningModule.rationale,
+          contracts: planningModule.contracts,
+        },
+        levelAssessment,
+        executionAssessment,
+        reviewAdjustment: options.feedbackReason ? { reason: options.feedbackReason, note: options.feedbackNote ?? "" } : null,
         contextSnapshot: {
-          athleteFeatures: ctx.athlete?._features ?? null,
+          athleteFeatures: planningAthlete?._features ?? null,
           weeklyFeatures:  ctx.weekly?._features ?? null,
           readiness:       ctx.weekly?._features?.overallWeeklyReadiness ?? null,
+          planningLevel:   levelAssessment.planningLevel,
+          macroPlanId:     savedMacroPlan.id ?? null,
+          executionRecommendation: executionAssessment?.summary?.recommendation ?? null,
+          chatPlanningContext: chatPlanningContext ?? null,
         },
         llmModel: COACH_PLAN_MODEL,
       });
       setPlanDocId(docRef.id);
       setPlanSaved(true);
+      setPlanMode(mode);
+      setPlanFeedbackReasons([]);
+      setPlanFeedbackNote("");
     } catch (e) {
       setPlanError(e.message?.includes("CORS") || e.message?.includes("fetch")
         ? t.coach.errorProxy : `${t.coach.errorConnect}: ${e.message}`);
@@ -878,8 +1739,10 @@ export default function CoachPage({ uid, initialTab }) {
       setPlanActivated(true);
       setActivePlan({
         id: planDocId, planItems, weekTargets, weekId: planTargetWeekId ?? getWeekId(),
-        status: "active", generatedAt: { toDate: () => new Date() }, source: "plan_tab",
+        status: "active", generatedAt: { toDate: () => new Date() }, source: planMode === "replacement" ? "replacement_draft" : "plan_tab",
+        ...(planInsights ?? {}),
       });
+      setPlanMode("new");
     } catch { /* non-critical */ }
   }
 
@@ -890,18 +1753,156 @@ export default function CoachPage({ uid, initialTab }) {
       : "Delete this draft plan? The active plan will not be affected.");
     if (!ok) return;
     try {
+      if (planFeedbackReasons.length > 0) {
+        const nextPrefs = await saveCoachPlanFeedback(uid, buildPlanFeedbackPayload("delete"));
+        setCoachPreferences(nextPrefs);
+      }
       await deleteCoachPlan(uid, planDocId);
       setPlanDocId(null);
       setPlanSaved(false);
       setPlanText(null);
       setPlanItems(null);
       setWeekTargets(null);
+      setPlanInsights(null);
       setPlanTargetWeekId(null);
       setPlanError(null);
+      setPlanFeedbackReasons([]);
+      setPlanFeedbackNote("");
+      setWhyExpanded(false);
+      setPlanMode("new");
     } catch (e) {
       setPlanError(e.message?.includes("permission")
         ? (lang === "vi" ? "Khong co quyen xoa draft plan nay." : "You do not have permission to delete this draft plan.")
         : `${t.coach.errorConnect}: ${e.message}`);
+    }
+  }
+
+  function buildPlanFeedbackPayload(action) {
+    return {
+      action,
+      reason: planFeedbackReasons[0] ?? "",
+      reasons: planFeedbackReasons,
+      note: planFeedbackNote,
+      planDocId,
+      weekId: planTargetWeekId ?? getWeekId(),
+      weekTargets,
+      planItemsSummary: {
+        totalKm: weekTargets?.totalKm ?? null,
+        sessionCount: weekTargets?.sessionCount ?? null,
+        longRunKm: weekTargets?.longRunKm ?? null,
+      },
+    };
+  }
+
+  async function regenerateDraftPlan() {
+    if (!planDocId || planActivated || planFeedbackReasons.length === 0 || planReviewLoading) return;
+    setPlanReviewLoading(true);
+    setPlanError(null);
+    try {
+      const reason = planFeedbackReasons.join("+");
+      const note = planFeedbackNote;
+      const nextPrefs = await saveCoachPlanFeedback(uid, buildPlanFeedbackPayload("regenerate"));
+      setCoachPreferences(nextPrefs);
+      await deleteCoachPlan(uid, planDocId);
+      setPlanDocId(null);
+      await generatePlan({ coachPreferences: nextPrefs, feedbackReason: reason, feedbackNote: note, mode: planMode });
+    } catch (e) {
+      setPlanError(`${t.coach.errorConnect}: ${e.message}`);
+    } finally {
+      setPlanReviewLoading(false);
+    }
+  }
+
+  function startReplacementDraft() {
+    if (!activePlan?.weekId) return;
+    setPlanMode("replacement");
+    setPlanTargetWeekId(activePlan.weekId);
+    setPlanText(null);
+    setPlanItems(null);
+    setWeekTargets(null);
+    setPlanInsights(null);
+    setPlanDocId(null);
+    setPlanSaved(false);
+    setPlanActivated(false);
+    setPlanError(null);
+    setPlanFeedbackReasons([]);
+    setPlanFeedbackNote("");
+    setActiveTab("week");
+  }
+
+  function startFullPlanReview() {
+    setFullPlanReviewOpen(true);
+    setFullPlanReviewSignals([]);
+    setFullPlanReviewNote("");
+    setFullPlanReviewDraft(null);
+    setFullPlanReviewError(null);
+  }
+
+  function cancelFullPlanReview() {
+    setFullPlanReviewOpen(false);
+    setFullPlanReviewSignals([]);
+    setFullPlanReviewNote("");
+    setFullPlanReviewDraft(null);
+    setFullPlanReviewError(null);
+  }
+
+  function previewFullPlanReview() {
+    if (!activePlan || !fullPlanReviewSignals.length) return;
+    setFullPlanReviewLoading(true);
+    setFullPlanReviewError(null);
+    try {
+      const baseModule = resolvePlanningModuleForPlan(activePlan);
+      if (!baseModule?.macroPlan?.weeks?.length) throw new Error("Full macro plan is not available.");
+      const revisedMacro = recalibrateMacroPlan(baseModule.macroPlan, {
+        signals: fullPlanReviewSignals,
+        note: fullPlanReviewNote,
+      });
+      const targetRace = ctx.races?.find(r => r.status === "target") ?? ctx.races?.find(r => r.status === "registered") ?? ctx.races?.[0] ?? null;
+      const revisedModule = buildCoachPlanningModule({
+        athlete: ctx.athlete,
+        weekly: ctx.weekly,
+        weeklySignals: (ctx.weeklySignals ?? []).filter(w => w.weekId && w.weekId !== ctx.currentWeekId),
+        sessionSignals: ctx.sessionSignals ?? [],
+        races: ctx.races ?? [],
+        targetRace,
+        targetWeekId: activePlan.weekId ?? getWeekId(),
+        blockResult,
+        coachPreferences,
+        activePlan,
+        macroPlanOverride: revisedMacro,
+        maxWeeks: 16,
+      });
+      setFullPlanReviewDraft(revisedModule);
+    } catch (error) {
+      setFullPlanReviewError(error.message ?? "Unable to preview full plan changes.");
+    } finally {
+      setFullPlanReviewLoading(false);
+    }
+  }
+
+  async function applyFullPlanReviewDraft() {
+    if (!activePlan?.id || !fullPlanReviewDraft?.macroPlan) return;
+    setFullPlanReviewLoading(true);
+    setFullPlanReviewError(null);
+    try {
+      const applied = await applyFullPlanReview(uid, {
+        activePlanId: activePlan.id,
+        macroPlan: fullPlanReviewDraft.macroPlan,
+        planningModule: fullPlanReviewDraft,
+        signals: fullPlanReviewSignals,
+        note: fullPlanReviewNote,
+      });
+      setActivePlan(prev => ({
+        ...prev,
+        macroPlanId: applied.macroPlan.id,
+        planningModuleId: applied.planningModule.id,
+        planningModule: applied.planningModule,
+      }));
+      cancelFullPlanReview();
+    } catch (error) {
+      setFullPlanReviewError(error.message ?? "Unable to apply full plan changes.");
+    } finally {
+      setFullPlanReviewLoading(false);
     }
   }
 
@@ -910,6 +1911,41 @@ export default function CoachPage({ uid, initialTab }) {
   const chatSuggestions = messages.length <= 1 ? suggested : buildSmartSuggestions(messages, lang, suggested);
   const showChatSave = !loading && messages.length >= 4 && hasCtx;
   const onlineLabel = lang === "vi" ? "TRỰC TUYẾN" : "ONLINE";
+  const currentWeekId = getWeekId();
+  const hasCurrentActivePlan =
+    activePlan?.weekId === currentWeekId &&
+    activePlan?.status === "active" &&
+    activePlan?.type !== "chat_plan";
+  const planTabTitle = `${ui.racePlan} · ${ctx.races?.[0]?.name ?? currentWeekId}`;
+  const hasDraftPlan = Boolean(planText || planDocId || planItems?.length);
+  const planTabSubtitle = lang === "vi"
+    ? "Kiến trúc huấn luyện từ tuần hiện tại tới race day."
+    : "Training architecture from the current week through race day.";
+  const resolvePlanningModuleForPlan = (plan) => {
+    if (!plan) return null;
+    const saved = plan.planningModule ?? null;
+    if (saved?.macroPlan?.weeks?.length || saved?.roadmap?.length) return saved;
+    if (!ctx.athlete || !ctx.weekly) return saved;
+    try {
+      const targetRace = ctx.races?.find(r => r.status === "target") ?? ctx.races?.find(r => r.status === "registered") ?? ctx.races?.[0] ?? null;
+      const weeklyHistory = (ctx.weeklySignals ?? []).filter(w => w.weekId && w.weekId !== ctx.currentWeekId);
+      return buildCoachPlanningModule({
+        athlete: ctx.athlete,
+        weekly: ctx.weekly,
+        weeklySignals: weeklyHistory,
+        sessionSignals: ctx.sessionSignals ?? [],
+        races: ctx.races ?? [],
+        targetRace,
+        targetWeekId: plan.weekId ?? currentWeekId,
+        blockResult,
+        coachPreferences,
+        activePlan: plan,
+        maxWeeks: 16,
+      });
+    } catch {
+      return saved;
+    }
+  };
 
   const SUBTABS = [["week", t.coach.tabWeek], ["chat", t.coach.tabChat], ["plan", t.coach.tabPlan], ["history", t.coach.tabHistory]];
 
@@ -966,48 +2002,50 @@ export default function CoachPage({ uid, initialTab }) {
             </div>
           )}
 
-          {!weekLoading && !activePlan && (
+          {!weekLoading && !activePlan && !hasDraftPlan && (
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 16, padding: "32px 16px", textAlign: "center" }}>
               <span style={{ fontSize: 12, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em", lineHeight: 1.7, whiteSpace: "pre-line" }}>
                 {t.coach.weekNoActivePlan}
               </span>
-              <button onClick={() => setActiveTab("plan")} style={C.primaryBtn}>{t.coach.weekGoGenerate}</button>
+              <button onClick={() => { setPlanMode("new"); generatePlan({ mode: "new" }); }} style={C.primaryBtn} disabled={planLoading}>
+                {planLoading ? <><span style={C.spinDot} />{t.coach.planGenerating}</> : t.coach.weekGoGenerate}
+              </button>
             </div>
           )}
 
-          {!weekLoading && activePlan && (() => {
+          {!weekLoading && !activePlan && !hasDraftPlan && planError && (
+            <div style={{ padding: "11px 14px", background: tint("red", 0.08), border: `1px solid ${tint("red", 0.2)}`, borderRadius: 9 }}>
+              <span style={{ fontSize: 12, color: "var(--z-red)", fontFamily: "var(--z-font-mono)" }}>{planError}</span>
+            </div>
+          )}
+
+          {!weekLoading && activePlan && planMode !== "replacement" && (() => {
             const wp = activePlan;
             const weekAdherence = wp.planItems?.length
               ? matchPlanToActuals(wp.planItems, wp.weekId ?? getWeekId(), ctx.sessionSignals ?? [])
               : null;
             return (
               <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                {/* plan header */}
-                <div style={{ background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: 11, padding: 15 }}>
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
-                      <span style={{ fontSize: 14, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", fontWeight: 600, letterSpacing: "0.08em" }}>{wp.weekId}</span>
-                      <span style={{ fontSize: 8.5, color: "var(--z-accent)", background: tint("accent", 0.1), border: `1px solid ${tint("accent", 0.25)}`, borderRadius: 999, padding: "2px 8px", fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em" }}>ACTIVE</span>
-                    </div>
-                  </div>
-                  {weekAdherence && (
-                    <div style={{ marginTop: 13 }}>
-                      <AdherenceBadge weekSummary={weekAdherence.weekSummary} s={s} />
-                    </div>
-                  )}
-                </div>
+                <WeekExecutionPanel
+                  plan={wp}
+                  adherence={weekAdherence}
+                  onOpenPlan={() => setActiveTab("plan")}
+                  onReviewWeek={startReplacementDraft}
+                  lang={lang}
+                />
 
                 {/* 7-day */}
                 {wp.planItems?.length > 0 && (
                   <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                     <SecLabel>{s.planStructure}</SecLabel>
                     <div>
-                      {wp.planItems.map(item => {
-                        const dr = weekAdherence?.dayResults?.find(d => d.day === item.day);
+                      {wp.planItems.map((item, index) => {
+                        const itemId = planItemIdentity(item, index);
+                        const dr = weekAdherence?.dayResults?.find((d, resultIndex) => planItemIdentity(d, resultIndex) === itemId);
                         return (
-                          <PlanItemRow key={item.day} item={item} status={dr?.status} actualKm={dr?.actualKm}
-                            actual={dr?.actuals?.[0] ?? null} expanded={expandedDay === item.day}
-                            onToggle={() => setExpandedDay(p => p === item.day ? null : item.day)} s={s} weekId={wp.weekId} />
+                          <PlanItemRow key={itemId} item={item} status={dr?.status} actualKm={dr?.actualKm}
+                            actual={dr?.actuals?.[0] ?? null} expanded={expandedDay === itemId}
+                            onToggle={() => setExpandedDay(p => p === itemId ? null : itemId)} s={s} weekId={wp.weekId} lang={lang} />
                         );
                       })}
                     </div>
@@ -1025,23 +2063,110 @@ export default function CoachPage({ uid, initialTab }) {
                   </section>
                 )}
 
-                {/* full plan toggle */}
-                {wp.response && (
-                  <>
-                    <button onClick={() => setWeekExpanded(e => !e)} style={C.expandBtn}>
-                      <span>{weekExpanded ? "▲ ẨN CHI TIẾT" : "▼ XEM CHI TIẾT"}</span>
-                      <span style={{ fontSize: 9, color: "var(--z-border-muted)" }}>FULL PLAN</span>
-                    </button>
-                    {weekExpanded && (
-                      <div style={{ background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: 10, padding: "14px 15px" }}>
-                        <pre style={{ fontSize: 12, color: "var(--z-t2)", fontFamily: "var(--z-font-mono)", whiteSpace: "pre-wrap", lineHeight: 1.7, margin: 0 }}>{stripPlanJson(wp.response)}</pre>
-                      </div>
-                    )}
-                  </>
-                )}
               </div>
             );
           })()}
+
+          {!weekLoading && ((activePlan && planMode === "replacement") || (!activePlan && hasDraftPlan)) && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+              <div style={C.weekReviewHeader}>
+                <div>
+                  <div style={C.reviewTitle}>
+                    {planMode === "replacement"
+                      ? `${ui.reviewThisWeek} · ${activePlan?.weekId ?? planTargetWeekId}`
+                      : `${ui.weekDraft} · ${planTargetWeekId ?? currentWeekId}`}
+                  </div>
+                  <p style={C.weekReviewCopy}>
+                    {planMode === "replacement"
+                      ? ui.activeScheduleCopy
+                      : ui.draftReviewCopy}
+                  </p>
+                </div>
+                {planMode === "replacement" && (
+                  <button type="button" onClick={() => {
+                    setPlanMode("new");
+                    setPlanText(null);
+                    setPlanItems(null);
+                    setWeekTargets(null);
+                    setPlanInsights(null);
+                    setPlanDocId(null);
+                    setPlanSaved(false);
+                    setPlanError(null);
+                  }} style={C.draftDeleteLink}>{ui.cancel}</button>
+                )}
+              </div>
+
+              {!planText && (
+                <button style={{ ...C.primaryBtn, opacity: planLoading ? 0.6 : 1 }} onClick={() => generatePlan({ mode: planMode })} disabled={planLoading}>
+                  {planLoading ? <><span style={C.spinDot} />{ui.generating}</> : ui.generateWeekDraft}
+                </button>
+              )}
+
+              {planError && (
+                <div style={{ padding: "11px 14px", background: tint("red", 0.08), border: `1px solid ${tint("red", 0.2)}`, borderRadius: 9 }}>
+                  <span style={{ fontSize: 12, color: "var(--z-red)", fontFamily: "var(--z-font-mono)" }}>{planError}</span>
+                </div>
+              )}
+
+              {planText && (
+                <>
+                  <CoachSummaryPanel plan={planInsights} planningModule={planInsights?.planningModule} blueprint={planInsights?.engineBlueprint} weekTargets={weekTargets} planItems={planItems} lang={lang} />
+                  {planItems?.length > 0 && (
+                    <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                      <SecLabel>{s.planStructure}</SecLabel>
+                      <div>
+                        {planItems.map((item, index) => (
+                          <PlanItemRow key={planItemIdentity(item, index)} item={item} status={null} actualKm={null} actual={null}
+                            expanded={expandedDay === item.day}
+                            onToggle={() => setExpandedDay(prev => prev === item.day ? null : item.day)}
+                            s={s} weekId={planTargetWeekId} lang={lang} />
+                        ))}
+                      </div>
+                      {weekTargets && (
+                        <div style={C.targetsRow}>
+                          {[["km", weekTargets.totalKm], ["D+", `${weekTargets.totalVertM ?? 0}m`], ["sessions", weekTargets.sessionCount], ["long run", `${weekTargets.longRunKm}km`]].map(([label, value]) => (
+                            <div key={label} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                              <span style={{ fontSize: 17, fontFamily: "var(--z-font-mono)", color: "var(--z-t1)" }}>{value}</span>
+                              <span style={{ fontSize: 9, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)" }}>{label}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </section>
+                  )}
+                  <section style={C.reviewBox}>
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+                      <span style={C.reviewTitle}>{ui.reviewWeeklyDraft}</span>
+                      <span style={C.reviewHint}>{ui.rememberedSignals(coachPreferences?.feedbackCount ?? 0)}</span>
+                    </div>
+                    <div style={C.feedbackGrid}>
+                      {PLAN_FEEDBACK_OPTIONS.map(id => {
+                        const selected = planFeedbackReasons.includes(id);
+                        return (
+                          <button key={id} type="button" onClick={() => setPlanFeedbackReasons(prev => prev.includes(id) ? prev.filter(value => value !== id) : [...prev, id])}
+                            style={{ ...C.feedbackChip, borderColor: selected ? "var(--z-accent)" : "var(--z-border-muted)", color: selected ? "var(--z-accent)" : "var(--z-muted)", background: selected ? tint("accent", 0.08) : "transparent" }}>
+                            {s.feedback.weekly[id]}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <textarea value={planFeedbackNote} onChange={event => setPlanFeedbackNote(event.target.value)}
+                      placeholder={ui.weeklyNotePlaceholder} rows={2} style={C.reviewInput} />
+                    <div style={C.publishBox}>
+                      <button onClick={deleteDraftPlan} style={C.draftDeleteLink}>{ui.deleteDraft}</button>
+                      <div style={C.publishActions}>
+                        <button onClick={regenerateDraftPlan} disabled={!planFeedbackReasons.length || planReviewLoading} style={{ ...C.draftRegenBtn, opacity: !planFeedbackReasons.length ? 0.45 : 1 }}>{ui.regenerate}</button>
+                        <button onClick={activatePlan} style={C.draftActivateBtn}>{ui.activateThisWeek}</button>
+                      </div>
+                    </div>
+                  </section>
+                  <WhyThisPlanPanel plan={planInsights} planningModule={planInsights?.planningModule} blueprint={planInsights?.engineBlueprint}
+                    expanded={whyExpanded} onToggle={() => setWhyExpanded(value => !value)} lang={lang}
+                    title={ui.weekDraftIntelligence} includeOverview={false} />
+                </>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -1067,8 +2192,8 @@ export default function CoachPage({ uid, initialTab }) {
               <div style={C.suggestWrap}>
                 {chatSuggestions.slice(0, messages.length <= 1 ? 6 : 3).map(p => <button key={p} style={C.suggestBtn} onClick={() => send(p)}>{p}</button>)}
               </div>
-              <button style={C.planCtaBtn} onClick={() => setActiveTab("plan")}>
-                {lang === "vi" ? "Sang Plan để Generate Plan →" : "Go to Plan to Generate Plan →"}
+              <button style={C.planCtaBtn} onClick={() => setActiveTab("week")}>
+                {lang === "vi" ? "Sang This Week để tạo plan →" : "Go to This Week to generate the weekly plan →"}
               </button>
             </div>
           )}
@@ -1080,7 +2205,9 @@ export default function CoachPage({ uid, initialTab }) {
               {chatPlanState === "saved" && (
                 <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
                   <span style={{ fontSize: 11, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em" }}>{s.chatPlanSaved}</span>
-                  <button style={{ ...C.chatSaveBtn, background: tint("accent", 0.12), borderColor: tint("accent", 0.35), color: "var(--z-accent)" }} onClick={() => setActiveTab("plan")}>{s.chatViewPlan}</button>
+                  <button style={{ ...C.chatSaveBtn, background: tint("accent", 0.12), borderColor: tint("accent", 0.35), color: "var(--z-accent)" }} onClick={() => setActiveTab("week")}>
+                    {lang === "vi" ? "Xem This Week →" : "View This Week →"}
+                  </button>
                 </div>
               )}
             </div>
@@ -1105,11 +2232,11 @@ export default function CoachPage({ uid, initialTab }) {
       {activeTab === "plan" && (
         <div style={C.scroll}>
           <div style={{ marginBottom: 4 }}>
-            <SecLabel>{planTargetWeekId ? `WEEKLY PLAN · ${planTargetWeekId}` : t.coach.planTitle}</SecLabel>
-            <p style={{ fontSize: 11.5, color: "var(--z-muted)", lineHeight: 1.5, margin: "8px 0 0" }}>{t.coach.planSubtitle}</p>
+            <SecLabel>{planTabTitle}</SecLabel>
+            <p style={{ fontSize: 11.5, color: "var(--z-muted)", lineHeight: 1.5, margin: "8px 0 0" }}>{planTabSubtitle}</p>
           </div>
 
-          {hasCtx && (
+          {false && hasCtx && !hasDraftPlan && !hasCurrentActivePlan && (
             <div style={{ background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: 11, padding: 15 }}>
               <span style={{ fontSize: 10, color: "var(--z-dim)", letterSpacing: "0.12em", fontFamily: "var(--z-font-mono)" }}>{t.coach.planBasis}</span>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 13, marginTop: 12 }}>
@@ -1121,7 +2248,7 @@ export default function CoachPage({ uid, initialTab }) {
             </div>
           )}
 
-          {historyRef.current.length >= 2 && !planText && (
+          {false && historyRef.current.length >= 2 && !planText && (
             <div style={{ padding: "10px 13px", background: tint("accent", 0.05), border: `1px solid ${tint("accent", 0.14)}`, borderRadius: 9,
               fontSize: 11, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em" }}>
               ↗ {lang === "vi" ? `${Math.floor(historyRef.current.length / 2)} lượt chat sẽ được dùng làm context` : `${Math.floor(historyRef.current.length / 2)} chat turns will be used as context`}
@@ -1134,20 +2261,115 @@ export default function CoachPage({ uid, initialTab }) {
             </div>
           )}
 
-          {hasCtx && (
+          {hasCtx && hasCurrentActivePlan && (() => {
+            const wp = activePlan;
+            const displayPlanningModule = resolvePlanningModuleForPlan(wp);
+            return (
+              <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                  <span style={{ fontSize: 11, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em" }}>
+                    ACTIVE PLAN · {wp.weekId}
+                  </span>
+                </div>
+
+                <PlanCycleSummary planningModule={displayPlanningModule} currentPlan={wp} lang={lang} />
+                <RaceRoadmapPanel planningModule={displayPlanningModule} lang={lang} />
+                <FullPlanIntelligencePanel planningModule={displayPlanningModule} lang={lang} />
+                <section style={C.planControls}>
+                  <div style={C.planControlsTitle}>{ui.fullPlanControl}</div>
+                  <button type="button" onClick={startFullPlanReview} style={C.planControlRow}>
+                    <span style={{ display: "flex", flexDirection: "column", gap: 3 }}><strong style={{ fontSize: 11.5, fontFamily: "var(--z-font-mono)" }}>{ui.reviewFullPlanAction}</strong><small style={{ color: "var(--z-muted)", fontSize: 10 }}>{ui.reviewFullPlanHint}</small></span>
+                    <b>›</b>
+                  </button>
+                </section>
+                <FullPlanReviewPanel
+                  open={fullPlanReviewOpen}
+                  signals={fullPlanReviewSignals}
+                  note={fullPlanReviewNote}
+                  draftModule={fullPlanReviewDraft}
+                  loading={fullPlanReviewLoading}
+                  error={fullPlanReviewError}
+                  onToggleSignal={id => {
+                    setFullPlanReviewSignals(prev => prev.includes(id) ? prev.filter(value => value !== id) : [...prev, id]);
+                    setFullPlanReviewDraft(null);
+                  }}
+                  onNoteChange={value => {
+                    setFullPlanReviewNote(value);
+                    setFullPlanReviewDraft(null);
+                  }}
+                  onPreview={previewFullPlanReview}
+                  onApply={applyFullPlanReviewDraft}
+                  onCancel={cancelFullPlanReview}
+                  lang={lang}
+                />
+
+                <button onClick={() => setActiveTab("week")} style={C.expandBtn}>
+                  <span>{ui.openExecutionView}</span>
+                  <span style={{ fontSize: 9, color: "var(--z-border-muted)" }}>{ui.thisWeek}</span>
+                </button>
+              </div>
+            );
+          })()}
+
+          {false && hasCtx && hasCurrentActivePlan && planMode !== "replacement" && !planText && (
+            <div style={{ background: "var(--z-card)", border: `1px solid ${tint("accent", 0.28)}`, borderRadius: 11, padding: 15 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <span style={{ fontSize: 11, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em" }}>
+                  {lang === "vi" ? "PLAN TUẦN NÀY ĐANG ACTIVE" : "THIS WEEK PLAN IS ACTIVE"}
+                </span>
+                <span style={{ fontSize: 12, color: "var(--z-muted)", lineHeight: 1.55 }}>
+                  {lang === "vi"
+                    ? "Tuần hiện tại đã có plan chính thức. Mở THIS WEEK để xem cấu trúc và trạng thái thực thi."
+                    : "The current week already has an official plan. Open THIS WEEK to review structure and execution status."}
+                </span>
+                <button type="button" onClick={() => setActiveTab("week")} style={{ ...C.secondaryBtn, alignSelf: "flex-start" }}>
+                  {lang === "vi" ? "XEM THIS WEEK" : "VIEW THIS WEEK"}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {hasCtx && !hasCurrentActivePlan && (
+            <div style={{ background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: 11, padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
+              <span style={{ fontSize: 10, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.12em" }}>{ui.fullPlanInterface}</span>
+              <span style={{ fontSize: 12, color: "var(--z-muted)", lineHeight: 1.55 }}>
+                {ui.fullPlanEmpty}
+              </span>
+              <button type="button" onClick={() => setActiveTab("week")} style={{ ...C.secondaryBtn, alignSelf: "flex-start" }}>
+                {ui.openThisWeek}
+              </button>
+            </div>
+          )}
+
+          {false && hasCtx && planMode === "replacement" && !planText && (
+            <div style={{ background: "var(--z-card)", border: `1px solid ${tint("amber", 0.28)}`, borderRadius: 11, padding: 15 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <span style={{ fontSize: 11, color: "var(--z-amber)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em" }}>
+                  THIS WEEK REPLACEMENT DRAFT
+                </span>
+                <span style={{ fontSize: 12, color: "var(--z-muted)", lineHeight: 1.55 }}>
+                  {lang === "vi"
+                    ? "Active plan cu se giu nguyen cho Training. Draft moi chi thay the khi ban bam Activate."
+                    : "The active plan stays live for Training. This draft replaces it only after you activate it."}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {false && !hasDraftPlan && planMode !== "replacement" && (
             <button style={{ ...C.primaryBtn, opacity: planLoading ? 0.6 : 1, cursor: planLoading ? "not-allowed" : "pointer" }}
-              onClick={generatePlan} disabled={planLoading}>
-              {planLoading ? <><span style={C.spinDot} />{t.coach.planGenerating}</> : t.coach.planGenerate}
+              onClick={() => generatePlan()} disabled={planLoading}>
+              {planLoading ? <><span style={C.spinDot} />{t.coach.planGenerating}</> : planMode === "replacement" ? (lang === "vi" ? "GENERATE REPLACEMENT →" : "GENERATE REPLACEMENT →") : t.coach.planGenerate}
             </button>
           )}
 
-          {planError && (
+          {false && planError && (
             <div style={{ padding: "11px 14px", background: tint("red", 0.08), border: `1px solid ${tint("red", 0.2)}`, borderRadius: 9 }}>
               <span style={{ fontSize: 12, color: "var(--z-red)", fontFamily: "var(--z-font-mono)" }}>{planError}</span>
             </div>
           )}
 
-          {planText && (
+          {false && planText && planMode !== "replacement" && (
             <motion.div style={{ display: "flex", flexDirection: "column", gap: 14 }} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 {planSaved && (
@@ -1156,31 +2378,32 @@ export default function CoachPage({ uid, initialTab }) {
                     {planItems && <span style={{ color: "var(--z-muted)", marginLeft: 6 }}>· {planItems.filter(i => i.type !== "rest").length} sessions parsed</span>}
                   </span>
                 )}
-                {planDocId && !planActivated && (
-                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
-                    <button onClick={deleteDraftPlan} style={C.dangerBtn}>{lang === "vi" ? "Xoa Draft" : "Delete Draft"}</button>
-                    <button onClick={activatePlan} style={C.activateBtn}>{s.planActivate}</button>
-                  </div>
-                )}
                 {planActivated && <span style={{ ...C.activateBtn, cursor: "default" }}>{s.planActivated}</span>}
               </div>
+
+              <CoachSummaryPanel
+                plan={planInsights}
+                planningModule={planInsights?.planningModule}
+                blueprint={planInsights?.engineBlueprint}
+                weekTargets={weekTargets}
+                planItems={planItems}
+                lang={lang}
+              />
+              {planMode !== "replacement" && <RaceRoadmapPanel planningModule={planInsights?.planningModule} compact lang={lang} />}
 
               {planItems?.length > 0 && (
                 <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                   <SecLabel>{s.planStructure}</SecLabel>
                   <div>
-                    {planItems.map(item => {
-                      const dr = adherence?.dayResults?.find(d => d.day === item.day);
-                      return (
-                        <PlanItemRow key={item.day} item={item} status={dr?.status} actualKm={dr?.actualKm}
-                          actual={dr?.actuals?.[0] ?? null} expanded={expandedDay === item.day}
-                          onToggle={() => setExpandedDay(p => p === item.day ? null : item.day)} s={s} weekId={planTargetWeekId} />
-                      );
-                    })}
+                    {planItems.map((item, index) => (
+                      <PlanItemRow key={planItemIdentity(item, index)} item={item} status={null} actualKm={null}
+                        actual={null} expanded={expandedDay === item.day}
+                        onToggle={() => setExpandedDay(p => p === item.day ? null : item.day)} s={s} weekId={planTargetWeekId} lang={lang} />
+                    ))}
                   </div>
                   {weekTargets && (
                     <div style={C.targetsRow}>
-                      {[["∑km", weekTargets.totalKm], ["D+", weekTargets.totalVertM ? `${weekTargets.totalVertM}m` : "—"],
+                      {[["km", weekTargets.totalKm], ["D+", weekTargets.totalVertM ? `${weekTargets.totalVertM}m` : "-"],
                         ["sessions", weekTargets.sessionCount], ["long run", `${weekTargets.longRunKm}km`]].map(([lbl, val]) => (
                         <div key={lbl} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
                           <span style={{ fontSize: 17, fontFamily: "var(--z-font-mono)", fontWeight: 500, color: "var(--z-t1)", lineHeight: 1 }}>{val}</span>
@@ -1192,10 +2415,66 @@ export default function CoachPage({ uid, initialTab }) {
                 </section>
               )}
 
-              {/* full text */}
-              <div style={{ background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: 10, padding: "14px 15px" }}>
-                <pre style={{ fontSize: 12, color: "var(--z-t2)", fontFamily: "var(--z-font-mono)", whiteSpace: "pre-wrap", lineHeight: 1.7, margin: 0 }}>{planText}</pre>
-              </div>
+              {planDocId && !planActivated && (
+                <section style={C.reviewBox}>
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", alignItems: "baseline" }}>
+                    <span style={C.reviewTitle}>{ui.reviewDraft}</span>
+                    <span style={C.reviewHint}>
+                      {coachPreferences?.feedbackCount
+                        ? ui.feedbackRemembered(coachPreferences.feedbackCount)
+                        : ui.feedbackCalibrationHint}
+                    </span>
+                  </div>
+                  <div style={C.feedbackGrid}>
+                    {PLAN_FEEDBACK_OPTIONS.map(id => {
+                      const on = planFeedbackReasons.includes(id);
+                      return (
+                        <button key={id} type="button" onClick={() => setPlanFeedbackReasons(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])}
+                          style={{ ...C.feedbackChip, borderColor: on ? "var(--z-accent)" : "var(--z-border-muted)", color: on ? "var(--z-accent)" : "var(--z-muted)", background: on ? tint("accent", 0.08) : "transparent" }}>
+                          {s.feedback.weekly[id]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <textarea value={planFeedbackNote} onChange={e => setPlanFeedbackNote(e.target.value)}
+                    placeholder={ui.detailedAdjustmentPlaceholder}
+                    rows={2} style={C.reviewInput} />
+                  <div style={C.calibrateActionRow}>
+                    <span style={C.actionHint}>
+                      {ui.selectFeedbackHint}
+                    </span>
+                    <button onClick={regenerateDraftPlan} disabled={planFeedbackReasons.length === 0 || planReviewLoading || planLoading}
+                      style={{ ...C.draftRegenBtn, opacity: planFeedbackReasons.length === 0 || planReviewLoading || planLoading ? 0.45 : 1 }}>
+                      {planReviewLoading || planLoading ? ui.regenerating : ui.regeneratePlan}
+                    </button>
+                  </div>
+                  <div style={C.publishBox}>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <span style={C.publishTitle}>{ui.readyToActivate}</span>
+                      <div style={C.publishSummary}>
+                        <span>{weekTargets?.totalKm ?? "—"}km</span>
+                        <span>{weekTargets?.sessionCount ?? "—"} {ui.sessions}</span>
+                        <span>{ui.long.toLowerCase()} {weekTargets?.longRunKm ?? "—"}km</span>
+                      </div>
+                    </div>
+                    <div style={C.publishActions}>
+                      <button onClick={activatePlan} style={C.draftActivateBtn}>{ui.activatePlan}</button>
+                      <button onClick={deleteDraftPlan} style={C.draftDeleteLink}>{ui.deleteDraft}</button>
+                    </div>
+                  </div>
+                </section>
+              )}
+
+              <WhyThisPlanPanel
+                plan={planInsights}
+                planningModule={planInsights?.planningModule}
+                blueprint={planInsights?.engineBlueprint}
+                expanded={whyExpanded}
+                onToggle={() => setWhyExpanded(v => !v)}
+                lang={lang}
+                title={planMode === "replacement" ? ui.weekDraftIntelligence : ui.draftIntelligence}
+                includeOverview={planMode !== "replacement"}
+              />
             </motion.div>
           )}
         </div>
@@ -1217,7 +2496,7 @@ export default function CoachPage({ uid, initialTab }) {
             <p style={{ fontSize: 13, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", lineHeight: 1.6 }}>{t.coach.historyEmpty}</p>
           )}
           {!histLoading && plans.map(plan => (
-            <PlanCard key={plan.id} plan={plan} t={t} s={s} sessionSignals={ctx.sessionSignals ?? []} />
+            <PlanCard key={plan.id} plan={plan} t={t} s={s} sessionSignals={ctx.sessionSignals ?? []} lang={lang} />
           ))}
         </div>
       )}
@@ -1245,8 +2524,91 @@ const C = {
   chatSaveBtn:{ fontSize: 11, color: "var(--z-muted)", background: "rgba(var(--z-accent-rgb), 0.06)", border: "1px solid var(--z-border-muted)", borderRadius: 7, padding: "8px 12px", cursor: "pointer", fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em", minHeight: 36 },
   ghostBtn:   { fontSize: 10, color: "var(--z-muted)", background: "none", border: "1px solid var(--z-border-muted)", borderRadius: 6, padding: "5px 10px", cursor: "pointer", fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em", minHeight: 32, flexShrink: 0 },
   primaryBtn: { display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: "rgba(var(--z-accent-rgb), 0.1)", border: "1px solid rgba(var(--z-accent-rgb), 0.28)", borderRadius: 10, color: "var(--z-accent)", fontSize: 11.5, fontFamily: "var(--z-font-mono)", fontWeight: 500, letterSpacing: "0.06em", padding: "13px 16px", cursor: "pointer", minHeight: 46 },
+  secondaryBtn: { display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: "rgba(var(--z-card-rgb), 0.7)", border: "1px solid var(--z-border-muted)", borderRadius: 8, color: "var(--z-muted)", fontSize: 11, fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em", padding: "9px 13px", cursor: "pointer", minHeight: 36 },
   activateBtn:{ fontSize: 11, color: "var(--z-accent)", background: "rgba(var(--z-accent-rgb), 0.1)", border: "1px solid rgba(var(--z-accent-rgb), 0.28)", borderRadius: 7, padding: "8px 14px", cursor: "pointer", fontFamily: "var(--z-font-mono)", letterSpacing: "0.05em", minHeight: 36 },
   dangerBtn:  { fontSize: 11, color: "var(--z-red)", background: "rgba(var(--z-red-rgb), 0.08)", border: "1px solid rgba(var(--z-red-rgb), 0.24)", borderRadius: 7, padding: "8px 14px", cursor: "pointer", fontFamily: "var(--z-font-mono)", letterSpacing: "0.05em", minHeight: 36 },
+  reviewBox:  { background: "rgba(var(--z-bg-rgb), 0.18)", border: "1px solid var(--z-border-muted)", borderRadius: 10, padding: 13, display: "flex", flexDirection: "column", gap: 10 },
+  reviewTitle:{ fontSize: 10, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.12em", fontWeight: 700 },
+  reviewHint: { fontSize: 10.5, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em" },
+  feedbackGrid:{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 7 },
+  feedbackChip:{ border: "1px solid var(--z-border-muted)", borderRadius: 7, padding: "8px 9px", fontSize: 10.5, fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em", cursor: "pointer", minHeight: 34, textAlign: "center" },
+  reviewInput:{ width: "100%", boxSizing: "border-box", background: "var(--z-card)", border: "1px solid var(--z-border-muted)", borderRadius: 8, color: "var(--z-t1)", fontSize: 12, padding: "9px 10px", resize: "vertical", outline: "none", fontFamily: "var(--z-font-sans)", lineHeight: 1.45 },
+  calibrateActionRow:{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" },
+  actionHint:{ fontSize: 10, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em", lineHeight: 1.4 },
+  draftRegenBtn:{ fontSize: 11, color: "var(--z-muted)", background: "var(--z-card)", border: "1px solid var(--z-border-muted)", borderRadius: 7, padding: "8px 12px", cursor: "pointer", fontFamily: "var(--z-font-mono)", letterSpacing: "0.05em", minHeight: 36 },
+  publishBox:{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, paddingTop: 12, marginTop: 2, borderTop: "1px solid var(--z-border-muted)", flexWrap: "wrap" },
+  publishTitle:{ display: "block", fontSize: 10, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.12em", fontWeight: 700, marginBottom: 5 },
+  publishSummary:{ display: "flex", gap: 10, flexWrap: "wrap", fontSize: 10.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.03em" },
+  publishActions:{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" },
+  draftActivateBtn:{ fontSize: 11, color: "var(--z-accent)", background: "rgba(var(--z-accent-rgb), 0.12)", border: "1px solid rgba(var(--z-accent-rgb), 0.34)", borderRadius: 7, padding: "8px 14px", cursor: "pointer", fontFamily: "var(--z-font-mono)", letterSpacing: "0.05em", minHeight: 36 },
+  draftDeleteLink:{ fontSize: 10.5, color: "var(--z-red)", background: "transparent", border: "none", padding: "8px 2px", cursor: "pointer", fontFamily: "var(--z-font-mono)", letterSpacing: "0.05em", minHeight: 36 },
+  executionCard:{ background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: 11, padding: "13px 14px", display: "flex", flexDirection: "column", gap: 9 },
+  executionKicker:{ fontSize: 10, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.1em", fontWeight: 700 },
+  executionStatus:{ fontSize: 9, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em", border: "1px solid var(--z-border-muted)", borderRadius: 999, padding: "2px 7px" },
+  executionTitle:{ fontSize: 18, color: "var(--z-t1)", fontFamily: "var(--z-font-mono)", fontWeight: 700, lineHeight: 1.15 },
+  executionMetrics:{ display: "flex", gap: 10, flexWrap: "wrap", color: "var(--z-muted)", fontSize: 11, fontFamily: "var(--z-font-mono)", letterSpacing: "0.03em" },
+  executionNote:{ margin: 0, color: "var(--z-muted)", fontSize: 11.5, lineHeight: 1.5 },
+  executionProgress:{ color: "var(--z-accent)", fontSize: 10.5, fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em" },
+  executionPlanBtn:{ background: "transparent", border: "1px solid var(--z-border-muted)", borderRadius: 7, color: "var(--z-muted)", fontSize: 10, fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em", padding: "7px 10px", cursor: "pointer", minHeight: 32 },
+  executionReviewBtn:{ background: tint("accent", 0.10), border: `1px solid ${tint("accent", 0.3)}`, borderRadius: 7, color: "var(--z-accent)", fontSize: 10, fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em", padding: "7px 10px", cursor: "pointer", minHeight: 32 },
+  weekReviewHeader:{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, border: `1px solid ${tint("accent", 0.25)}`, borderRadius: 10, background: tint("accent", 0.06), padding: "11px 12px" },
+  weekReviewCopy:{ margin: "6px 0 0", color: "var(--z-muted)", fontSize: 10.5, lineHeight: 1.45 },
+  coachSummary:{ background: `linear-gradient(135deg, ${tint("accent", 0.10)}, rgba(var(--z-card-rgb), 0.86))`, border: `1px solid ${tint("accent", 0.24)}`, borderRadius: 10, padding: "13px 14px", display: "flex", flexDirection: "column", gap: 10 },
+  summaryKicker:{ fontSize: 9.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em", textTransform: "uppercase", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
+  summaryTitle:{ marginTop: 4, fontSize: 17, color: "var(--z-t1)", fontFamily: "var(--z-font-mono)", fontWeight: 700, lineHeight: 1.15, letterSpacing: 0 },
+  summaryRisk:{ border: "1px solid var(--z-accent)", borderRadius: 999, padding: "3px 8px", fontSize: 9.5, fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em", textTransform: "uppercase", background: "rgba(var(--z-bg-rgb), 0.38)" },
+  summaryMetricGrid:{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 7 },
+  summaryMetric:{ border: "1px solid var(--z-border-muted)", borderRadius: 8, padding: "8px 8px", background: "rgba(var(--z-bg-rgb), 0.22)", display: "flex", flexDirection: "column", gap: 3, minWidth: 0 },
+  summaryMetricLabel:{ fontSize: 8.5, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.1em" },
+  summaryMetricValue:{ fontSize: 13.5, color: "var(--z-t1)", fontFamily: "var(--z-font-mono)", lineHeight: 1.05, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
+  summaryMetricDetail:{ fontSize: 9.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", lineHeight: 1.2 },
+  summaryLine:{ margin: 0, color: "var(--z-muted)", fontSize: 11, lineHeight: 1.5, fontFamily: "var(--z-font-mono)" },
+  whyBox:{ border: "1px solid var(--z-border-muted)", borderRadius: 10, background: "rgba(var(--z-bg-rgb), 0.16)", padding: 10 },
+  whyToggle:{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, border: "none", background: "transparent", color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", fontSize: 10.5, fontWeight: 700, letterSpacing: "0.08em", cursor: "pointer", padding: 0, minHeight: 26 },
+  roadmapBox:{ border: "1px solid var(--z-border-muted)", borderRadius: 10, background: "rgba(var(--z-card-rgb), 0.45)", padding: 11, overflow: "hidden" },
+  roadmapTitle:{ fontSize: 10, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.12em", fontWeight: 700 },
+  roadmapSub:{ marginTop: 4, fontSize: 10.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
+  roadmapRace:{ fontSize: 10, color: "var(--z-t2)", fontFamily: "var(--z-font-mono)", whiteSpace: "nowrap" },
+  roadmapRail:{ display: "flex", flexDirection: "column", gap: 7, padding: "2px 0 4px" },
+  roadmapWeek:{ border: "1px solid var(--z-border-muted)", borderRadius: 8, padding: "8px 9px", display: "flex", flexDirection: "column", gap: 6, overflow: "hidden" },
+  roadmapWeekHead:{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 },
+  roadmapBarTrack:{ height: 4, borderRadius: 999, background: "rgba(var(--z-bg-rgb), 0.48)", overflow: "hidden" },
+  roadmapBar:{ display: "block", height: "100%", borderRadius: 999, opacity: 0.8 },
+  roadmapWeekNo:{ position: "relative", fontSize: 8.5, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em" },
+  roadmapPhase:{ position: "relative", fontSize: 9.5, color: "var(--z-t1)", fontFamily: "var(--z-font-mono)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
+  roadmapMetrics:{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", fontSize: 8.5, whiteSpace: "nowrap" },
+  roadmapFocus:{ color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", fontSize: 9.5, lineHeight: 1.35 },
+  roadmapRaceNode:{ border: `1px solid ${tint("accent", 0.35)}`, borderRadius: 8, padding: "8px 9px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, background: tint("accent", 0.08) },
+  roadmapRaceDot:{ width: 9, height: 9, borderRadius: "50%", background: "var(--z-accent)", flexShrink: 0 },
+  roadmapLegend:{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 7, fontSize: 8.5, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em" },
+  fullIntelligence:{ border: "1px solid var(--z-border-muted)", borderRadius: 10, background: "rgba(var(--z-bg-rgb), 0.18)", padding: "11px 12px" },
+  fullIntelligenceTitle:{ fontSize: 10, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.12em", fontWeight: 700 },
+  fullIntelligenceMeta:{ fontSize: 9, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.05em", textTransform: "uppercase" },
+  fullIntelligenceRow:{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "9px 0" },
+  fullIntelligenceLabel:{ fontSize: 9, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.09em", flexShrink: 0 },
+  fullIntelligenceValue:{ fontSize: 11.5, color: "var(--z-t1)", fontFamily: "var(--z-font-mono)", fontWeight: 700, lineHeight: 1.25 },
+  fullIntelligenceDetail:{ marginTop: 3, fontSize: 9.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", lineHeight: 1.3 },
+  cycleSummary:{ background: `linear-gradient(135deg, ${tint("accent", 0.10)}, rgba(var(--z-card-rgb), 0.86))`, border: `1px solid ${tint("accent", 0.24)}`, borderRadius: 10, padding: "13px 14px", display: "flex", flexDirection: "column", gap: 11 },
+  cycleKicker:{ fontSize: 9, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.12em", fontWeight: 700 },
+  cycleRace:{ marginTop: 4, fontSize: 17, color: "var(--z-t1)", fontFamily: "var(--z-font-serif)", lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
+  cycleRaceMeta:{ marginTop: 5, fontSize: 10, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", lineHeight: 1.35 },
+  cycleCountdown:{ minWidth: 54, display: "flex", flexDirection: "column", alignItems: "flex-end", color: "var(--z-accent)", fontFamily: "var(--z-font-mono)" },
+  cycleProgressTrack:{ height: 5, borderRadius: 999, background: "rgba(var(--z-bg-rgb), 0.5)", overflow: "hidden" },
+  cycleMetricGrid:{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 7 },
+  cycleMetric:{ border: "1px solid var(--z-border-muted)", borderRadius: 8, background: "rgba(var(--z-bg-rgb), 0.2)", padding: "8px", display: "flex", flexDirection: "column", gap: 3, minWidth: 0 },
+  cycleNext:{ borderTop: "1px solid var(--z-border-muted)", paddingTop: 9, display: "grid", gridTemplateColumns: "auto 1fr", columnGap: 10, rowGap: 3, alignItems: "baseline", fontFamily: "var(--z-font-mono)" },
+  planControls:{ border: "1px solid var(--z-border-muted)", borderRadius: 10, overflow: "hidden", background: "rgba(var(--z-bg-rgb), 0.18)" },
+  planControlsTitle:{ padding: "10px 12px 7px", color: "var(--z-dim)", fontSize: 9, fontFamily: "var(--z-font-mono)", letterSpacing: "0.12em", fontWeight: 700 },
+  planControlRow:{ width: "100%", border: "none", borderTop: "1px solid var(--z-border-muted)", background: "transparent", color: "var(--z-t1)", padding: "10px 12px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, textAlign: "left", cursor: "pointer" },
+  fullReviewBox:{ border: `1px solid ${tint("accent", 0.3)}`, borderRadius: 10, background: "rgba(var(--z-bg-rgb), 0.26)", padding: 12, display: "flex", flexDirection: "column", gap: 11 },
+  fullReviewTitle:{ fontSize: 10.5, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.12em", fontWeight: 700 },
+  fullReviewCopy:{ margin: "6px 0 0", color: "var(--z-muted)", fontSize: 11, lineHeight: 1.5 },
+  fullReviewPreviewLabel:{ fontSize: 9, color: "var(--z-amber)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.1em", fontWeight: 700 },
+  fullReviewActions:{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 8, flexWrap: "wrap", paddingTop: 2 },
+  overviewCell:{ border: "1px solid var(--z-border-muted)", background: "rgba(var(--z-card-rgb), 0.72)", borderRadius: 8, padding: "9px 10px", display: "flex", flexDirection: "column", gap: 4, minWidth: 0 },
+  overviewLabel:{ fontSize: 8.5, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.1em" },
+  overviewValue:{ fontSize: 12.5, color: "var(--z-t1)", fontFamily: "var(--z-font-mono)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
+  overviewDetail:{ fontSize: 10, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", lineHeight: 1.35 },
   expandBtn:  { display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", background: "none", border: "1px solid var(--z-border-muted)", borderRadius: 9, padding: "11px 13px", cursor: "pointer", color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", fontSize: 11, letterSpacing: "0.08em", minHeight: 42 },
   targetsRow: { display: "flex", gap: 16, background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: 10, padding: "13px 16px", flexWrap: "wrap" },
   planCard:   { background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: 11, padding: "14px 15px" },

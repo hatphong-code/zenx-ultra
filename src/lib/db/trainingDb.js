@@ -117,6 +117,15 @@ export async function aggregateWeekFromSessions(uid, weekId) {
   let hadNightRun          = false;
   let nightTotalHours      = 0;
   let hadStrengthSession   = false;
+  let strengthSessionCount = 0;
+  let strengthDurationMin  = 0;
+  let coreDurationMin      = 0;
+  let crossTrainSessionCount = 0;
+  let crossTrainDurationMin = 0;
+  let crossTrainLoad       = 0;
+  let supportSessionCount  = 0;
+  let runSessionCount      = 0;
+  const strengthFocusCounts = {};
   let trailSessionCount    = 0;
   let fuelingTrailSessions = 0;
   let gelRatioSum          = 0;
@@ -140,8 +149,14 @@ export async function aggregateWeekFromSessions(uid, weekId) {
 
     if (actType === "strength") {
       hadStrengthSession = true;
+      strengthSessionCount++;
+      supportSessionCount++;
+      const durationMin = Number(s.duration ?? 0);
+      strengthDurationMin += durationMin;
       // Leg fatigue: full_body=60, legs=80, core/upper=20
       const focus = s.strengthFocus ?? [];
+      for (const key of focus) strengthFocusCounts[key] = (strengthFocusCounts[key] ?? 0) + 1;
+      if (focus.includes("core")) coreDurationMin += durationMin;
       const legLoad = focus.includes("legs") ? 80
         : focus.includes("full_body") ? 60
         : 20;
@@ -149,9 +164,18 @@ export async function aggregateWeekFromSessions(uid, weekId) {
       continue; // strength doesn't contribute to running metrics
     }
 
-    if (actType === "cross_train") continue; // cross-train: no run metrics
+    if (actType === "cross_train") {
+      const durationMin = Number(s.duration ?? 0);
+      const rpe = Number(s.perceivedEffort ?? 5);
+      crossTrainSessionCount++;
+      supportSessionCount++;
+      crossTrainDurationMin += durationMin;
+      crossTrainLoad += durationMin * rpe;
+      continue;
+    }
 
     // Run session
+    runSessionCount++;
     totalDistance += distance;
     totalVertical += vertical;
     if (distance > longestRunKm) longestRunKm = distance;
@@ -200,6 +224,15 @@ export async function aggregateWeekFromSessions(uid, weekId) {
     hadNightRun,
     nightTotalHours:      Math.round(nightTotalHours * 10) / 10,
     hadStrengthSession,
+    strengthSessionCount,
+    strengthDurationMin: Math.round(strengthDurationMin),
+    coreDurationMin: Math.round(coreDurationMin),
+    strengthFocusCounts,
+    crossTrainSessionCount,
+    crossTrainDurationMin: Math.round(crossTrainDurationMin),
+    crossTrainLoad: Math.round(crossTrainLoad),
+    supportSessionCount,
+    runSessionCount,
     trailSessionCount,
     fuelingTrailSessions,
     avgGelRatio,
@@ -317,6 +350,16 @@ export async function aggregateWeekFromSessionSignals(uid, weekId) {
   const hrValues         = [];
 
   let hadStrengthSession   = false;
+  let strengthSessionCount = 0;
+  let strengthDurationMin = 0;
+  let coreDurationMin = 0;
+  let crossTrainSessionCount = 0;
+  let crossTrainDurationMin = 0;
+  let crossTrainLoad = 0;
+  let supportSessionCount = 0;
+  let runSessionCount = 0;
+  let legFatigueLoad = 0;
+  const strengthFocusCounts = {};
   let fuelingTrailSessions = 0;
   let gelRatioSum          = 0;
   let gelRatioCount        = 0;
@@ -324,8 +367,8 @@ export async function aggregateWeekFromSessionSignals(uid, weekId) {
   for (const s of sigs) {
     const actType = s.activityType ?? "Run";
     const isRun = ["Run", "TrailRun", "Hike", "Walk", "VirtualRun"].includes(actType);
-    const isStrength = actType === "Strength" || s.strengthFocus;
-    const isCross    = actType === "CrossTraining";
+    const isStrength = ["Strength", "WeightTraining"].includes(actType) || s.strengthFocus;
+    const isCross    = ["CrossTraining", "Ride", "Swim", "Yoga"].includes(actType);
 
     // Date for back-to-back detection (all session types)
     const dateField = s.date;
@@ -336,10 +379,31 @@ export async function aggregateWeekFromSessionSignals(uid, weekId) {
       dateSet.add(`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`);
     }
 
-    // Strength/CrossTraining: track presence, skip running metrics
-    if (isStrength) { hadStrengthSession = true; continue; }
-    if (isCross)    { continue; }
+    // Strength/CrossTraining: preserve support load, skip running metrics.
+    if (isStrength) {
+      const durationMin = Number(s.durationSec ?? 0) / 60;
+      const focus = Array.isArray(s.strengthFocus) ? s.strengthFocus : [];
+      hadStrengthSession = true;
+      strengthSessionCount++;
+      supportSessionCount++;
+      strengthDurationMin += durationMin;
+      for (const key of focus) strengthFocusCounts[key] = (strengthFocusCounts[key] ?? 0) + 1;
+      if (focus.includes("core")) coreDurationMin += durationMin;
+      const legLoad = focus.includes("legs") ? 80 : focus.includes("full_body") ? 60 : focus.length ? 20 : 35;
+      legFatigueLoad = Math.max(legFatigueLoad, legLoad);
+      continue;
+    }
+    if (isCross) {
+      const durationMin = Number(s.durationSec ?? 0) / 60;
+      const rpe = Number(s.perceivedEffort ?? 5);
+      crossTrainSessionCount++;
+      supportSessionCount++;
+      crossTrainDurationMin += durationMin;
+      crossTrainLoad += durationMin * rpe;
+      continue;
+    }
     if (!isRun)     { continue; }
+    runSessionCount++;
 
     const dist = s.distanceKm    ?? 0;
     const vert = s.elevationGainM ?? 0;
@@ -387,10 +451,19 @@ export async function aggregateWeekFromSessionSignals(uid, weekId) {
     hadNightRun,
     nightTotalHours: Math.round(nightTotalHours * 10) / 10,
     hadStrengthSession,
+    strengthSessionCount,
+    strengthDurationMin: Math.round(strengthDurationMin),
+    coreDurationMin: Math.round(coreDurationMin),
+    strengthFocusCounts,
+    crossTrainSessionCount,
+    crossTrainDurationMin: Math.round(crossTrainDurationMin),
+    crossTrainLoad: Math.round(crossTrainLoad),
+    supportSessionCount,
+    runSessionCount,
     trailSessionCount,
     fuelingTrailSessions,
     avgGelRatio,
-    legFatigueLoad:  0,  // not tracked via activities (manual only)
+    legFatigueLoad,
     fuelingConsistency: trailSessionCount > 0
       ? Math.round((fuelingTrailSessions / trailSessionCount) * 100)
       : 0,
@@ -450,6 +523,12 @@ export async function writeWeeklySignalsFromSessionSignals(uid, weekId) {
 
 const plansCol = (uid) => collection(db, `users/${uid}/coachPlans`);
 const planRef  = (uid, id) => doc(db, `users/${uid}/coachPlans/${id}`);
+const planFeedbackCol = (uid) => collection(db, `users/${uid}/coachPlanFeedback`);
+const planCalibrationRef = (uid) => doc(db, `users/${uid}/coachPreferences/planCalibration`);
+const levelAssessmentRef = (uid) => doc(db, `users/${uid}/levelAssessments/current`);
+const macroPlanRef = (uid, id) => doc(db, `users/${uid}/macroPlans/${id}`);
+const coachPlanningModuleRef = (uid, id) => doc(db, `users/${uid}/coachPlanningModules/${id}`);
+const macroPlanReviewsCol = (uid) => collection(db, `users/${uid}/macroPlanReviews`);
 
 /**
  * saveActivePlan
@@ -525,6 +604,170 @@ export async function getPlansForWeek(uid, weekId, count = 10) {
   );
   const snap = await getDocs(q);
   return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+}
+
+export async function getCoachPlanPreferences(uid) {
+  const snap = await getDoc(planCalibrationRef(uid));
+  if (!snap.exists()) return defaultPlanCalibration();
+  return { ...defaultPlanCalibration(), ...snap.data() };
+}
+
+export async function saveCoachPlanFeedback(uid, feedback = {}) {
+  const reasons = Array.isArray(feedback.reasons)
+    ? feedback.reasons.map(r => String(r ?? "").trim()).filter(Boolean)
+    : [String(feedback.reason ?? "").trim()].filter(Boolean);
+  const reason = reasons[0] ?? "";
+  if (!reason) return getCoachPlanPreferences(uid);
+
+  const current = await getCoachPlanPreferences(uid);
+  const delta = reasons.reduce((sum, r) => {
+    const d = feedbackDelta(r);
+    return {
+      volume: sum.volume + d.volume,
+      intensity: sum.intensity + d.intensity,
+      longRun: sum.longRun + d.longRun,
+      vertical: sum.vertical + d.vertical,
+    };
+  }, { volume: 0, intensity: 0, longRun: 0, vertical: 0 });
+  const next = {
+    volumeToleranceBias: clampBias(current.volumeToleranceBias + delta.volume, -0.10, 0.10),
+    intensityToleranceBias: clampBias(current.intensityToleranceBias + delta.intensity, -0.12, 0.08),
+    longRunToleranceBias: clampBias(current.longRunToleranceBias + delta.longRun, -0.05, 0.08),
+    verticalToleranceBias: clampBias(current.verticalToleranceBias + delta.vertical, -0.08, 0.08),
+    feedbackCount: (current.feedbackCount ?? 0) + 1,
+    lastFeedbackReason: reasons.join("+"),
+    lastFeedbackNote: String(feedback.note ?? "").slice(0, 240),
+    updatedAt: serverTimestamp(),
+  };
+
+  await addDoc(planFeedbackCol(uid), {
+    ...feedback,
+    reason,
+    reasons,
+    note: String(feedback.note ?? "").slice(0, 500),
+    delta,
+    createdAt: serverTimestamp(),
+  });
+  await setDoc(planCalibrationRef(uid), next, { merge: true });
+  return { ...current, ...next, updatedAt: new Date() };
+}
+
+export async function saveLevelAssessment(uid, assessment = {}) {
+  const payload = {
+    ...assessment,
+    updatedAt: serverTimestamp(),
+  };
+  await setDoc(levelAssessmentRef(uid), payload, { merge: true });
+  return { id: "current", ...assessment };
+}
+
+export async function saveMacroPlan(uid, macroPlan = {}) {
+  const raceKey = String(macroPlan?.targetRace?.id ?? macroPlan?.targetRace?.name ?? "general")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 48) || "general";
+  const planId = `${raceKey}_${macroPlan?.startWeekId ?? "current"}`;
+  await setDoc(macroPlanRef(uid, planId), {
+    ...macroPlan,
+    id: planId,
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
+  return { id: planId, ...macroPlan };
+}
+
+export async function saveCoachPlanningModule(uid, planningModule = {}) {
+  const raceKey = String(planningModule?.targetRace?.id ?? planningModule?.targetRace?.name ?? "general")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 48) || "general";
+  const planId = `${raceKey}_${planningModule?.targetWeekId ?? "current"}`;
+  await setDoc(coachPlanningModuleRef(uid, planId), {
+    ...planningModule,
+    id: planId,
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
+  return { id: planId, ...planningModule };
+}
+
+export async function applyFullPlanReview(uid, {
+  activePlanId,
+  macroPlan,
+  planningModule,
+  signals = [],
+  note = "",
+} = {}) {
+  if (!activePlanId || !macroPlan?.weeks?.length || !planningModule) {
+    throw new Error("activePlanId, macroPlan and planningModule are required");
+  }
+  const savedMacro = await saveMacroPlan(uid, macroPlan);
+  const savedModule = await saveCoachPlanningModule(uid, {
+    ...planningModule,
+    macroPlan,
+    macroPlanId: savedMacro.id,
+  });
+  await updateDoc(planRef(uid, activePlanId), {
+    macroPlanId: savedMacro.id,
+    planningModuleId: savedModule.id,
+    planningModule: {
+      version: planningModule.version,
+      targetWeekId: planningModule.targetWeekId,
+      targetRace: planningModule.targetRace,
+      relationship: planningModule.relationship,
+      timeline: planningModule.timeline,
+      roadmap: macroPlan.weeks,
+      macroPlan,
+      rationale: planningModule.rationale,
+      contracts: planningModule.contracts,
+    },
+    fullPlanReviewedAt: serverTimestamp(),
+  });
+  await addDoc(macroPlanReviewsCol(uid), {
+    activePlanId,
+    macroPlanId: savedMacro.id,
+    planningModuleId: savedModule.id,
+    signals,
+    note: String(note ?? "").slice(0, 500),
+    status: "applied",
+    createdAt: serverTimestamp(),
+  });
+  return { macroPlan: savedMacro, planningModule: savedModule };
+}
+
+function defaultPlanCalibration() {
+  return {
+    volumeToleranceBias: 0,
+    intensityToleranceBias: 0,
+    longRunToleranceBias: 0,
+    verticalToleranceBias: 0,
+    feedbackCount: 0,
+  };
+}
+
+function feedbackDelta(reason) {
+  switch (reason) {
+    case "too_easy":
+      return { volume: 0.08, intensity: 0.03, longRun: 0.02, vertical: 0.01 };
+    case "too_hard":
+      return { volume: -0.04, intensity: -0.03, longRun: -0.01, vertical: 0 };
+    case "too_much_volume":
+      return { volume: -0.05, intensity: 0, longRun: -0.02, vertical: 0 };
+    case "too_much_intensity":
+      return { volume: 0, intensity: -0.05, longRun: 0, vertical: 0 };
+    case "need_more_vert":
+      return { volume: 0.02, intensity: 0, longRun: 0, vertical: 0.07 };
+    case "prefer_longer_long_run":
+      return { volume: 0.03, intensity: 0, longRun: 0.06, vertical: 0.01 };
+    case "prefer_more_recovery":
+      return { volume: -0.02, intensity: -0.03, longRun: -0.01, vertical: 0 };
+    default:
+      return { volume: 0, intensity: 0, longRun: 0, vertical: 0 };
+  }
+}
+
+function clampBias(value, min, max) {
+  return Math.round(Math.min(max, Math.max(min, Number(value) || 0)) * 100) / 100;
 }
 
 /**

@@ -140,6 +140,30 @@ service cloud.firestore {
         allow read, write: if isOwner(uid);
       }
 
+      match /coachPlanFeedback/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      match /coachPreferences/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      match /levelAssessments/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      match /macroPlans/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      match /coachPlanningModules/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      match /macroPlanReviews/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+
       match /environmentSnapshots/{docId} {
         allow read, write: if isOwner(uid);
       }

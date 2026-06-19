@@ -501,10 +501,50 @@ function DF({ label, value, onChange }) {
     </div>
   );
 }
-function SF({ label, value, onChange, options, style }) {
+function InfoHint({ label, title, body, scale }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <span style={{ position: "relative", display: "inline-flex", alignItems: "center" }}>
+      <button
+        type="button"
+        aria-label={`${label}: ${title}`}
+        aria-expanded={open}
+        onClick={() => setOpen(value => !value)}
+        style={{
+          width: 22, height: 22, display: "inline-flex", alignItems: "center", justifyContent: "center",
+          padding: 0, border: 0, background: "transparent",
+          color: "var(--z-accent)", cursor: "pointer",
+          fontSize: 16, fontFamily: "var(--z-font-mono)", lineHeight: 1,
+          opacity: open ? 1 : 0.82,
+        }}>
+        ⓘ
+      </button>
+      {open && (
+        <span role="note" style={{
+          position: "absolute", zIndex: 20, top: 24, left: 0,
+          width: 260, maxWidth: "calc(100vw - 48px)",
+          boxSizing: "border-box", padding: "11px 12px", borderRadius: 8,
+          border: "1px solid var(--z-border)", background: "var(--z-panel)",
+          boxShadow: "0 10px 30px rgba(0,0,0,0.22)", color: "var(--z-muted)",
+          fontSize: 11, fontFamily: "var(--z-font-mono)", lineHeight: 1.55,
+          whiteSpace: "normal",
+        }}>
+          <strong style={{ display: "block", color: "var(--z-t1)", marginBottom: 4 }}>{title}</strong>
+          <span style={{ display: "block" }}>{body}</span>
+          <span style={{ display: "block", color: "var(--z-dim)", marginTop: 6 }}>{scale}</span>
+        </span>
+      )}
+    </span>
+  );
+}
+
+function SF({ label, value, onChange, options, style, info }) {
   return (
     <div style={{ marginBottom: 12, ...style }}>
-      <label style={F.lbl}>{label}</label>
+      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <label style={F.lbl}>{label}</label>
+        {info && <InfoHint label={label} {...info} />}
+      </div>
       <select style={{ ...F.inp, marginTop: 5 }} value={value} onChange={e => onChange(e.target.value)}>
         {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
@@ -791,6 +831,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
       const dateVal = new Date(sess.date);
       const payload = {
         date:            dateVal,
+        dateKey:         sess.date,
         activityType:    sess.activityType,
         perceivedEffort: toNum(sess.perceivedEffort),
         notes:           sess.notes,
@@ -1069,14 +1110,19 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
             };
             const dayOrder = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
             const todayKey = dayOrder[new Date().getDay()];
+            const todayItems = currentActivePlan.planItems.filter(item => item.day === todayKey);
             const todayIndex = currentActivePlan.planItems.findIndex(item => item.day === todayKey);
-            const todayItem = currentActivePlan.planItems[todayIndex >= 0 ? todayIndex : 0];
-            const nextItem = currentActivePlan.planItems
-              .slice(Math.max(todayIndex + 1, 0))
+            const nextActive = currentActivePlan.planItems
+              .slice(Math.max(todayIndex + todayItems.length, 0))
               .find(item => item.type !== "rest");
-            const visibleItems = [todayItem, nextItem]
-              .filter(Boolean)
-              .filter((item, index, arr) => arr.findIndex(x => x.day === item.day) === index);
+            const nextItems = nextActive
+              ? currentActivePlan.planItems.filter(item => item.day === nextActive.day)
+              : [];
+            const visibleItems = todayItems.length
+              ? [...todayItems, ...nextItems]
+              : nextItems.length
+              ? nextItems
+              : currentActivePlan.planItems.slice(0, 2);
             const completed = planAdherence.weekSummary.completedCount ?? 0;
             const planned = planAdherence.weekSummary.plannedActiveCount ?? 0;
             return (
@@ -1095,11 +1141,14 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                   </span>
                 </div>
                 {visibleItems.map((item, index) => {
-                  const dr = planAdherence.dayResults.find(d => d.day === item.day);
+                  const itemId = item.workoutId ?? `${item.day}:${item.type}:${index}`;
+                  const dr = planAdherence.dayResults.find((d, resultIndex) =>
+                    (d.workoutId ?? `${d.day}:${d.type}:${resultIndex}`) === itemId
+                  );
                   const st = dr?.status ?? "no_data";
                   const col = typeColor[item.type] ?? "var(--z-dim)";
                   return (
-                    <div key={item.day} style={{ display:"flex", flexDirection:"column",
+                    <div key={itemId} style={{ display:"flex", flexDirection:"column",
                       gap:4, padding:"8px 0", borderTop:"1px solid rgba(var(--z-border-muted-rgb), 0.55)" }}>
                       <div style={{ display:"flex", alignItems:"center", gap:8 }}>
                         <span style={{ width:28, fontSize:10, color:"var(--z-dim)",
@@ -1110,7 +1159,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                           background:col, flexShrink:0 }}/>
                         <span style={{ fontSize:11, color:col,
                           fontFamily:"monospace", letterSpacing:"0.04em", flex:1 }}>
-                          {index === 0 ? "TODAY" : "NEXT"}
+                          {item.day === todayKey ? "TODAY" : "NEXT"}
                         </span>
                         <span style={{ fontSize:10, color:statusColor[st] ?? "var(--z-dim)",
                           fontFamily:"monospace", letterSpacing:"0.06em", flexShrink:0 }}>
@@ -1579,6 +1628,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                   onChange={v => ws("strengthFocus", v)}/>
               </div>
               <SF label={t.training.rpe} value={sess.perceivedEffort} onChange={v => ws("perceivedEffort", v)}
+                info={{ title: t.training.rpeInfoTitle, body: t.training.rpeInfoBody, scale: t.training.rpeInfoScale }}
                 options={[1,2,3,4,5,6,7,8,9,10].map(n => [String(n), `${n}/10`])}/>
             </>
           )}
@@ -1588,6 +1638,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
             <div style={F.grid2}>
               <NF label={t.training.duration} value={sess.duration}  onChange={v => ws("duration", v)}  ph="60"  unit="min"/>
               <SF label={t.training.rpe}      value={sess.perceivedEffort} onChange={v => ws("perceivedEffort", v)}
+                info={{ title: t.training.rpeInfoTitle, body: t.training.rpeInfoBody, scale: t.training.rpeInfoScale }}
                 options={[1,2,3,4,5,6,7,8,9,10].map(n => [String(n), `${n}/10`])} style={{ marginBottom: 0 }}/>
             </div>
           )}

@@ -1,5 +1,5 @@
 # ZENX ULTRA — CURRENT SPRINT
-## Last updated: 2026-06-16
+## Last updated: 2026-06-19
 
 ---
 
@@ -159,12 +159,12 @@ S4 scope (mở chat riêng khi approval về):
 
 ---
 
-## PHASE D5 — NEXT: D5.x Training Block Engine
+## PHASE D5 — D5.x Training Block Engine ✅ DONE 2026-06-19
 
 | Module | Status | Notes |
 |--------|--------|-------|
-| blockEngine.js | 🔲 PLANNED | Base→Build→Peak→Taper→Race→Recovery auto-detect; weeklySignals 4-week rolling; no APF dep |
-| Coach block-aware context | 🔲 PLANNED | currentBlock → Coach system prompt |
+| blockEngine.js | ✅ DONE | Base→Build→Peak→Taper→Race→Recovery detection; completed-week protection; no APF hard dependency |
+| Coach block-aware context | ✅ DONE | Deterministic block feeds macro/weekly Coach planning |
 
 Prerequisites: D5 Plan Loop ✅
 
@@ -250,6 +250,38 @@ Prerequisites: D5 Plan Loop ✅
 - `npm.cmd run build` PASS
 - Firebase Hosting deployed: `https://zenx-ultra.web.app`
 - Commit: `59ac94d Refine coach plan review flow`
+
+---
+
+## PHASE D5.3 -- Deterministic Coach Planning + Core/Cross-train Completion ✅ DONE 2026-06-19
+
+| Module | Status | Notes |
+|--------|--------|-------|
+| Coach planning hierarchy | ✅ DONE | `coachPlanningEngine`: macro plan → tactical weekly blueprint → planItems |
+| Macro planning | ✅ DONE | `macroPlanEngine`: athlete level, race-oriented multi-week phases, recalibration |
+| Execution assessment | ✅ DONE | Distinguishes capacity, availability, compensation and under-capacity |
+| Support signal pipeline | ✅ DONE | Weekly rollup preserves Strength/Core/Cross-train duration, focus, RPE and support load |
+| Core prescription | ✅ DONE | Base/Build fills missing Core; Peak uses short maintenance; high support load prevents stacking |
+| Cross-train prescription | ✅ DONE | Recovery/high run-risk can use low-impact aerobic substitution; pain/illness blocks prescriptive support |
+| Multi-workout day | ✅ DONE | Run and Core/Cross-train on the same day retain separate workout IDs and adherence |
+| Next-week adaptation | ✅ DONE | Completed/missed support execution contributes to the next weekly support decision |
+| Explainability | ✅ DONE | `engineInputs.supportPrescription` records decision, reason and evidence |
+| Coach persistence | ✅ DONE | Level assessments, macro plans, planning modules, reviews and plan calibration have Firestore paths/rules |
+
+### D5.3 Locked decisions
+- Deterministic engines own macro targets, weekly targets, workout structure, support prescription and guardrails.
+- AI edits/explains the deterministic blueprint; it must not rewrite canonical `planItems` or `weekTargets`.
+- Core and Cross-train are first-class plan workouts, not notes attached to run sessions.
+- Every workout has stable `workoutId`; multiple workouts may share one calendar day.
+- Support work is prescribed from phase + recent support evidence + risk, independently from run distance.
+- High support load and current pain/illness prevent additional prescriptive Core/Cross-train stacking.
+- Execution assessment separates inability from schedule/availability and recognizes compensated load.
+
+### D5.3 Verification
+- `npm test -- --reporter=verbose` PASS — 13 files, 150 tests.
+- `npm run build` PASS.
+- `git diff --check` PASS.
+- No deployment or commit performed in this completion audit.
 
 
 ---

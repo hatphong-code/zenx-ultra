@@ -45,7 +45,9 @@ export function detectTrainingBlock(weeklySignals = [], raceProximityDays = null
   }
 
   // --- Insufficient data fallback ---
-  const validWeeks = weeklySignals.filter(w => w && w.weeklyKm != null);
+  const validWeeks = weeklySignals
+    .filter(w => w && (w.weeklyKm != null || w.totalDistance != null))
+    .map(normalizeWeek);
   if (validWeeks.length < MIN_WEEKS) {
     return buildResult(BLOCKS.BASE, 1, 0.4, "Insufficient training history — assuming base phase", weeklySignals);
   }
@@ -81,7 +83,7 @@ export function detectTrainingBlock(weeklySignals = [], raceProximityDays = null
   }
 
   // Base: low-moderate stable volume, consistent
-  const avgKm = avg(recent.map(w => w.weeklyKm || 0));
+  const avgKm = avg(recent.map(w => weekKm(w)));
   if (avgKm < 60 || trend.kmVariance < 0.15) {
     return buildResult(BLOCKS.BASE, estimateBaseWeek(recent), 0.65, "Stable low-moderate volume — base aerobic phase", weeklySignals);
   }
@@ -96,8 +98,8 @@ export function detectTrainingBlock(weeklySignals = [], raceProximityDays = null
 
 function isRecoveryWeek(w0, w1) {
   if (!w0 || !w1) return false;
-  const km0 = w0.weeklyKm || 0;
-  const km1 = w1.weeklyKm || 0;
+  const km0 = weekKm(w0);
+  const km1 = weekKm(w1);
   if (km1 === 0) return false;
   const drop = (km1 - km0) / km1;
   // Sharp drop >40% from previous week AND absolute volume very low
@@ -106,8 +108,8 @@ function isRecoveryWeek(w0, w1) {
 
 function isPeakWeek(w0, recent) {
   if (!w0) return false;
-  const km0 = w0.weeklyKm || 0;
-  const maxKm = Math.max(...recent.map(w => w.weeklyKm || 0));
+  const km0 = weekKm(w0);
+  const maxKm = Math.max(...recent.map(w => weekKm(w)));
   const readiness = w0.overallWeeklyReadiness ?? 50;
   // Current week is the highest in 4-week window AND readiness still acceptable
   return km0 >= maxKm * 0.95 && readiness >= 45 && km0 >= 60;
@@ -115,7 +117,7 @@ function isPeakWeek(w0, recent) {
 
 function computeTrend(weeks) {
   // weeks: newest first; reverse for slope calc (oldest→newest)
-  const kms = weeks.map(w => w.weeklyKm || 0).reverse();
+  const kms = weeks.map(w => weekKm(w)).reverse();
   const durations = weeks.map(w => w.longestRunDuration || 0).reverse();
 
   return {
@@ -156,7 +158,7 @@ function estimateBuildWeek(recent, trend) {
   // Estimate how many consecutive weeks of increase
   let streak = 1;
   for (let i = 0; i < recent.length - 1; i++) {
-    if ((recent[i].weeklyKm || 0) > (recent[i + 1].weeklyKm || 0)) streak++;
+    if (weekKm(recent[i]) > weekKm(recent[i + 1])) streak++;
     else break;
   }
   return Math.min(streak, 4);
@@ -165,7 +167,7 @@ function estimateBuildWeek(recent, trend) {
 function estimateTaperWeek(recent) {
   let streak = 1;
   for (let i = 0; i < recent.length - 1; i++) {
-    if ((recent[i].weeklyKm || 0) < (recent[i + 1].weeklyKm || 0)) streak++;
+    if (weekKm(recent[i]) < weekKm(recent[i + 1])) streak++;
     else break;
   }
   return Math.min(streak, 3);
@@ -185,17 +187,37 @@ function estimateBaseWeek(recent) {
  * @property {object}   weeklyTrend      - { avgKm, avgVertical, avgReadiness, weeksAnalysed }
  */
 function buildResult(block, blockWeek, confidence, reason, weeks) {
-  const valid = weeks.filter(w => w && w.weeklyKm != null).slice(0, 4);
+  const valid = weeks
+    .filter(w => w && (w.weeklyKm != null || w.totalDistance != null))
+    .map(normalizeWeek)
+    .slice(0, 4);
   return {
     currentBlock:    block,
     blockWeek:       blockWeek,
     blockConfidence: confidence,
     blockReason:     reason,
     weeklyTrend: {
-      avgKm:          Math.round(avg(valid.map(w => w.weeklyKm || 0))),
-      avgVertical:    Math.round(avg(valid.map(w => w.verticalGain || 0))),
-      avgReadiness:   Math.round(avg(valid.map(w => w.overallWeeklyReadiness || 0))),
+      avgKm:          Math.round(avg(valid.map(w => weekKm(w)))),
+      avgVertical:    Math.round(avg(valid.map(w => weekVert(w)))),
+      avgReadiness:   Math.round(avg(valid.map(w => w.overallWeeklyReadiness || w._features?.overallWeeklyReadiness || 0))),
       weeksAnalysed:  valid.length,
     },
   };
+}
+
+function normalizeWeek(w) {
+  return {
+    ...w,
+    weeklyKm: w.weeklyKm ?? w.totalDistance ?? 0,
+    verticalGain: w.verticalGain ?? w.totalVertical ?? 0,
+    overallWeeklyReadiness: w.overallWeeklyReadiness ?? w._features?.overallWeeklyReadiness ?? 50,
+  };
+}
+
+function weekKm(w) {
+  return w?.weeklyKm ?? w?.totalDistance ?? 0;
+}
+
+function weekVert(w) {
+  return w?.verticalGain ?? w?.totalVertical ?? 0;
 }

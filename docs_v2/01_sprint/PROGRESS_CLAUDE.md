@@ -1488,3 +1488,19 @@ weeklySignals/{weekId}  _features → Signal Engine → Prediction → AI Coach
 
 - `npm.cmd test` PASS — 16 files, 172 tests.
 - `npm.cmd run build` PASS.
+
+### Coach W26 ordering + duplicate Monday presentation — 2026-06-23
+
+- Confirmed the 12.288 km activity was completed on Monday, June 22, 2026 and correctly matched the locked Monday Easy item.
+- Root cause: the saved plan also contained a stale Monday Rest placeholder. Adherence rendered the actual as both a Rest-day bonus and a completed Easy workout.
+- `matchPlanToActuals()` now canonicalizes all saved/legacy plans before matching:
+  - active workout removes same-day Rest;
+  - rows sort Monday through Sunday;
+  - same-day multi-workouts remain adjacent and follow run → strength → cross-train order.
+- Coach This Week now renders canonical adherence rows directly instead of the raw persisted item order.
+- Existing active plans are corrected at read/render time; no destructive data migration is required.
+
+### Verification
+
+- `npm.cmd test` PASS — 16 files, 173 tests.
+- `npm.cmd run build` PASS.

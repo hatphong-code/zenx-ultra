@@ -1497,6 +1497,14 @@ These records preserve replayability and explainability of planning changes. The
 - Long-run and vertical cards read canonical Signal Engine fields, never design fallbacks when real data exists.
 - A planned workout must be labelled as a plan until matching execution evidence exists.
 
+## Executable weekly-plan canonicalization
+
+- Plan rows are ordered Monday through Sunday.
+- Multiple workouts on one day remain adjacent, ordered run, strength, then cross-train.
+- A day with any active workout cannot retain a Rest placeholder.
+- Canonicalization occurs before adherence matching so one actual cannot appear both as a completed workout and a Rest-day bonus.
+- Legacy persisted plans are normalized on read; migration is not required for correct execution rendering.
+
 ---
 
 # 17. FINAL ARCHITECTURAL DEFINITION

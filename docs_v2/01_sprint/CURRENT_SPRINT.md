@@ -15,6 +15,7 @@
 | Fueling evidence semantics | DONE 06-23 | Ordinary meals are assumed normal; only explicit fueling evidence on sessions >=150 min is assessed |
 | Overnight exposure semantics | DONE 06-23 | Evening workouts are normal; only sessions reaching 02:00–05:00 count as overnight adaptation |
 | Home intelligence semantics | DONE 06-23 | Completed week drives readiness; current week drives progress/recovery; active plan drives today's instruction |
+| Coach weekly ordering | DONE 06-23 | Legacy Rest placeholders removed when a same-day workout exists; rows render Mon→Sun with multi-workouts adjacent |
 
 ### D5.2 locked decisions
 
@@ -31,6 +32,8 @@
 - Home readiness uses the latest completed week plus only the bounded current recovery adjustment.
 - Current-week distance/vertical remain progress metrics and do not replace the completed-week assessment basis.
 - Today's plan is labelled as a prescription, not as a completed activity.
+- A day cannot contain both Rest and an active workout in the canonical executable plan.
+- Actual activity may match only one canonical plan row; stale Rest placeholders cannot also display it as bonus.
 
 ---
 

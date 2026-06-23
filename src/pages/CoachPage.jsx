@@ -2046,16 +2046,15 @@ export default function CoachPage({ uid, initialTab }) {
                 />
 
                 {/* 7-day */}
-                {wp.planItems?.length > 0 && (
+                {weekAdherence?.dayResults?.length > 0 && (
                   <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                     <SecLabel>{s.planStructure}</SecLabel>
                     <div>
-                      {wp.planItems.map((item, index) => {
+                      {weekAdherence.dayResults.map((item, index) => {
                         const itemId = planItemIdentity(item, index);
-                        const dr = weekAdherence?.dayResults?.find((d, resultIndex) => planItemIdentity(d, resultIndex) === itemId);
                         return (
-                          <PlanItemRow key={itemId} item={item} status={dr?.status} actualKm={dr?.actualKm}
-                            actual={dr?.actuals?.[0] ?? null} expanded={expandedDay === itemId}
+                          <PlanItemRow key={itemId} item={item} status={item.status} actualKm={item.actualKm}
+                            actual={item.actuals?.[0] ?? null} expanded={expandedDay === itemId}
                             onToggle={() => setExpandedDay(p => p === itemId ? null : itemId)} s={s} weekId={wp.weekId} lang={lang} />
                         );
                       })}

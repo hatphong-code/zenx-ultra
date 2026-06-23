@@ -549,6 +549,29 @@ describe("buildWeeklyPlanBlueprint", () => {
 });
 
 describe("multi-workout day adherence", () => {
+  it("canonicalizes a legacy rest placeholder beside a completed workout", () => {
+    const planItems = [
+      { workoutId: "mon_rest", day: "mon", type: "rest", targetKm: 0, targetDurationMin: 0, targetVertM: 0 },
+      { workoutId: "tue_easy", day: "tue", type: "easy", targetKm: 17, targetDurationMin: 118, targetVertM: 68 },
+      { workoutId: "mon_easy", day: "mon", type: "easy", targetKm: 12.3, targetDurationMin: 111, targetVertM: 13 },
+    ];
+    const result = matchPlanToActuals(planItems, "2026-W26", [
+      {
+        derivedFromId: "strava_mon",
+        date: new Date("2026-06-22T13:00:00Z"),
+        activityType: "Run",
+        distanceKm: 12.288,
+        durationSec: 111 * 60,
+        elevationGainM: 13,
+      },
+    ]);
+
+    expect(result.dayResults.map(item => item.workoutId)).toEqual(["mon_easy", "tue_easy"]);
+    expect(result.dayResults[0].status).toBe("done");
+    expect(result.dayResults.some(item => item.status === "bonus")).toBe(false);
+    expect(result.weekSummary.totalActualKm).toBe(12.3);
+  });
+
   it("matches an easy run and core session independently on the same day", () => {
     const planItems = [
       { workoutId: "wed_easy", day: "wed", type: "easy", targetKm: 6, targetDurationMin: 42, targetVertM: 0 },

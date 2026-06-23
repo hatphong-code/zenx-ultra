@@ -74,7 +74,7 @@ export function parsePlanItems(responseText) {
       }
     }
     // Sort mon→sun
-    planItems.sort((a, b) => DAY_INDEX[a.day] - DAY_INDEX[b.day]);
+    const canonicalPlanItems = sortPlanItems(planItems);
 
     const weekTargets = raw.weekTargets
       ? {
@@ -83,9 +83,9 @@ export function parsePlanItems(responseText) {
           sessionCount: toNum(raw.weekTargets.sessionCount, 0),
           longRunKm:    toNum(raw.weekTargets.longRunKm, 0),
         }
-      : deriveWeekTargets(planItems);
+      : deriveWeekTargets(canonicalPlanItems);
 
-    return { planItems, weekTargets };
+    return { planItems: canonicalPlanItems, weekTargets };
   } catch {
     return null;
   }
@@ -381,7 +381,9 @@ export function matchPlanToActuals(planItems, weekId, sessionSignals) {
   todayMidnight.setHours(0, 0, 0, 0);
 
   const usedSignalIds = new Set();
-  const normalizedItems = withWorkoutIds(planItems);
+  // Canonicalize legacy/saved plans before matching. If a day contains an
+  // active workout, a stale Rest placeholder for that day is removed.
+  const normalizedItems = sortPlanItems(planItems);
   const dayResults = normalizedItems.map(item => {
     const offset  = DAY_INDEX[item.day] ?? 0;
     const dayDate = new Date(monday);
@@ -1467,8 +1469,9 @@ function deriveWeekTargets(planItems) {
 }
 
 function emptyAdherence(planItems) {
+  const canonicalItems = sortPlanItems(planItems ?? []);
   return {
-    dayResults:  (planItems ?? []).map(i => ({
+    dayResults:  canonicalItems.map(i => ({
       ...i, actuals: [], actualKm: null,
       status: i.type === "rest" ? "rest" : "no_data",
       deviation: null,

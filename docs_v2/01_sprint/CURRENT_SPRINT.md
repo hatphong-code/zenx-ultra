@@ -14,6 +14,7 @@
 | Coach integration | DONE | AI Coach and Coach Plan receive issue-day count and the low-weight recovery contract |
 | Fueling evidence semantics | DONE 06-23 | Ordinary meals are assumed normal; only explicit fueling evidence on sessions >=150 min is assessed |
 | Overnight exposure semantics | DONE 06-23 | Evening workouts are normal; only sessions reaching 02:00–05:00 count as overnight adaptation |
+| Home intelligence semantics | DONE 06-23 | Completed week drives readiness; current week drives progress/recovery; active plan drives today's instruction |
 
 ### D5.2 locked decisions
 
@@ -26,6 +27,10 @@
 - Missing provider fueling data is `unknown`, not `false` or zero.
 - Fueling is `not_required` when the week has no run of at least 150 minutes.
 - A run beginning after 20:00 but ending before the circadian-low window is an evening session, not night exposure.
+- Home must never interpret an incomplete current-week load score as athlete risk/readiness.
+- Home readiness uses the latest completed week plus only the bounded current recovery adjustment.
+- Current-week distance/vertical remain progress metrics and do not replace the completed-week assessment basis.
+- Today's plan is labelled as a prescription, not as a completed activity.
 
 ---
 

@@ -11,6 +11,7 @@ import { detectTrainingBlock } from "../lib/engines/blockEngine";
 import BlockBadge from "../components/ui/BlockBadge";
 import { computeAthleteFeatures } from "../lib/engines/athleteEngine";
 import { computeWeeklyFeatures } from "../lib/engines/signalEngine";
+import { selectHomeOverviewContext } from "../lib/engines/homeOverviewEngine";
 import { aggregateAthleteQuals, QUAL_SYSTEMS, getQualBadges, UTMB_CAT_COLOR } from "../lib/engines/qualificationSystems.js";
 import { toNum, getWeekId } from "../lib/utils";
 import { doc, getDoc } from "firebase/firestore";
@@ -56,14 +57,14 @@ const Ic = {
 const CF_BASE = import.meta.env.VITE_CF_BASE ?? "https://asia-southeast1-zenx-ultra.cloudfunctions.net";
 
 // Format relative time for sync pill ("just now", "5m ago", "2h ago")
-function fmtSyncAge(ts) {
+function fmtSyncAge(ts, lang = "en") {
   if (!ts) return null;
   const d = ts instanceof Date ? ts : (ts.toDate ? ts.toDate() : new Date(ts));
   const m = Math.floor((Date.now() - d.getTime()) / 60000);
-  if (m < 1) return "just now";
-  if (m < 60) return `${m}m ago`;
+  if (m < 1) return lang === "vi" ? "vừa xong" : "just now";
+  if (m < 60) return lang === "vi" ? `${m} phút trước` : `${m}m ago`;
   const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h ago`;
+  if (h < 24) return lang === "vi" ? `${h} giờ trước` : `${h}h ago`;
   return d.toLocaleDateString();
 }
 
@@ -460,7 +461,7 @@ export default function Dashboard({ user, onSignOut }) {
             initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -3 }} transition={{ duration: 0.16 }}
             style={{ minHeight: "100%" }}>
-            {tab === "overview" && <OverviewPage user={user} profile={profile} ready={ready} goTo={goToTab}/>}
+            {tab === "overview" && <OverviewPage user={user} profile={profile} ready={ready} goTo={goToTab} syncStatus={syncStatus}/>}
             {tab === "training" && (hasProfile ? <TrainingPage uid={user?.uid} onCoachTrigger={() => goToTab("coach", "plan")}/> : <Gate label="Signal Engine" goTo={goToTab}/>)}
             {tab === "race"     && (hasProfile ? <RacePage     uid={user?.uid}/> : <Gate label="Race Intelligence" goTo={goToTab}/>)}
             {tab === "coach"    && (hasProfile ? <CoachPage    uid={user?.uid} initialTab={coachInitialTab}/> : <Gate label="AI Coach" goTo={goToTab}/>)}
@@ -512,7 +513,7 @@ function scoreStatus(val, invert = false) {
 }
 
 // ── Overview ──────────────────────────────────────────────────────────────────
-function OverviewPage({ user, profile, ready, goTo }) {
+function OverviewPage({ user, profile, ready, goTo, syncStatus }) {
   const { t, lang }  = useLang();
   const f      = profile?._features;
   const name   = user?.displayName?.split(" ")[0] ?? "Athlete";
@@ -585,17 +586,18 @@ function OverviewPage({ user, profile, ready, goTo }) {
   // Saved signal may be stale (snapshot from last "Save" click).
   // Live agg always reflects latest Strava-synced sessions.
   const currentWeekId   = getWeekId();
-  const isCurrentWeek   = lastWeek?.weekId === currentWeekId;
+  const savedCurrentWeek = recentWeeks.find(week => week.weekId === currentWeekId) ?? null;
   const effectiveWeek   = (() => {
-    if (!lastWeek) return null;
-    if (!isCurrentWeek || !liveWeekAgg) return lastWeek;
+    if (!liveWeekAgg) return savedCurrentWeek ?? lastWeek;
     // Merge: live activity metrics + saved context (sleep/stress) → recompute features
     const merged = {
-      ...lastWeek,
+      ...(savedCurrentWeek ?? {}),
       ...liveWeekAgg,
+      weekId: currentWeekId,
       // Preserve user-set context from saved signal
-      avgSleepHours:  lastWeek.avgSleepHours  ?? 7,
-      avgStressLevel: lastWeek.avgStressLevel ?? 5,
+      avgSleepHours: savedCurrentWeek?.avgSleepHours ?? 7,
+      avgStressLevel: savedCurrentWeek?.avgStressLevel ?? 5,
+      recoveryIssueDays: savedCurrentWeek?.recoveryIssueDays ?? 0,
     };
     const freshFeatures = computeWeeklyFeatures(merged);
     return { ...merged, _features: freshFeatures };
@@ -606,31 +608,41 @@ function OverviewPage({ user, profile, ready, goTo }) {
     totalDistance:  effectiveWeek.totalDistance  ?? HOME_SUMMARY_FALLBACK.totalDistance,
     totalVertical:  effectiveWeek.totalVertical  ?? HOME_SUMMARY_FALLBACK.totalVertical,
     readiness:      effectiveWeek._features?.overallWeeklyReadiness ?? HOME_SUMMARY_FALLBACK.readiness,
-    longRunReady:   effectiveWeek._features?.longRunReadiness       ?? HOME_SUMMARY_FALLBACK.longRunReady,
-    verticalStress: effectiveWeek._features?.verticalStress         ?? HOME_SUMMARY_FALLBACK.verticalStress,
+    longRunReady:   effectiveWeek._features?.longRunReadinessScore ?? HOME_SUMMARY_FALLBACK.longRunReady,
+    verticalStress: effectiveWeek._features?.verticalStressIndex ?? HOME_SUMMARY_FALLBACK.verticalStress,
     avgSleep:       effectiveWeek.avgSleepHours ?? profile?.sleepBaseline?.avgHours ?? HOME_SUMMARY_FALLBACK.avgSleep,
     recoveryQuality:effectiveWeek.recoveryQuality ?? profile?.sleepBaseline?.recoveryQuality ?? HOME_SUMMARY_FALLBACK.recoveryQuality,
     acwr:           effectiveWeek._features?.acuteChronicRatio ?? effectiveWeek.acwr ?? HOME_SUMMARY_FALLBACK.acwr,
   } : HOME_SUMMARY_FALLBACK;
-  const homeReadiness = Math.round(weekSummary.readiness);
+  const overviewWeeks = effectiveWeek
+    ? [effectiveWeek, ...recentWeeks.filter(week => week.weekId !== effectiveWeek.weekId)]
+    : recentWeeks;
+  const homeContext = selectHomeOverviewContext(overviewWeeks, currentWeekId);
+  const focusWeek = homeContext.completedWeek ?? effectiveWeek;
+  const homeReadiness = homeContext.homeReadiness;
   const homeReadinessBand = homeReadiness >= 70
     ? { label: t.overview.readyBand, color: "var(--z-accent)" }
     : homeReadiness >= 45
       ? { label: t.overview.watchBand, color: "var(--z-amber)" }
       : { label: t.overview.atRiskBand, color: "var(--z-red)" };
-  const weekSeries = recentWeeks.length >= 2
-    ? recentWeeks.slice(0, 8).reverse().map(normalizeWeekRow)
+  const completedWeeks = recentWeeks.filter(week => week.weekId < currentWeekId);
+  const weekSeries = completedWeeks.length >= 2
+    ? completedWeeks.slice(0, 8).reverse().map(normalizeWeekRow)
     : HOME_WEEK_FALLBACK;
-  const focusDirective = homeReadiness >= 70
-    ? t.overview.focusProgress
-    : homeReadiness >= 45
-      ? t.overview.focusDeload
-      : t.overview.focusRecovery;
-  const focusReason = t.overview.focusReason(
+  const isRecoveryBlock = String(blockResult?.currentBlock ?? "").toLowerCase() === "recovery";
+  const focusDirective = isRecoveryBlock
+    ? t.overview.focusRecovery
+    : homeReadiness >= 70
+      ? t.overview.focusProgress
+      : homeReadiness >= 45
+        ? t.overview.focusDeload
+        : t.overview.focusRecovery;
+  const focusReason = (isRecoveryBlock ? t.overview.focusReasonRecovery : t.overview.focusReason)(
     Math.round(f?.fatigueTolerance ?? 69),
     homeReadiness,
-    Number(weekSummary.totalDistance).toLocaleString(),
-    Number(weekSummary.totalVertical).toLocaleString(),
+    Number(focusWeek?.totalDistance ?? 0).toLocaleString(),
+    Number(focusWeek?.totalVertical ?? 0).toLocaleString(),
+    focusWeek?.weekId ?? "—",
   );
   const dateLocale = lang === "vi" ? "vi-VN" : "en-GB";
 
@@ -641,7 +653,12 @@ function OverviewPage({ user, profile, ready, goTo }) {
         <div>
           <p style={P.greetSub}>{hi}</p>
           <h1 style={P.greetName}>{name}</h1>
-          <p style={P.greetMeta}>{profile ? t.overview.synced : t.common.setup} · {t.overview.weekLabel(weekSummary.weekId)}</p>
+          <p style={P.greetMeta}>
+            {profile
+              ? `${t.overview.syncedLabel} ${fmtSyncAge(syncStatus?.lastAt, lang) ?? "—"}`
+              : t.common.setup}
+            {" · "}{t.overview.weekLabel(currentWeekId)}
+          </p>
           {blockResult && (
             <motion.div style={{ marginTop: 10 }} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}>
               <BlockBadge blockResult={blockResult} t={t} />
@@ -720,10 +737,10 @@ function OverviewPage({ user, profile, ready, goTo }) {
               </div>
             </div>
             <div style={P.signalStrip}>
-              <SignalMini icon={<Ic.Mountain />} label={t.overview.longRunReady} value={Math.round(weekSummary.longRunReady)} color="var(--z-accent)" />
-              <SignalMini icon={<Ic.Bolt />} label={t.overview.verticalStress} value={Math.round(weekSummary.verticalStress)} color="var(--z-amber)" />
-              <SignalMini icon={<Ic.Moon />} label={t.overview.avgSleep} value={weekSummary.avgSleep} unit="h" color="var(--z-indigo)" />
-              <SignalMini icon={<Ic.Heart />} label={t.overview.recovery} value={weekSummary.recoveryQuality} unit="/10" color="var(--z-purple)" />
+              <SignalMini icon={<Ic.Mountain />} label={t.overview.longRunReady} value={Math.round(homeContext.longRunReadiness)} color="var(--z-accent)" />
+              <SignalMini icon={<Ic.Bolt />} label={t.overview.verticalStress} value={Math.round(homeContext.verticalStress)} color="var(--z-amber)" />
+              <SignalMini icon={<Ic.Moon />} label={t.overview.avgSleep} value={homeContext.avgSleepHours} unit="h" color="var(--z-indigo)" />
+              <SignalMini icon={<Ic.Heart />} label={t.overview.recoveryIssues} value={homeContext.recoveryIssueDays} color="var(--z-purple)" />
             </div>
           </motion.section>
 

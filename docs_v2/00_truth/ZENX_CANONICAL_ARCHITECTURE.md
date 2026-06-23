@@ -1486,6 +1486,17 @@ These records preserve replayability and explainability of planning changes. The
 - `nightTotalHours` measures qualifying session overlap with 00:00–05:00.
 - Coach Plan may use overnight exposure for race specificity, but ordinary evening sessions must not receive an adaptation bonus.
 
+## Home intelligence contract
+
+- Home is a synthesis surface, not another weekly signal calculator.
+- Latest completed week owns the readiness basis and completed training evidence.
+- Current week owns live progress and exception-based recovery context.
+- Active Coach Plan owns today's prescription and current block directive.
+- An incomplete current week must never be treated as a completed readiness assessment.
+- Current recovery may adjust the completed-week basis only through bounded recovery modifiers.
+- Long-run and vertical cards read canonical Signal Engine fields, never design fallbacks when real data exists.
+- A planned workout must be labelled as a plan until matching execution evidence exists.
+
 ---
 
 # 17. FINAL ARCHITECTURAL DEFINITION

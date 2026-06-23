@@ -1469,3 +1469,22 @@ weeklySignals/{weekId}  _features → Signal Engine → Prediction → AI Coach
 
 - `npm.cmd test` PASS — 15 files, 169 tests.
 - `npm.cmd run build` PASS.
+
+### Home intelligence correction — 2026-06-23
+
+- Root cause: Home recomputed `overallWeeklyReadiness` from the incomplete current week, so low early-week volume produced a false AT RISK score.
+- Home now separates three contexts:
+  - latest completed week: readiness basis, long-run readiness and vertical stress;
+  - current week: live distance/vertical progress, sleep and recovery exceptions;
+  - active Coach Plan: today's prescribed workout and block directive.
+- Current recovery exceptions may adjust completed-week readiness only through the bounded sleep/stress modifiers.
+- Fixed stale fallback field reads: `longRunReadinessScore` and `verticalStressIndex` are now canonical.
+- Removed static profile `recoveryQuality` from the Home daily strip; it now shows current-week recovery issue days.
+- Renamed Today's Activity to Today's Plan.
+- Sync age in the greeting now uses the same live timestamp as the provider pill.
+- Training-load readiness trend excludes the incomplete current week.
+
+### Verification
+
+- `npm.cmd test` PASS — 16 files, 172 tests.
+- `npm.cmd run build` PASS.

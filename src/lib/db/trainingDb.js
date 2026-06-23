@@ -7,11 +7,14 @@ import {
 } from "firebase/firestore";
 import { db } from "../../firebase";
 import { computeWeeklyFeatures } from "../engines/signalEngine";
+import { computeWeeklyRecoveryContext } from "../engines/recoveryContextEngine";
 import { manualActivityToActivity, activityToSessionSignal } from "../integrations/activityTransform";
 
 const sessCol = (uid) => collection(db, `users/${uid}/trainingSessions`);
 const weekCol = (uid) => collection(db, `users/${uid}/weeklySignals`);
 const weekRef = (uid, weekId) => doc(db, `users/${uid}/weeklySignals/${weekId}`);
+const recoveryCol = (uid) => collection(db, `users/${uid}/recoveryCheckins`);
+const recoveryRef = (uid, dateKey) => doc(db, `users/${uid}/recoveryCheckins/${dateKey}`);
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -86,6 +89,36 @@ export async function getRecentSessions(uid, count = 10) {
   const q    = query(sessCol(uid), orderBy("date", "desc"), limit(count));
   const snap = await getDocs(q);
   return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+}
+
+export async function getRecoveryExceptionsForWeek(uid, weekId) {
+  const snap = await getDocs(query(recoveryCol(uid), where("weekId", "==", weekId)));
+  return snap.docs
+    .map(d => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => String(b.dateKey).localeCompare(String(a.dateKey)));
+}
+
+export async function saveRecoveryException(uid, data) {
+  await setDoc(recoveryRef(uid, data.dateKey), {
+    dateKey: data.dateKey,
+    weekId: data.weekId,
+    sleepHours: data.sleepHours ?? null,
+    stressLevel: data.stressLevel ?? null,
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
+  return syncWeeklyRecoveryContext(uid, data.weekId);
+}
+
+export async function deleteRecoveryException(uid, dateKey, weekId) {
+  await deleteDoc(recoveryRef(uid, dateKey));
+  return syncWeeklyRecoveryContext(uid, weekId);
+}
+
+export async function syncWeeklyRecoveryContext(uid, weekId) {
+  const exceptions = await getRecoveryExceptionsForWeek(uid, weekId);
+  const context = computeWeeklyRecoveryContext(exceptions);
+  await saveWeeklyContext(uid, weekId, context);
+  return { exceptions, context };
 }
 
 // ── Weekly aggregation ────────────────────────────────────────────────────────
@@ -295,8 +328,12 @@ export async function saveWeeklyContext(uid, weekId, context) {
     ...base,
     ...(liveAgg ?? {}),          // overlay fresh activity metrics
     weekId,
-    avgSleepHours:  parseFloat(context.avgSleepHours)  || 7,
-    avgStressLevel: parseFloat(context.avgStressLevel) || 4,
+    avgSleepHours:  Number.isFinite(Number(context.avgSleepHours)) ? Number(context.avgSleepHours) : 7,
+    avgStressLevel: Number.isFinite(Number(context.avgStressLevel)) ? Number(context.avgStressLevel) : 5,
+    recoveryIssueDays: context.recoveryIssueDays ?? 0,
+    sleepIssueDays: context.sleepIssueDays ?? 0,
+    stressIssueDays: context.stressIssueDays ?? 0,
+    recoveryContextSource: context.recoveryContextSource ?? "daily_exceptions",
     manualOverride: true,
   };
   const features = computeWeeklyFeatures(merged);
@@ -506,6 +543,10 @@ export async function writeWeeklySignalsFromSessionSignals(uid, weekId) {
       weekId,
       avgSleepHours:  existingData.avgSleepHours  ?? 7,
       avgStressLevel: existingData.avgStressLevel ?? 5,
+      recoveryIssueDays: existingData.recoveryIssueDays ?? 0,
+      sleepIssueDays: existingData.sleepIssueDays ?? 0,
+      stressIssueDays: existingData.stressIssueDays ?? 0,
+      recoveryContextSource: existingData.recoveryContextSource ?? "daily_exceptions",
       manualOverride: true,
     };
     const features = computeWeeklyFeatures(merged);

@@ -608,7 +608,7 @@ function OverviewPage({ user, profile, ready, goTo }) {
     readiness:      effectiveWeek._features?.overallWeeklyReadiness ?? HOME_SUMMARY_FALLBACK.readiness,
     longRunReady:   effectiveWeek._features?.longRunReadiness       ?? HOME_SUMMARY_FALLBACK.longRunReady,
     verticalStress: effectiveWeek._features?.verticalStress         ?? HOME_SUMMARY_FALLBACK.verticalStress,
-    avgSleep:       effectiveWeek.avgSleep ?? profile?.sleepBaseline?.avgHours    ?? HOME_SUMMARY_FALLBACK.avgSleep,
+    avgSleep:       effectiveWeek.avgSleepHours ?? profile?.sleepBaseline?.avgHours ?? HOME_SUMMARY_FALLBACK.avgSleep,
     recoveryQuality:effectiveWeek.recoveryQuality ?? profile?.sleepBaseline?.recoveryQuality ?? HOME_SUMMARY_FALLBACK.recoveryQuality,
     acwr:           effectiveWeek._features?.acuteChronicRatio ?? effectiveWeek.acwr ?? HOME_SUMMARY_FALLBACK.acwr,
   } : HOME_SUMMARY_FALLBACK;
@@ -689,7 +689,7 @@ function OverviewPage({ user, profile, ready, goTo }) {
                 </p>
                 <button
                   style={{ padding:"8px 12px", background:"rgba(var(--z-purple-rgb), 0.1)", border:"1px solid rgba(var(--z-purple-rgb), 0.25)", borderRadius:6, color:"var(--z-purple)", fontSize:12, letterSpacing:"0.08em", fontFamily:"monospace", fontWeight:700, cursor:"pointer" }}
-                  onClick={() => goTo("coach", "plan")}
+                  onClick={() => goTo("coach", "week")}
                 >
                   {t.mondayBanner.cta}
                 </button>
@@ -851,10 +851,10 @@ function OverviewPage({ user, profile, ready, goTo }) {
             {[
               { label: t.overview.logTraining, hint: "Signal Engine",   tab: "training", Icon: Ic.PenLine,        accentCol: "var(--z-accent)" },
               { label: t.overview.calcRSI,     hint: "RSI v1.0",        tab: "race",     Icon: Ic.Flag,           accentCol: "var(--z-indigo)" },
-              { label: t.overview.askCoach,    hint: "Claude Sonnet 4", tab: "coach",    Icon: Ic.MessageCircle,  accentCol: "var(--z-purple)" },
+              { label: t.overview.askCoach,    hint: "Claude Sonnet 4", tab: "coach", coachTab: "chat", Icon: Ic.MessageCircle, accentCol: "var(--z-purple)" },
               { label: t.overview.checkGear,   hint: "Gear Engine",     tab: "gear",     Icon: Ic.Shield,         accentCol: "var(--z-amber)" },
             ].map(a => (
-              <motion.button key={a.tab} style={P.actionBtn} onClick={() => goTo(a.tab)} whileTap={{ scale: 0.98 }}>
+              <motion.button key={a.tab} style={P.actionBtn} onClick={() => goTo(a.tab, a.coachTab)} whileTap={{ scale: 0.98 }}>
                 <div style={P.actionLeft}>
                   <div style={{ ...P.actionIconWrap, background: `color-mix(in srgb, ${a.accentCol} 7%, transparent)`, color: a.accentCol }}>
                     <a.Icon />

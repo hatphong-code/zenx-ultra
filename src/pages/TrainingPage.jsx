@@ -3,13 +3,15 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useLang } from "../lib/i18n";
 import {
   addTrainingSession, getRecentSessions,
-  saveWeeklySignal, saveWeeklyContext, getRecentWeeklySignals,
+  saveWeeklyContext, getRecentWeeklySignals,
   aggregateWeekFromSessions, aggregateWeekFromSessionSignals,
   writeWeeklySignalsFromSessionSignals, getActivePlan,
+  syncWeeklyRecoveryContext, saveRecoveryException, deleteRecoveryException,
 } from "../lib/db/trainingDb";
 import { getActivitiesForDisplay, writeSessionSignals, getStravaIntegration, getSessionSignalsRecent } from "../lib/db/integrationDb";
 import { db } from "../firebase";
 import { computeWeeklyFeatures } from "../lib/engines/signalEngine";
+import { computeWeeklyRecoveryContext } from "../lib/engines/recoveryContextEngine";
 import { matchPlanToActuals } from "../lib/engines/planEngine";
 import { getWeekId, toNum } from "../lib/utils";
 import SectionLabel from "../components/ui/SectionLabel";
@@ -685,9 +687,17 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
   // ── Week Log context fields (only remaining manual inputs) ────────────────
   const [context, setContext] = useState({
     avgSleepHours: "7",
-    avgStressLevel: "4",
+    avgStressLevel: "5",
   });
-  const wc = (k, v) => setContext(p => ({ ...p, [k]: v }));
+  const [recoveryExceptions, setRecoveryExceptions] = useState([]);
+  const [recoveryEntry, setRecoveryEntry] = useState({
+    dateKey: new Date().toISOString().split("T")[0],
+    poorSleep: false,
+    sleepHours: "6",
+    highStress: false,
+    stressLevel: "7",
+  });
+  const wr = (k, v) => setRecoveryEntry(p => ({ ...p, [k]: v }));
 
   // ── Session form state ─────────────────────────────────────────────────────
   const defaultSess = {
@@ -735,6 +745,15 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
     getRecentSessions(uid, 8).then(setSessions).catch(console.error);
     getActivePlan(uid).then(setActivePlan).catch(() => setActivePlan(null));
     getSessionSignalsRecent(db, uid, 14).then(setSessionSignals).catch(() => setSessionSignals([]));
+    syncWeeklyRecoveryContext(uid, getWeekId())
+      .then(({ exceptions: items, context: recovery }) => {
+        setRecoveryExceptions(items);
+        setContext({
+          avgSleepHours: String(recovery.avgSleepHours),
+          avgStressLevel: String(recovery.avgStressLevel),
+        });
+      })
+      .catch(() => {});
 
     // D4-INT-S3 — load synced activities + backfill session signals once per mount
     let cancelled = false;
@@ -904,23 +923,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
     setSaving(true); setError(null);
     try {
       const weekId = getWeekId();
-
-      if (preview) {
-        // Full save: aggregated sessions + context
-        await saveWeeklySignal(uid, weekId, {
-          weekId,
-          weekStartDate: new Date(),
-          ...preview,
-          avgSleepHours:  toNum(context.avgSleepHours),
-          avgStressLevel: toNum(context.avgStressLevel),
-        });
-      } else {
-        // Context-only save: no sessions yet, but sleep/stress still matters
-        await saveWeeklyContext(uid, weekId, {
-          avgSleepHours:  context.avgSleepHours,
-          avgStressLevel: context.avgStressLevel,
-        });
-      }
+      await saveWeeklyContext(uid, weekId, computeWeeklyRecoveryContext(recoveryExceptions));
 
       const fresh = await getRecentWeeklySignals(uid, 6);
       setWeeks(fresh);
@@ -929,6 +932,55 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
       setTimeout(() => { setSaved(false); setMode("history"); }, 1200);
     } catch (e) {
       console.error(e);
+      setError(t.errors.saveFailed + ": " + e.message);
+    } finally { setSaving(false); }
+  }
+
+  async function doSaveRecoveryIssue() {
+    if (!recoveryEntry.poorSleep && !recoveryEntry.highStress) {
+      setError(t.training.selectRecoveryIssue);
+      return;
+    }
+    setSaving(true); setError(null);
+    try {
+      const date = new Date(`${recoveryEntry.dateKey}T12:00:00`);
+      const weekId = getWeekId(date);
+      if (weekId !== getWeekId()) {
+        setError(t.training.recoveryCurrentWeekOnly);
+        return;
+      }
+      const result = await saveRecoveryException(uid, {
+        dateKey: recoveryEntry.dateKey,
+        weekId,
+        sleepHours: recoveryEntry.poorSleep ? toNum(recoveryEntry.sleepHours) : null,
+        stressLevel: recoveryEntry.highStress ? toNum(recoveryEntry.stressLevel) : null,
+      });
+      setRecoveryExceptions(result.exceptions);
+      setContext({
+        avgSleepHours: String(result.context.avgSleepHours),
+        avgStressLevel: String(result.context.avgStressLevel),
+      });
+      setRecoveryEntry(p => ({ ...p, poorSleep: false, highStress: false }));
+      setSaved(true);
+      await refreshPreview();
+      setTimeout(() => setSaved(false), 1800);
+    } catch (e) {
+      console.error(e);
+      setError(t.errors.saveFailed + ": " + e.message);
+    } finally { setSaving(false); }
+  }
+
+  async function doDeleteRecoveryIssue(item) {
+    setSaving(true); setError(null);
+    try {
+      const result = await deleteRecoveryException(uid, item.dateKey, item.weekId);
+      setRecoveryExceptions(result.exceptions);
+      setContext({
+        avgSleepHours: String(result.context.avgSleepHours),
+        avgStressLevel: String(result.context.avgStressLevel),
+      });
+      await refreshPreview();
+    } catch (e) {
       setError(t.errors.saveFailed + ": " + e.message);
     } finally { setSaving(false); }
   }
@@ -1433,16 +1485,86 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
             </div>
           )}
 
-          {/* Context-only inputs */}
-          <SectionLabel>{t.training.context}</SectionLabel>
-          <SLR label={t.training.avgSleep} min={4} max={10} step={0.5}
-            value={context.avgSleepHours} onChange={v => wc("avgSleepHours", v)}
-            display={`${context.avgSleepHours}h`}
-            hint={t.training.sleepHint}/>
-          <SLR label={t.training.stress} min={1} max={10}
-            value={context.avgStressLevel} onChange={v => wc("avgStressLevel", v)}
-            display={`${context.avgStressLevel}/10`} accent="var(--z-amber)"
-            hint={t.training.stressHint}/>
+          {/* Recovery is exception-based: no entry means normal. */}
+          <SectionLabel>{t.training.recoveryCheckin}</SectionLabel>
+          <div style={{ ...F.histCard, marginBottom: 16 }}>
+            <div style={{ fontSize: 13, color: "var(--z-t1)", lineHeight: 1.5, marginBottom: 4 }}>
+              {t.training.recoveryDefault}
+            </div>
+            <div style={{ fontSize: 11, color: "var(--z-dim)", fontFamily: "monospace", lineHeight: 1.5, marginBottom: 14 }}>
+              {t.training.recoveryOnlyWhenNeeded}
+            </div>
+
+            <label style={F.lbl}>{t.training.date}</label>
+            <input type="date" value={recoveryEntry.dateKey}
+              max={new Date().toISOString().split("T")[0]}
+              onChange={e => wr("dateKey", e.target.value)}
+              style={{ ...F.inp, marginTop: 5, marginBottom: 12 }}/>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 14 }}>
+              <button type="button" onClick={() => wr("poorSleep", !recoveryEntry.poorSleep)}
+                style={{
+                  ...F.typeBtn,
+                  borderColor: recoveryEntry.poorSleep ? "var(--z-red)" : "var(--z-border-muted)",
+                  color: recoveryEntry.poorSleep ? "var(--z-red)" : "var(--z-muted)",
+                  background: recoveryEntry.poorSleep ? "color-mix(in srgb, var(--z-red) 8%, transparent)" : "transparent",
+                }}>
+                {t.training.poorSleep}
+              </button>
+              <button type="button" onClick={() => wr("highStress", !recoveryEntry.highStress)}
+                style={{
+                  ...F.typeBtn,
+                  borderColor: recoveryEntry.highStress ? "var(--z-amber)" : "var(--z-border-muted)",
+                  color: recoveryEntry.highStress ? "var(--z-amber)" : "var(--z-muted)",
+                  background: recoveryEntry.highStress ? "color-mix(in srgb, var(--z-amber) 8%, transparent)" : "transparent",
+                }}>
+                {t.training.highStress}
+              </button>
+            </div>
+
+            {recoveryEntry.poorSleep && (
+              <SLR label={t.training.sleepHours} min={3} max={6.5} step={0.5}
+                value={recoveryEntry.sleepHours} onChange={v => wr("sleepHours", v)}
+                display={`${recoveryEntry.sleepHours}h`}/>
+            )}
+            {recoveryEntry.highStress && (
+              <SLR label={t.training.stressLevel} min={6} max={10}
+                value={recoveryEntry.stressLevel} onChange={v => wr("stressLevel", v)}
+                display={`${recoveryEntry.stressLevel}/10`} accent="var(--z-amber)"/>
+            )}
+
+            <button type="button" onClick={doSaveRecoveryIssue} disabled={saving}
+              style={{ ...F.coachTrigger, width: "100%", justifyContent: "center", marginTop: 2 }}>
+              {t.training.saveRecoveryIssue}
+            </button>
+
+            <div style={{ marginTop: 12, paddingTop: 10, borderTop: "1px solid var(--z-border-muted)", fontSize: 11, color: "var(--z-dim)", fontFamily: "monospace" }}>
+              {t.training.weeklyRecoverySummary
+                .replace("{sleep}", context.avgSleepHours)
+                .replace("{stress}", context.avgStressLevel)}
+            </div>
+          </div>
+
+          {recoveryExceptions.length > 0 && (
+            <div style={{ marginBottom: 16 }}>
+              {recoveryExceptions.map(item => (
+                <div key={item.dateKey} style={{ ...F.histCard, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                  <div>
+                    <div style={{ fontSize: 12, color: "var(--z-t1)", fontFamily: "monospace" }}>{item.dateKey}</div>
+                    <div style={{ fontSize: 11, color: "var(--z-dim)", marginTop: 3 }}>
+                      {item.sleepHours != null ? `${item.sleepHours}h sleep` : ""}
+                      {item.sleepHours != null && item.stressLevel != null ? " · " : ""}
+                      {item.stressLevel != null ? `stress ${item.stressLevel}/10` : ""}
+                    </div>
+                  </div>
+                  <button type="button" onClick={() => doDeleteRecoveryIssue(item)}
+                    style={{ border: 0, background: "transparent", color: "var(--z-red)", cursor: "pointer", fontFamily: "monospace", fontSize: 11 }}>
+                    {t.training.remove}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
 
           {/* Signal preview */}
           {preview && (
@@ -1878,6 +2000,7 @@ const F = {
   page:      { padding: "14px 16px 0" },
   lbl:       { fontSize: 12, letterSpacing: "0.1em", color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", fontWeight: 600 },
   inp:       { width: "100%", background: "var(--z-panel)", border: "1px solid var(--z-border-muted)", borderRadius: 7, color: "var(--z-t1)", fontSize: 14, padding: "10px 12px", outline: "none", fontFamily: "var(--z-font-sans)", boxSizing: "border-box" },
+  typeBtn:   { padding: "10px 8px", border: "1px solid", borderRadius: 7, cursor: "pointer", fontFamily: "var(--z-font-mono)", fontSize: 11, letterSpacing: "0.05em" },
   grid2:     { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 14 },
   signalCard:{ background: "var(--z-panel)", border: "1px solid var(--z-border-muted)", borderRadius: 10, padding: 16, marginBottom: 16 },
   readRow:   { display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 16, paddingTop: 14, borderTop: "1px solid var(--z-border-muted)" },

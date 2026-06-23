@@ -22,3 +22,57 @@ describe("support training signals", () => {
     expect(features.supportLoadIndex).toBeGreaterThan(0);
   });
 });
+
+describe("low-weight recovery context", () => {
+  const training = {
+    totalDistance: 60,
+    totalVertical: 1500,
+    longestRunKm: 25,
+    trailSessionCount: 2,
+    fuelingTrailSessions: 2,
+    hadStrengthSession: true,
+    strengthDurationMin: 45,
+  };
+
+  it("keeps 7h sleep and stress 5 neutral", () => {
+    const result = computeWeeklyFeatures({
+      ...training,
+      avgSleepHours: 7,
+      avgStressLevel: 5,
+    });
+    expect(result.sleepModifier).toBe(0);
+    expect(result.stressModifier).toBe(0);
+  });
+
+  it("does not reward extra sleep or unusually low stress", () => {
+    const normal = computeWeeklyFeatures(training);
+    const better = computeWeeklyFeatures({
+      ...training,
+      avgSleepHours: 9,
+      avgStressLevel: 2,
+    });
+    expect(better.sleepModifier).toBe(0);
+    expect(better.stressModifier).toBe(0);
+    expect(better.overallWeeklyReadiness).toBe(normal.overallWeeklyReadiness);
+  });
+
+  it("caps the combined recovery penalty at eight points", () => {
+    const normal = computeWeeklyFeatures(training);
+    const poor = computeWeeklyFeatures({
+      ...training,
+      avgSleepHours: 3,
+      avgStressLevel: 10,
+    });
+    expect(poor.sleepModifier + poor.stressModifier).toBe(-8);
+    expect(normal.overallWeeklyReadiness - poor.overallWeeklyReadiness).toBe(8);
+  });
+
+  it("makes a single exception day only a small weekly adjustment", () => {
+    const result = computeWeeklyFeatures({
+      ...training,
+      avgSleepHours: 6.7,
+      avgStressLevel: 5.6,
+    });
+    expect(result.sleepModifier + result.stressModifier).toBe(-2);
+  });
+});

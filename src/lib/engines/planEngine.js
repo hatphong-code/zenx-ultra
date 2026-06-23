@@ -113,6 +113,7 @@ export function buildWeeklyPlanBlueprint({
   executionAssessment = null,
   planningContext = null,
 } = {}) {
+  const uniqueSessionSignals = dedupeSessionSignals(sessionSignals);
   const features = weekly?._features ?? {};
   const athleteFeatures = athlete?._features ?? {};
   const lastWeekKm = round1(num(weekly?.totalDistance ?? weekly?.weeklyKm, 0));
@@ -120,7 +121,7 @@ export function buildWeeklyPlanBlueprint({
   const macroBlock = macroWeek?.block ?? macroWeek?.phase ?? null;
   const block = normalizePlanningBlock(macroBlock ?? blockResult?.currentBlock, lastWeekKm, Boolean(macroBlock));
   const rule = BLOCK_RULES[block] ?? BLOCK_RULES.Base;
-  const sessionBaseline = getSessionWeeklyBaseline(sessionSignals, targetWeekId);
+  const sessionBaseline = getSessionWeeklyBaseline(uniqueSessionSignals, targetWeekId);
   const trendKm = num(blockResult?.weeklyTrend?.avgKm, 0);
   const trendVertM = num(blockResult?.weeklyTrend?.avgVertical, 0);
   const baselineKm = chooseLoadBaselineKm({
@@ -192,7 +193,7 @@ export function buildWeeklyPlanBlueprint({
     calibration,
   });
   const targetVertM = chooseWeeklyVertFromMacro(verticalModel.targetVertM, macroWeek, riskLevel);
-  const recentLongRunKm = getRecentLongestRunKm(sessionSignals);
+  const recentLongRunKm = getRecentLongestRunKm(uniqueSessionSignals);
   const previousLongRunKm = Math.max(num(weekly?.longestRunKm, 0), recentLongRunKm);
 
   const preferredSessionCount = intake.preferredSessionCount;
@@ -234,7 +235,7 @@ export function buildWeeklyPlanBlueprint({
     executionAssessment,
   });
 
-  const lockedItems = buildLockedActualItems(sessionSignals, targetWeekId);
+  const lockedItems = buildLockedActualItems(uniqueSessionSignals, targetWeekId);
   const fittedPlanItems = fitPlanAroundLockedItems(distributePlanItems({
     targetKm,
     targetVertM,
@@ -360,12 +361,13 @@ export function buildWeeklyPlanBlueprint({
 export function matchPlanToActuals(planItems, weekId, sessionSignals) {
   if (!planItems?.length) return emptyAdherence(planItems);
   if (!sessionSignals?.length) return emptyAdherence(planItems);
+  const uniqueSessionSignals = dedupeSessionSignals(sessionSignals);
 
   const monday = getWeekMonday(weekId);
 
   // Build date → signals[] map
   const sigMap = {};
-  for (const [signalIndex, sig] of sessionSignals.entries()) {
+  for (const [signalIndex, sig] of uniqueSessionSignals.entries()) {
     const d = sigToDate(sig);
     if (!d) continue;
     const k = isoDate(d);
@@ -1374,6 +1376,35 @@ function sigToDate(sig) {
 
 function typeScore(activityType, planType) {
   return (TYPE_COMPAT[planType] ?? []).includes(activityType) ? 10 : 0;
+}
+
+export function dedupeSessionSignals(sessionSignals = []) {
+  const seen = new Set();
+  const unique = [];
+  for (const signal of sessionSignals ?? []) {
+    const keys = sessionSignalIdentities(signal);
+    if (keys.some(key => seen.has(key))) continue;
+    keys.forEach(key => seen.add(key));
+    unique.push(signal);
+  }
+  return unique;
+}
+
+function sessionSignalIdentities(signal) {
+  const sourceId = signal?.derivedFromId ?? signal?.activityId ?? signal?.providerActivityId ?? null;
+  const date = sigToDate(signal);
+  const timestamp = date && !isNaN(date) ? date.getTime() : String(signal?.date ?? "");
+  const metricKey = [
+    "metrics",
+    timestamp,
+    String(signal?.activityType ?? "").toLowerCase(),
+    round1(num(signal?.distanceKm, 0)),
+    Math.round(num(signal?.durationSec, 0)),
+    Math.round(num(signal?.elevationGainM, 0)),
+    Math.round(num(signal?.avgHr, 0)),
+    Array.isArray(signal?.strengthFocus) ? [...signal.strengthFocus].sort().join("+") : "",
+  ].join(":");
+  return sourceId ? [`source:${sourceId}`, metricKey] : [metricKey];
 }
 
 function matchQuality(signal, item) {

@@ -16,6 +16,7 @@ import { getWeekId } from "../lib/utils";
 import { matchPlanToActuals, isPlanFinalWorkoutCompleted } from "../lib/engines/planEngine";
 import { buildCoachPlanningModule } from "../lib/engines/coachPlanningEngine";
 import { recalibrateMacroPlan } from "../lib/engines/macroPlanEngine";
+import { coachWeekSurfaceState } from "../lib/engines/coachPlanFlow";
 import {
   applyPlanningContextToAthlete,
   extractPlanningContextBlock,
@@ -57,7 +58,7 @@ function weekSummaryText(weekly) {
 - Longest run: ${weekly.longestRunKm ?? "N/A"}km · Sessions: ${weekly.sessionCount ?? "N/A"}
 - Back-to-back: ${weekly.hadBackToBack ?? "N/A"} · Night: ${weekly.hadNightRun ?? "N/A"} · Strength: ${weekly.hadStrengthSession ?? "N/A"}
 - Support work: Core ${weekly.coreDurationMin ?? 0}min · Strength ${weekly.strengthDurationMin ?? 0}min · Cross-train ${weekly.crossTrainDurationMin ?? 0}min
-- Sleep avg: ${weekly.avgSleepHours ?? "N/A"}h · Stress: ${weekly.avgStressLevel ?? "N/A"}/10
+- Recovery context: ${weekly.avgSleepHours ?? 7}h sleep · stress ${weekly.avgStressLevel ?? 5}/10 · ${weekly.recoveryIssueDays ?? 0} reported issue day(s)
 - Overall Readiness: ${weekly._features?.overallWeeklyReadiness ?? weekly.overallWeeklyReadiness ?? "N/A"}/100
 - Load Density: ${weekly._features?.weeklyLoadDensity ?? weekly.weeklyLoadDensity ?? "N/A"}
 - Long Run Readiness: ${weekly._features?.longRunReadinessScore ?? weekly.longRunReadinessScore ?? "N/A"}`;
@@ -128,7 +129,8 @@ ${weekly ? `
 - Longest run: ${weekly.longestRunKm}km · Sessions: ${weekly.sessionCount}
 - Back-to-back: ${weekly.hadBackToBack} · Night: ${weekly.hadNightRun} · Strength: ${weekly.hadStrengthSession}
 - Support work: Core ${weekly.coreDurationMin ?? 0}min · Strength ${weekly.strengthDurationMin ?? 0}min · Cross-train ${weekly.crossTrainDurationMin ?? 0}min
-- Sleep avg: ${weekly.avgSleepHours}h · Stress: ${weekly.avgStressLevel}/10
+- Recovery context: ${weekly.avgSleepHours ?? 7}h sleep · stress ${weekly.avgStressLevel ?? 5}/10 · ${weekly.recoveryIssueDays ?? 0} reported issue day(s)
+- Recovery contract: no report means normal (7h sleep, stress 5). Sleep/stress are low-weight, penalty-only context; never reward extra sleep or low stress.
 - Overall Readiness: ${weekly._features?.overallWeeklyReadiness ?? "N/A"}/100
 - Load Density: ${weekly._features?.weeklyLoadDensity ?? "N/A"}
 - Long Run Readiness: ${weekly._features?.longRunReadinessScore ?? "N/A"}
@@ -412,7 +414,8 @@ LAST WEEK SIGNAL ENGINE OUTPUTS:
 - Overall Readiness: ${weekly?._features?.overallWeeklyReadiness ?? "N/A"} / 100
 - Load Density: ${weekly?._features?.weeklyLoadDensity ?? "N/A"}
 - Long Run Readiness: ${weekly?._features?.longRunReadinessScore ?? "N/A"}
-- Sleep avg: ${weekly?.avgSleepHours ?? "N/A"}h · Stress: ${weekly?.avgStressLevel ?? "N/A"}/10
+- Recovery context: ${weekly?.avgSleepHours ?? 7}h sleep · stress ${weekly?.avgStressLevel ?? 5}/10 · ${weekly?.recoveryIssueDays ?? 0} reported issue day(s)
+- Recovery contract: no report means normal (7h sleep, stress 5). Treat this as low-weight, penalty-only context and never let it override the deterministic plan by itself.
 
 RECENT TRAINING SESSIONS (last 28 days):
 ${ctx.sessionSignals?.length > 0 ? buildSessionContext(ctx.sessionSignals, 28) : "No synced sessions yet."}
@@ -1814,7 +1817,7 @@ export default function CoachPage({ uid, initialTab }) {
   }
 
   function startReplacementDraft() {
-    if (!activePlan?.weekId) return;
+    if (!isCurrentActivePlan) return;
     setPlanMode("replacement");
     setPlanTargetWeekId(activePlan.weekId);
     setPlanText(null);
@@ -1912,12 +1915,16 @@ export default function CoachPage({ uid, initialTab }) {
   const showChatSave = !loading && messages.length >= 4 && hasCtx;
   const onlineLabel = lang === "vi" ? "TRỰC TUYẾN" : "ONLINE";
   const currentWeekId = getWeekId();
-  const hasCurrentActivePlan =
-    activePlan?.weekId === currentWeekId &&
-    activePlan?.status === "active" &&
-    activePlan?.type !== "chat_plan";
-  const planTabTitle = `${ui.racePlan} · ${ctx.races?.[0]?.name ?? currentWeekId}`;
   const hasDraftPlan = Boolean(planText || planDocId || planItems?.length);
+  const weekSurface = coachWeekSurfaceState({
+    activePlan,
+    currentWeekId,
+    hasDraftPlan,
+    planMode,
+  });
+  const hasCurrentActivePlan = weekSurface.hasCurrentActivePlan;
+  const isCurrentActivePlan = hasCurrentActivePlan;
+  const planTabTitle = `${ui.racePlan} · ${ctx.races?.[0]?.name ?? currentWeekId}`;
   const planTabSubtitle = lang === "vi"
     ? "Kiến trúc huấn luyện từ tuần hiện tại tới race day."
     : "Training architecture from the current week through race day.";
@@ -2002,7 +2009,7 @@ export default function CoachPage({ uid, initialTab }) {
             </div>
           )}
 
-          {!weekLoading && !activePlan && !hasDraftPlan && (
+          {!weekLoading && weekSurface.showGenerateCurrentWeek && (
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 16, padding: "32px 16px", textAlign: "center" }}>
               <span style={{ fontSize: 12, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em", lineHeight: 1.7, whiteSpace: "pre-line" }}>
                 {t.coach.weekNoActivePlan}
@@ -2013,13 +2020,13 @@ export default function CoachPage({ uid, initialTab }) {
             </div>
           )}
 
-          {!weekLoading && !activePlan && !hasDraftPlan && planError && (
+          {!weekLoading && weekSurface.showGenerateCurrentWeek && planError && (
             <div style={{ padding: "11px 14px", background: tint("red", 0.08), border: `1px solid ${tint("red", 0.2)}`, borderRadius: 9 }}>
               <span style={{ fontSize: 12, color: "var(--z-red)", fontFamily: "var(--z-font-mono)" }}>{planError}</span>
             </div>
           )}
 
-          {!weekLoading && activePlan && planMode !== "replacement" && (() => {
+          {!weekLoading && weekSurface.showCurrentWeekExecution && (() => {
             const wp = activePlan;
             const weekAdherence = wp.planItems?.length
               ? matchPlanToActuals(wp.planItems, wp.weekId ?? getWeekId(), ctx.sessionSignals ?? [])
@@ -2067,7 +2074,7 @@ export default function CoachPage({ uid, initialTab }) {
             );
           })()}
 
-          {!weekLoading && ((activePlan && planMode === "replacement") || (!activePlan && hasDraftPlan)) && (
+          {!weekLoading && weekSurface.showDraftReview && (
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               <div style={C.weekReviewHeader}>
                 <div>
@@ -2329,14 +2336,18 @@ export default function CoachPage({ uid, initialTab }) {
             </div>
           )}
 
-          {hasCtx && !hasCurrentActivePlan && (
+          {hasCtx && !hasCurrentActivePlan && !hasDraftPlan && (
             <div style={{ background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: 11, padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
               <span style={{ fontSize: 10, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.12em" }}>{ui.fullPlanInterface}</span>
               <span style={{ fontSize: 12, color: "var(--z-muted)", lineHeight: 1.55 }}>
                 {ui.fullPlanEmpty}
               </span>
-              <button type="button" onClick={() => setActiveTab("week")} style={{ ...C.secondaryBtn, alignSelf: "flex-start" }}>
-                {ui.openThisWeek}
+              <button type="button" onClick={() => {
+                setPlanMode("new");
+                setActiveTab("week");
+                generatePlan({ mode: "new" });
+              }} disabled={planLoading} style={{ ...C.primaryBtn, alignSelf: "flex-start", opacity: planLoading ? 0.6 : 1 }}>
+                {planLoading ? ui.generating : ui.generateWeekDraft}
               </button>
             </div>
           )}

@@ -79,17 +79,19 @@ export function computeWeeklyFeatures(sig = {}) {
   ));
 
   // ── Recovery context modifiers ───────────────────────────────────────────────
-  // Sleep: 8h=optimal(+10), 7h=neutral(0), 6h=warn(-8), <6=critical(-15)
-  const sleepModifier = avgSleepHours >= 8 ? 10
-    : avgSleepHours >= 7 ? 0
-    : avgSleepHours >= 6 ? -8
-    : -15;
+  // Recovery is a low-weight, penalty-only context signal.
+  // 7h sleep and stress 5 are neutral. Better values never add readiness.
+  const sleepModifier = avgSleepHours >= 7 ? 0
+    : avgSleepHours >= 6.5 ? -1
+    : avgSleepHours >= 6 ? -2
+    : avgSleepHours >= 5.5 ? -3
+    : -4;
 
-  // Stress: 1-3=low(+5), 4-6=neutral(0), 7-8=warn(-8), 9-10=critical(-15)
-  const stressModifier = avgStressLevel <= 3 ? 5
-    : avgStressLevel <= 6 ? 0
-    : avgStressLevel <= 8 ? -8
-    : -15;
+  const stressModifier = avgStressLevel <= 5 ? 0
+    : avgStressLevel <= 6 ? -1
+    : avgStressLevel <= 7 ? -2
+    : avgStressLevel <= 8 ? -3
+    : -4;
 
   // ── Overall Weekly Readiness ─────────────────────────────────────────────────
   // v2: sleep and stress now actively modify the score

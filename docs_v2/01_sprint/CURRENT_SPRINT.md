@@ -1,5 +1,25 @@
 # ZENX ULTRA — CURRENT SPRINT
-## Last updated: 2026-06-19
+## Last updated: 2026-06-23
+
+## D5.2 — Coach Plan Flow + Recovery Context — DONE 2026-06-23
+
+| Module | Status | Notes |
+|--------|--------|-------|
+| W26 plan flow | DONE | Current/previous week resolution no longer loops through W25 review or duplicates actuals |
+| Home -> AI Coach | DONE | Ask AI Coach opens Coach / Chat directly |
+| Core/Cross-train completion audit | DONE | Support signals, multi-workout adherence and next-week prescription covered by deterministic tests |
+| Recovery data contract | DONE | No daily input required; default sleep 7h and stress 5 |
+| Daily recovery exceptions | DONE | User records only insufficient sleep and/or unusually high stress |
+| Readiness weighting | DONE | Recovery is penalty-only, no positive bonus, combined penalty capped at 8 points |
+| Coach integration | DONE | AI Coach and Coach Plan receive issue-day count and the low-weight recovery contract |
+
+### D5.2 locked decisions
+
+- Missing recovery input means normal, not missing data.
+- Sleep above 7 hours and stress below 5 never add readiness.
+- Recovery context cannot independently collapse or override a deterministic Coach Plan.
+- Recovery records live at `users/{uid}/recoveryCheckins/{YYYY-MM-DD}` and roll up into weekly signals.
+- Training Week Log is the exception-entry surface; users do not maintain weekly sleep/stress sliders.
 
 ---
 

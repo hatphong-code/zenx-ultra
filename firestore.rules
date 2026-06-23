@@ -120,6 +120,10 @@ service cloud.firestore {
         allow read, write: if isOwner(uid);
       }
 
+      match /recoveryCheckins/{dateId} {
+        allow read, write: if isOwner(uid);
+      }
+
       match /races/{docId} {
         allow read, write: if isOwner(uid);
       }

@@ -1451,9 +1451,20 @@ users/{uid}/levelAssessments/current
 users/{uid}/macroPlans/{planId}
 users/{uid}/coachPlanningModules/{moduleId}
 users/{uid}/macroPlanReviews/{reviewId}
+users/{uid}/recoveryCheckins/{YYYY-MM-DD}
 ```
 
 These records preserve replayability and explainability of planning changes. The active executable weekly plan remains `users/{uid}/coachPlans/{planId}`.
+
+## Recovery context contract
+
+- Recovery capture is exception-based, not a required daily habit.
+- An absent daily record means normal: 7 hours sleep and stress 5/10.
+- A recovery check-in records only insufficient sleep, unusually high stress, or both.
+- Weekly sleep/stress values are derived from seven normal defaults plus recorded exceptions.
+- Better-than-normal sleep or stress never adds readiness.
+- Recovery is a penalty-only, low-weight context signal with a combined maximum adjustment of -8 readiness points.
+- Recovery context may add caution, but may not independently override deterministic training structure or collapse a Coach Plan.
 
 ---
 

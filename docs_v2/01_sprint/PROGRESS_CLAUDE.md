@@ -1426,3 +1426,26 @@ weeklySignals/{weekId}  _features → Signal Engine → Prediction → AI Coach
 - Khi có logo chính thức (transparent PNG), swap vào `deck.html` slide 1 và PPTX — layout không đổi
 - `AthleteHero.jsx` stats (100+, 47, D5) cần update thủ công khi traction tăng
 - blockEngine.js là next priority — prerequisites đã đủ (D5 Plan Loop ✅)
+## [Session — Coach Plan Flow + Recovery Exceptions] — DONE 2026-06-23
+
+### Product decisions
+
+- Normal recovery defaults are fixed at 7 hours sleep and stress 5/10.
+- No check-in means the athlete felt normal; it is not treated as missing data.
+- Users record only abnormal days: insufficient sleep and/or unusually high stress.
+- Sleeping more than 7 hours and stress below 5 do not create a readiness bonus.
+- Sleep/stress are low-weight context. Their combined weekly readiness penalty is capped at 8 points.
+
+### Implementation
+
+- Added `recoveryContextEngine.js` to aggregate daily exceptions into a seven-day weekly context.
+- Added Firestore `recoveryCheckins/{dateKey}` persistence and weekly-signal synchronization.
+- Replaced mandatory weekly sleep/stress sliders with an issue-only daily form and removable issue history.
+- Updated Signal Engine modifiers and Coach prompts with the exception-based, penalty-only contract.
+- Corrected Home to read weekly `avgSleepHours`.
+- Included the W26 Coach Plan routing, duplicate-actual prevention, and Home -> Coach Chat fixes in the same release.
+
+### Verification
+
+- `npm.cmd test` PASS — 15 files, 162 tests.
+- `npm.cmd run build` PASS.

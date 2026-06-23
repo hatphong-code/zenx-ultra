@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildWeeklyPlanBlueprint, matchPlanToActuals } from "./planEngine";
+import { buildWeeklyPlanBlueprint, dedupeSessionSignals, matchPlanToActuals } from "./planEngine";
 
 const ATHLETE_STRONG = {
   experience: { level: "Intermediate" },
@@ -576,6 +576,51 @@ describe("multi-workout day adherence", () => {
 
     expect(result.dayResults.every(item => item.status === "missed")).toBe(true);
     expect(result.weekSummary.completedCount).toBe(0);
+  });
+});
+
+describe("duplicate session signal protection", () => {
+  it("deduplicates the same activity across duplicate signal documents", () => {
+    const activity = {
+      date: new Date("2026-06-22T06:00:00"),
+      activityType: "Run",
+      distanceKm: 12,
+      durationSec: 75 * 60,
+      elevationGainM: 120,
+      avgHr: 142,
+    };
+    const signals = [
+      { ...activity, derivedFromId: "strava_123" },
+      { ...activity, derivedFromId: "legacy_copy_123" },
+    ];
+
+    expect(dedupeSessionSignals(signals)).toHaveLength(1);
+  });
+
+  it("locks a duplicated current-week actual only once", () => {
+    const activity = {
+      date: new Date("2026-06-22T06:00:00"),
+      activityType: "Run",
+      distanceKm: 12,
+      durationSec: 75 * 60,
+      elevationGainM: 120,
+      avgHr: 142,
+    };
+    const blueprint = buildWeeklyPlanBlueprint({
+      athlete: ATHLETE_STRONG,
+      weekly: WEEKLY_STABLE,
+      blockResult: { currentBlock: "Base" },
+      targetWeekId: "2026-W26",
+      sessionSignals: [
+        { ...activity, derivedFromId: "strava_123" },
+        { ...activity, derivedFromId: "legacy_copy_123" },
+      ],
+    });
+
+    const mondayActuals = blueprint.planItems.filter(item => item.day === "mon" && item.locked);
+    expect(mondayActuals).toHaveLength(1);
+    expect(mondayActuals[0].targetKm).toBe(12);
+    expect(blueprint.lockedActuals.filter(item => item.day === "mon")).toHaveLength(1);
   });
 });
 

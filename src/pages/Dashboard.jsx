@@ -11,7 +11,7 @@ import { detectTrainingBlock } from "../lib/engines/blockEngine";
 import BlockBadge from "../components/ui/BlockBadge";
 import { computeAthleteFeatures } from "../lib/engines/athleteEngine";
 import { computeWeeklyFeatures } from "../lib/engines/signalEngine";
-import { selectHomeOverviewContext } from "../lib/engines/homeOverviewEngine";
+import { buildHomeWeekSeries, selectHomeOverviewContext } from "../lib/engines/homeOverviewEngine";
 import { aggregateAthleteQuals, QUAL_SYSTEMS, getQualBadges, UTMB_CAT_COLOR } from "../lib/engines/qualificationSystems.js";
 import { toNum, getWeekId } from "../lib/utils";
 import { doc, getDoc } from "firebase/firestore";
@@ -22,7 +22,7 @@ import { MetricCard, SettingRow } from "../components/ui";
 import TrainingPage  from "./TrainingPage";
 import RacePage      from "./RacePage";
 import GearPage      from "./GearPage";
-import CoachPage     from "./CoachPage";
+import CoachPage, { localizePlanNote } from "./CoachPage";
 import StravaConnect from "../components/StravaConnect";
 import { theme } from "../lib/theme/tokens";
 import { applyThemeVars } from "../lib/theme/applyThemeVars";
@@ -94,17 +94,6 @@ function hexToRgba(hex, alpha) {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-const HOME_WEEK_FALLBACK = [
-  { label: "13", km: 52, readiness: 70 },
-  { label: "14", km: 64, readiness: 67 },
-  { label: "15", km: 78, readiness: 62 },
-  { label: "16", km: 55, readiness: 75 },
-  { label: "17", km: 83, readiness: 60 },
-  { label: "18", km: 96, readiness: 52 },
-  { label: "19", km: 74, readiness: 58 },
-  { label: "20", km: 70, readiness: 64 },
-];
-
 const HOME_SUMMARY_FALLBACK = {
   weekId: "2026-W20",
   totalDistance: 70,
@@ -116,20 +105,6 @@ const HOME_SUMMARY_FALLBACK = {
   recoveryQuality: 7,
   acwr: 1.18,
 };
-
-function weekLabel(weekId, index) {
-  const m = String(weekId ?? "").match(/W?(\d{1,2})$/i);
-  return m ? m[1] : String(index + 1).padStart(2, "0");
-}
-
-function normalizeWeekRow(row, index) {
-  const features = row?._features ?? {};
-  return {
-    label: weekLabel(row?.weekId, index),
-    km: Number(row?.totalDistance ?? row?.distanceKm ?? row?.km ?? 0),
-    readiness: Number(features.overallWeeklyReadiness ?? row?.readiness ?? HOME_WEEK_FALLBACK[index]?.readiness ?? 64),
-  };
-}
 
 // ── Provider Sync Pill ────────────────────────────────────────────────────────
 // Shows provider logo in header with spinning green ring when syncing.
@@ -625,10 +600,7 @@ function OverviewPage({ user, profile, ready, goTo, syncStatus }) {
     : homeReadiness >= 45
       ? { label: t.overview.watchBand, color: "var(--z-amber)" }
       : { label: t.overview.atRiskBand, color: "var(--z-red)" };
-  const completedWeeks = recentWeeks.filter(week => week.weekId < currentWeekId);
-  const weekSeries = completedWeeks.length >= 2
-    ? completedWeeks.slice(0, 8).reverse().map(normalizeWeekRow)
-    : HOME_WEEK_FALLBACK;
+  const weekSeries = buildHomeWeekSeries(overviewWeeks, currentWeekId, 12);
   const isRecoveryBlock = String(blockResult?.currentBlock ?? "").toLowerCase() === "recovery";
   const focusDirective = isRecoveryBlock
     ? t.overview.focusRecovery
@@ -795,7 +767,7 @@ function OverviewPage({ user, profile, ready, goTo, syncStatus }) {
                 {todayPlan.note && (
                   <p style={{ fontSize:12, color:"var(--z-muted)", fontFamily:"monospace",
                     marginTop:8, lineHeight:1.65, margin:"8px 0 0" }}>
-                    {todayPlan.note}
+                    {localizePlanNote(todayPlan.note, lang)}
                   </p>
                 )}
               </motion.section>
@@ -1876,7 +1848,17 @@ function ZLoadChart({ weeks }) {
   const yBar  = v => H - barH(v);
   const yTick = v => H - (v / maxTick) * CHART_H;
   const ry    = v => H - (v / 100) * (H - 12) - 4;
-  const linePts = weeks.map((w, i) => `${x(i)},${ry(w.readiness)}`).join(" ");
+  const readinessSegments = [];
+  let currentSegment = [];
+  weeks.forEach((week, index) => {
+    if (Number.isFinite(week.readiness)) {
+      currentSegment.push(`${x(index)},${ry(week.readiness)}`);
+    } else if (currentSegment.length) {
+      readinessSegments.push(currentSegment);
+      currentSegment = [];
+    }
+  });
+  if (currentSegment.length) readinessSegments.push(currentSegment);
 
   return (
     <svg width="100%" viewBox={`0 0 ${W} ${H + 22}`} style={P.loadChart} aria-label="Training load chart">
@@ -1900,7 +1882,7 @@ function ZLoadChart({ weeks }) {
       {/* Bars */}
       {weeks.map((w, i) => {
         const h       = barH(w.km);
-        const current = i === weeks.length - 1;
+        const current = w.current === true;
         return (
           <g key={`${w.label}-${i}`}>
             <rect
@@ -1919,12 +1901,14 @@ function ZLoadChart({ weeks }) {
       })}
 
       {/* Readiness line */}
-      <polyline points={linePts} fill="none" stroke="var(--z-indigo)"
-        strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-      {weeks.map((w, i) => (
+      {readinessSegments.map((segment, index) => (
+        <polyline key={`readiness-${index}`} points={segment.join(" ")} fill="none" stroke="var(--z-indigo)"
+          strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      ))}
+      {weeks.map((w, i) => Number.isFinite(w.readiness) ? (
         <circle key={`dot-${w.label}-${i}`}
           cx={x(i)} cy={ry(w.readiness)} r="2.1" fill="var(--z-indigo)" />
-      ))}
+      ) : null)}
     </svg>
   );
 }

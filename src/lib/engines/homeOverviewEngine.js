@@ -36,3 +36,48 @@ export function selectHomeOverviewContext(weeks = [], currentWeekId) {
     currentRecoveryAdjustment,
   };
 }
+
+function weekIdFromDate(date) {
+  const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const day = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - day);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const week = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+  return `${d.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
+}
+
+function weekMonday(weekId) {
+  const match = String(weekId ?? "").match(/^(\d{4})-W(\d{2})$/);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const week = Number(match[2]);
+  const jan4 = new Date(Date.UTC(year, 0, 4));
+  const jan4Day = jan4.getUTCDay() || 7;
+  jan4.setUTCDate(jan4.getUTCDate() - jan4Day + 1 + (week - 1) * 7);
+  return jan4;
+}
+
+export function buildHomeWeekSeries(weeks = [], currentWeekId, count = 12) {
+  const currentMonday = weekMonday(currentWeekId);
+  if (!currentMonday) return [];
+  const byWeek = new Map(weeks.filter(Boolean).map(week => [week.weekId, week]));
+
+  return Array.from({ length: count }, (_, index) => {
+    const date = new Date(currentMonday);
+    date.setUTCDate(date.getUTCDate() - (count - 1 - index) * 7);
+    const weekId = weekIdFromDate(date);
+    const source = byWeek.get(weekId);
+    const features = source?._features ?? {};
+    return {
+      weekId,
+      label: weekId.slice(-2).replace(/^0/, ""),
+      km: Number(source?.totalDistance ?? source?.distanceKm ?? 0),
+      readiness: weekId === currentWeekId
+        ? null
+        : Number.isFinite(Number(features.overallWeeklyReadiness ?? source?.readiness))
+          ? Number(features.overallWeeklyReadiness ?? source?.readiness)
+          : null,
+      current: weekId === currentWeekId,
+    };
+  });
+}

@@ -284,7 +284,7 @@ function localizeRiskFlag(flag, lang = "en") {
   return coachLocale(lang).riskFlags[flag] ?? String(flag).replaceAll("_", " ");
 }
 
-function localizePlanNote(note, lang = "en") {
+export function localizePlanNote(note, lang = "en") {
   if (!note) return "";
   const notes = coachLocale(lang).planNotes;
   const exact = {

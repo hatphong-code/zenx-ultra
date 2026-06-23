@@ -1505,6 +1505,14 @@ These records preserve replayability and explainability of planning changes. The
 - Canonicalization occurs before adherence matching so one actual cannot appear both as a completed workout and a Rest-day bonus.
 - Legacy persisted plans are normalized on read; migration is not required for correct execution rendering.
 
+## Home chart and localization contract
+
+- Structured workout notes have one shared localization path across Coach and Home.
+- Home's training-load chart is a calendar window of the latest 12 ISO weeks, not merely a list of stored weekly documents.
+- Missing weeks remain visible with zero kilometers.
+- The current week always appears and carries live distance/vertical progress.
+- Current-week readiness is not plotted as a completed assessment; the readiness line ends at the latest completed week.
+
 ---
 
 # 17. FINAL ARCHITECTURAL DEFINITION

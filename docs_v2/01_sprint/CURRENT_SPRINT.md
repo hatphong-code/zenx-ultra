@@ -16,6 +16,7 @@
 | Overnight exposure semantics | DONE 06-23 | Evening workouts are normal; only sessions reaching 02:00–05:00 count as overnight adaptation |
 | Home intelligence semantics | DONE 06-23 | Completed week drives readiness; current week drives progress/recovery; active plan drives today's instruction |
 | Coach weekly ordering | DONE 06-23 | Legacy Rest placeholders removed when a same-day workout exists; rows render Mon→Sun with multi-workouts adjacent |
+| Home locale + rolling chart | DONE 06-23 | Today Plan note uses Coach localization; 12-week chart always ends at current ISO week |
 
 ### D5.2 locked decisions
 
@@ -34,6 +35,9 @@
 - Today's plan is labelled as a prescription, not as a completed activity.
 - A day cannot contain both Rest and an active workout in the canonical executable plan.
 - Actual activity may match only one canonical plan row; stale Rest placeholders cannot also display it as bonus.
+- Home and Coach use the same localization function for structured workout notes.
+- The training-load chart always contains the current ISO week, including zero-activity weeks.
+- Current-week kilometers are shown as progress; current-week readiness remains unplotted until the week is complete.
 
 ---
 

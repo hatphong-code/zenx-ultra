@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { selectHomeOverviewContext } from "./homeOverviewEngine";
+import { buildHomeWeekSeries, selectHomeOverviewContext } from "./homeOverviewEngine";
 
 describe("Home overview context", () => {
   const weeks = [
@@ -51,5 +51,29 @@ describe("Home overview context", () => {
     expect(result.homeReadiness).toBe(59);
     expect(result.currentRecoveryAdjustment).toBe(-3);
     expect(result.recoveryIssueDays).toBe(2);
+  });
+});
+
+describe("Home 12-week chart series", () => {
+  it("always ends with the current week and keeps partial readiness unscored", () => {
+    const series = buildHomeWeekSeries([
+      { weekId: "2026-W25", totalDistance: 134.7, _features: { overallWeeklyReadiness: 62 } },
+      { weekId: "2026-W26", totalDistance: 12.3, _features: { overallWeeklyReadiness: 22 } },
+    ], "2026-W26", 12);
+
+    expect(series).toHaveLength(12);
+    expect(series.at(-1)).toMatchObject({
+      weekId: "2026-W26",
+      label: "26",
+      km: 12.3,
+      readiness: null,
+      current: true,
+    });
+    expect(series.at(-2).readiness).toBe(62);
+  });
+
+  it("includes an empty current week even before the first activity", () => {
+    const series = buildHomeWeekSeries([], "2026-W26", 12);
+    expect(series.at(-1)).toMatchObject({ weekId: "2026-W26", km: 0, readiness: null });
   });
 });

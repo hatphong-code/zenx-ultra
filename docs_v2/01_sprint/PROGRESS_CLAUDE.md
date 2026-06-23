@@ -1504,3 +1504,18 @@ weeklySignals/{weekId}  _features → Signal Engine → Prediction → AI Coach
 
 - `npm.cmd test` PASS — 16 files, 173 tests.
 - `npm.cmd run build` PASS.
+
+### Home locale + 12-week rolling window — 2026-06-23
+
+- Home now reuses Coach's `localizePlanNote()` for Today's Plan, so structured plan notes follow the selected language.
+- The chart series is generated from ISO week IDs rather than only existing completed documents.
+- The 12-week window always ends at the current week:
+  - W26 displays 12.3 km from Monday, June 22, 2026;
+  - an empty current week still displays its week label with 0 km.
+- Current-week readiness is intentionally `null` in the chart until completion; the readiness line therefore ends at W25 while the km bars continue through W26.
+- Removed synthetic fallback training history from the production Home chart.
+
+### Verification
+
+- `npm.cmd test` PASS — 16 files, 175 tests.
+- `npm.cmd run build` PASS.

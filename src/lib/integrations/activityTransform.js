@@ -277,26 +277,41 @@ function inferSurface(activityType) {
 }
 
 /**
- * Infer whether a session started at night (20:00–05:00 local time)
- * and estimate how many hours were run in darkness.
+ * "Night adaptation" means overnight/circadian-low exposure, not an ordinary
+ * evening workout. A session qualifies only when it reaches 02:00–05:00 local
+ * time for at least 30 minutes. nightHours reports its 00:00–05:00 overlap.
  */
-function inferNight(startDateLocal, durationHrs) {
-  if (!startDateLocal) return { isNightSession: false, nightHours: 0 };
-  const d    = new Date(startDateLocal);
-  const hour = isNaN(d.getTime()) ? 12 : d.getHours();
-  const isNight = hour >= 20 || hour < 5;
-  if (!isNight) return { isNightSession: false, nightHours: 0 };
-
-  // Rough estimate: hours remaining in 20:00–05:00 window from start
-  let nightHours;
-  if (hour >= 20) {
-    // e.g. start 22:00, window ends at 05:00 next day = 7 hrs remaining
-    nightHours = Math.min(durationHrs, 24 - hour + 5);
-  } else {
-    // e.g. start 03:00, window ends at 05:00 = 2 hrs remaining
-    nightHours = Math.min(durationHrs, 5 - hour);
+export function inferNight(startDateLocal, durationHrs) {
+  const match = typeof startDateLocal === "string"
+    ? startDateLocal.match(/T(\d{2}):(\d{2})/)
+    : null;
+  if (!match || !Number.isFinite(durationHrs) || durationHrs <= 0) {
+    return { isNightSession: false, nightHours: 0, eveningSession: false };
   }
-  return { isNightSession: true, nightHours: Math.round(nightHours * 10) / 10 };
+
+  const startMin = Number(match[1]) * 60 + Number(match[2]);
+  const endMin = startMin + durationHrs * 60;
+  const overlap = (a1, a2, b1, b2) => Math.max(0, Math.min(a2, b2) - Math.max(a1, b1));
+  const overnightMinutes =
+    overlap(startMin, endMin, 0, 5 * 60) +
+    overlap(startMin, endMin, 24 * 60, 29 * 60);
+  const circadianLowMinutes =
+    overlap(startMin, endMin, 2 * 60, 5 * 60) +
+    overlap(startMin, endMin, 26 * 60, 29 * 60);
+  const isNightSession = circadianLowMinutes >= 30;
+
+  return {
+    isNightSession,
+    nightHours: isNightSession ? Math.round((overnightMinutes / 60) * 10) / 10 : 0,
+    eveningSession: !isNightSession && startMin >= 18 * 60,
+  };
+}
+
+export function classifyFuelingRequirement(durationSec = 0) {
+  const durationMin = Number(durationSec) / 60;
+  if (durationMin < 75) return "not_required";
+  if (durationMin < 150) return "optional";
+  return "recommended";
 }
 
 /** "strava" → "strava_derived" | "manual"/"gpx" → "manual" */
@@ -340,7 +355,9 @@ export function activityToSessionSignal(activity) {
   const durationHrs = (activity.movingTimeSec ?? 0) / 3600;
 
   const surface                     = inferSurface(activity.activityType);
-  const { isNightSession, nightHours } = inferNight(startLocal, durationHrs);
+  const { isNightSession, nightHours, eveningSession } = inferNight(startLocal, durationHrs);
+  const fuelingRequirement = classifyFuelingRequirement(activity.movingTimeSec);
+  const fuelingReported = typeof activity.fuelingUsed === "boolean";
 
   // date as JS Date — caller (integrationDb.writeSessionSignals) converts to Timestamp.
   // ALWAYS use startDate (UTC ISO with 'Z') — timezone-agnostic in all environments.
@@ -367,6 +384,7 @@ export function activityToSessionSignal(activity) {
     surface,
     isNightSession,
     nightHours,
+    eveningSession,
 
     // ── Biometrics (nullable — not all providers supply these) ───────────────
     avgHr:     activity.avgHr     ?? null,
@@ -378,7 +396,9 @@ export function activityToSessionSignal(activity) {
     // Strength and cross-train sessions: distanceKm=0, still write for hadStrength tracking.
     perceivedEffort:  activity.perceivedEffort  ?? null,
     backToBack:       activity.backToBack       ?? false,
-    fuelingUsed:      activity.fuelingUsed      ?? false,
+    fuelingRequirement,
+    fuelingDataStatus: fuelingReported ? "reported" : "unknown",
+    fuelingUsed:      fuelingReported ? activity.fuelingUsed : null,
     gelRatio:         activity.fuelingUsed ? (activity.gelRatio ?? null) : null,
     fuelingFrequency: activity.fuelingUsed ? (activity.fuelingFrequency ?? null) : null,
     strengthFocus:    activity.strengthFocus    ?? null,

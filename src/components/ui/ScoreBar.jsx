@@ -10,7 +10,8 @@ function toTitleCase(str) {
 
 export default function ScoreBar({ label, value = 0, color = "var(--z-accent)", hint, invert = false }) {
   // invert: bar fills from right (lower = better), used for risk/wear scores
-  const displayValue = invert ? Math.max(1, 100 - value) : Math.max(1, value);
+  const hasValue = Number.isFinite(value);
+  const displayValue = !hasValue ? 0 : invert ? Math.max(1, 100 - value) : Math.max(1, value);
 
   return (
     <div style={{ marginBottom: 12 }}>
@@ -19,7 +20,7 @@ export default function ScoreBar({ label, value = 0, color = "var(--z-accent)", 
           <span style={S.lbl}>{toTitleCase(label)}</span>
           {hint && <span style={S.hint}>{hint}</span>}
         </div>
-        <span style={{ ...S.lbl, color: "var(--z-t2)", fontWeight: 600, marginLeft: 8, flexShrink: 0 }}>{value}</span>
+        <span style={{ ...S.lbl, color: "var(--z-t2)", fontWeight: 600, marginLeft: 8, flexShrink: 0 }}>{hasValue ? value : "N/A"}</span>
       </div>
       <div style={S.track}>
         <motion.div

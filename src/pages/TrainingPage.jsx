@@ -605,7 +605,7 @@ function WeekCard({ wk, prevScore, i, t, defaultExpanded = false }) {
       </div>
 
       {/* v2 fueling data */}
-      {(wk.avgGelRatio !== undefined && wk.trailSessionCount > 0) && (
+      {(Number.isFinite(wk.avgGelRatio) && wk.fuelingObservedSessionCount > 0) && (
         <div style={{ marginBottom: 8, display: "flex", gap: 8, alignItems: "center" }}>
           <span style={{ fontSize: 11, color: "var(--z-dim)", fontFamily: "monospace" }}>
             {t.training.fuelingData}:
@@ -617,7 +617,7 @@ function WeekCard({ wk, prevScore, i, t, defaultExpanded = false }) {
 
       <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
         {wk.hadBackToBack      && <Badge label="B2B"/>}
-        {wk.hadNightRun        && <Badge label={wk.nightTotalHours > 0 ? `NIGHT ${wk.nightTotalHours}h` : "NIGHT"} color="var(--z-purple)"/>}
+        {wk.hadNightRun        && <Badge label={wk.nightTotalHours > 0 ? `OVERNIGHT ${wk.nightTotalHours}h` : "OVERNIGHT"} color="var(--z-purple)"/>}
         {wk.hadStrengthSession && <Badge label="STR"   color="var(--z-indigo)"/>}
       </div>
 
@@ -633,7 +633,7 @@ function WeekCard({ wk, prevScore, i, t, defaultExpanded = false }) {
               <ScoreBar label={t.training.sigLoad}     value={f.weeklyLoadDensity ?? 0}/>
               <ScoreBar label={t.training.sigVert}     value={f.verticalStressIndex ?? 0}/>
               <ScoreBar label={t.training.sigLongRun}  value={f.longRunReadinessScore ?? 0}/>
-              <ScoreBar label={t.training.sigFueling}  value={f.fuelingConsistencyScore ?? 0}/>
+              <ScoreBar label={t.training.sigFueling}  value={f.fuelingConsistencyScore}/>
               <ScoreBar label={t.training.sigStrength} value={f.strengthSupportIndex ?? 0} color="var(--z-indigo)"/>
               {f.nightRunAdaptationScore > 0 && <ScoreBar label={t.training.sigNight} value={f.nightRunAdaptationScore} color="var(--z-purple)"/>}
               {/* Sleep/stress modifiers */}
@@ -1464,7 +1464,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                 <Stat v={safeVal(preview.longestRunKm, "km")}    l={t.training.statLong}/>
                 <Stat v={safeVal(preview.sessionCount)}           l={t.training.statSess}/>
               </div>
-              {preview.trailSessionCount > 0 && (
+              {Number.isFinite(preview.avgGelRatio) && preview.fuelingObservedSessionCount > 0 && (
                 <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
                   <Badge label={`GEL ${preview.avgGelRatio}%`} color="var(--z-amber)"/>
                   <Badge label={`REAL ${100 - preview.avgGelRatio}%`} color="var(--z-accent)"/>
@@ -1473,7 +1473,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
               )}
               <div style={{ display: "flex", gap: 6 }}>
                 {preview.hadBackToBack      && <Badge label="B2B"/>}
-                {preview.hadNightRun        && <Badge label={`NIGHT ${preview.nightTotalHours}h`} color="var(--z-purple)"/>}
+                {preview.hadNightRun        && <Badge label={`OVERNIGHT ${preview.nightTotalHours}h`} color="var(--z-purple)"/>}
                 {preview.hadStrengthSession && <Badge label="STR"   color="var(--z-indigo)"/>}
               </div>
             </div>
@@ -1573,7 +1573,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
               <ScoreBar label={t.training.sigLoad}     value={preview.weeklyLoadDensity     ?? 0}/>
               <ScoreBar label={t.training.sigVert}     value={preview.verticalStressIndex   ?? 0}/>
               <ScoreBar label={t.training.sigLongRun}  value={preview.longRunReadinessScore ?? 0}/>
-              <ScoreBar label={t.training.sigFueling}  value={preview.fuelingConsistencyScore ?? 0}/>
+              <ScoreBar label={t.training.sigFueling}  value={preview.fuelingConsistencyScore}/>
               <ScoreBar label={t.training.sigStrength} value={preview.strengthSupportIndex  ?? 0} color="var(--z-indigo)"/>
               {preview.hadNightRun && <ScoreBar label={t.training.sigNight} value={preview.nightRunAdaptationScore ?? 0} color="var(--z-purple)"/>}
               <div style={F.readRow}>

@@ -76,3 +76,37 @@ describe("low-weight recovery context", () => {
     expect(result.sleepModifier + result.stressModifier).toBe(-2);
   });
 });
+
+describe("fueling evidence semantics", () => {
+  it("keeps weeks without fueling-eligible sessions neutral and not required", () => {
+    const result = computeWeeklyFeatures({
+      totalDistance: 30,
+      longestRunKm: 12,
+      trailSessionCount: 3,
+      fuelingEligibleSessionCount: 0,
+    });
+    expect(result.fuelingStatus).toBe("not_required");
+    expect(result.fuelingConsistencyScore).toBeNull();
+  });
+
+  it("keeps missing provider fueling data unknown instead of scoring zero", () => {
+    const result = computeWeeklyFeatures({
+      totalDistance: 100,
+      longestRunKm: 35,
+      fuelingEligibleSessionCount: 1,
+      fuelingObservedSessionCount: 0,
+    });
+    expect(result.fuelingStatus).toBe("unknown");
+    expect(result.fuelingConsistencyScore).toBeNull();
+  });
+
+  it("scores only explicitly observed eligible sessions", () => {
+    const result = computeWeeklyFeatures({
+      fuelingEligibleSessionCount: 3,
+      fuelingObservedSessionCount: 2,
+      fueledEligibleSessionCount: 1,
+    });
+    expect(result.fuelingStatus).toBe("observed");
+    expect(result.fuelingConsistencyScore).toBe(50);
+  });
+});

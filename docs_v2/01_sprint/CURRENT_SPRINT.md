@@ -12,6 +12,8 @@
 | Daily recovery exceptions | DONE | User records only insufficient sleep and/or unusually high stress |
 | Readiness weighting | DONE | Recovery is penalty-only, no positive bonus, combined penalty capped at 8 points |
 | Coach integration | DONE | AI Coach and Coach Plan receive issue-day count and the low-weight recovery contract |
+| Fueling evidence semantics | DONE 06-23 | Ordinary meals are assumed normal; only explicit fueling evidence on sessions >=150 min is assessed |
+| Overnight exposure semantics | DONE 06-23 | Evening workouts are normal; only sessions reaching 02:00–05:00 count as overnight adaptation |
 
 ### D5.2 locked decisions
 
@@ -20,6 +22,10 @@
 - Recovery context cannot independently collapse or override a deterministic Coach Plan.
 - Recovery records live at `users/{uid}/recoveryCheckins/{YYYY-MM-DD}` and roll up into weekly signals.
 - Training Week Log is the exception-entry surface; users do not maintain weekly sleep/stress sliders.
+- Everyday meals and short-session nutrition are outside the weekly fueling score.
+- Missing provider fueling data is `unknown`, not `false` or zero.
+- Fueling is `not_required` when the week has no run of at least 150 minutes.
+- A run beginning after 20:00 but ending before the circadian-low window is an evening session, not night exposure.
 
 ---
 

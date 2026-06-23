@@ -26,6 +26,9 @@ export function computeWeeklyFeatures(sig = {}) {
     fuelingConsistency    = 0,       // legacy fallback
     fuelingTrailSessions  = 0,       // NEW — trail sessions with fueling logged
     trailSessionCount     = 0,       // NEW — total trail sessions (run + trail terrain)
+    fuelingEligibleSessionCount = 0,
+    fuelingObservedSessionCount = 0,
+    fueledEligibleSessionCount = 0,
     avgGelRatio           = 50,      // NEW — average gel% across fueled sessions
     legFatigueLoad        = 0,       // NEW — from strength focus (legs/full_body)
     avgSleepHours         = 7,       // NOW ACTIVE — was captured but ignored in v1
@@ -55,13 +58,20 @@ export function computeWeeklyFeatures(sig = {}) {
   ));
 
   // ── Fueling score ────────────────────────────────────────────────────────────
-  // v2: computed from trail session fueling compliance, not manual slider
-  const fuelingConsistencyScore = trailSessionCount > 0
-    ? clamp(Math.round((fuelingTrailSessions / trailSessionCount) * 100))
-    : clamp(Math.round(fuelingConsistency)); // legacy fallback
+  // Only sessions >=150 minutes require an in-session fueling strategy.
+  // Provider data that does not include nutrition remains unknown, not false.
+  const fuelingStatus = fuelingEligibleSessionCount === 0
+    ? "not_required"
+    : fuelingObservedSessionCount === 0
+      ? "unknown"
+      : "observed";
+  const fuelingConsistencyScore = fuelingStatus === "observed"
+    ? clamp(Math.round((fueledEligibleSessionCount / fuelingObservedSessionCount) * 100))
+    : null;
+  const fuelingReadinessContribution = fuelingConsistencyScore ?? 50;
 
   // Real food ratio derived from gelRatio
-  const realFoodRatio = 100 - avgGelRatio;
+  const realFoodRatio = Number.isFinite(avgGelRatio) ? 100 - avgGelRatio : null;
 
   // ── Strength score ───────────────────────────────────────────────────────────
   const strengthSupportIndex = hadStrengthSession
@@ -99,7 +109,7 @@ export function computeWeeklyFeatures(sig = {}) {
     weeklyLoadDensity       * 0.25 +
     longRunReadinessScore   * 0.25 +
     verticalStressIndex     * 0.15 +
-    fuelingConsistencyScore * 0.15 +
+    fuelingReadinessContribution * 0.15 +
     strengthSupportIndex    * 0.10 +
     crossTrainSupportIndex  * 0.05 +
     (hadNightRun || nightTotalHours > 0 ? 5 : 0) +
@@ -116,6 +126,10 @@ export function computeWeeklyFeatures(sig = {}) {
     nightRunAdaptationScore,
     nightTotalHours: effectiveNightHours,
     fuelingConsistencyScore,
+    fuelingStatus,
+    fuelingEligibleSessionCount,
+    fuelingObservedSessionCount,
+    fueledEligibleSessionCount,
     strengthSupportIndex,
     coreSupportIndex,
     crossTrainSupportIndex,

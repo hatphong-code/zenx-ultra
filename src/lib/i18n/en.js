@@ -206,7 +206,7 @@ const en = {
     sigFueling:  "FUELING",
     sigStrength: "STRENGTH",
     sigB2B:      "BACK-TO-BACK",
-    sigNight:    "NIGHT RUN",
+    sigNight:    "OVERNIGHT EXPOSURE",
 
     // Show/hide signals in history card
     showSignals: "view signals",

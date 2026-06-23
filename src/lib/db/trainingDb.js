@@ -8,7 +8,11 @@ import {
 import { db } from "../../firebase";
 import { computeWeeklyFeatures } from "../engines/signalEngine";
 import { computeWeeklyRecoveryContext } from "../engines/recoveryContextEngine";
-import { manualActivityToActivity, activityToSessionSignal } from "../integrations/activityTransform";
+import {
+  manualActivityToActivity,
+  activityToSessionSignal,
+  classifyFuelingRequirement,
+} from "../integrations/activityTransform";
 
 const sessCol = (uid) => collection(db, `users/${uid}/trainingSessions`);
 const weekCol = (uid) => collection(db, `users/${uid}/weeklySignals`);
@@ -161,6 +165,9 @@ export async function aggregateWeekFromSessions(uid, weekId) {
   const strengthFocusCounts = {};
   let trailSessionCount    = 0;
   let fuelingTrailSessions = 0;
+  let fuelingEligibleSessionCount = 0;
+  let fuelingObservedSessionCount = 0;
+  let fueledEligibleSessionCount = 0;
   let gelRatioSum          = 0;
   let gelRatioCount        = 0;
   let legFatigueLoad       = 0;  // 0–100
@@ -220,7 +227,16 @@ export async function aggregateWeekFromSessions(uid, weekId) {
       nightTotalHours += nightHrs;
     }
 
-    // Trail fueling
+    const fuelingRequirement = classifyFuelingRequirement(Number(s.duration ?? 0) * 60);
+    if (fuelingRequirement === "recommended") {
+      fuelingEligibleSessionCount++;
+      if (typeof s.fuelingUsed === "boolean") {
+        fuelingObservedSessionCount++;
+        if (s.fuelingUsed) fueledEligibleSessionCount++;
+      }
+    }
+
+    // Trail metadata retained for compatibility; fueling eligibility is duration-based.
     if (isTrailSurface(s)) {
       trailSessionCount++;
       if (s.fuelingUsed) {
@@ -268,6 +284,9 @@ export async function aggregateWeekFromSessions(uid, weekId) {
     runSessionCount,
     trailSessionCount,
     fuelingTrailSessions,
+    fuelingEligibleSessionCount,
+    fuelingObservedSessionCount,
+    fueledEligibleSessionCount,
     avgGelRatio,
     legFatigueLoad,
     // fuelingConsistency kept for legacy compat — computed from trail sessions
@@ -398,6 +417,9 @@ export async function aggregateWeekFromSessionSignals(uid, weekId) {
   let legFatigueLoad = 0;
   const strengthFocusCounts = {};
   let fuelingTrailSessions = 0;
+  let fuelingEligibleSessionCount = 0;
+  let fuelingObservedSessionCount = 0;
+  let fueledEligibleSessionCount = 0;
   let gelRatioSum          = 0;
   let gelRatioCount        = 0;
 
@@ -450,6 +472,18 @@ export async function aggregateWeekFromSessionSignals(uid, weekId) {
     if (dist > longestRunKm) longestRunKm = dist;
 
     if (s.isNightSession)  { hadNightRun = true; nightTotalHours += s.nightHours ?? 0; }
+    const fuelingRequirement = s.fuelingRequirement
+      ?? classifyFuelingRequirement(s.durationSec ?? 0);
+    if (fuelingRequirement === "recommended") {
+      fuelingEligibleSessionCount++;
+      const providerDerived = String(s.source ?? "").endsWith("_derived");
+      const observed = s.fuelingDataStatus === "reported"
+        || (!providerDerived && typeof s.fuelingUsed === "boolean");
+      if (observed) {
+        fuelingObservedSessionCount++;
+        if (s.fuelingUsed === true) fueledEligibleSessionCount++;
+      }
+    }
     if (s.surface === "trail") {
       trailSessionCount++;
       // Fueling data from manual sessions
@@ -477,7 +511,7 @@ export async function aggregateWeekFromSessionSignals(uid, weekId) {
 
   const avgGelRatio = gelRatioCount > 0
     ? Math.round(gelRatioSum / gelRatioCount)
-    : 50; // neutral default when no fueling data
+    : null;
 
   return {
     totalDistance:   Math.round(totalDistance * 10) / 10,
@@ -499,6 +533,9 @@ export async function aggregateWeekFromSessionSignals(uid, weekId) {
     runSessionCount,
     trailSessionCount,
     fuelingTrailSessions,
+    fuelingEligibleSessionCount,
+    fuelingObservedSessionCount,
+    fueledEligibleSessionCount,
     avgGelRatio,
     legFatigueLoad,
     fuelingConsistency: trailSessionCount > 0

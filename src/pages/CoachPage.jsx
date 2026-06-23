@@ -56,7 +56,8 @@ function weekSummaryText(weekly) {
   if (!weekly) return "No weekly signal available.";
   return `- Volume: ${weekly.totalDistance ?? weekly.weeklyKm ?? "N/A"}km / ${weekly.totalVertical ?? weekly.verticalGain ?? "N/A"}m vert
 - Longest run: ${weekly.longestRunKm ?? "N/A"}km · Sessions: ${weekly.sessionCount ?? "N/A"}
-- Back-to-back: ${weekly.hadBackToBack ?? "N/A"} · Night: ${weekly.hadNightRun ?? "N/A"} · Strength: ${weekly.hadStrengthSession ?? "N/A"}
+- Back-to-back: ${weekly.hadBackToBack ?? "N/A"} · Overnight exposure: ${weekly.nightTotalHours ?? 0}h · Strength: ${weekly.hadStrengthSession ?? "N/A"}
+- In-session fueling: ${weekly._features?.fuelingStatus ?? "unknown"}${Number.isFinite(weekly._features?.fuelingConsistencyScore) ? ` · observed score ${weekly._features.fuelingConsistencyScore}/100` : ""}
 - Support work: Core ${weekly.coreDurationMin ?? 0}min · Strength ${weekly.strengthDurationMin ?? 0}min · Cross-train ${weekly.crossTrainDurationMin ?? 0}min
 - Recovery context: ${weekly.avgSleepHours ?? 7}h sleep · stress ${weekly.avgStressLevel ?? 5}/10 · ${weekly.recoveryIssueDays ?? 0} reported issue day(s)
 - Overall Readiness: ${weekly._features?.overallWeeklyReadiness ?? weekly.overallWeeklyReadiness ?? "N/A"}/100
@@ -127,7 +128,10 @@ LAST COMPLETED TRAINING WEEK (${weekly?.weekId ?? "none"}):
 ${weekly ? `
 - Volume: ${weekly.totalDistance}km / ${weekly.totalVertical}m vert
 - Longest run: ${weekly.longestRunKm}km · Sessions: ${weekly.sessionCount}
-- Back-to-back: ${weekly.hadBackToBack} · Night: ${weekly.hadNightRun} · Strength: ${weekly.hadStrengthSession}
+- Back-to-back: ${weekly.hadBackToBack} · Overnight exposure: ${weekly.nightTotalHours ?? 0}h · Strength: ${weekly.hadStrengthSession}
+- In-session fueling: ${weekly._features?.fuelingStatus ?? "unknown"}${Number.isFinite(weekly._features?.fuelingConsistencyScore) ? ` · observed score ${weekly._features.fuelingConsistencyScore}/100` : ""}
+- Fueling contract: ordinary meals are assumed normal and are not scored. Only explicit in-session fueling evidence from sessions >=150 minutes is assessed; missing provider data is unknown, never failure.
+- Night contract: ordinary evening sessions are not night adaptation. Only sessions reaching the 02:00–05:00 circadian-low window count as overnight exposure.
 - Support work: Core ${weekly.coreDurationMin ?? 0}min · Strength ${weekly.strengthDurationMin ?? 0}min · Cross-train ${weekly.crossTrainDurationMin ?? 0}min
 - Recovery context: ${weekly.avgSleepHours ?? 7}h sleep · stress ${weekly.avgStressLevel ?? 5}/10 · ${weekly.recoveryIssueDays ?? 0} reported issue day(s)
 - Recovery contract: no report means normal (7h sleep, stress 5). Sleep/stress are low-weight, penalty-only context; never reward extra sleep or low stress.

@@ -205,7 +205,7 @@ const vi = {
     sigFueling:  "DINH DƯỠNG",
     sigStrength: "SỨC MẠNH",
     sigB2B:      "LIÊN TIẾP",
-    sigNight:    "ĐÊM",
+    sigNight:    "XUYÊN ĐÊM",
 
     // Show/hide signals in history card
     showSignals: "xem chi tiết",

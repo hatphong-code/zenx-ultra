@@ -1466,6 +1466,26 @@ These records preserve replayability and explainability of planning changes. The
 - Recovery is a penalty-only, low-weight context signal with a combined maximum adjustment of -8 readiness points.
 - Recovery context may add caution, but may not independently override deterministic training structure or collapse a Coach Plan.
 
+## Training fueling evidence contract
+
+- Everyday athlete nutrition is assumed normal and is not scored from activity data.
+- In-session fueling is a separate training-practice signal, not a proxy for diet quality.
+- Sessions under 75 minutes do not require fueling evidence.
+- Sessions from 75 to 149 minutes may use carbohydrate depending on intensity and purpose, but are not compliance-scored.
+- Sessions of at least 150 minutes are fueling-eligible for weekly practice assessment.
+- Missing provider nutrition data is `unknown`, never `false`.
+- Weeks with no eligible sessions are `not_required`.
+- Only explicitly reported eligible sessions can produce a fueling consistency score.
+- Unknown or not-required fueling remains neutral in readiness and must render as `N/A`.
+
+## Overnight exposure contract
+
+- Evening training is normal schedule context and does not count as night adaptation.
+- Overnight adaptation represents running into the circadian-low period, not merely running after sunset.
+- A session qualifies only when it overlaps 02:00–05:00 local time for at least 30 minutes.
+- `nightTotalHours` measures qualifying session overlap with 00:00–05:00.
+- Coach Plan may use overnight exposure for race specificity, but ordinary evening sessions must not receive an adaptation bonus.
+
 ---
 
 # 17. FINAL ARCHITECTURAL DEFINITION

@@ -1449,3 +1449,23 @@ weeklySignals/{weekId}  _features → Signal Engine → Prediction → AI Coach
 
 - `npm.cmd test` PASS — 15 files, 162 tests.
 - `npm.cmd run build` PASS.
+
+### Fueling + overnight correction — 2026-06-23
+
+- Root cause: all trail sessions were used as the fueling denominator, while provider nutrition absence was converted to `fuelingUsed:false`.
+- New fueling states:
+  - `<75 min`: `not_required`;
+  - `75–149 min`: `optional`;
+  - `>=150 min`: `recommended`;
+  - provider has no nutrition field: `unknown`.
+- Only explicitly observed, recommended-duration sessions can produce a fueling compliance score.
+- `unknown` and `not_required` are readiness-neutral and render as `N/A`, not zero.
+- Ordinary breakfast/lunch/dinner and everyday athlete nutrition are assumed normal and are not inferred from activity files.
+- Root cause for W25 `NIGHT 16.1h`: every session starting after 20:00 was classified as night.
+- New overnight rule: an evening workout is normal. A session counts as overnight adaptation only when it overlaps 02:00–05:00 local time for at least 30 minutes; reported hours are the 00:00–05:00 overlap.
+- Session-signal backfill is idempotent, so reopening Training refreshes recent activities and weekly rollups with the corrected semantics.
+
+### Verification after correction
+
+- `npm.cmd test` PASS — 15 files, 169 tests.
+- `npm.cmd run build` PASS.

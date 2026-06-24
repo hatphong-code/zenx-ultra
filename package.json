@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "check:encoding": "node scripts/checkEncoding.js",
     "test:watch": "vitest"
   },
   "dependencies": {

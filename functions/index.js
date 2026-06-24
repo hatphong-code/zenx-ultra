@@ -1,4 +1,4 @@
-﻿// ZenX Ultra  -  Cloud Functions v2.6
+// ZenX Ultra  -  Cloud Functions v2.6
 // functions/index.js
 // Added: rebuildRaceHealth (onDocumentWritten trigger for adminSummary)
 

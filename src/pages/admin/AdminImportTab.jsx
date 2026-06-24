@@ -696,7 +696,7 @@ function parseServicesField(val) {
 // ── Assign CP codes ───────────────────────────────────────────────────────────
 function parseServicesFieldV2(val) {
   const s = (val || "").trim();
-  if (!s || s === "—" || s === "â€”" || s === "-") {
+  if (!s || s === "—" || s === "\u00E2\u20AC\u201D" || s === "\u00C3\u00A2\u00E2\u201A\u00AC\u00E2\u20AC\u009D" || s === "-") {
     return { hasServices: false, services: [], serviceCount: null, serviceRaw: "", hasRealFood: false, hasDroppingBag: false };
   }
   if (/^\+?\d+$/.test(s)) {

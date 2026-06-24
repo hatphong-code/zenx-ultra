@@ -1,10 +1,10 @@
-﻿/**
- * AdminDashboardTab.jsx â€” v2.0
- * ZenX Ultra Â· Topo Atlas Design System
- * Full Redesign â€” 2026-05-30
+/**
+ * AdminDashboardTab.jsx — v2.0
+ * ZenX Ultra · Topo Atlas Design System
+ * Full Redesign — 2026-05-30
  *
  * Data: adminSummary/raceHealth + adminSummary/recentActivity (2-doc read)
- * Performance: reads â‰¤ 3 Firestore docs regardless of race count
+ * Performance: reads ≤ 3 Firestore docs regardless of race count
  */
 
 import { useState, useEffect, useMemo, useCallback } from "react";
@@ -15,7 +15,7 @@ import {
   subscribeDashboardState,
 } from "../../lib/db/adminSummaryDb";
 
-// â”€â”€â”€ Design tokens (Topo Atlas) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Design tokens (Topo Atlas) ─────────────────────────────────────────────
 const T = {
   bg:       "#0A0E12",
   surface:  "#111820",
@@ -75,7 +75,7 @@ function normalizeDashboardWidgets(saved = {}) {
   return { ...DEFAULT_WIDGETS, ...saved };
 }
 
-// â”€â”€â”€ Tiny helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Tiny helpers ────────────────────────────────────────────────────────────
 function fmtDate(iso) {
   if (!iso) return "-";
   try {
@@ -119,9 +119,9 @@ function fmtRelTime(iso) {
   } catch { return "-"; }
 }
 
-// â”€â”€â”€ Sub-components â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Sub-components ──────────────────────────────────────────────────────────
 
-/** Sparkline SVG â€” simple trend line from data points */
+/** Sparkline SVG — simple trend line from data points */
 function labelize(value) {
   if (!value) return "-";
   return String(value)
@@ -319,7 +319,7 @@ function MilestoneRow({ race, milestone, onClick }) {
   );
 }
 
-/** Activity log row â€” dot + inline action label (matches design reference) */
+/** Activity log row — dot + inline action label (matches design reference) */
 function ActivityRow({ entry }) {
   const ACTION_META = {
     field_resolved:      { color: T.teal,   label: "Field Resolved" },
@@ -374,7 +374,7 @@ function ActivityRow({ entry }) {
   );
 }
 
-// â”€â”€â”€ PipelineBar widget â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── PipelineBar widget ──────────────────────────────────────────────────────
 function PipelineBar({ races }) {
   const phases  = ["announced","race_book","gpx_track","gpx_complete"];
   const counts  = phases.map(ph => races.filter(r => r.dataPhase === ph).length);
@@ -405,7 +405,7 @@ function PipelineBar({ races }) {
   );
 }
 
-// â”€â”€â”€ MissingDataPanel widget â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── MissingDataPanel widget ──────────────────────────────────────────────────
 const MISSING_META = {
   qualifications: { label:"Qualifications",  color:"#8B6FD4" },
   mandatoryGear:  { label:"Mandatory Gear",  color:"#E27D60" },
@@ -467,7 +467,7 @@ function MissingDataPanel({ races, onFieldClick, activeField }) {
   );
 }
 
-// â”€â”€â”€ GeographyPanel widget â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── GeographyPanel widget ────────────────────────────────────────────────────
 function GeographyPanel({ races }) {
   const byCountry = useMemo(() => {
     const map = {};
@@ -510,7 +510,7 @@ function GeographyPanel({ races }) {
   );
 }
 
-// â”€â”€â”€ ContributorsPanel widget â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── ContributorsPanel widget ─────────────────────────────────────────────────
 function ContributorsPanel({ entries }) {
   const byEditor = useMemo(() => {
     const map = {};
@@ -569,7 +569,7 @@ function ContributorsPanel({ entries }) {
   );
 }
 
-// â”€â”€â”€ Aggregate widgets â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Aggregate widgets ───────────────────────────────────────────────────────
 const USER_COUNTRY_COLORS = ["#4FB3A9","#E27D60","#F4B860","#6C8EEF","#8B6FD4","#00C896","#EF9F27","#9FAEA7"];
 
 function UserStatsPanel({ stats }) {
@@ -744,7 +744,7 @@ function GearRegistryPanel({ stats }) {
   );
 }
 
-// â”€â”€â”€ RaceCalendar widget â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── RaceCalendar widget ─────────────────────────────────────────────────────
 const MONTH_NAMES = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
 function RaceCalendar({ races, onRaceClick }) {
@@ -873,7 +873,7 @@ function RaceCalendar({ races, onRaceClick }) {
   );
 }
 
-// â”€â”€â”€ Main Component â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Main Component ──────────────────────────────────────────────────────────
 export default function AdminDashboardTab({ onNavigateToRace }) {
   const [raceHealth, setRaceHealth] = useState(null);
   const [recentActivity, setRecentActivity] = useState(null);
@@ -896,7 +896,7 @@ export default function AdminDashboardTab({ onNavigateToRace }) {
 
   // Panel collapse
 
-  // â”€â”€ Firestore subscriptions (2-doc pattern) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Firestore subscriptions (2-doc pattern) ──────────────────────────────
   useEffect(() => {
     let unsub1, unsub2, unsub3;
     let loaded1 = false, loaded2 = false, loaded3 = false;
@@ -934,7 +934,7 @@ export default function AdminDashboardTab({ onNavigateToRace }) {
     };
   }, []);
 
-  // â”€â”€ Derived stats â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Derived stats ─────────────────────────────────────────────────────────
   const stats = useMemo(() => {
     const races = raceHealth?.races || [];
     const total = races.length;
@@ -956,7 +956,7 @@ export default function AdminDashboardTab({ onNavigateToRace }) {
     return { total, issues, conflicts, gpxPct, gpxDone, activeEditions, phaseSpark };
   }, [raceHealth]);
 
-  // â”€â”€ Milestone alerts (races with upcoming/overdue milestones) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Milestone alerts (races with upcoming/overdue milestones) ─────────────
   const milestoneAlerts = useMemo(() => {
     const races = raceHealth?.races || [];
     return races
@@ -965,7 +965,7 @@ export default function AdminDashboardTab({ onNavigateToRace }) {
       .slice(0, 10);
   }, [raceHealth]);
 
-  // â”€â”€ Filtered + sorted race table â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Filtered + sorted race table ──────────────────────────────────────────
   const tableRows = useMemo(() => {
     let rows = raceHealth?.races || [];
 
@@ -1000,13 +1000,13 @@ export default function AdminDashboardTab({ onNavigateToRace }) {
     return rows;
   }, [raceHealth, filterPhase, filterIssues, filterMissingField, search, sortKey, sortDir]);
 
-  // Navigate from any widget â€” lookup race in raceHealth
+  // Navigate from any widget — lookup race in raceHealth
   const handleWidgetNav = useCallback((raceId) => {
     const race = raceHealth?.races?.find(r => r.raceId === raceId);
     if (race) onNavigateToRace?.({ eventId: race.eventId, editionId: race.editionId, raceId: race.raceId });
   }, [raceHealth, onNavigateToRace]);
 
-  // Missing Data field click â€” filter Race Health table by that missingField
+  // Missing Data field click — filter Race Health table by that missingField
   const handleMissingFieldClick = useCallback((field) => {
     setFilterMissingField(prev => prev === field ? null : field); // toggle
     setFilterIssues(false);
@@ -1026,7 +1026,7 @@ export default function AdminDashboardTab({ onNavigateToRace }) {
     onNavigateToRace?.({ eventId: row.eventId, editionId: row.editionId, raceId: row.raceId });
   }, [onNavigateToRace]);
 
-  // â”€â”€â”€ Render â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ─── Render ───────────────────────────────────────────────────────────────
   const S = {
     root: {
       height: "100%",
@@ -1133,7 +1133,7 @@ export default function AdminDashboardTab({ onNavigateToRace }) {
   return (
     <div style={S.root}>
 
-      {/* â”€â”€ Header â”€â”€ */}
+      {/* ── Header ── */}
       <div style={{ marginBottom: 20 }}>
         <div style={{ fontSize:10, letterSpacing:"0.12em", textTransform:"uppercase", color:T.inkMute, fontFamily:"'Space Grotesk',sans-serif", marginBottom:4 }}>
           OVERVIEW - COMMAND CENTER
@@ -1154,7 +1154,7 @@ export default function AdminDashboardTab({ onNavigateToRace }) {
         </div>
       </div>
 
-      {/* â”€â”€ Stat cards â”€â”€ */}
+      {/* ── Stat cards ── */}
       {widgets.statCards && (
         <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(140px, 1fr))", gap:10, marginBottom:12 }}>
           <StatCard label="Races Tracked"   value={stats.total}
@@ -1173,7 +1173,7 @@ export default function AdminDashboardTab({ onNavigateToRace }) {
         </div>
       )}
 
-      {/* â”€â”€ Row 2: Pipeline + Geography + UserStats (dynamic cols) â”€â”€ */}
+      {/* ── Row 2: Pipeline + Geography + UserStats (dynamic cols) ── */}
       {(widgets.pipelineBar || widgets.geography || widgets.userStats) && (() => {
         const cols2 = [
           widgets.pipelineBar && <PipelineBar   key="pb" races={raceHealth?.races||[]} />,
@@ -1187,14 +1187,14 @@ export default function AdminDashboardTab({ onNavigateToRace }) {
         );
       })()}
 
-      {/* â”€â”€ Race Calendar (full-width) â”€â”€ */}
+      {/* ── Race Calendar (full-width) ── */}
       {widgets.raceCalendar && (
         <div style={{ marginBottom:12 }}>
           <RaceCalendar races={raceHealth?.races||[]} onRaceClick={handleWidgetNav} />
         </div>
       )}
 
-      {/* â”€â”€ Row 3: Contributors + Missing Data + Milestone Alerts (3-col) â”€â”€ */}
+      {/* ── Row 3: Contributors + Missing Data + Milestone Alerts (3-col) ── */}
       {(() => {
         const cols = [
           widgets.contributors   && <ContributorsPanel key="c" entries={recentActivity?.entries||[]} />,
@@ -1205,12 +1205,12 @@ export default function AdminDashboardTab({ onNavigateToRace }) {
             const upcoming7 = milestoneAlerts.filter(r => !r.nextMilestone?.overdue && r.nextMilestone?.daysRemaining <= 7).length;
             return (
               <div key="ml" style={{ background:T.card, border:`1px solid ${T.border}`, borderRadius:10, padding:"16px 20px", display:"flex", flexDirection:"column", minWidth:0, overflow:"hidden" }}>
-                {/* Flat header â€” same style as Gear Registry, Missing Data */}
+                {/* Flat header — same style as Gear Registry, Missing Data */}
                 <div style={{ fontSize:10, letterSpacing:"0.12em", textTransform:"uppercase", color:T.inkMute, fontFamily:"'Space Grotesk',sans-serif", marginBottom:4, display:"flex", justifyContent:"space-between" }}>
                   <span>Milestone Alerts</span>
                   <span style={{ color:T.inkMute }}>{milestoneAlerts.length} races</span>
                 </div>
-                {/* Inline summary â€” overdue + upcoming on same header line */}
+                {/* Inline summary — overdue + upcoming on same header line */}
                 <div style={{ display:"flex", gap:12, marginBottom:10 }}>
                   {overdue > 0 && (
                     <span style={{ fontSize:10, color:T.red, fontFamily:"'Space Grotesk',sans-serif", fontWeight:600 }}>
@@ -1226,7 +1226,7 @@ export default function AdminDashboardTab({ onNavigateToRace }) {
                     <span style={{ fontSize:10, color:T.teal }}>OK All on track</span>
                   )}
                 </div>
-                {/* List â€” always open, scroll */}
+                {/* List — always open, scroll */}
                 <div style={{ flex:1, overflowY:"auto", maxHeight:240 }}>
                   {milestoneAlerts.length === 0 ? (
                     <div style={{ fontSize:12, color:T.teal }}>OK No pending milestones</div>
@@ -1246,7 +1246,7 @@ export default function AdminDashboardTab({ onNavigateToRace }) {
         );
       })()}
 
-      {/* â”€â”€ Activity Stream (full-width 2-col) â”€â”€ */}
+      {/* ── Activity Stream (full-width 2-col) ── */}
       {widgets.activityStream && (() => {
         const entries = recentActivity?.entries || [];
         const left  = entries.filter((_,i) => i % 2 === 0).slice(0, 10);
@@ -1275,7 +1275,7 @@ export default function AdminDashboardTab({ onNavigateToRace }) {
         );
       })()}
 
-      {/* â”€â”€ Race Health table (full-width) â”€â”€ */}
+      {/* ── Race Health table (full-width) ── */}
       <div id="race-health-table" style={{ marginTop:4 }}>
         <div style={S.sectionTitle}>Race Health</div>
 
@@ -1384,7 +1384,7 @@ export default function AdminDashboardTab({ onNavigateToRace }) {
         </div>
       </div>
 
-      {/* â”€â”€ Affiliate placeholder â”€â”€ */}
+      {/* ── Affiliate placeholder ── */}
       {widgets.affiliateStats && (
         <div style={{ ...S.panel, padding:"14px 16px", opacity:0.5, marginTop:12 }}>
           <div style={{ ...S.panelTitle, fontSize:12, marginBottom:6 }}>

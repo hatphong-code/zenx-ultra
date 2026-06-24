@@ -722,7 +722,7 @@
 - `CURRENT_SPRINT.md`: logged Activity Stream timestamp + actor UI polish as DONE.
 
 ### Bug fixed
-- Activity Stream showed timestamps without year and rendered the separator as `Â·`, making audit logs unclear.
+- Activity Stream showed timestamps without year and rendered the separator as `·`, making audit logs unclear.
 - Some Dashboard UI glyphs rendered as mojibake in production.
 
 ### Verification

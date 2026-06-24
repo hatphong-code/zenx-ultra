@@ -74,6 +74,53 @@ function safeVal(v, suffix = "") {
 
 const num = (v, fallback = 0) => Number.isFinite(Number(v)) ? Number(v) : fallback;
 const clampPct = (v) => Math.max(0, Math.min(100, Math.round(num(v))));
+const round1 = (v) => Math.round(num(v) * 10) / 10;
+const pctOf = (actual, target) => target > 0 ? Math.max(0, Math.min(999, Math.round((actual / target) * 100))) : null;
+const trainingCopy = (lang = "en") => lang === "vi"
+  ? {
+      completedThisWeek: "ĐÃ THỰC HIỆN TUẦN NÀY",
+      sessions: "buổi",
+      noTarget: "chưa có mục tiêu",
+      loadStatus: "TRẠNG THÁI TẢI",
+      loadKicker: "TẢI CẤP / MẠN",
+      loadLow: "Tải tuần này đang thấp so với nền 28 ngày. Phù hợp nếu đây là tuần phục hồi; nếu là tuần build thì tăng dần theo plan.",
+      loadControlled: "Tải đang trong vùng kiểm soát. Giữ kích thích aerobic và theo dõi phục hồi sau buổi dài.",
+      loadHigh: "Tải cấp đang cao hơn nền mạn. Giảm tăng tải đột ngột và ưu tiên hồi phục nếu có dấu hiệu mệt.",
+      ctlHint: "CTL: nền tải/thể lực tích lũy. Cao hơn thường nghĩa là nền chịu tải tốt hơn.",
+      atlHint: "ATL: tải ngắn hạn/mệt mỏi gần đây. Cao hơn nghĩa là cơ thể đang hấp thụ nhiều tải hơn.",
+      formHint: "Phong độ: độ tươi mới tương đối. Dương là tươi hơn; quá cao kéo dài trong tuần build có thể là tải chưa đủ.",
+      trendTitle: "THỂ LỰC · MỆT MỎI · PHONG ĐỘ",
+      trendFitness: "Thể lực",
+      trendReadiness: "Sẵn sàng",
+      trendInsightUp: "Sẵn sàng đang hồi phục; giữ nhịp theo plan và tránh tăng tải đột ngột.",
+      trendInsightDown: "Sẵn sàng giảm nhẹ sau tải gần đây; ưu tiên kiểm soát cường độ và hồi phục.",
+      trendInsightFlat: "Xu hướng ổn định; tiếp tục bám kế hoạch và theo dõi phản ứng sau buổi dài.",
+      weekPlanPreview: "KẾ HOẠCH TUẦN",
+      today: "HÔM NAY",
+      next: "TIẾP THEO",
+    }
+  : {
+      completedThisWeek: "COMPLETED THIS WEEK",
+      sessions: "sessions",
+      noTarget: "no target",
+      loadStatus: "LOAD STATUS",
+      loadKicker: "ACUTE / CHRONIC LOAD",
+      loadLow: "This week's load is low versus the 28-day base. That fits a recovery week; in a build week, progress gradually toward the plan.",
+      loadControlled: "Load is inside the controlled range. Keep aerobic stimulus and monitor recovery after the long session.",
+      loadHigh: "Acute load is above the chronic base. Avoid sudden spikes and prioritize recovery if fatigue signs appear.",
+      ctlHint: "CTL: accumulated load / fitness base. Higher usually means better load tolerance.",
+      atlHint: "ATL: short-term load / recent fatigue. Higher means the body is absorbing more load now.",
+      formHint: "Form: relative freshness. Positive means fresher; too high for too long in a build week can signal under-loading.",
+      trendTitle: "FITNESS · FATIGUE · FORM",
+      trendFitness: "Fitness",
+      trendReadiness: "Readiness",
+      trendInsightUp: "Readiness is recovering; follow the plan and avoid sudden load jumps.",
+      trendInsightDown: "Readiness has eased after recent load; keep intensity controlled and protect recovery.",
+      trendInsightFlat: "Trend is stable; keep following the plan and watch the response after the long session.",
+      weekPlanPreview: "WEEK PLAN",
+      today: "TODAY",
+      next: "NEXT",
+    };
 const planDayLabel = (day, t) => t.coach?.planDays?.[day] ?? day.toUpperCase();
 const planStatusLabel = (status, item, todayKey, t) => {
   const ui = t.coach?.ui ?? {};
@@ -88,6 +135,10 @@ const planStatusLabel = (status, item, todayKey, t) => {
     no_data: item?.day === todayKey ? (ui.today ?? "TODAY") : (ui.upcoming ?? "UPCOMING"),
   };
   return labels[status] ?? String(status ?? "").replaceAll("_", " ").toUpperCase();
+};
+const briefText = (value, max = 86) => {
+  const text = String(value ?? "").trim();
+  return text.length > max ? `${text.slice(0, max).trim()}…` : text;
 };
 
 function weekFeatures(wk) {
@@ -323,6 +374,21 @@ function Stat({ v, l }) {
   );
 }
 
+function ProgressStat({ value, target, label, pct }) {
+  const width = pct == null ? 0 : Math.max(2, Math.min(100, pct));
+  return (
+    <div>
+      <div style={{ fontSize:22, fontFamily:"var(--z-font-serif)", color:"var(--z-t1)", lineHeight:1 }}>{value}</div>
+      <div style={{ marginTop:3, color:"var(--z-dim)", fontSize:10, fontFamily:"var(--z-font-mono)", letterSpacing:"0.08em" }}>
+        {target ? `/ ${target}` : "—"} · {label}
+      </div>
+      <div style={{ height:3, borderRadius:999, background:"var(--z-border-muted)", overflow:"hidden", marginTop:7 }}>
+        <span style={{ display:"block", width:`${width}%`, height:"100%", background:"var(--z-accent)" }} />
+      </div>
+    </div>
+  );
+}
+
 function Badge({ label, color = "var(--z-amber)" }) {
   return (
     <span style={{ fontSize: 11, letterSpacing: "0.1em", color, border: `1px solid color-mix(in srgb, ${color} 31%, transparent)`, padding: "2px 7px", borderRadius: 4, fontFamily: "monospace" }}>
@@ -332,6 +398,7 @@ function Badge({ label, color = "var(--z-amber)" }) {
 }
 
 function LoadStatusCard({ current, weeks, lang }) {
+  const copy = trainingCopy(lang);
   const f = weekFeatures(current);
   const acwr = calcAcwr(current, weeks);
   const st = acwrStatus(acwr);
@@ -339,14 +406,12 @@ function LoadStatusCard({ current, weeks, lang }) {
   const atl = clampPct(100 - (f.overallWeeklyReadiness ?? 50));
   const form = Math.round((f.overallWeeklyReadiness ?? 50) - (f.weeklyLoadDensity ?? 50) / 2);
   const marker = Math.max(0, Math.min(100, ((acwr - 0.6) / 1.2) * 100));
-  const note = lang === "vi"
-    ? "Tải đang trong vùng kiểm soát. Giữ kích thích aerobic và theo dõi phục hồi sau buổi dài."
-    : "Load is inside the controlled range. Keep aerobic stimulus and monitor recovery after the long session.";
+  const note = acwr < 0.8 ? copy.loadLow : acwr > 1.3 ? copy.loadHigh : copy.loadControlled;
   return (
     <section style={F.statusCard}>
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", gap:12 }}>
         <div>
-          <div style={F.kicker}>TẢI CẤP / MẠN</div>
+          <div style={F.kicker}>{copy.loadKicker}</div>
           <div style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"var(--z-font-mono)", letterSpacing:"0.08em", marginTop:4 }}>
             ACWR · 7d ÷ 28d
           </div>
@@ -366,20 +431,21 @@ function LoadStatusCard({ current, weeks, lang }) {
         ))}
       </div>
       <div style={{ display:"grid", gridTemplateColumns:"repeat(3, 1fr)", gap:12, borderTop:"1px solid var(--z-border-muted)", paddingTop:14 }}>
-        <MetricDot label="THỂ LỰC" value={ctl} color="var(--z-accent)" sub="CTL" />
-        <MetricDot label="MỆT MỎI" value={atl} color="var(--z-indigo)" sub="ATL" />
-        <MetricDot label="PHONG ĐỘ" value={form > 0 ? `+${form}` : form} color="var(--z-accent)" sub={form >= 0 ? "TƯƠI MỚI" : "TẢI CAO"} />
+        <MetricDot label={lang === "vi" ? "THỂ LỰC" : "FITNESS"} value={ctl} color="var(--z-accent)" sub="CTL" hint={copy.ctlHint} />
+        <MetricDot label={lang === "vi" ? "MỆT MỎI" : "FATIGUE"} value={atl} color="var(--z-indigo)" sub="ATL" hint={copy.atlHint} />
+        <MetricDot label={lang === "vi" ? "PHONG ĐỘ" : "FORM"} value={form > 0 ? `+${form}` : form} color="var(--z-accent)" sub={form >= 0 ? (lang === "vi" ? "TƯƠI MỚI" : "FRESH") : (lang === "vi" ? "TẢI CAO" : "LOADED")} hint={copy.formHint} />
       </div>
       <div style={F.insightBox}>{note}</div>
     </section>
   );
 }
 
-function MetricDot({ label, value, color, sub }) {
+function MetricDot({ label, value, color, sub, hint }) {
   return (
     <div>
       <div style={{ display:"flex", alignItems:"center", gap:6, fontSize:11, color:"var(--z-muted)", fontFamily:"var(--z-font-mono)" }}>
         <span style={{ width:7, height:7, borderRadius:"50%", background:color }} />{label}
+        {hint && <InfoButton hint={hint} />}
       </div>
       <div style={{ fontSize:25, color:"var(--z-t1)", fontWeight:700, lineHeight:1.1, marginTop:6 }}>{value}</div>
       <div style={{ fontSize:9, color:color, fontFamily:"var(--z-font-mono)", letterSpacing:"0.12em", marginTop:3 }}>{sub}</div>
@@ -387,10 +453,15 @@ function MetricDot({ label, value, color, sub }) {
   );
 }
 
-function TrendPanel({ weeks }) {
+function TrendPanel({ weeks, lang }) {
+  const copy = trainingCopy(lang);
   const data = [...weeks].slice(0, 12).reverse();
   const rows = data.length ? data : [{ weekId:getWeekId(), totalDistance:0, _features:{ overallWeeklyReadiness:0 } }];
   const maxKm = Math.max(1, ...rows.map(w => num(w.totalDistance)));
+  const last = rows.at(-1);
+  const prev = rows.at(-2);
+  const readinessDelta = last && prev ? weekReadiness(last) - weekReadiness(prev) : 0;
+  const insight = readinessDelta >= 5 ? copy.trendInsightUp : readinessDelta <= -5 ? copy.trendInsightDown : copy.trendInsightFlat;
   const points = rows.map((w, i) => {
     const x = rows.length === 1 ? 20 : 16 + i * (252 / (rows.length - 1));
     const y = 118 - (weekReadiness(w) / 100) * 72;
@@ -399,9 +470,9 @@ function TrendPanel({ weeks }) {
   return (
     <section style={F.chartCard}>
       <div style={F.chartLegend}>
-        <span><i style={{ background:"var(--z-accent)" }} />Thể lực</span>
-        <span><i style={{ background:"var(--z-indigo)" }} />Sẵn sàng</span>
-        <span style={{ marginLeft:"auto", color:"var(--z-muted)" }}>12 TUẦN</span>
+        <span><i style={{ background:"var(--z-accent)" }} />{copy.trendFitness}</span>
+        <span><i style={{ background:"var(--z-indigo)" }} />{copy.trendReadiness}</span>
+        <span style={{ marginLeft:"auto", color:"var(--z-muted)" }}>{lang === "vi" ? "12 TUẦN" : "12 WEEKS"}</span>
       </div>
       <svg viewBox="0 0 284 150" width="100%" height="150" style={{ display:"block", marginTop:8 }}>
         <defs>
@@ -424,6 +495,7 @@ function TrendPanel({ weeks }) {
           return <rect key={`${w.weekId}-${i}`} x={x - 3} y={138 - h} width="6" height={h} rx="2" fill={i % 3 === 0 ? "var(--z-red)" : "var(--z-accent)"} opacity=".65" />;
         })}
       </svg>
+      <p style={{ margin:"8px 0 0", color:"var(--z-muted)", fontSize:12, lineHeight:1.55 }}>{insight}</p>
     </section>
   );
 }
@@ -465,6 +537,43 @@ function IntensityPanel({ activities }) {
 
 function IntensityStat({ label, value, color }) {
   return <span style={{ fontSize:12, color:"var(--z-muted)", fontFamily:"var(--z-font-mono)" }}><i style={{ display:"inline-block", width:8, height:8, borderRadius:2, background:color, marginRight:6 }} />{label} {value}%</span>;
+}
+
+function InfoButton({ hint }) {
+  const [open, setOpen] = useState(false);
+  if (!hint) return null;
+  return (
+    <span style={{ position:"relative", display:"inline-flex" }}>
+      <button
+        type="button"
+        aria-label={hint}
+        aria-expanded={open}
+        onClick={() => setOpen(v => !v)}
+        onBlur={() => setTimeout(() => setOpen(false), 120)}
+        style={{
+          width:16, height:16, borderRadius:"50%", display:"inline-flex", alignItems:"center", justifyContent:"center",
+          border:"1px solid var(--z-border-muted)", color:open ? "var(--z-accent)" : "var(--z-dim)",
+          background:"transparent", fontSize:10, fontFamily:"var(--z-font-mono)", cursor:"pointer", padding:0,
+        }}
+      >
+        i
+      </button>
+      {open && (
+        <span
+          role="status"
+          style={{
+            position:"absolute", right:0, top:"calc(100% + 6px)", zIndex:24,
+            width:"min(250px, calc(100vw - 56px))", padding:"9px 10px",
+            borderRadius:9, border:"1px solid var(--z-border-muted)", background:"var(--z-panel)",
+            color:"var(--z-muted)", boxShadow:"0 12px 28px rgba(0,0,0,0.25)",
+            fontSize:11, lineHeight:1.55, fontFamily:"var(--z-font-mono)", letterSpacing:"0.01em",
+          }}
+        >
+          {hint}
+        </span>
+      )}
+    </span>
+  );
 }
 
 function InfoSectionLabel({ children, hint }) {
@@ -1178,6 +1287,21 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
   const weekActivities = buildWeekActivities(syncedActivities, sessions);
   const currentWeekId = getWeekId();
   const currentActivePlan = activePlan?.weekId === currentWeekId ? activePlan : null;
+  const overviewCopy = trainingCopy(lang);
+  const planAdherenceOverview = currentActivePlan?.planItems?.length
+    ? matchPlanToActuals(currentActivePlan.planItems, currentActivePlan.weekId, sessionSignals)
+    : null;
+  const actualKm = round1(preview?.totalDistance ?? weeks[0]?.totalDistance ?? 0);
+  const actualVert = Math.round(num(preview?.totalVertical ?? weeks[0]?.totalVertical));
+  const actualSessions = Number(preview?.sessionCount ?? weeks[0]?.sessionCount ?? 0);
+  const actualHours = Number(preview?.totalDurationHours ?? weeks[0]?.totalDurationHours ?? 0);
+  const targetKm = round1(currentActivePlan?.weekTargets?.totalKm ?? 0);
+  const targetSessions = Number(currentActivePlan?.weekTargets?.sessionCount ?? planAdherenceOverview?.weekSummary?.plannedActiveCount ?? 0);
+  const planVertTarget = currentActivePlan?.planItems?.reduce((sum, item) => sum + num(item.targetVertM), 0) ?? 0;
+  const targetVert = Math.round(planVertTarget);
+  const kmPct = pctOf(actualKm, targetKm);
+  const sessionPct = pctOf(actualSessions, targetSessions);
+  const vertPct = pctOf(actualVert, targetVert);
 
   return (
     <div style={F.page}>
@@ -1197,48 +1321,41 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
       {mode === "training" && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ paddingBottom: 32 }}>
 
-          {/* Stats header bar */}
-          <div style={{
-            display: "grid", gridTemplateColumns: "repeat(4, 1fr)",
-            background: "var(--z-panel)", border: "1px solid var(--z-border-muted)",
-            borderRadius: 10, padding: "14px 16px", marginBottom: 20, gap: 0,
-          }}>
-            {[
-              [preview?.sessionCount ?? weeks[0]?.sessionCount ?? "—", t.training.statSess],
-              [`${(preview?.totalDistance ?? weeks[0]?.totalDistance ?? 0).toFixed(0)}`, "km"],
-              [`${Number(preview?.totalVertical ?? weeks[0]?.totalVertical ?? 0).toLocaleString()}`, "m+"],
-              [preview?.totalDurationHours
-                ? `${Math.floor(preview.totalDurationHours)}:${String(Math.round((preview.totalDurationHours % 1) * 60)).padStart(2, "0")}`
-                : weeks[0]?.totalDurationHours
-                  ? `${Math.floor(weeks[0].totalDurationHours)}:${String(Math.round((weeks[0].totalDurationHours % 1) * 60)).padStart(2, "0")}`
-                  : "—",
-                t.training.statHours],
-            ].map(([val, label], i) => (
-              <div key={i} style={{
-                textAlign: "center",
-                borderRight: i < 3 ? "1px solid var(--z-border-muted)" : "none",
-                padding: "0 8px",
-              }}>
-                <div style={{ fontSize: 26, fontFamily: "var(--z-font-serif)", color: "var(--z-t1)", lineHeight: 1.1 }}>
-                  {val}
-                </div>
-                <div style={{ fontSize: 11, color: "var(--z-dim)", fontFamily: "DM Mono, monospace", letterSpacing: "0.08em", marginTop: 4 }}>
-                  {label}
-                </div>
-              </div>
-            ))}
-          </div>
+          {/* Progress header card */}
+          <section style={F.progressCard}>
+            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:10, marginBottom:12 }}>
+              <span style={F.kicker}>{overviewCopy.completedThisWeek}</span>
+              <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"var(--z-font-mono)" }}>
+                {kmPct != null ? `${kmPct}%` : overviewCopy.noTarget}
+              </span>
+            </div>
+            <div style={{ display:"grid", gridTemplateColumns:"repeat(3, 1fr)", gap:10 }}>
+              <ProgressStat value={`${actualKm}km`} target={targetKm > 0 ? `${targetKm}km` : null} label="KM" pct={kmPct} />
+              <ProgressStat value={actualSessions} target={targetSessions > 0 ? targetSessions : null} label={overviewCopy.sessions} pct={sessionPct} />
+              <ProgressStat value={`${actualVert.toLocaleString()}m+`} target={targetVert > 0 ? `${targetVert.toLocaleString()}m+` : null} label="D+" pct={vertPct} />
+            </div>
+            <div style={{ display:"flex", justifyContent:"space-between", gap:10, marginTop:12, paddingTop:10, borderTop:"1px solid var(--z-border-muted)" }}>
+              <span style={{ color:"var(--z-dim)", fontSize:11, fontFamily:"var(--z-font-mono)" }}>
+                {actualHours > 0 ? `${Math.floor(actualHours)}:${String(Math.round((actualHours % 1) * 60)).padStart(2, "0")}h` : "—"}
+              </span>
+              <span style={{ color:"var(--z-muted)", fontSize:11, fontFamily:"var(--z-font-mono)", textAlign:"right" }}>
+                {targetKm > 0
+                  ? (lang === "vi" ? `Mục tiêu tuần: ${targetKm}km · ${targetSessions} buổi` : `Weekly target: ${targetKm}km · ${targetSessions} sessions`)
+                  : (lang === "vi" ? "Chưa có mục tiêu plan tuần" : "No weekly plan target")}
+              </span>
+            </div>
+          </section>
 
-          <SectionLabel>TRẠNG THÁI TẢI</SectionLabel>
+          <SectionLabel>{overviewCopy.loadStatus}</SectionLabel>
           <LoadStatusCard current={currentWeek} weeks={weeks} lang={lang} />
 
-          <SectionLabel>THỂ LỰC · MỆT MỎI · PHONG ĐỘ</SectionLabel>
-          <TrendPanel weeks={weeks} />
+          <SectionLabel>{overviewCopy.trendTitle}</SectionLabel>
+          <TrendPanel weeks={weeks} lang={lang} />
 
           {/* Week label */}
           {currentActivePlan?.planItems?.length > 0 && (() => {
             const planWeekId = currentActivePlan.weekId;
-            const planAdherence = matchPlanToActuals(currentActivePlan.planItems, planWeekId, sessionSignals);
+            const planAdherence = planAdherenceOverview;
             const statusColor = {
               done: "var(--z-accent)", over: "var(--z-dim)", short: "var(--z-amber)",
               missed: "var(--z-red)", today: "var(--z-accent)", upcoming: "var(--z-dim)",
@@ -1259,17 +1376,18 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
             const nextItems = nextActive
               ? currentActivePlan.planItems.filter(item => item.day === nextActive.day)
               : [];
-            const visibleItems = todayItems.length
+            const visibleItemsRaw = todayItems.length
               ? [...todayItems, ...nextItems]
               : nextItems.length
               ? nextItems
               : currentActivePlan.planItems.slice(0, 2);
+            const visibleItems = visibleItemsRaw.filter(item => item.type !== "rest").slice(0, 3);
             const completed = planAdherence.weekSummary.completedCount ?? 0;
             const planned = planAdherence.weekSummary.plannedActiveCount ?? 0;
             const weekPlanLabels = t.training?.weekPlan ?? {};
             return (
               <>
-              <SectionLabel>{weekPlanLabels.title ?? "WEEK PLAN"} · {currentWeekId}</SectionLabel>
+              <SectionLabel>{overviewCopy.weekPlanPreview} · {currentWeekId}</SectionLabel>
               <div style={{ background:"var(--z-panel)", border:"1px solid var(--z-border-muted)",
                 borderRadius:10, padding:"12px 14px", marginBottom:18 }}>
                 <div style={{ display:"flex", justifyContent:"space-between",
@@ -1301,9 +1419,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                           background:col, flexShrink:0 }}/>
                         <span style={{ fontSize:11, color:col,
                           fontFamily:"monospace", letterSpacing:"0.04em", flex:1 }}>
-                          {item.day === todayKey
-                            ? (t.coach?.ui?.today ?? "TODAY")
-                            : (weekPlanLabels.next ?? t.common?.next ?? "NEXT")}
+                          {item.day === todayKey ? overviewCopy.today : overviewCopy.next}
                         </span>
                         <span style={{ fontSize:10, color:statusColor[st] ?? "var(--z-dim)",
                           fontFamily:"monospace", letterSpacing:"0.06em", flexShrink:0 }}>
@@ -1322,7 +1438,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                         {item.note && (
                           <span style={{ fontSize:11, color:"var(--z-muted)", fontFamily:"monospace",
                             lineHeight:1.5, whiteSpace:"pre-wrap" }}>
-                            {localizePlanNote(item.note, lang)}
+                            {briefText(localizePlanNote(item.note, lang))}
                           </span>
                         )}
                       </div>
@@ -2104,6 +2220,7 @@ const F = {
   empty:     { fontSize: 13, color: "var(--z-dim)", fontFamily: "monospace", textAlign: "center", padding: "32px 0", letterSpacing: "0.04em" },
   kicker:    { fontSize: 10, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.16em", fontWeight: 700 },
   badge:     { fontSize: 10, fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em", border: "1px solid", borderRadius: 5, padding: "3px 8px", fontWeight: 700 },
+  progressCard:{ background: "var(--z-panel)", border: "1px solid var(--z-border-muted)", borderRadius: 10, padding: "14px 16px", marginBottom: 20 },
   statusCard:{ background: "var(--z-panel)", border: "1px solid var(--z-border-muted)", borderRadius: 10, padding: "18px 16px", marginBottom: 20 },
   insightBox:{ marginTop: 16, padding: "12px 13px", borderRadius: 8, border: "1px solid rgba(var(--z-accent-rgb), 0.28)", background: "rgba(var(--z-accent-rgb), 0.07)", color: "var(--z-muted)", fontSize: 12, lineHeight: 1.55, textAlign: "center" },
   chartCard: { background: "var(--z-panel)", border: "1px solid var(--z-border-muted)", borderRadius: 10, padding: "16px 16px 12px", marginBottom: 20 },

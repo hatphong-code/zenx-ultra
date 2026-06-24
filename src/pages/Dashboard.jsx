@@ -480,12 +480,34 @@ export default function Dashboard({ user, onSignOut }) {
 }
 
 // ── Score card status helpers ─────────────────────────────────────────────────
-function scoreStatus(val, invert = false) {
+function scoreStatus(val, invert = false, t = null) {
+  const bands = t?.common?.scoreBands ?? {};
   const high = invert ? val <= 30 : val >= 75;
   const mid  = invert ? val <= 55 : val >= 45;
-  if (high) return { label: "OPTIMAL", col: "var(--z-accent)" };
-  if (mid)  return { label: "WATCH",   col: "var(--z-amber)" };
-  return      { label: "CRITICAL",  col: "var(--z-red)" };
+  if (high) return { label: bands.optimal ?? "OPTIMAL", col: "var(--z-accent)" };
+  if (mid)  return { label: bands.watch ?? "WATCH", col: "var(--z-amber)" };
+  return { label: bands.critical ?? "CRITICAL", col: "var(--z-red)" };
+}
+
+function InfoSectionLabel({ children, hint }) {
+  return (
+    <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:10, marginTop:4, marginBottom:10 }}>
+      <SectionLabel style={{ margin:0 }}>{children}</SectionLabel>
+      {hint && (
+        <span
+          aria-label={hint}
+          title={hint}
+          style={{
+            width:18, height:18, borderRadius:"50%", display:"inline-flex", alignItems:"center", justifyContent:"center",
+            border:"1px solid var(--z-border-muted)", color:"var(--z-muted)", fontSize:11,
+            fontFamily:"var(--z-font-mono)", cursor:"help", flexShrink:0,
+          }}
+        >
+          i
+        </span>
+      )}
+    </div>
+  );
 }
 
 // ── Overview ──────────────────────────────────────────────────────────────────
@@ -500,9 +522,9 @@ function OverviewPage({ user, profile, ready, goTo, syncStatus }) {
     : null;
   const readinessBand = readiness == null
     ? null
-    : readiness >= 70 ? { label: "READY", color: "var(--z-accent)" }
-    : readiness >= 45 ? { label: "WATCH", color: "var(--z-yellow)" }
-    : { label: "AT RISK", color: "var(--z-red)" };
+    : readiness >= 70 ? { label: t.overview.readyBand, color: "var(--z-accent)" }
+    : readiness >= 45 ? { label: t.overview.watchBand, color: "var(--z-yellow)" }
+    : { label: t.overview.atRiskBand, color: "var(--z-red)" };
   const [lastWeek,    setLastWeek]    = useState(null);
   const [recentWeeks, setRecentWeeks] = useState([]);
   const [liveWeekAgg, setLiveWeekAgg] = useState(null);
@@ -775,34 +797,34 @@ function OverviewPage({ user, profile, ready, goTo, syncStatus }) {
             );
           })()}
 
-          <SectionLabel>{t.profile.engineScores}</SectionLabel>
+          <InfoSectionLabel hint={t.overview.engineScoresHint}>{t.profile.engineScores}</InfoSectionLabel>
           <div style={P.scoreGrid}>
             <SCard
               label={t.profile.adaptation}
               val={f.adaptationCapacityScore}
               col="var(--z-accent)"
-              status={scoreStatus(f.adaptationCapacityScore)}
+              status={scoreStatus(f.adaptationCapacityScore, false, t)}
               hint={t.overview.hintAdaptation}
             />
             <SCard
               label={t.profile.fatigueTol}
               val={f.fatigueTolerance}
               col="var(--z-indigo)"
-              status={scoreStatus(f.fatigueTolerance)}
+              status={scoreStatus(f.fatigueTolerance, false, t)}
               hint={t.overview.hintFatigue}
             />
             <SCard
               label={t.profile.expFactor}
               val={Math.round(f.experienceWeightFactor * 100)}
               col="var(--z-purple)"
-              status={scoreStatus(Math.round(f.experienceWeightFactor * 100))}
+              status={scoreStatus(Math.round(f.experienceWeightFactor * 100), false, t)}
               hint={t.overview.hintExp}
             />
             <SCard
               label={t.profile.injRisk}
               val={f.injuryRiskSensitivity}
               col={f.injuryRiskSensitivity > 50 ? "var(--z-red)" : "var(--z-amber)"}
-              status={scoreStatus(f.injuryRiskSensitivity, true)}
+              status={scoreStatus(f.injuryRiskSensitivity, true, t)}
               hint={t.overview.hintInjury}
             />
           </div>

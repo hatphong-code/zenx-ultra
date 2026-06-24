@@ -29,6 +29,11 @@ const vi = {
     active:     "ĐANG HOẠT ĐỘNG",
     locked:     "BỊ KHÓA",
     setup:      "CẤU HÌNH",
+    scoreBands: {
+      optimal: "TỐI ƯU",
+      watch: "THEO DÕI",
+      critical: "RỦI RO",
+    },
   },
 
   // Login
@@ -91,6 +96,7 @@ const vi = {
     wkVert:          "ĐỘ CAO",
     wkReadiness:     "SẴN SÀNG",
     // Score card hints
+    engineScoresHint: "Các điểm engine là tín hiệu tham chiếu để hiểu khả năng chịu tải, hồi phục và rủi ro. Đây không phải điểm thành tích tuyệt đối.",
     hintAdaptation:  "Khả năng thích nghi tải lượng",
     hintFatigue:     "Sức chịu đựng mệt mỏi",
     hintExp:         "Hệ số kinh nghiệm",
@@ -195,6 +201,7 @@ const vi = {
     recentSess:   "BUỔI GẦN ĐÂY",
     noWeekly:     "Chưa có dữ liệu. Ghi nhận tuần đầu tiên.",
     noSessions:   "Chưa có buổi tập.",
+    engineScoresHint: "Các điểm engine tóm tắt khả năng thích nghi, sức chịu mệt, kinh nghiệm và nguy cơ hiện tại. Dùng để ra quyết định tập luyện, không phải để chấm thành tích.",
     weekPlan: {
       title: "KẾ HOẠCH TUẦN",
       execution: "THỰC THI TUẦN NÀY",

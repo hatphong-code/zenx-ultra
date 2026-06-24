@@ -22,11 +22,12 @@ import ScoreBar     from "../components/ui/ScoreBar";
 import { PageHeader, TabBar } from "../components/ui";
 
 // ── Score status ───────────────────────────────────────────────────────────────
-function scoreStatus(score, invert = false) {
+function scoreStatus(score, invert = false, t = null) {
+  const bands = t?.common?.scoreBands ?? {};
   const s = invert ? 100 - score : score;
-  if (s >= 70) return { label: "OPTIMAL", color: "var(--z-accent)" };
-  if (s >= 50) return { label: "WATCH",   color: "var(--z-amber)" };
-  return           { label: "CRITICAL",   color: "var(--z-red)" };
+  if (s >= 70) return { label: bands.optimal ?? "OPTIMAL", color: "var(--z-accent)" };
+  if (s >= 50) return { label: bands.watch ?? "WATCH", color: "var(--z-amber)" };
+  return { label: bands.critical ?? "CRITICAL", color: "var(--z-red)" };
 }
 
 // ── Format helpers ─────────────────────────────────────────────────────────────
@@ -466,30 +467,54 @@ function IntensityStat({ label, value, color }) {
   return <span style={{ fontSize:12, color:"var(--z-muted)", fontFamily:"var(--z-font-mono)" }}><i style={{ display:"inline-block", width:8, height:8, borderRadius:2, background:color, marginRight:6 }} />{label} {value}%</span>;
 }
 
-function EnginePanel({ current }) {
+function InfoSectionLabel({ children, hint }) {
+  return (
+    <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:10, marginTop:4, marginBottom:10 }}>
+      <SectionLabel style={{ margin:0 }}>{children}</SectionLabel>
+      {hint && (
+        <span
+          aria-label={hint}
+          title={hint}
+          style={{
+            width:18, height:18, borderRadius:"50%", display:"inline-flex", alignItems:"center", justifyContent:"center",
+            border:"1px solid var(--z-border-muted)", color:"var(--z-muted)", fontSize:11,
+            fontFamily:"var(--z-font-mono)", cursor:"help", flexShrink:0,
+          }}
+        >
+          i
+        </span>
+      )}
+    </div>
+  );
+}
+
+function EnginePanel({ current, t }) {
   const f = weekFeatures(current);
   const rows = [
-    ["THÍCH NGHI", weekReadiness(current), "OPTIMAL", "accent"],
-    ["SỨC CHỊU MỆT", clampPct(f.weeklyLoadDensity), "WATCH", "indigo"],
-    ["HỆ SỐ KINH NGHIỆM", clampPct(f.longRunReadinessScore), "WATCH", "purple"],
-    ["NGUY CƠ", clampPct(100 - weekReadiness(current)), "OPTIMAL", "amber"],
+    [t.profile.adaptation, weekReadiness(current), "accent", false],
+    [t.profile.fatigueTol, clampPct(f.weeklyLoadDensity), "indigo", false],
+    [t.profile.expFactor, clampPct(f.longRunReadinessScore), "purple", false],
+    [t.profile.injRisk, clampPct(100 - weekReadiness(current)), "amber", true],
   ];
   return (
     <section style={F.engineCard}>
-      {rows.map(([label, value, status, tok], i) => (
+      {rows.map(([label, value, tok, invert], i) => {
+        const status = scoreStatus(value, invert, t);
+        return (
         <div key={label} style={{ display:"grid", gridTemplateColumns:"56px 1fr", gap:10, padding:i ? "12px 0 0" : 0, marginTop:i ? 12 : 0, borderTop:i ? "1px solid var(--z-border-muted)" : "none" }}>
           <div style={{ fontSize:28, color:`var(--z-${tok})`, fontFamily:"var(--z-font-mono)", fontWeight:700, lineHeight:1 }}>{value}</div>
           <div>
             <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:8 }}>
               <span style={{ fontSize:13, color:"var(--z-t1)", fontWeight:700 }}>{label}</span>
-              <span style={{ fontSize:9, color:`var(--z-${tok})`, fontFamily:"var(--z-font-mono)", letterSpacing:"0.12em" }}>{status}</span>
+              <span style={{ fontSize:9, color:status.color, fontFamily:"var(--z-font-mono)", letterSpacing:"0.12em" }}>{status.label}</span>
             </div>
             <div style={{ height:3, borderRadius:999, background:"var(--z-border-muted)", marginTop:8, overflow:"hidden" }}>
               <span style={{ display:"block", width:`${value}%`, height:"100%", background:`var(--z-${tok})` }} />
             </div>
           </div>
         </div>
-      ))}
+        );
+      })}
     </section>
   );
 }
@@ -618,7 +643,7 @@ function SLR({ label, value, min, max, step = 1, onChange, display, accent = "va
 function WeekCard({ wk, prevScore, i, t, defaultExpanded = false }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
   const score  = wk._features?.overallWeeklyReadiness ?? 0;
-  const status = scoreStatus(score);
+  const status = scoreStatus(score, false, t);
   const f      = wk._features ?? {};
 
   return (
@@ -1311,8 +1336,8 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
           <SectionLabel>PHÂN BỔ CƯỜNG ĐỘ</SectionLabel>
           <IntensityPanel activities={weekActivities} />
 
-          <SectionLabel>ĐIỂM ENGINE</SectionLabel>
-          <EnginePanel current={currentWeek} />
+          <InfoSectionLabel hint={t.training.engineScoresHint}>{t.profile.engineScores}</InfoSectionLabel>
+          <EnginePanel current={currentWeek} t={t} />
 
           {/* Daily activity timeline */}
           {false && (() => {
@@ -1633,12 +1658,12 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                   <span style={{ fontSize: 13, color: "var(--z-muted)", fontFamily: "monospace", letterSpacing: "0.08em" }}>{t.training.overallReady}</span>
                   <div style={{ marginTop: 3 }}>
                     {(() => {
-                      const st = scoreStatus(preview.overallWeeklyReadiness);
+                      const st = scoreStatus(preview.overallWeeklyReadiness, false, t);
                       return <span style={{ fontSize: 11, letterSpacing: "0.1em", color: st.color, border: `1px solid color-mix(in srgb, ${st.color} 25%, transparent)`, padding: "2px 7px", borderRadius: 4, fontFamily: "monospace" }}>{st.label}</span>;
                     })()}
                   </div>
                 </div>
-                <span style={{ fontSize: 36, fontFamily: "var(--z-font-serif)", color: scoreStatus(preview.overallWeeklyReadiness).color }}>
+                <span style={{ fontSize: 36, fontFamily: "var(--z-font-serif)", color: scoreStatus(preview.overallWeeklyReadiness, false, t).color }}>
                   {preview.overallWeeklyReadiness}
                 </span>
               </div>

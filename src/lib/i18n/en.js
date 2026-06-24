@@ -29,6 +29,11 @@ const en = {
     active:     "ACTIVE",
     locked:     "LOCKED",
     setup:      "SETUP",
+    scoreBands: {
+      optimal: "OPTIMAL",
+      watch: "WATCH",
+      critical: "CRITICAL",
+    },
   },
 
   // Login
@@ -91,6 +96,7 @@ const en = {
     wkVert:          "VERTICAL",
     wkReadiness:     "READINESS",
     // Score card hints
+    engineScoresHint: "Engine scores are reference signals for load tolerance, recovery, and risk. They are not absolute performance grades.",
     hintAdaptation:  "Load adaptation capacity",
     hintFatigue:     "Fatigue resistance index",
     hintExp:         "Experience weight factor",
@@ -195,6 +201,7 @@ const en = {
     recentSess:   "RECENT SESSIONS",
     noWeekly:     "No data yet. Log your first week.",
     noSessions:   "No sessions yet.",
+    engineScoresHint: "Engine scores summarize adaptation, fatigue tolerance, experience, and current risk. Use them to guide training decisions, not as performance grades.",
     weekPlan: {
       title: "WEEK PLAN",
       execution: "THIS WEEK EXECUTION",

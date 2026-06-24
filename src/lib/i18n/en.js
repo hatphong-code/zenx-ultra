@@ -195,6 +195,13 @@ const en = {
     recentSess:   "RECENT SESSIONS",
     noWeekly:     "No data yet. Log your first week.",
     noSessions:   "No sessions yet.",
+    weekPlan: {
+      title: "WEEK PLAN",
+      execution: "THIS WEEK EXECUTION",
+      next: "NEXT",
+      target: "PLAN TARGET",
+      targetSummary: (km, sessions, longRunKm) => `${km}km · ${sessions} sessions · long ${longRunKm}km`,
+    },
 
     // D4-INT-S3 — Activity History
     activityHistory:    "ACTIVITY HISTORY",

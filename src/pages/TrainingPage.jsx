@@ -14,6 +14,7 @@ import { computeWeeklyFeatures } from "../lib/engines/signalEngine";
 import { computeWeeklyRecoveryContext } from "../lib/engines/recoveryContextEngine";
 import { matchPlanToActuals } from "../lib/engines/planEngine";
 import { getWeekId, toNum } from "../lib/utils";
+import { localizePlanNote } from "../lib/i18n/planNotes";
 import SectionLabel from "../components/ui/SectionLabel";
 import ErrorBanner  from "../components/ui/ErrorBanner";
 import SaveButton   from "../components/ui/SaveButton";
@@ -72,6 +73,21 @@ function safeVal(v, suffix = "") {
 
 const num = (v, fallback = 0) => Number.isFinite(Number(v)) ? Number(v) : fallback;
 const clampPct = (v) => Math.max(0, Math.min(100, Math.round(num(v))));
+const planDayLabel = (day, t) => t.coach?.planDays?.[day] ?? day.toUpperCase();
+const planStatusLabel = (status, item, todayKey, t) => {
+  const ui = t.coach?.ui ?? {};
+  const labels = {
+    done: ui.done ?? "DONE",
+    over: ui.over ?? "OVER",
+    short: ui.short ?? "SHORT",
+    missed: ui.missed ?? "MISSED",
+    rest: t.coach?.planTypes?.rest ?? "REST",
+    upcoming: ui.upcoming ?? "UPCOMING",
+    today: ui.today ?? "TODAY",
+    no_data: item?.day === todayKey ? (ui.today ?? "TODAY") : (ui.upcoming ?? "UPCOMING"),
+  };
+  return labels[status] ?? String(status ?? "").replaceAll("_", " ").toUpperCase();
+};
 
 function weekFeatures(wk) {
   if (!wk) return {};
@@ -1177,16 +1193,17 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
               : currentActivePlan.planItems.slice(0, 2);
             const completed = planAdherence.weekSummary.completedCount ?? 0;
             const planned = planAdherence.weekSummary.plannedActiveCount ?? 0;
+            const weekPlanLabels = t.training?.weekPlan ?? {};
             return (
               <>
-              <SectionLabel>KẾ HOẠCH TUẦN · {currentWeekId}</SectionLabel>
+              <SectionLabel>{weekPlanLabels.title ?? "WEEK PLAN"} · {currentWeekId}</SectionLabel>
               <div style={{ background:"var(--z-panel)", border:"1px solid var(--z-border-muted)",
                 borderRadius:10, padding:"12px 14px", marginBottom:18 }}>
                 <div style={{ display:"flex", justifyContent:"space-between",
                   alignItems:"center", gap:8, marginBottom:10 }}>
                   <span style={{ fontSize:11, color:"var(--z-accent)", fontFamily:"monospace",
                     letterSpacing:"0.12em", fontWeight:700 }}>
-                    THIS WEEK EXECUTION · {planWeekId}
+                    {weekPlanLabels.execution ?? "THIS WEEK EXECUTION"} · {planWeekId}
                   </span>
                   <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace" }}>
                     {completed}/{planned || 0} · {planAdherence.weekSummary.adherencePct}%
@@ -1205,17 +1222,19 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                       <div style={{ display:"flex", alignItems:"center", gap:8 }}>
                         <span style={{ width:28, fontSize:10, color:"var(--z-dim)",
                           fontFamily:"monospace", letterSpacing:"0.08em", flexShrink:0 }}>
-                          {item.day.toUpperCase()}
+                          {planDayLabel(item.day, t)}
                         </span>
                         <span style={{ width:7, height:7, borderRadius:"50%",
                           background:col, flexShrink:0 }}/>
                         <span style={{ fontSize:11, color:col,
                           fontFamily:"monospace", letterSpacing:"0.04em", flex:1 }}>
-                          {item.day === todayKey ? "TODAY" : "NEXT"}
+                          {item.day === todayKey
+                            ? (t.coach?.ui?.today ?? "TODAY")
+                            : (weekPlanLabels.next ?? t.common?.next ?? "NEXT")}
                         </span>
                         <span style={{ fontSize:10, color:statusColor[st] ?? "var(--z-dim)",
                           fontFamily:"monospace", letterSpacing:"0.06em", flexShrink:0 }}>
-                          {st.toUpperCase()}
+                          {planStatusLabel(st, item, todayKey, t)}
                         </span>
                       </div>
                       <div style={{ paddingLeft:43, display:"flex", flexDirection:"column", gap:2 }}>
@@ -1230,7 +1249,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                         {item.note && (
                           <span style={{ fontSize:11, color:"var(--z-muted)", fontFamily:"monospace",
                             lineHeight:1.5, whiteSpace:"pre-wrap" }}>
-                            {item.note}
+                            {localizePlanNote(item.note, lang)}
                           </span>
                         )}
                       </div>
@@ -1240,10 +1259,16 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                 <div style={{ display:"flex", justifyContent:"space-between", gap:8,
                   borderTop:"1px solid rgba(var(--z-border-muted-rgb), 0.55)", paddingTop:9, marginTop:2 }}>
                   <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.06em" }}>
-                    PLAN TARGET
+                    {weekPlanLabels.target ?? "PLAN TARGET"}
                   </span>
                   <span style={{ fontSize:11, color:"var(--z-muted)", fontFamily:"monospace", textAlign:"right" }}>
-                    {currentActivePlan.weekTargets?.totalKm ?? 0}km · {currentActivePlan.weekTargets?.sessionCount ?? planned} sessions · long {currentActivePlan.weekTargets?.longRunKm ?? 0}km
+                    {weekPlanLabels.targetSummary
+                      ? weekPlanLabels.targetSummary(
+                          currentActivePlan.weekTargets?.totalKm ?? 0,
+                          currentActivePlan.weekTargets?.sessionCount ?? planned,
+                          currentActivePlan.weekTargets?.longRunKm ?? 0
+                        )
+                      : `${currentActivePlan.weekTargets?.totalKm ?? 0}km · ${currentActivePlan.weekTargets?.sessionCount ?? planned} sessions · long ${currentActivePlan.weekTargets?.longRunKm ?? 0}km`}
                   </span>
                 </div>
               </div>

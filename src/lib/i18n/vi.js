@@ -195,6 +195,13 @@ const vi = {
     recentSess:   "BUỔI GẦN ĐÂY",
     noWeekly:     "Chưa có dữ liệu. Ghi nhận tuần đầu tiên.",
     noSessions:   "Chưa có buổi tập.",
+    weekPlan: {
+      title: "KẾ HOẠCH TUẦN",
+      execution: "THỰC THI TUẦN NÀY",
+      next: "TIẾP THEO",
+      target: "MỤC TIÊU PLAN",
+      targetSummary: (km, sessions, longRunKm) => `${km}km · ${sessions} buổi · dài ${longRunKm}km`,
+    },
 
     // D4-INT-S3 — Activity History
     activityHistory:    "LỊCH SỬ HOẠT ĐỘNG",

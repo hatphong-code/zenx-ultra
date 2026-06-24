@@ -490,21 +490,40 @@ function scoreStatus(val, invert = false, t = null) {
 }
 
 function InfoSectionLabel({ children, hint }) {
+  const [open, setOpen] = useState(false);
   return (
-    <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:10, marginTop:4, marginBottom:10 }}>
+    <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:10, marginTop:4, marginBottom:10, position:"relative" }}>
       <SectionLabel style={{ margin:0 }}>{children}</SectionLabel>
       {hint && (
-        <span
+        <button
+          type="button"
           aria-label={hint}
-          title={hint}
+          aria-expanded={open}
+          onClick={() => setOpen(v => !v)}
+          onBlur={() => setTimeout(() => setOpen(false), 120)}
           style={{
             width:18, height:18, borderRadius:"50%", display:"inline-flex", alignItems:"center", justifyContent:"center",
-            border:"1px solid var(--z-border-muted)", color:"var(--z-muted)", fontSize:11,
-            fontFamily:"var(--z-font-mono)", cursor:"help", flexShrink:0,
+            border:"1px solid var(--z-border-muted)", color:open ? "var(--z-accent)" : "var(--z-muted)", fontSize:11,
+            fontFamily:"var(--z-font-mono)", cursor:"pointer", flexShrink:0, background:"transparent", padding:0,
           }}
         >
           i
-        </span>
+        </button>
+      )}
+      {hint && open && (
+        <div
+          role="status"
+          style={{
+            position:"absolute", right:0, top:"calc(100% + 6px)", zIndex:20,
+            width:"min(280px, calc(100vw - 48px))", padding:"10px 12px",
+            borderRadius:10, border:"1px solid var(--z-border-muted)",
+            background:"var(--z-panel)", color:"var(--z-muted)",
+            boxShadow:"0 12px 28px rgba(0,0,0,0.25)", fontSize:12,
+            lineHeight:1.55, fontFamily:"var(--z-font-mono)", letterSpacing:"0.01em",
+          }}
+        >
+          {hint}
+        </div>
       )}
     </div>
   );

@@ -139,6 +139,37 @@ function activityVert(item) {
     : num(s.elevationGainM ?? s.totalElevationGain);
 }
 
+function titleCaseActivityType(value) {
+  return String(value ?? "")
+    .replaceAll("_", " ")
+    .replace(/\b\w/g, ch => ch.toUpperCase());
+}
+
+function localizeActivityName(item, t) {
+  const s = item.data;
+  const labels = t.training?.activityNames ?? {};
+  if (item.type === "manual") {
+    const typeKey = String(s.activityType ?? "").toLowerCase();
+    return s.notes
+      || labels[typeKey]
+      || titleCaseActivityType(s.activityType)
+      || labels.session
+      || "Session";
+  }
+
+  const rawName = String(s.name || "").trim();
+  const normalized = rawName.toLowerCase().replace(/\s+/g, " ");
+  const genericName = labels[normalized];
+  if (genericName) return genericName;
+
+  const typeKey = String(s.activityType || s.type || "").toLowerCase().replace(/\s+/g, "_");
+  return rawName
+    || labels[typeKey]
+    || titleCaseActivityType(s.activityType || s.type)
+    || labels.activity
+    || "Activity";
+}
+
 function activityIntensity(item) {
   const s = item.data;
   const raw = `${s.name ?? ""} ${s.activityType ?? ""} ${s.type ?? ""} ${s.roadSubType ?? ""} ${s.trailTerrain ?? ""}`.toLowerCase();
@@ -471,9 +502,7 @@ function ActivityWeekPanel({ activities, t }) {
     <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
       {activities.slice(0, 6).map((item, i) => {
         const s = item.data;
-        const name = item.type === "manual"
-          ? (s.notes || s.activityType?.replace("_", " ") || "Session")
-          : (s.name || s.activityType || s.type || "Activity");
+        const name = localizeActivityName(item, t);
         const intensity = activityIntensity(item);
         const color = intensity === "hard" ? "var(--z-amber)" : intensity === "moderate" ? "var(--z-indigo)" : "var(--z-accent)";
         const dateLabel = activityDateLabel(item.ts);
@@ -1390,9 +1419,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                     const s = item.data;
 
                     // Determine activity label
-                    const actLabel = isManual
-                      ? (s.notes || s.activityType?.replace("_", " ") || "Session")
-                      : (s.name || s.activityType || s.type || "Activity");
+                    const actLabel = localizeActivityName(item, t);
 
                     // Determine intensity dot color
                     const sourceType = (s.activityType ?? s.type ?? "").toLowerCase();
@@ -1915,7 +1942,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                         <div style={{ marginTop: 4, fontSize: 11, color: "var(--z-dim)",
                           fontFamily: "monospace", overflow: "hidden", textOverflow: "ellipsis",
                           whiteSpace: "nowrap" }}>
-                          {act.name}
+                          {localizeActivityName({ type: "synced", data: act }, t)}
                         </div>
                       )}
                     </div>

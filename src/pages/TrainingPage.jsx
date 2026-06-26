@@ -484,9 +484,9 @@ function TrendPanel({ weeks, lang }) {
   return (
     <section style={F.chartCard}>
       <div style={F.chartLegend}>
-        <span><i style={{ background:"var(--z-accent)" }} />{copy.trendVolume}</span>
-        <span><i style={{ background:"var(--z-indigo)" }} />{copy.trendReadiness}</span>
-        <span><i style={{ background:"var(--z-purple)" }} />{copy.trendFitness}</span>
+        <LegendItem kind="bar" color="var(--z-accent)" label={copy.trendVolume} />
+        <LegendItem kind="line" color="var(--z-indigo)" label={copy.trendReadiness} />
+        <LegendItem kind="dash" color="var(--z-purple)" label={copy.trendFitness} />
         <span style={{ marginLeft:"auto", color:"var(--z-muted)" }}>{lang === "vi" ? "12 TUẦN" : "12 WEEKS"}</span>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" height="188" style={{ display:"block", marginTop:8 }}>
@@ -534,6 +534,22 @@ function TrendPanel({ weeks, lang }) {
       </svg>
       <p style={{ margin:"8px 0 0", color:"var(--z-muted)", fontSize:12, lineHeight:1.55 }}>{insight}</p>
     </section>
+  );
+}
+
+function LegendItem({ kind, color, label }) {
+  return (
+    <span style={{ display:"inline-flex", alignItems:"center", gap:6, whiteSpace:"nowrap" }}>
+      {kind === "bar" ? (
+        <i style={{ width:8, height:12, borderRadius:2, background:color, display:"inline-block" }} />
+      ) : (
+        <i style={{
+          width:18, height:0, borderTop:`2px ${kind === "dash" ? "dashed" : "solid"} ${color}`,
+          display:"inline-block",
+        }} />
+      )}
+      {label}
+    </span>
   );
 }
 
@@ -2261,7 +2277,7 @@ const F = {
   statusCard:{ background: "var(--z-panel)", border: "1px solid var(--z-border-muted)", borderRadius: 10, padding: "18px 16px", marginBottom: 20 },
   insightBox:{ marginTop: 16, padding: "12px 13px", borderRadius: 8, border: "1px solid rgba(var(--z-accent-rgb), 0.28)", background: "rgba(var(--z-accent-rgb), 0.07)", color: "var(--z-muted)", fontSize: 12, lineHeight: 1.55, textAlign: "center" },
   chartCard: { background: "var(--z-panel)", border: "1px solid var(--z-border-muted)", borderRadius: 10, padding: "16px 16px 12px", marginBottom: 20 },
-  chartLegend:{ display:"flex", alignItems:"center", gap:16, color:"var(--z-muted)", fontSize:11, fontFamily:"var(--z-font-mono)" },
+  chartLegend:{ display:"flex", alignItems:"center", gap:"10px 14px", flexWrap:"wrap", color:"var(--z-muted)", fontSize:11, fontFamily:"var(--z-font-mono)" },
   engineCard:{ background: "var(--z-panel)", border: "1px solid var(--z-border-muted)", borderRadius: 10, padding: "16px 18px", marginBottom: 20 },
   activityCard:{ display:"flex", alignItems:"center", gap:12, background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:9, padding:"13px 14px" },
   coachTrigger: { display: "flex", alignItems: "center", gap: 8, width: "100%", marginTop: 10, padding: "11px 14px", background: "rgba(var(--z-purple-rgb), 0.08)", border: "1px solid rgba(var(--z-purple-rgb), 0.2)", borderRadius: 8, color: "var(--z-purple)", fontSize: 13, letterSpacing: "0.06em", fontFamily: "monospace", cursor: "pointer", textAlign: "left" },

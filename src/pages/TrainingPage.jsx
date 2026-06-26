@@ -91,6 +91,7 @@ const trainingCopy = (lang = "en") => lang === "vi"
       formHint: "Phong độ: độ tươi mới tương đối. Dương là tươi hơn; quá cao kéo dài trong tuần build có thể là tải chưa đủ.",
       trendTitle: "THỂ LỰC · MỆT MỎI · PHONG ĐỘ",
       trendFitness: "Thể lực",
+      trendVolume: "Km tuần",
       trendReadiness: "Sẵn sàng",
       trendInsightUp: "Sẵn sàng đang hồi phục; giữ nhịp theo plan và tránh tăng tải đột ngột.",
       trendInsightDown: "Sẵn sàng giảm nhẹ sau tải gần đây; ưu tiên kiểm soát cường độ và hồi phục.",
@@ -113,6 +114,7 @@ const trainingCopy = (lang = "en") => lang === "vi"
       formHint: "Form: relative freshness. Positive means fresher; too high for too long in a build week can signal under-loading.",
       trendTitle: "FITNESS · FATIGUE · FORM",
       trendFitness: "Fitness",
+      trendVolume: "Weekly km",
       trendReadiness: "Readiness",
       trendInsightUp: "Readiness is recovering; follow the plan and avoid sudden load jumps.",
       trendInsightDown: "Readiness has eased after recent load; keep intensity controlled and protect recovery.",
@@ -462,38 +464,73 @@ function TrendPanel({ weeks, lang }) {
   const prev = rows.at(-2);
   const readinessDelta = last && prev ? weekReadiness(last) - weekReadiness(prev) : 0;
   const insight = readinessDelta >= 5 ? copy.trendInsightUp : readinessDelta <= -5 ? copy.trendInsightDown : copy.trendInsightFlat;
+  const W = 320;
+  const H = 188;
+  const left = 34;
+  const right = 302;
+  const top = 20;
+  const base = 132;
+  const plotW = right - left;
+  const xAt = (i) => rows.length === 1 ? left : left + i * (plotW / (rows.length - 1));
+  const yReadiness = (score) => base - (score / 100) * (base - top);
+  const yKm = (km) => base - (num(km) / maxKm) * (base - top);
   const points = rows.map((w, i) => {
-    const x = rows.length === 1 ? 20 : 16 + i * (252 / (rows.length - 1));
-    const y = 118 - (weekReadiness(w) / 100) * 72;
+    const x = xAt(i);
+    const y = yReadiness(weekReadiness(w));
     return `${x},${y}`;
   }).join(" ");
+  const loadPoints = rows.map((w, i) => `${xAt(i)},${yKm(num(w.totalDistance))}`).join(" ");
+  const xLabelEvery = rows.length > 8 ? 2 : 1;
   return (
     <section style={F.chartCard}>
       <div style={F.chartLegend}>
-        <span><i style={{ background:"var(--z-accent)" }} />{copy.trendFitness}</span>
+        <span><i style={{ background:"var(--z-accent)" }} />{copy.trendVolume}</span>
         <span><i style={{ background:"var(--z-indigo)" }} />{copy.trendReadiness}</span>
+        <span><i style={{ background:"var(--z-purple)" }} />{copy.trendFitness}</span>
         <span style={{ marginLeft:"auto", color:"var(--z-muted)" }}>{lang === "vi" ? "12 TUẦN" : "12 WEEKS"}</span>
       </div>
-      <svg viewBox="0 0 284 150" width="100%" height="150" style={{ display:"block", marginTop:8 }}>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" height="188" style={{ display:"block", marginTop:8 }}>
         <defs>
           <linearGradient id="trainArea" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--z-accent)" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="var(--z-accent)" stopOpacity="0.02" />
+            <stop offset="0%" stopColor="var(--z-indigo)" stopOpacity="0.24" />
+            <stop offset="100%" stopColor="var(--z-indigo)" stopOpacity="0.02" />
           </linearGradient>
         </defs>
-        {[45, 78, 112].map(y => <line key={y} x1="8" x2="276" y1={y} y2={y} stroke="var(--z-border-muted)" strokeOpacity=".55" />)}
-        <polygon points={`16,126 ${points} 268,126`} fill="url(#trainArea)" />
-        <polyline points={points} fill="none" stroke="var(--z-accent)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-        <polyline points={rows.map((w, i) => {
-          const x = rows.length === 1 ? 20 : 16 + i * (252 / (rows.length - 1));
-          const y = 116 - (num(w.totalDistance) / maxKm) * 60;
-          return `${x},${y}`;
-        }).join(" ")} fill="none" stroke="var(--z-indigo)" strokeWidth="1.7" strokeDasharray="2 3" strokeLinecap="round" />
-        {rows.map((w, i) => {
-          const x = rows.length === 1 ? 20 : 16 + i * (252 / (rows.length - 1));
-          const h = Math.max(3, (num(w.totalDistance) / maxKm) * 28);
-          return <rect key={`${w.weekId}-${i}`} x={x - 3} y={138 - h} width="6" height={h} rx="2" fill={i % 3 === 0 ? "var(--z-red)" : "var(--z-accent)"} opacity=".65" />;
+        {[0, 50, 100].map(score => {
+          const y = yReadiness(score);
+          return (
+            <g key={score}>
+              <line x1={left} x2={right} y1={y} y2={y} stroke="var(--z-border-muted)" strokeOpacity=".55" />
+              <text x={4} y={y + 3} fill="var(--z-dim)" fontSize="9" fontFamily="var(--z-font-mono)">{Math.round((score / 100) * maxKm)}</text>
+              <text x={right + 5} y={y + 3} fill="var(--z-dim)" fontSize="9" fontFamily="var(--z-font-mono)">{score}</text>
+            </g>
+          );
         })}
+        <text x={4} y={14} fill="var(--z-dim)" fontSize="9" fontFamily="var(--z-font-mono)">KM</text>
+        <text x={right - 22} y={14} fill="var(--z-dim)" fontSize="9" fontFamily="var(--z-font-mono)">READY</text>
+        <line x1={left} x2={right} y1={base} y2={base} stroke="var(--z-border-muted)" />
+        <polygon points={`${left},${base} ${points} ${right},${base}`} fill="url(#trainArea)" />
+        <polyline points={points} fill="none" stroke="var(--z-indigo)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        <polyline points={loadPoints} fill="none" stroke="var(--z-purple)" strokeWidth="1.6" strokeDasharray="3 3" strokeLinecap="round" />
+        {rows.map((w, i) => {
+          const x = xAt(i);
+          const h = Math.max(3, (num(w.totalDistance) / maxKm) * (base - top));
+          const weekNo = String(w.weekId ?? "").split("-W")[1] ?? "";
+          return (
+            <g key={`${w.weekId}-${i}`}>
+              <rect x={x - 4} y={base - h} width="8" height={h} rx="2" fill="var(--z-accent)" opacity={i === rows.length - 1 ? ".95" : ".62"}>
+                <title>{`${w.weekId}: ${round1(w.totalDistance)}km · readiness ${weekReadiness(w)}`}</title>
+              </rect>
+              {i % xLabelEvery === 0 || i === rows.length - 1 ? (
+                <text x={x} y={154} textAnchor="middle" fill="var(--z-dim)" fontSize="9" fontFamily="var(--z-font-mono)">{weekNo}</text>
+              ) : null}
+            </g>
+          );
+        })}
+        {rows.map((w, i) => (
+          <circle key={`${w.weekId}-r`} cx={xAt(i)} cy={yReadiness(weekReadiness(w))} r={i === rows.length - 1 ? 3 : 2} fill="var(--z-indigo)" />
+        ))}
+        <text x={left} y={174} fill="var(--z-dim)" fontSize="9" fontFamily="var(--z-font-mono)">{lang === "vi" ? "Tuần ISO" : "ISO week"}</text>
       </svg>
       <p style={{ margin:"8px 0 0", color:"var(--z-muted)", fontSize:12, lineHeight:1.55 }}>{insight}</p>
     </section>

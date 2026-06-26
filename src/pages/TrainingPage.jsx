@@ -224,6 +224,44 @@ function localizeActivityName(item, t) {
     || "Activity";
 }
 
+function localizeActivityType(value, t) {
+  const labels = t.training?.activityNames ?? {};
+  const raw = String(value ?? "").trim();
+  if (!raw) return labels.activity || "Activity";
+  const normalized = raw.toLowerCase().replace(/\s+/g, "_");
+  const spaced = raw.toLowerCase().replace(/([a-z])([A-Z])/g, "$1 $2").replace(/\s+/g, " ");
+  const snakeFromCamel = raw.replace(/([a-z])([A-Z])/g, "$1_$2").toLowerCase();
+  return labels[normalized]
+    || labels[snakeFromCamel]
+    || labels[spaced]
+    || titleCaseActivityType(raw);
+}
+
+function activityOptionLabel(key, fallback, t) {
+  return t.training?.activityNames?.[key] ?? fallback;
+}
+
+function formatActivityDate(value, lang, options = { day: "2-digit", month: "short" }) {
+  const d = value instanceof Date ? value : new Date(value);
+  if (isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString(lang === "vi" ? "vi-VN" : "en-GB", options);
+}
+
+function formatActivityWeekday(value, lang) {
+  const d = value instanceof Date ? value : new Date(value);
+  if (isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString(lang === "vi" ? "vi-VN" : "en-US", { weekday: "short" });
+}
+
+function overnightLabel(hours, t) {
+  const base = t.training?.overnight ?? "OVERNIGHT";
+  return hours > 0 ? `${base} ${hours}h` : base;
+}
+
+function formatMinutes(value, t) {
+  return `${value} ${t.training?.minuteShort ?? "min"}`;
+}
+
 function activityIntensity(item) {
   const s = item.data;
   const raw = `${s.name ?? ""} ${s.activityType ?? ""} ${s.type ?? ""} ${s.roadSubType ?? ""} ${s.trailTerrain ?? ""}`.toLowerCase();
@@ -896,7 +934,7 @@ function WeekCard({ wk, prevScore, i, t, defaultExpanded = false }) {
 
       <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
         {wk.hadBackToBack      && <Badge label="B2B"/>}
-        {wk.hadNightRun        && <Badge label={wk.nightTotalHours > 0 ? `OVERNIGHT ${wk.nightTotalHours}h` : "OVERNIGHT"} color="var(--z-purple)"/>}
+        {wk.hadNightRun        && <Badge label={overnightLabel(wk.nightTotalHours, t)} color="var(--z-purple)"/>}
         {wk.hadStrengthSession && <Badge label="STR"   color="var(--z-indigo)"/>}
       </div>
 
@@ -1277,7 +1315,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
             color:       sess.activityType === key ? cfg.color : "var(--z-dim)",
             backgroundColor: sess.activityType === key ? `color-mix(in srgb, ${cfg.color} 8%, transparent)` : "transparent",
           }}>
-            {cfg.icon} {cfg.label}
+            {cfg.icon} {activityOptionLabel(key, cfg.label, t)}
           </button>
         ))}
       </div>
@@ -1327,14 +1365,14 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
         <label style={F.lbl}>{t.training.runType}</label>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 7, marginTop: 8, marginBottom: 12 }}>
           {ROAD_SUBTYPES.map(([k, icon, color, label]) => (
-            <SubBtn key={k} k={k} icon={icon} color={color} label={label}/>
+            <SubBtn key={k} k={k} icon={icon} color={color} label={activityOptionLabel(k, label, t)}/>
           ))}
         </div>
         {/* Group 2 — Uphill Training */}
         <label style={{ ...F.lbl, color: "var(--z-purple)" }}>{t.training.uphillTraining}</label>
         <div style={{ display: "flex", gap: 7, marginTop: 8 }}>
           {UPHILL_SUBTYPES.map(([k, icon, color, label]) => (
-            <SubBtn key={k} k={k} icon={icon} color={color} label={label}/>
+            <SubBtn key={k} k={k} icon={icon} color={color} label={activityOptionLabel(k, label, t)}/>
           ))}
         </div>
       </div>
@@ -1356,7 +1394,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
               color:       sess.trailTerrain === key ? color : "var(--z-dim)",
               backgroundColor: sess.trailTerrain === key ? `color-mix(in srgb, ${color} 8%, transparent)` : "transparent",
             }}>
-              {icon} {label}
+              {icon} {activityOptionLabel(key, label, t)}
             </button>
           ))}
         </div>
@@ -1511,7 +1549,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                         {(item.targetKm > 0 || item.targetDurationMin > 0 || item.targetVertM > 0) && (
                           <span style={{ fontSize:11, color:"var(--z-t1)", fontFamily:"monospace" }}>
                             {[item.targetKm > 0 && `${item.targetKm}km`,
-                              item.targetDurationMin > 0 && `${item.targetDurationMin}min`,
+                              item.targetDurationMin > 0 && formatMinutes(item.targetDurationMin, t),
                               item.targetVertM > 0 && `D+${item.targetVertM}m`
                             ].filter(Boolean).join(" · ")}
                           </span>
@@ -1578,12 +1616,12 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
               ...syncedThisWeek.map(a => ({
                 type: "synced", data: a,
                 ts: new Date(a.startDate ?? a.startDateLocal).getTime(),
-                dayLabel: new Date(a.startDate ?? a.startDateLocal).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }),
+                dayLabel: formatActivityDate(new Date(a.startDate ?? a.startDateLocal), lang, { weekday: "short", month: "short", day: "numeric" }),
               })),
               ...manualThisWeek.map(s => {
                 const d = s.date?.toDate ? s.date.toDate() : new Date(s.date);
                 return { type: "manual", data: s, ts: d.getTime(),
-                  dayLabel: d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) };
+                  dayLabel: formatActivityDate(d, lang, { weekday: "short", month: "short", day: "numeric" }) };
               }),
             ].sort((a, b) => b.ts - a.ts);
 
@@ -1613,14 +1651,14 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
 
             return (
               <>
-                <SectionLabel>RECENT ACTUALS</SectionLabel>
+                <SectionLabel>{t.training.recentActuals}</SectionLabel>
                 {byDay.slice(0, 3).map((group, gi) => {
               // Friendly day label
               const d = new Date(group.items[0].ts);
               const dStr = d.toDateString();
               const friendlyLabel = dStr === todayStr ? t.training.today
                 : dStr === yesterdayStr ? t.training.yesterday
-                : d.toLocaleDateString("en-US", { weekday: "short" });
+                : formatActivityWeekday(d, lang);
 
               return (
                 <div key={gi} style={{ marginBottom: 8 }}>
@@ -1679,10 +1717,10 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                         : s.distance ? `${(s.distance / 1000).toFixed(1)} km` : null);
 
                     const durDisplay = isManual
-                      ? (s.duration ? `${s.duration} min` : null)
+                      ? (s.duration ? `${s.duration} ${t.training.minuteShort}` : null)
                       : (s.movingTimeSec
-                        ? `${Math.round(s.movingTimeSec / 60)} min`
-                        : s.movingTime ? `${Math.round(s.movingTime / 60)} min` : null);
+                        ? `${Math.round(s.movingTimeSec / 60)} ${t.training.minuteShort}`
+                        : s.movingTime ? `${Math.round(s.movingTime / 60)} ${t.training.minuteShort}` : null);
 
                     const vertDisplay = isManual
                       ? (s.verticalGain ? `+${Number(s.verticalGain).toFixed(0)} m` : null)
@@ -1766,7 +1804,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
               )}
               <div style={{ display: "flex", gap: 6 }}>
                 {preview.hadBackToBack      && <Badge label="B2B"/>}
-                {preview.hadNightRun        && <Badge label={`OVERNIGHT ${preview.nightTotalHours}h`} color="var(--z-purple)"/>}
+                {preview.hadNightRun        && <Badge label={overnightLabel(preview.nightTotalHours, t)} color="var(--z-purple)"/>}
                 {preview.hadStrengthSession && <Badge label="STR"   color="var(--z-indigo)"/>}
               </div>
             </div>
@@ -1941,7 +1979,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
               {/* Common metrics */}
               <div style={F.grid2}>
                 <NF label={t.training.totalKm}  value={sess.distance} onChange={v => ws("distance", v)} ph="18"  unit="km"/>
-                <NF label={t.training.duration} value={sess.duration} onChange={v => ws("duration", v)} ph="120" unit="min"/>
+                <NF label={t.training.duration} value={sess.duration} onChange={v => ws("duration", v)} ph="120" unit={t.training.minuteShort}/>
               </div>
 
               <SF label={t.training.rpe} value={sess.perceivedEffort}
@@ -2022,7 +2060,12 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                           hint={t.training.gelRatioHint}/>
                         <SF label={t.training.fuelingFreq} value={sess.fuelingFrequency}
                           onChange={v => ws("fuelingFrequency", v)}
-                          options={FUELING_FREQ_OPTIONS}/>
+                          options={FUELING_FREQ_OPTIONS.map(([value, label]) => [
+                            value,
+                            value === "adhoc"
+                              ? (lang === "vi" ? "Linh hoạt" : label)
+                              : (lang === "vi" ? `Mỗi ${value} phút` : label),
+                          ])}/>
                       </motion.div>
                     )}
                   </AnimatePresence>
@@ -2034,11 +2077,11 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
           {/* Strength fields */}
           {showStrFields && (
             <>
-              <NF label={t.training.duration} value={sess.duration} onChange={v => ws("duration", v)} ph="60" unit="min"/>
+              <NF label={t.training.duration} value={sess.duration} onChange={v => ws("duration", v)} ph="60" unit={t.training.minuteShort}/>
               <div style={{ marginBottom: 14, marginTop: 12 }}>
                 <label style={{ ...F.lbl, display: "block", marginBottom: 8 }}>{t.training.strengthFocus}</label>
                 <MultiChip
-                  options={STRENGTH_FOCUS_OPTIONS}
+                  options={STRENGTH_FOCUS_OPTIONS.map(([key, icon, label]) => [key, icon, activityOptionLabel(key, label, t)])}
                   values={sess.strengthFocus}
                   onChange={v => ws("strengthFocus", v)}/>
               </div>
@@ -2051,7 +2094,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
           {/* Cross-train fields */}
           {sess.activityType === "cross_train" && (
             <div style={F.grid2}>
-              <NF label={t.training.duration} value={sess.duration}  onChange={v => ws("duration", v)}  ph="60"  unit="min"/>
+              <NF label={t.training.duration} value={sess.duration}  onChange={v => ws("duration", v)}  ph="60"  unit={t.training.minuteShort}/>
               <SF label={t.training.rpe}      value={sess.perceivedEffort} onChange={v => ws("perceivedEffort", v)}
                 info={{ title: t.training.rpeInfoTitle, body: t.training.rpeInfoBody, scale: t.training.rpeInfoScale }}
                 options={[1,2,3,4,5,6,7,8,9,10].map(n => [String(n), `${n}/10`])} style={{ marginBottom: 0 }}/>
@@ -2157,7 +2200,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                 {filteredSynced.slice(0, 60).map(act => {
                   const srcProvider = act.provider ?? "manual";
                   const d = act.startDate ?? act.startDateLocal ?? "";
-                  const dateLabel = d ? new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "short" }) : "—";
+                  const dateLabel = d ? formatActivityDate(d, lang) : "—";
                   const durStr  = fmtDuration(act.movingTimeSec ?? 0);
                   const distStr = act.distanceKm ? `${act.distanceKm.toFixed(1)}km` : null;
                   const vertStr = (act.elevationGainM ?? 0) > 0 ? `D+${Math.round(act.elevationGainM)}m` : null;
@@ -2169,7 +2212,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", minWidth: 0 }}>
                           <span style={{ fontSize: 12, color: "var(--z-dim)", fontFamily: "monospace", flexShrink: 0 }}>{dateLabel}</span>
                           <span style={{ fontSize: 12, color: "var(--z-label)", fontFamily: "monospace", letterSpacing: "0.06em", flexShrink: 0 }}>
-                            {act.activityType ?? "Run"}
+                            {localizeActivityType(act.activityType ?? act.type ?? "run", t)}
                           </span>
                           {[distStr, vertStr, durStr, hrStr].filter(Boolean).map((v, idx) => (
                             <span key={idx} style={{ fontSize: 12, color: "var(--z-dim)", fontFamily: "monospace" }}>{v}</span>
@@ -2212,10 +2255,10 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                       if (act === "run") {
                         if (surface === "trail") {
                           const tc = TRAIL_TERRAINS.find(([k]) => k === (s.trailTerrain ?? "trail_easy")) ?? TRAIL_TERRAINS[0];
-                          runIcon = tc[1]; runLabel = tc[3].toUpperCase(); runColor = tc[2];
+                          runIcon = tc[1]; runLabel = activityOptionLabel(tc[0], tc[3], t).toUpperCase(); runColor = tc[2];
                         } else {
                           const rc = ROAD_SUBTYPES.find(([k]) => k === (s.roadSubType ?? "easy")) ?? ROAD_SUBTYPES[0];
-                          runIcon = rc[1]; runLabel = rc[3].toUpperCase(); runColor = rc[2];
+                          runIcon = rc[1]; runLabel = activityOptionLabel(rc[0], rc[3], t).toUpperCase(); runColor = rc[2];
                         }
                       }
 
@@ -2225,7 +2268,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                             <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
                               <span style={{ fontSize: 15 }}>{act === "run" ? runIcon : actCfg.icon}</span>
                               <span style={{ fontSize: 13, color: act === "run" ? runColor : actCfg.color, fontFamily: "monospace", letterSpacing: "0.06em" }}>
-                                {act === "run" ? runLabel : actCfg.label.toUpperCase()}
+                                {act === "run" ? runLabel : activityOptionLabel(act, actCfg.label, t).toUpperCase()}
                               </span>
                               <SourceBadge provider="manual" />
                               {act === "run" && surface === "trail" && s.backToBack  && <Badge label="B2B" color="var(--z-amber)"/>}
@@ -2240,7 +2283,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                           {act === "run" && (
                             <div style={{ display: "flex", gap: 20, marginBottom: s.fuelingUsed ? 8 : 0 }}>
                               <Stat v={safeVal(s.distance, "km")}  l={t.training.statDist}/>
-                              <Stat v={safeVal(s.duration, "min")} l={t.training.statTime}/>
+                              <Stat v={safeVal(s.duration, ` ${t.training.minuteShort}`)} l={t.training.statTime}/>
                               {(surface === "trail" || s.roadSubType === "vert") && s.verticalGain
                                 ? <Stat v={`${s.verticalGain}m`} l="D+"/> : null}
                               {s.roadSubType === "treadmill" && s.maxGradient
@@ -2251,13 +2294,13 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                           )}
                           {act === "strength" && (
                             <div style={{ display: "flex", gap: 20 }}>
-                              <Stat v={safeVal(s.duration, "min")} l={t.training.statTime}/>
+                              <Stat v={safeVal(s.duration, ` ${t.training.minuteShort}`)} l={t.training.statTime}/>
                               <Stat v={s.strengthFocus?.join(", ") || "—"} l={t.training.strengthFocus}/>
                             </div>
                           )}
                           {act === "cross_train" && (
                             <div style={{ display: "flex", gap: 20 }}>
-                              <Stat v={safeVal(s.duration, "min")} l={t.training.statTime}/>
+                              <Stat v={safeVal(s.duration, ` ${t.training.minuteShort}`)} l={t.training.statTime}/>
                             </div>
                           )}
                           {s.fuelingUsed && (
@@ -2265,7 +2308,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                               <Badge label={`GEL ${s.gelRatio}%`} color="var(--z-amber)"/>
                               <Badge label={`REAL ${100 - s.gelRatio}%`} color="var(--z-accent)"/>
                               {s.fuelingFrequency && s.fuelingFrequency !== "adhoc" && (
-                                <Badge label={`/${s.fuelingFrequency}min`} color="var(--z-dim)"/>
+                                <Badge label={`/${formatMinutes(s.fuelingFrequency, t)}`} color="var(--z-dim)"/>
                               )}
                             </div>
                           )}

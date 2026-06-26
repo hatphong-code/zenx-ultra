@@ -72,10 +72,14 @@ const pctOf = (actual, target) => target > 0 ? Math.max(0, Math.min(999, Math.ro
 const trainingCopy = (lang = "en") => lang === "vi"
   ? {
       completedThisWeek: "ĐÃ THỰC HIỆN TUẦN NÀY",
+      weekInProgress: "TUẦN ĐANG DIỄN RA",
+      provisional: "Tạm tính",
+      currentWeekGuard: "Tuần hiện tại chưa kết thúc; các điểm tải và ACWR chỉ là tạm tính theo dữ liệu đã đồng bộ đến hôm nay.",
       sessions: "buổi",
       noTarget: "chưa có mục tiêu",
       loadStatus: "TRẠNG THÁI TẢI",
       loadKicker: "TẢI CẤP / MẠN",
+      loadInProgress: "Tuần đang diễn ra nên ACWR thấp có thể chỉ phản ánh các buổi còn lại chưa hoàn thành. Dùng để theo dõi nhịp thực thi, không xem như kết luận tải tuần.",
       loadLow: "Tải tuần này đang thấp so với nền 28 ngày. Phù hợp nếu đây là tuần phục hồi; nếu là tuần build thì tăng dần theo plan.",
       loadControlled: "Tải đang trong vùng kiểm soát. Giữ kích thích aerobic và theo dõi phục hồi sau buổi dài.",
       loadHigh: "Tải cấp đang cao hơn nền mạn. Giảm tăng tải đột ngột và ưu tiên hồi phục nếu có dấu hiệu mệt.",
@@ -90,15 +94,21 @@ const trainingCopy = (lang = "en") => lang === "vi"
       trendInsightDown: "Sẵn sàng giảm nhẹ sau tải gần đây; ưu tiên kiểm soát cường độ và hồi phục.",
       trendInsightFlat: "Xu hướng ổn định; tiếp tục bám kế hoạch và theo dõi phản ứng sau buổi dài.",
       weekPlanPreview: "KẾ HOẠCH TUẦN",
+      noActivePlan: "Chưa có Coach Plan active cho tuần này.",
       today: "HÔM NAY",
       next: "TIẾP THEO",
+      completed: "ĐÃ XONG",
     }
   : {
       completedThisWeek: "COMPLETED THIS WEEK",
+      weekInProgress: "WEEK IN PROGRESS",
+      provisional: "Provisional",
+      currentWeekGuard: "The current week is still in progress; load and ACWR are provisional based on synced data through today.",
       sessions: "sessions",
       noTarget: "no target",
       loadStatus: "LOAD STATUS",
       loadKicker: "ACUTE / CHRONIC LOAD",
+      loadInProgress: "This week is still in progress, so a low ACWR may simply reflect remaining sessions not completed yet. Use it as execution tracking, not a final weekly verdict.",
       loadLow: "This week's load is low versus the 28-day base. That fits a recovery week; in a build week, progress gradually toward the plan.",
       loadControlled: "Load is inside the controlled range. Keep aerobic stimulus and monitor recovery after the long session.",
       loadHigh: "Acute load is above the chronic base. Avoid sudden spikes and prioritize recovery if fatigue signs appear.",
@@ -113,10 +123,15 @@ const trainingCopy = (lang = "en") => lang === "vi"
       trendInsightDown: "Readiness has eased after recent load; keep intensity controlled and protect recovery.",
       trendInsightFlat: "Trend is stable; keep following the plan and watch the response after the long session.",
       weekPlanPreview: "WEEK PLAN",
+      noActivePlan: "No active Coach Plan for this week yet.",
       today: "TODAY",
       next: "NEXT",
+      completed: "DONE",
     };
 const planDayLabel = (day, t) => t.coach?.planDays?.[day] ?? day.toUpperCase();
+const PLAN_DAY_ORDER = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+const JS_DAY_TO_PLAN_DAY = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+const planDayIndex = (day) => PLAN_DAY_ORDER.indexOf(day) >= 0 ? PLAN_DAY_ORDER.indexOf(day) : 99;
 const planStatusLabel = (status, item, todayKey, t) => {
   const ui = t.coach?.ui ?? {};
   const labels = {
@@ -253,6 +268,25 @@ function overnightLabel(hours, t) {
 
 function formatMinutes(value, t) {
   return `${value} ${t.training?.minuteShort ?? "min"}`;
+}
+
+function currentWeekProgressRatio(date = new Date()) {
+  const day = date.getDay() || 7; // Mon=1 ... Sun=7
+  const elapsedDays = Math.max(1, Math.min(7, day));
+  return elapsedDays / 7;
+}
+
+function currentWeekSnapshot(source, weekId) {
+  return {
+    ...source,
+    totalDistance: round1(source?.totalDistance ?? 0),
+    totalVertical: Math.round(num(source?.totalVertical)),
+    longestRunKm: round1(source?.longestRunKm ?? 0),
+    sessionCount: Number(source?.sessionCount ?? 0),
+    totalDurationHours: Number(source?.totalDurationHours ?? 0),
+    _features: source?._features ?? computeWeeklyFeatures(source ?? {}),
+    weekId,
+  };
 }
 
 function activityIntensity(item) {
@@ -431,7 +465,7 @@ function Badge({ label, color = "var(--z-amber)" }) {
   );
 }
 
-function LoadStatusCard({ current, weeks, lang }) {
+function LoadStatusCard({ current, weeks, lang, isCurrentWeek = false }) {
   const [openMetricHint, setOpenMetricHint] = useState(null);
   const copy = trainingCopy(lang);
   const f = weekFeatures(current);
@@ -441,14 +475,14 @@ function LoadStatusCard({ current, weeks, lang }) {
   const atl = clampPct(100 - (f.overallWeeklyReadiness ?? 50));
   const form = Math.round((f.overallWeeklyReadiness ?? 50) - (f.weeklyLoadDensity ?? 50) / 2);
   const marker = Math.max(0, Math.min(100, ((acwr - 0.6) / 1.2) * 100));
-  const note = acwr < 0.8 ? copy.loadLow : acwr > 1.3 ? copy.loadHigh : copy.loadControlled;
+  const note = isCurrentWeek ? copy.loadInProgress : acwr < 0.8 ? copy.loadLow : acwr > 1.3 ? copy.loadHigh : copy.loadControlled;
   return (
     <section style={F.statusCard}>
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", gap:12 }}>
         <div>
           <div style={F.kicker}>{copy.loadKicker}</div>
           <div style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"var(--z-font-mono)", letterSpacing:"0.08em", marginTop:4 }}>
-            ACWR · 7d ÷ 28d
+            ACWR · 7d ÷ 28d {isCurrentWeek ? `· ${copy.provisional}` : ""}
           </div>
         </div>
         <div style={{ textAlign:"right" }}>
@@ -613,7 +647,7 @@ function LegendItem({ kind, color, label }) {
   );
 }
 
-function IntensityPanel({ activities }) {
+function IntensityPanel({ activities, t }) {
   const buckets = activities.reduce((acc, item) => {
     acc[activityIntensity(item)] += activityTime(item);
     return acc;
@@ -628,9 +662,9 @@ function IntensityPanel({ activities }) {
   return (
     <section style={F.chartCard}>
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:14 }}>
-        <div style={F.kicker}>THEO THỜI GIAN</div>
+        <div style={F.kicker}>{t.training.timeBased}</div>
         <span style={{ ...F.badge, color:good ? "var(--z-accent)" : "var(--z-amber)", borderColor:good ? "rgba(var(--z-accent-rgb), .35)" : "rgba(var(--z-amber-rgb), .35)" }}>
-          {good ? "PHÂN CỰC TỐT" : "CẦN CÂN BẰNG"} · {pct.easy}/{pct.hard}
+          {good ? t.training.polarizationGood : t.training.needsBalance} · {pct.easy}/{pct.hard}
         </span>
       </div>
       <div style={{ height:14, borderRadius:999, overflow:"hidden", display:"flex", background:"var(--z-border-muted)" }}>
@@ -639,11 +673,11 @@ function IntensityPanel({ activities }) {
         <span style={{ width:`${pct.hard}%`, background:"var(--z-red)" }} />
       </div>
       <div style={{ display:"grid", gridTemplateColumns:"repeat(3, 1fr)", gap:8, marginTop:14 }}>
-        <IntensityStat label="Dễ" value={pct.easy} color="var(--z-accent)" />
-        <IntensityStat label="Vừa" value={pct.moderate} color="var(--z-amber)" />
-        <IntensityStat label="Nặng" value={pct.hard} color="var(--z-red)" />
+        <IntensityStat label={t.training.easyIntensity} value={pct.easy} color="var(--z-accent)" />
+        <IntensityStat label={t.training.moderateIntensity} value={pct.moderate} color="var(--z-amber)" />
+        <IntensityStat label={t.training.hardIntensity} value={pct.hard} color="var(--z-red)" />
       </div>
-      <p style={{ margin:"14px 0 0", color:"var(--z-muted)", fontSize:12 }}>82% thời gian ở vùng aerobic là mục tiêu tham chiếu.</p>
+      <p style={{ margin:"14px 0 0", color:"var(--z-muted)", fontSize:12 }}>{t.training.aerobicReference}</p>
     </section>
   );
 }
@@ -1396,19 +1430,26 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
     );
   }
 
-  const currentWeek = preview ?? weeks[0] ?? null;
   const weekActivities = buildWeekActivities(syncedActivities, sessions);
   const currentWeekId = getWeekId();
+  const storedCurrentWeek = weeks.find(w => w.weekId === currentWeekId) ?? null;
+  const currentWeek = currentWeekSnapshot(preview ?? storedCurrentWeek, currentWeekId);
+  const trendWeeks = [
+    currentWeek,
+    ...weeks.filter(w => w.weekId !== currentWeekId),
+  ];
+  const weekProgressRatio = currentWeekProgressRatio();
   const currentActivePlan = activePlan?.weekId === currentWeekId ? activePlan : null;
   const overviewCopy = trainingCopy(lang);
   const planAdherenceOverview = currentActivePlan?.planItems?.length
     ? matchPlanToActuals(currentActivePlan.planItems, currentActivePlan.weekId, sessionSignals)
     : null;
-  const actualKm = round1(preview?.totalDistance ?? weeks[0]?.totalDistance ?? 0);
-  const actualVert = Math.round(num(preview?.totalVertical ?? weeks[0]?.totalVertical));
-  const actualSessions = Number(preview?.sessionCount ?? weeks[0]?.sessionCount ?? 0);
-  const actualHours = Number(preview?.totalDurationHours ?? weeks[0]?.totalDurationHours ?? 0);
+  const actualKm = round1(currentWeek.totalDistance ?? 0);
+  const actualVert = Math.round(num(currentWeek.totalVertical));
+  const actualSessions = Number(currentWeek.sessionCount ?? 0);
+  const actualHours = Number(currentWeek.totalDurationHours ?? 0);
   const targetKm = round1(currentActivePlan?.weekTargets?.totalKm ?? 0);
+  const projectedKm = targetKm > 0 ? round1(actualKm / weekProgressRatio) : null;
   const targetSessions = Number(currentActivePlan?.weekTargets?.sessionCount ?? planAdherenceOverview?.weekSummary?.plannedActiveCount ?? 0);
   const planVertTarget = currentActivePlan?.planItems?.reduce((sum, item) => sum + num(item.targetVertM), 0) ?? 0;
   const targetVert = Math.round(planVertTarget);
@@ -1437,7 +1478,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
           {/* Progress header card */}
           <section style={F.progressCard}>
             <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:10, marginBottom:12 }}>
-              <span style={F.kicker}>{overviewCopy.completedThisWeek}</span>
+              <span style={F.kicker}>{overviewCopy.completedThisWeek} · {overviewCopy.weekInProgress}</span>
               <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"var(--z-font-mono)" }}>
                 {kmPct != null ? `${kmPct}%` : overviewCopy.noTarget}
               </span>
@@ -1450,6 +1491,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
             <div style={{ display:"flex", justifyContent:"space-between", gap:10, marginTop:12, paddingTop:10, borderTop:"1px solid var(--z-border-muted)" }}>
               <span style={{ color:"var(--z-dim)", fontSize:11, fontFamily:"var(--z-font-mono)" }}>
                 {actualHours > 0 ? `${Math.floor(actualHours)}:${String(Math.round((actualHours % 1) * 60)).padStart(2, "0")}h` : "—"}
+                {projectedKm != null ? ` · ${overviewCopy.provisional} ${projectedKm}km` : ""}
               </span>
               <span style={{ color:"var(--z-muted)", fontSize:11, fontFamily:"var(--z-font-mono)", textAlign:"right" }}>
                 {targetKm > 0
@@ -1457,18 +1499,22 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                   : (lang === "vi" ? "Chưa có mục tiêu plan tuần" : "No weekly plan target")}
               </span>
             </div>
+            <div style={{ marginTop:10, color:"var(--z-dim)", fontSize:11, lineHeight:1.5, fontFamily:"var(--z-font-mono)" }}>
+              {overviewCopy.currentWeekGuard}
+            </div>
           </section>
 
           <SectionLabel>{overviewCopy.loadStatus}</SectionLabel>
-          <LoadStatusCard current={currentWeek} weeks={weeks} lang={lang} />
+          <LoadStatusCard current={currentWeek} weeks={trendWeeks} lang={lang} isCurrentWeek />
 
           <SectionLabel>{overviewCopy.trendTitle}</SectionLabel>
-          <TrendPanel weeks={weeks} lang={lang} />
+          <TrendPanel weeks={trendWeeks} lang={lang} />
 
           {/* Week label */}
-          {currentActivePlan?.planItems?.length > 0 && (() => {
+          {currentActivePlan?.planItems?.length > 0 ? (() => {
             const planWeekId = currentActivePlan.weekId;
             const planAdherence = planAdherenceOverview;
+            const resultByWorkoutId = new Map((planAdherence?.dayResults ?? []).map(item => [item.workoutId, item]));
             const statusColor = {
               done: "var(--z-accent)", over: "var(--z-dim)", short: "var(--z-amber)",
               missed: "var(--z-red)", today: "var(--z-accent)", upcoming: "var(--z-dim)",
@@ -1479,24 +1525,25 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
               interval: "var(--z-purple)", strength: "var(--z-indigo)", crosstrain: "var(--z-dim)",
               rest: "var(--z-border-muted)",
             };
-            const dayOrder = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
-            const todayKey = dayOrder[new Date().getDay()];
-            const todayItems = currentActivePlan.planItems.filter(item => item.day === todayKey);
-            const todayIndex = currentActivePlan.planItems.findIndex(item => item.day === todayKey);
-            const nextActive = currentActivePlan.planItems
-              .slice(Math.max(todayIndex + todayItems.length, 0))
-              .find(item => item.type !== "rest");
+            const todayKey = JS_DAY_TO_PLAN_DAY[new Date().getDay()];
+            const todayPlanIndex = planDayIndex(todayKey);
+            const sortedPlanItems = currentActivePlan.planItems
+              .map((item, index) => ({ ...item, _uiIndex: index }))
+              .sort((a, b) => planDayIndex(a.day) - planDayIndex(b.day) || a._uiIndex - b._uiIndex);
+            const todayItems = sortedPlanItems.filter(item => item.day === todayKey && item.type !== "rest");
+            const nextActive = sortedPlanItems
+              .find(item => item.type !== "rest" && planDayIndex(item.day) > todayPlanIndex);
             const nextItems = nextActive
-              ? currentActivePlan.planItems.filter(item => item.day === nextActive.day)
+              ? sortedPlanItems.filter(item => item.day === nextActive.day && item.type !== "rest")
               : [];
             const visibleItemsRaw = todayItems.length
               ? [...todayItems, ...nextItems]
               : nextItems.length
               ? nextItems
-              : currentActivePlan.planItems.slice(0, 2);
-            const visibleItems = visibleItemsRaw.filter(item => item.type !== "rest").slice(0, 3);
-            const completed = planAdherence.weekSummary.completedCount ?? 0;
-            const planned = planAdherence.weekSummary.plannedActiveCount ?? 0;
+              : sortedPlanItems.filter(item => item.type !== "rest").slice(0, 3);
+            const visibleItems = visibleItemsRaw.slice(0, 4);
+            const completed = planAdherence?.weekSummary?.completedCount ?? 0;
+            const planned = planAdherence?.weekSummary?.plannedActiveCount ?? 0;
             const weekPlanLabels = t.training?.weekPlan ?? {};
             return (
               <>
@@ -1510,14 +1557,14 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                     {weekPlanLabels.execution ?? "THIS WEEK EXECUTION"} · {planWeekId}
                   </span>
                   <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace" }}>
-                    {completed}/{planned || 0} · {planAdherence.weekSummary.adherencePct}%
+                    {completed}/{planned || 0} · {planAdherence?.weekSummary?.adherencePct ?? 0}%
                   </span>
                 </div>
                 {visibleItems.map((item, index) => {
-                  const itemId = item.workoutId ?? `${item.day}:${item.type}:${index}`;
-                  const dr = planAdherence.dayResults.find((d, resultIndex) =>
-                    (d.workoutId ?? `${d.day}:${d.type}:${resultIndex}`) === itemId
-                  );
+                  const itemId = item.workoutId ?? `${item.day}:${item.type}:${item._uiIndex ?? index}`;
+                  const dr = item.workoutId
+                    ? resultByWorkoutId.get(item.workoutId)
+                    : (planAdherence?.dayResults ?? []).find(d => d.day === item.day && d.type === item.type);
                   const st = dr?.status ?? "no_data";
                   const col = typeColor[item.type] ?? "var(--z-dim)";
                   return (
@@ -1532,7 +1579,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                           background:col, flexShrink:0 }}/>
                         <span style={{ fontSize:11, color:col,
                           fontFamily:"monospace", letterSpacing:"0.04em", flex:1 }}>
-                          {item.day === todayKey ? overviewCopy.today : overviewCopy.next}
+                          {st === "done" || st === "over" ? overviewCopy.completed : item.day === todayKey ? overviewCopy.today : overviewCopy.next}
                         </span>
                         <span style={{ fontSize:10, color:statusColor[st] ?? "var(--z-dim)",
                           fontFamily:"monospace", letterSpacing:"0.06em", flexShrink:0 }}>
@@ -1576,13 +1623,23 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
               </div>
               </>
             );
-          })()}
+          })() : (
+            <>
+              <SectionLabel>{overviewCopy.weekPlanPreview} · {currentWeekId}</SectionLabel>
+              <div style={{ ...F.histCard, marginBottom:18, textAlign:"center", padding:"18px 16px" }}>
+                <p style={{ ...F.empty, margin:0 }}>{overviewCopy.noActivePlan}</p>
+              </div>
+            </>
+          )}
 
           <SectionLabel>{t.training.weekActivities}</SectionLabel>
           <ActivityWeekPanel activities={weekActivities} t={t} lang={lang} />
+          <div style={{ ...F.miniNote, marginTop:8, marginBottom:16 }}>
+            {t.training.actualsMatchedFromProvider}
+          </div>
 
           <SectionLabel>{t.training.intensityDistribution}</SectionLabel>
-          <IntensityPanel activities={weekActivities} />
+          <IntensityPanel activities={weekActivities} t={t} />
 
           <InfoSectionLabel hint={t.training.engineScoresHint}>{t.profile.engineScores}</InfoSectionLabel>
           <EnginePanel current={currentWeek} t={t} />
@@ -1776,6 +1833,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
       {mode === "log" && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ paddingBottom: 32 }}>
           <SectionLabel>{t.training.thisWeek} · {getWeekId()}</SectionLabel>
+          <div style={{ ...F.miniNote, marginBottom:12 }}>{t.training.weekLogRole}</div>
 
           {/* Auto-aggregated summary from sessions */}
           {preview ? (
@@ -1877,9 +1935,9 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                   <div>
                     <div style={{ fontSize: 12, color: "var(--z-t1)", fontFamily: "monospace" }}>{item.dateKey}</div>
                     <div style={{ fontSize: 11, color: "var(--z-dim)", marginTop: 3 }}>
-                      {item.sleepHours != null ? `${item.sleepHours}h sleep` : ""}
+                      {item.sleepHours != null ? `${item.sleepHours}h ${t.training.sleepShort}` : ""}
                       {item.sleepHours != null && item.stressLevel != null ? " · " : ""}
-                      {item.stressLevel != null ? `stress ${item.stressLevel}/10` : ""}
+                      {item.stressLevel != null ? `${t.training.stressShort} ${item.stressLevel}/10` : ""}
                     </div>
                   </div>
                   <button type="button" onClick={() => doDeleteRecoveryIssue(item)}
@@ -1941,6 +1999,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
       {mode === "session" && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ paddingBottom: 32 }}>
           <SectionLabel>{t.training.logSession}</SectionLabel>
+          <div style={{ ...F.miniNote, marginBottom:12 }}>{t.training.sessionRole}</div>
 
           {/* Activity type */}
           <label style={{ ...F.lbl, marginBottom: 8, display: "block" }}>{t.training.activityType}</label>
@@ -2113,6 +2172,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
       {mode === "history" && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ paddingBottom: 32 }}>
           <SectionLabel>{t.training.weeklySigs}</SectionLabel>
+          <div style={{ ...F.miniNote, marginBottom:12 }}>{t.training.historyRole}</div>
           {weeks.length === 0
             ? <p style={F.empty}>{t.training.noWeekly}</p>
             : weeks.map((wk, i) => (
@@ -2336,6 +2396,7 @@ const F = {
   readRow:   { display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 16, paddingTop: 14, borderTop: "1px solid var(--z-border-muted)" },
   histCard:  { background: "var(--z-panel)", border: "1px solid var(--z-border-muted)", borderRadius: 9, padding: "14px 16px", marginBottom: 8 },
   empty:     { fontSize: 13, color: "var(--z-dim)", fontFamily: "monospace", textAlign: "center", padding: "32px 0", letterSpacing: "0.04em" },
+  miniNote:  { color:"var(--z-dim)", fontSize:11, lineHeight:1.5, fontFamily:"var(--z-font-mono)", letterSpacing:"0.02em" },
   kicker:    { fontSize: 10, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.16em", fontWeight: 700 },
   badge:     { fontSize: 10, fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em", border: "1px solid", borderRadius: 5, padding: "3px 8px", fontWeight: 700 },
   progressCard:{ background: "var(--z-panel)", border: "1px solid var(--z-border-muted)", borderRadius: 10, padding: "14px 16px", marginBottom: 20 },

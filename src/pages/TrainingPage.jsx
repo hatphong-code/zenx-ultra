@@ -46,27 +46,20 @@ const ACTIVITY_SOURCE = {
   gpx:    { color: "var(--z-dim)", label: "GPX"    },
 };
 
-function SourceBadge({ provider, showDisplayOnly }) {
+function SourceBadge({ provider, showDisplayOnly, t }) {
   const cfg = ACTIVITY_SOURCE[provider] ?? { color: "var(--z-dim)", label: provider };
+  const label = provider === "manual" ? (t?.training?.manual ?? cfg.label) : cfg.label;
   return (
     <span style={{
       fontSize: 10, fontFamily: "monospace", letterSpacing: "0.08em",
       color: cfg.color, border: `1px solid color-mix(in srgb, ${cfg.color} 38%, transparent)`,
       borderRadius: 4, padding: "1px 5px", lineHeight: 1.4,
     }}>
-      {cfg.label}{showDisplayOnly ? " ·" : ""}
+      {label}{showDisplayOnly ? " ·" : ""}
     </span>
   );
 }
 
-function fmtDate(val) {
-  if (!val) return "—";
-  try {
-    const d = val?.toDate ? val.toDate() : new Date(val);
-    if (isNaN(d)) return "—";
-    return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
-  } catch { return "—"; }
-}
 function safeVal(v, suffix = "") {
   if (v === null || v === undefined || v === "" || v === 0) return "—";
   return `${v}${suffix}`;
@@ -279,11 +272,12 @@ function isoWeekIdFromDate(date) {
   return `${d.getFullYear()}-W${String(weekNo).padStart(2, "0")}`;
 }
 
-function activityDateLabel(ts) {
+function activityDateLabel(ts, lang = "vi") {
   const d = new Date(ts);
   if (isNaN(d.getTime())) return "—";
-  const day = d.toLocaleDateString("vi-VN", { weekday: "short" });
-  const date = d.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" });
+  const locale = lang === "vi" ? "vi-VN" : "en-GB";
+  const day = d.toLocaleDateString(locale, { weekday: "short" });
+  const date = d.toLocaleDateString(locale, { day: "2-digit", month: "2-digit" });
   return `${day} · ${date}`;
 }
 
@@ -766,7 +760,7 @@ function EnginePanel({ current, t }) {
   );
 }
 
-function ActivityWeekPanel({ activities, t }) {
+function ActivityWeekPanel({ activities, t, lang }) {
   if (!activities.length) {
     return <div style={{ ...F.histCard, textAlign:"center", padding:"24px 16px" }}><p style={F.empty}>{t.training.noSessionsThisWeek}</p></div>;
   }
@@ -777,7 +771,7 @@ function ActivityWeekPanel({ activities, t }) {
         const name = localizeActivityName(item, t);
         const intensity = activityIntensity(item);
         const color = intensity === "hard" ? "var(--z-amber)" : intensity === "moderate" ? "var(--z-indigo)" : "var(--z-accent)";
-        const dateLabel = activityDateLabel(item.ts);
+        const dateLabel = activityDateLabel(item.ts, lang);
         const km = activityKm(item);
         const vert = activityVert(item);
         const mins = activityTime(item);
@@ -787,7 +781,7 @@ function ActivityWeekPanel({ activities, t }) {
             <div style={{ flex:1, minWidth:0 }}>
               <div style={{ color:"var(--z-t1)", fontWeight:700, fontSize:13, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{name}</div>
               <div style={{ display:"flex", gap:6, alignItems:"center", marginTop:4, color:"var(--z-dim)", fontSize:10, fontFamily:"var(--z-font-mono)" }}>
-                <span>{dateLabel}</span>{item.type !== "manual" ? <SourceBadge provider={s.provider} /> : <Badge label="Thủ công" color="var(--z-muted)" />}
+                <span>{dateLabel}</span>{item.type !== "manual" ? <SourceBadge provider={s.provider} t={t} /> : <Badge label={t.training.manual} color="var(--z-muted)" />}
               </div>
             </div>
             <div style={{ textAlign:"right", flexShrink:0 }}>
@@ -928,14 +922,14 @@ function WeekCard({ wk, prevScore, i, t, defaultExpanded = false }) {
             {t.training.fuelingData}:
           </span>
           <Badge label={`GEL ${wk.avgGelRatio}%`} color="var(--z-amber)"/>
-          <Badge label={`REAL ${100 - wk.avgGelRatio}%`} color="var(--z-accent)"/>
+          <Badge label={`${t.training.realFood} ${100 - wk.avgGelRatio}%`} color="var(--z-accent)"/>
         </div>
       )}
 
       <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
         {wk.hadBackToBack      && <Badge label="B2B"/>}
         {wk.hadNightRun        && <Badge label={overnightLabel(wk.nightTotalHours, t)} color="var(--z-purple)"/>}
-        {wk.hadStrengthSession && <Badge label="STR"   color="var(--z-indigo)"/>}
+        {wk.hadStrengthSession && <Badge label={t.training.strengthShort} color="var(--z-indigo)"/>}
       </div>
 
       <button onClick={() => setExpanded(e => !e)}
@@ -1584,10 +1578,10 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
             );
           })()}
 
-          <SectionLabel>HOẠT ĐỘNG TUẦN</SectionLabel>
-          <ActivityWeekPanel activities={weekActivities} t={t} />
+          <SectionLabel>{t.training.weekActivities}</SectionLabel>
+          <ActivityWeekPanel activities={weekActivities} t={t} lang={lang} />
 
-          <SectionLabel>PHÂN BỔ CƯỜNG ĐỘ</SectionLabel>
+          <SectionLabel>{t.training.intensityDistribution}</SectionLabel>
           <IntensityPanel activities={weekActivities} />
 
           <InfoSectionLabel hint={t.training.engineScoresHint}>{t.profile.engineScores}</InfoSectionLabel>
@@ -1763,7 +1757,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                               {vertDisplay}
                             </span>
                           )}
-                          {!isManual && <SourceBadge provider={s.provider}/>}
+                          {!isManual && <SourceBadge provider={s.provider} t={t}/>}
                         </div>
                       </div>
                     );
@@ -1798,14 +1792,14 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
               {Number.isFinite(preview.avgGelRatio) && preview.fuelingObservedSessionCount > 0 && (
                 <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
                   <Badge label={`GEL ${preview.avgGelRatio}%`} color="var(--z-amber)"/>
-                  <Badge label={`REAL ${100 - preview.avgGelRatio}%`} color="var(--z-accent)"/>
-                  <Badge label={`${preview.fuelingTrailSessions}/${preview.trailSessionCount} TRAIL FUELED`} color="var(--z-dim)"/>
+                  <Badge label={`${t.training.realFood} ${100 - preview.avgGelRatio}%`} color="var(--z-accent)"/>
+                  <Badge label={`${preview.fuelingTrailSessions}/${preview.trailSessionCount} ${t.training.trailFueled}`} color="var(--z-dim)"/>
                 </div>
               )}
               <div style={{ display: "flex", gap: 6 }}>
                 {preview.hadBackToBack      && <Badge label="B2B"/>}
                 {preview.hadNightRun        && <Badge label={overnightLabel(preview.nightTotalHours, t)} color="var(--z-purple)"/>}
-                {preview.hadStrengthSession && <Badge label="STR"   color="var(--z-indigo)"/>}
+                {preview.hadStrengthSession && <Badge label={t.training.strengthShort} color="var(--z-indigo)"/>}
               </div>
             </div>
           ) : (
@@ -1957,7 +1951,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
             <div style={{ marginBottom: 14, padding: "9px 12px",
               background: "#FC4C0208", border: "1px solid #FC4C0230",
               borderRadius: 7, display: "flex", alignItems: "center", gap: 8 }}>
-              <SourceBadge provider="strava" />
+              <SourceBadge provider="strava" t={t} />
               <span style={{ fontSize: 11, color: "var(--z-dim)", fontFamily: "monospace", letterSpacing: "0.04em" }}>
                 {t.training.runSyncedFromProvider}
               </span>
@@ -2055,7 +2049,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                           min={0} max={100} step={5}
                           value={sess.gelRatio}
                           onChange={v => ws("gelRatio", v)}
-                          display={`GEL ${sess.gelRatio}% · REAL ${100 - toNum(sess.gelRatio)}%`}
+                          display={`GEL ${sess.gelRatio}% · ${t.training.realFood} ${100 - toNum(sess.gelRatio)}%`}
                           accent="var(--z-amber)"
                           hint={t.training.gelRatioHint}/>
                         <SF label={t.training.fuelingFreq} value={sess.fuelingFrequency}
@@ -2219,7 +2213,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                           ))}
                         </div>
                         <div style={{ flexShrink: 0, marginLeft: 8 }}>
-                          <SourceBadge provider={srcProvider} showDisplayOnly={false} />
+                          <SourceBadge provider={srcProvider} showDisplayOnly={false} t={t} />
                         </div>
                       </div>
                       {act.name && (
@@ -2241,7 +2235,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                         paddingTop: 10, display: "flex", alignItems: "center", gap: 8 }}>
                         <span style={{ fontSize: 11, color: "var(--z-dim)", fontFamily: "monospace",
                           letterSpacing: "0.1em" }}>{t.training.manualSessionsLabel}</span>
-                        <SourceBadge provider="manual" />
+                        <SourceBadge provider="manual" t={t} />
                       </div>
                     )}
                     {filteredManual.map(s => {
@@ -2270,13 +2264,13 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                               <span style={{ fontSize: 13, color: act === "run" ? runColor : actCfg.color, fontFamily: "monospace", letterSpacing: "0.06em" }}>
                                 {act === "run" ? runLabel : activityOptionLabel(act, actCfg.label, t).toUpperCase()}
                               </span>
-                              <SourceBadge provider="manual" />
+                              <SourceBadge provider="manual" t={t} />
                               {act === "run" && surface === "trail" && s.backToBack  && <Badge label="B2B" color="var(--z-amber)"/>}
                               {act === "run" && surface === "trail" && s.nightRunning && <Badge label={s.nightDurationHours > 0 ? `🌙 ${s.nightDurationHours}h` : "🌙"} color="var(--z-purple)"/>}
                             </div>
                             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                               {rpe > 0 && <span style={{ fontSize: 12, color: rpeCol, fontFamily: "monospace" }}>RPE {s.perceivedEffort}</span>}
-                              <span style={{ fontSize: 12, color: "var(--z-dim)", fontFamily: "monospace" }}>{fmtDate(s.date)}</span>
+                              <span style={{ fontSize: 12, color: "var(--z-dim)", fontFamily: "monospace" }}>{formatActivityDate(s.date, lang)}</span>
                             </div>
                           </div>
 
@@ -2295,7 +2289,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                           {act === "strength" && (
                             <div style={{ display: "flex", gap: 20 }}>
                               <Stat v={safeVal(s.duration, ` ${t.training.minuteShort}`)} l={t.training.statTime}/>
-                              <Stat v={s.strengthFocus?.join(", ") || "—"} l={t.training.strengthFocus}/>
+                              <Stat v={s.strengthFocus?.map(key => activityOptionLabel(key, key, t)).join(", ") || "—"} l={t.training.strengthFocus}/>
                             </div>
                           )}
                           {act === "cross_train" && (
@@ -2306,7 +2300,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                           {s.fuelingUsed && (
                             <div style={{ marginTop: 6, display: "flex", gap: 8 }}>
                               <Badge label={`GEL ${s.gelRatio}%`} color="var(--z-amber)"/>
-                              <Badge label={`REAL ${100 - s.gelRatio}%`} color="var(--z-accent)"/>
+                              <Badge label={`${t.training.realFood} ${100 - s.gelRatio}%`} color="var(--z-accent)"/>
                               {s.fuelingFrequency && s.fuelingFrequency !== "adhoc" && (
                                 <Badge label={`/${formatMinutes(s.fuelingFrequency, t)}`} color="var(--z-dim)"/>
                               )}

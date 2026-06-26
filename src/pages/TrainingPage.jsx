@@ -400,6 +400,7 @@ function Badge({ label, color = "var(--z-amber)" }) {
 }
 
 function LoadStatusCard({ current, weeks, lang }) {
+  const [openMetricHint, setOpenMetricHint] = useState(null);
   const copy = trainingCopy(lang);
   const f = weekFeatures(current);
   const acwr = calcAcwr(current, weeks);
@@ -433,21 +434,48 @@ function LoadStatusCard({ current, weeks, lang }) {
         ))}
       </div>
       <div style={{ display:"grid", gridTemplateColumns:"repeat(3, 1fr)", gap:12, borderTop:"1px solid var(--z-border-muted)", paddingTop:14 }}>
-        <MetricDot label={lang === "vi" ? "THỂ LỰC" : "FITNESS"} value={ctl} color="var(--z-accent)" sub="CTL" hint={copy.ctlHint} />
-        <MetricDot label={lang === "vi" ? "MỆT MỎI" : "FATIGUE"} value={atl} color="var(--z-indigo)" sub="ATL" hint={copy.atlHint} />
-        <MetricDot label={lang === "vi" ? "PHONG ĐỘ" : "FORM"} value={form > 0 ? `+${form}` : form} color="var(--z-accent)" sub={form >= 0 ? (lang === "vi" ? "TƯƠI MỚI" : "FRESH") : (lang === "vi" ? "TẢI CAO" : "LOADED")} hint={copy.formHint} />
+        <MetricDot label={lang === "vi" ? "THỂ LỰC" : "FITNESS"} value={ctl} color="var(--z-accent)" sub="CTL" hint={copy.ctlHint} open={openMetricHint === "ctl"} onToggle={() => setOpenMetricHint(openMetricHint === "ctl" ? null : "ctl")} />
+        <MetricDot label={lang === "vi" ? "MỆT MỎI" : "FATIGUE"} value={atl} color="var(--z-indigo)" sub="ATL" hint={copy.atlHint} open={openMetricHint === "atl"} onToggle={() => setOpenMetricHint(openMetricHint === "atl" ? null : "atl")} />
+        <MetricDot label={lang === "vi" ? "PHONG ĐỘ" : "FORM"} value={form > 0 ? `+${form}` : form} color="var(--z-accent)" sub={form >= 0 ? (lang === "vi" ? "TƯƠI MỚI" : "FRESH") : (lang === "vi" ? "TẢI CAO" : "LOADED")} hint={copy.formHint} open={openMetricHint === "form"} onToggle={() => setOpenMetricHint(openMetricHint === "form" ? null : "form")} />
       </div>
+      {openMetricHint && (
+        <div
+          role="status"
+          style={{
+            marginTop:12, padding:"10px 12px", borderRadius:8,
+            border:"1px solid var(--z-border-muted)", background:"var(--z-panel)",
+            color:"var(--z-muted)", fontSize:11, lineHeight:1.55,
+            fontFamily:"var(--z-font-mono)", letterSpacing:"0.01em",
+          }}
+        >
+          {openMetricHint === "ctl" ? copy.ctlHint : openMetricHint === "atl" ? copy.atlHint : copy.formHint}
+        </div>
+      )}
       <div style={F.insightBox}>{note}</div>
     </section>
   );
 }
 
-function MetricDot({ label, value, color, sub, hint }) {
+function MetricDot({ label, value, color, sub, hint, open, onToggle }) {
   return (
-    <div>
+    <div style={{ minWidth:0 }}>
       <div style={{ display:"flex", alignItems:"center", gap:6, fontSize:11, color:"var(--z-muted)", fontFamily:"var(--z-font-mono)" }}>
         <span style={{ width:7, height:7, borderRadius:"50%", background:color }} />{label}
-        {hint && <InfoButton hint={hint} />}
+        {hint && (
+          <button
+            type="button"
+            aria-label={hint}
+            aria-expanded={open}
+            onClick={onToggle}
+            style={{
+              width:16, height:16, borderRadius:"50%", display:"inline-flex", alignItems:"center", justifyContent:"center",
+              border:"1px solid var(--z-border-muted)", color:open ? "var(--z-accent)" : "var(--z-dim)",
+              background:"transparent", fontSize:10, fontFamily:"var(--z-font-mono)", cursor:"pointer", padding:0, flexShrink:0,
+            }}
+          >
+            i
+          </button>
+        )}
       </div>
       <div style={{ fontSize:25, color:"var(--z-t1)", fontWeight:700, lineHeight:1.1, marginTop:6 }}>{value}</div>
       <div style={{ fontSize:9, color:color, fontFamily:"var(--z-font-mono)", letterSpacing:"0.12em", marginTop:3 }}>{sub}</div>

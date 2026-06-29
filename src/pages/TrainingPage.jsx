@@ -998,9 +998,9 @@ function WeekCard({ wk, prevScore, i, t, defaultExpanded = false }) {
 }
 
 // ── Main page ──────────────────────────────────────────────────────────────────
-export default function TrainingPage({ uid, onCoachTrigger }) {
+export default function TrainingPage({ uid, initialTab, initialSessionDraft, onCoachTrigger }) {
   const { t, lang } = useLang();
-  const [mode,    setMode]    = useState("training");
+  const [mode,    setMode]    = useState(initialTab ?? "training");
 
   // Refresh weekly signals from Firestore whenever user opens the History tab.
   // Also re-aggregates current week's metrics so data is never stale after Strava sync.
@@ -1069,7 +1069,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
     // Notes
     notes:             "",
   };
-  const [sess, setSess] = useState(defaultSess);
+  const [sess, setSess] = useState(() => ({ ...defaultSess, ...(initialSessionDraft ?? {}) }));
   const ws = (k, v) => setSess(p => ({ ...p, [k]: v }));
 
   const showRunFields    = sess.activityType === "run";

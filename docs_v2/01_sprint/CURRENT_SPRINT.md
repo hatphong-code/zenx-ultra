@@ -18,6 +18,7 @@
 | Coach weekly ordering | DONE 06-23 | Legacy Rest placeholders removed when a same-day workout exists; rows render Mon→Sun with multi-workouts adjacent |
 | Home locale + rolling chart | DONE 06-23 | Today Plan note uses Coach localization; 12-week chart always ends at current ISO week |
 | Home load insight | DONE 06-29 | Removed static W18/96 km copy; insight now compares the two latest completed weeks and treats W27 as in progress |
+| Home contextual actions | DONE 06-29 | Static navigation shortcuts replaced by support-session, upcoming-race and contextual Coach actions with exact deep links |
 
 ### D5.2 locked decisions
 
@@ -40,6 +41,9 @@
 - The training-load chart always contains the current ISO week, including zero-activity weeks.
 - Current-week kilometers are shown as progress; current-week readiness remains unplotted until the week is complete.
 - Home load commentary must be derived from dated weekly signals; it must not infer an intentional deload from a distant or hard-coded peak.
+- Dashboard actions are state-driven, not a duplicate navigation menu: support logging belongs beside today's plan; race and Coach suggestions are limited to two contextual cards.
+- Dashboard never surfaces Gear, recovery check-in or plan generation in contextual actions; those flows already have canonical surfaces.
+- Context actions must deep-link to the exact Training form, Race tab/entity or Coach chat draft, and must never auto-save or auto-send.
 
 ---
 

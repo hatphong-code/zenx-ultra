@@ -1326,14 +1326,14 @@ function BasisStat({ label, value, unit }) {
 }
 
 // ── Main page ─────────────────────────────────────────────────────────────────
-export default function CoachPage({ uid, initialTab }) {
+export default function CoachPage({ uid, initialTab, initialPrompt }) {
   const { t, lang } = useLang();
   const s = t.coach;
   const ui = s.ui;
 
   const [activeTab,     setActiveTab]     = useState(initialTab ?? "week");
   const [messages,      setMessages]      = useState([]);
-  const [input,         setInput]         = useState("");
+  const [input,         setInput]         = useState(initialPrompt ?? "");
   const [loading,       setLoading]       = useState(false);
   const [ctxReady,      setCtxReady]      = useState(false);
   const [ctx,           setCtx]           = useState({ athlete: null, weekly: null, races: [] });

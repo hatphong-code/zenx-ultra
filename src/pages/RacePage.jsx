@@ -2385,9 +2385,9 @@ function CourseProfile({ profile, cps, totalKm, showDetail, onToggleDetail, grad
 }
 
 
-export default function RacePage({ uid }) {
+export default function RacePage({ uid, initialTab, initialRaceId }) {
   const { t, lang } = useLang();
-  const [mode,       setMode]       = useState("races");
+  const [mode,       setMode]       = useState(initialTab ?? "races");
   const [formMode,   setFormMode]   = useState(null);
   const [pickerMode, setPickerMode] = useState("picker"); // "picker" | "custom" (when formMode="new")
   const [saving,     setSaving]     = useState(false);
@@ -2406,7 +2406,7 @@ export default function RacePage({ uid }) {
   const [envFeatures,    setEnvFeatures]    = useState(null);
   const [envWeatherData, setEnvWeatherData] = useState(null);
   const [savedSnapshot,  setSavedSnapshot]  = useState(null);
-  const [activeRaceId,   setActiveRaceId]   = useState(null);
+  const [activeRaceId,   setActiveRaceId]   = useState(initialRaceId ?? null);
 
   // D3-S4: registry-linked race data (checkpoints + gear) for engine builders
   const [_checkpoints,  setCheckpoints]  = useState([]);   // normalized CP array from Firestore
@@ -2606,7 +2606,8 @@ export default function RacePage({ uid }) {
     getRaces(uid).then(r => {
       setRaces(r);
       // Active race must match the primary card sort, otherwise GPX/CP detail loads for a different race.
-      const upcoming = getPrimaryRace(r);
+      const intended = initialRaceId ? r.find(race => race.id === initialRaceId) : null;
+      const upcoming = intended ?? getPrimaryRace(r);
       if (upcoming) setActiveRaceId(upcoming.id);
     }).catch(console.error);
     getAthleteProfile(uid).then(p => {
@@ -2615,7 +2616,7 @@ export default function RacePage({ uid }) {
     }).catch(() => {});
     getRecentWeeklySignals(uid, 1).then(w => { if (w[0]?._features) setWeekFeat(w[0]._features); }).catch(() => {});
     getRaceHistory(uid).then(h => setRaceHistory(h)).catch(() => {});
-  }, [uid]);
+  }, [uid, initialRaceId]);
 
   useEffect(() => {
     if (!uid || !activeRaceId) return;

@@ -12,6 +12,9 @@ import BlockBadge from "../components/ui/BlockBadge";
 import { computeAthleteFeatures } from "../lib/engines/athleteEngine";
 import { computeWeeklyFeatures } from "../lib/engines/signalEngine";
 import { buildHomeLoadInsight, buildHomeWeekSeries, selectHomeOverviewContext } from "../lib/engines/homeOverviewEngine";
+import { buildHomeActions } from "../lib/engines/homeActionEngine";
+import { matchPlanToActuals } from "../lib/engines/planEngine";
+import { getSessionSignalsRecent } from "../lib/db/integrationDb";
 import { aggregateAthleteQuals, QUAL_SYSTEMS, getQualBadges, UTMB_CAT_COLOR } from "../lib/engines/qualificationSystems.js";
 import { toNum, getWeekId } from "../lib/utils";
 import { doc, getDoc } from "firebase/firestore";
@@ -219,7 +222,7 @@ function ProviderSyncPill({ syncStatus, onClick }) {
 export default function Dashboard({ user, onSignOut }) {
   const { t } = useLang();
   const [tab,          setTab]          = useState("overview");
-  const [coachInitialTab, setCoachInitialTab] = useState("week");
+  const [navigationIntent, setNavigationIntent] = useState(null);
   const [profile,      setProfile]      = useState(null);
 
   // On Strava OAuth return (?strava=...), open the Profile tab where the
@@ -316,8 +319,9 @@ export default function Dashboard({ user, onSignOut }) {
 
   // toggleThemeMode is provided by useTheme() above (persists to localStorage).
 
-  function goToTab(nextTab, coachTab = "week") {
-    if (nextTab === "coach") setCoachInitialTab(coachTab);
+  function goToTab(nextTab, intent = null) {
+    const normalizedIntent = typeof intent === "string" ? { subTab: intent } : intent;
+    setNavigationIntent(normalizedIntent ? { ...normalizedIntent, tab: nextTab, id: Date.now() } : null);
     setTab(nextTab);
   }
 
@@ -438,9 +442,9 @@ export default function Dashboard({ user, onSignOut }) {
             exit={{ opacity: 0, y: -3 }} transition={{ duration: 0.16 }}
             style={{ minHeight: "100%" }}>
             {tab === "overview" && <OverviewPage user={user} profile={profile} ready={ready} goTo={goToTab} syncStatus={syncStatus}/>}
-            {tab === "training" && (hasProfile ? <TrainingPage uid={user?.uid} onCoachTrigger={() => goToTab("coach", "plan")}/> : <Gate label="Signal Engine" goTo={goToTab}/>)}
-            {tab === "race"     && (hasProfile ? <RacePage     uid={user?.uid}/> : <Gate label="Race Intelligence" goTo={goToTab}/>)}
-            {tab === "coach"    && (hasProfile ? <CoachPage    uid={user?.uid} initialTab={coachInitialTab}/> : <Gate label="AI Coach" goTo={goToTab}/>)}
+            {tab === "training" && (hasProfile ? <TrainingPage uid={user?.uid} initialTab={navigationIntent?.subTab} initialSessionDraft={navigationIntent?.sessionDraft} onCoachTrigger={() => goToTab("coach", { subTab:"plan" })}/> : <Gate label="Signal Engine" goTo={goToTab}/>)}
+            {tab === "race"     && (hasProfile ? <RacePage     uid={user?.uid} initialTab={navigationIntent?.subTab} initialRaceId={navigationIntent?.raceId}/> : <Gate label="Race Intelligence" goTo={goToTab}/>)}
+            {tab === "coach"    && (hasProfile ? <CoachPage    uid={user?.uid} initialTab={navigationIntent?.subTab ?? "week"} initialPrompt={navigationIntent?.initialPrompt}/> : <Gate label="AI Coach" goTo={goToTab}/>)}
             {tab === "gear"     && (hasProfile ? <GearPage     uid={user?.uid} athleteProfile={profile}/> : <Gate label="Gear Engine" goTo={goToTab}/>)}
             {tab === "profile"  && (
               <>
@@ -547,7 +551,10 @@ function OverviewPage({ user, profile, ready, goTo, syncStatus }) {
   const [lastWeek,    setLastWeek]    = useState(null);
   const [recentWeeks, setRecentWeeks] = useState([]);
   const [liveWeekAgg, setLiveWeekAgg] = useState(null);
-  const [todayPlan,   setTodayPlan]   = useState(null); // today's planItem from active plan
+  const [todayPlanItems, setTodayPlanItems] = useState([]);
+  const [homeAdherence, setHomeAdherence] = useState(null);
+  const [upcomingRaces, setUpcomingRaces] = useState([]);
+  const [actionsReady, setActionsReady] = useState(false);
   const [hasActivePlan, setHasActivePlan] = useState(false);
   const [planStatusReady, setPlanStatusReady] = useState(false);
   const [blockResult,  setBlockResult]  = useState(null); // Training Block Engine output
@@ -558,7 +565,10 @@ function OverviewPage({ user, profile, ready, goTo, syncStatus }) {
     if (!user?.uid || !profile) return;
     setHasActivePlan(false);
     setPlanStatusReady(false);
-    setTodayPlan(null);
+    setTodayPlanItems([]);
+    setHomeAdherence(null);
+    setUpcomingRaces([]);
+    setActionsReady(false);
     getRecentWeeklySignals(user.uid, 12)
       .then(rows => {
         setRecentWeeks(rows);
@@ -569,19 +579,26 @@ function OverviewPage({ user, profile, ready, goTo, syncStatus }) {
     aggregateWeekFromSessionSignals(user.uid, getWeekId())
       .then(agg => { if (agg) setLiveWeekAgg(agg); })
       .catch(() => {});
-    // Today's planned activity from active plan
-    getActivePlan(user.uid)
-      .then(plan => {
-        if (!plan?.planItems?.length) return;
-        if ((plan.weekId ?? null) !== getWeekId()) return;
+    // Today's executable plan + actual matching, and the nearest race context.
+    Promise.all([
+      getActivePlan(user.uid).catch(() => null),
+      getSessionSignalsRecent(db, user.uid, 14).catch(() => []),
+      getRaces(user.uid).catch(() => []),
+    ])
+      .then(([plan, sessionSignals, races]) => {
+        setUpcomingRaces(races);
+        if (!plan?.planItems?.length || (plan.weekId ?? null) !== getWeekId()) return;
         setHasActivePlan(true);
+        const adherence = matchPlanToActuals(plan.planItems, plan.weekId, sessionSignals);
         const JS_TO_KEY = ["sun","mon","tue","wed","thu","fri","sat"];
-        const todayKey  = JS_TO_KEY[new Date().getDay()];
-        const item      = plan.planItems.find(i => i.day === todayKey);
-        if (item) setTodayPlan(item);
+        const todayKey = JS_TO_KEY[new Date().getDay()];
+        setHomeAdherence(adherence);
+        setTodayPlanItems(adherence.dayResults.filter(item => item.day === todayKey && item.type !== "rest"));
       })
-      .catch(() => {})
-      .finally(() => setPlanStatusReady(true));
+      .finally(() => {
+        setPlanStatusReady(true);
+        setActionsReady(true);
+      });
     // Training Block Engine
     getWeeklySignalsRecent(user.uid, 4)
       .then(weeks => {
@@ -644,6 +661,13 @@ function OverviewPage({ user, profile, ready, goTo, syncStatus }) {
       : { label: t.overview.atRiskBand, color: "var(--z-red)" };
   const weekSeries = buildHomeWeekSeries(overviewWeeks, currentWeekId, 12);
   const loadInsight = buildHomeLoadInsight(weekSeries, currentWeekId);
+  const contextualActions = buildHomeActions({
+    adherence: homeAdherence,
+    races: upcomingRaces,
+    currentWeekId,
+    completedWeeks: recentWeeks,
+    homeReadiness,
+  });
   const isRecoveryBlock = String(blockResult?.currentBlock ?? "").toLowerCase() === "recovery";
   const focusDirective = isRecoveryBlock
     ? t.overview.focusRecovery
@@ -660,6 +684,29 @@ function OverviewPage({ user, profile, ready, goTo, syncStatus }) {
     focusWeek?.weekId ?? "—",
   );
   const dateLocale = lang === "vi" ? "vi-VN" : "en-GB";
+  const actionCopy = action => t.overview.contextActions[action.kind](action);
+  const openContextAction = action => {
+    if (action.kind === "support_log") {
+      const activityType = action.planType === "crosstrain" ? "cross_train" : "strength";
+      const strengthFocus = activityType === "strength" && action.focus === "core_stability" ? ["core"] : [];
+      goTo("training", {
+        subTab: "session",
+        sessionDraft: {
+          date: action.date,
+          activityType,
+          duration: action.durationMin ? String(action.durationMin) : "",
+          strengthFocus,
+        },
+      });
+      return;
+    }
+    if (action.kind === "race_rsi" || action.kind === "race_prediction") {
+      goTo("race", { subTab: action.kind === "race_rsi" ? "rsi" : "predict", raceId: action.raceId });
+      return;
+    }
+    const copy = actionCopy(action);
+    goTo("coach", { subTab: "chat", initialPrompt: copy.prompt });
+  };
 
   return (
     <div style={P.page}>
@@ -761,61 +808,15 @@ function OverviewPage({ user, profile, ready, goTo, syncStatus }) {
 
 
 
-          {/* Today's Activity — from active training plan */}
-          {todayPlan && todayPlan.type !== "rest" && (() => {
-            const TYPE_COL = {
-              easy:"#4A8E7B", long:"var(--z-accent)", tempo:"var(--z-amber)",
-              interval:"var(--z-purple)", strength:"var(--z-muted)", crosstrain:"#5E7FA8",
-            };
-            const col = TYPE_COL[todayPlan.type] ?? "var(--z-dim)";
-            const typeLabel = t.coach?.planTypes?.[todayPlan.type] ?? todayPlan.type;
-            return (
-              <motion.section style={P.card}
-                initial={{ opacity:0, y:6 }} animate={{ opacity:1, y:0 }}>
-                <div style={{ display:"flex", justifyContent:"space-between",
-                  alignItems:"center", marginBottom:10 }}>
-                  <p style={P.focusKicker}>{t.overview?.todayActivity ?? "TODAY'S ACTIVITY"}</p>
-                  <span style={{ fontSize:11, color:col, fontFamily:"monospace",
-                    letterSpacing:"0.08em", background:`color-mix(in srgb, ${col} 9%, transparent)`,
-                    border:`1px solid color-mix(in srgb, ${col} 25%, transparent)`, borderRadius:4, padding:"2px 8px" }}>
-                    {typeLabel.toUpperCase()}
-                  </span>
-                </div>
-                <div style={{ display:"flex", gap:16, flexWrap:"wrap" }}>
-                  {todayPlan.targetKm > 0 && (
-                    <div>
-                      <span style={{ fontSize:22, fontFamily:"var(--z-font-serif)",
-                        color:"var(--z-t1)" }}>{todayPlan.targetKm}</span>
-                      <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace",
-                        marginLeft:3 }}>km</span>
-                    </div>
-                  )}
-                  {todayPlan.targetDurationMin > 0 && (
-                    <div>
-                      <span style={{ fontSize:22, fontFamily:"var(--z-font-serif)",
-                        color:"var(--z-t1)" }}>{todayPlan.targetDurationMin}</span>
-                      <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace",
-                        marginLeft:3 }}>min</span>
-                    </div>
-                  )}
-                  {todayPlan.targetVertM > 0 && (
-                    <div>
-                      <span style={{ fontSize:22, fontFamily:"var(--z-font-serif)",
-                        color:"var(--z-t1)" }}>+{todayPlan.targetVertM}</span>
-                      <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace",
-                        marginLeft:3 }}>m D+</span>
-                    </div>
-                  )}
-                </div>
-                {todayPlan.note && (
-                  <p style={{ fontSize:12, color:"var(--z-muted)", fontFamily:"monospace",
-                    marginTop:8, lineHeight:1.65, margin:"8px 0 0" }}>
-                    {localizePlanNote(todayPlan.note, lang)}
-                  </p>
-                )}
-              </motion.section>
-            );
-          })()}
+          {todayPlanItems.length > 0 && (
+            <TodayPlanSection
+              items={todayPlanItems}
+              supportActions={contextualActions.supportActions}
+              t={t}
+              lang={lang}
+              onAction={openContextAction}
+            />
+          )}
 
           <InfoSectionLabel hint={t.overview.engineScoresHint}>{t.profile.engineScores}</InfoSectionLabel>
           <div style={P.scoreGrid}>
@@ -878,34 +879,83 @@ function OverviewPage({ user, profile, ready, goTo, syncStatus }) {
             </motion.div>
           </section>
 
-          <SectionLabel>{t.overview.quickActions}</SectionLabel>
-          <div style={P.actionList}>
-            {[
-              { label: t.overview.logTraining, hint: "Signal Engine",   tab: "training", Icon: Ic.PenLine,        accentCol: "var(--z-accent)" },
-              { label: t.overview.calcRSI,     hint: "RSI v1.0",        tab: "race",     Icon: Ic.Flag,           accentCol: "var(--z-indigo)" },
-              { label: t.overview.askCoach,    hint: "Claude Sonnet 4", tab: "coach", coachTab: "chat", Icon: Ic.MessageCircle, accentCol: "var(--z-purple)" },
-              { label: t.overview.checkGear,   hint: "Gear Engine",     tab: "gear",     Icon: Ic.Shield,         accentCol: "var(--z-amber)" },
-            ].map(a => (
-              <motion.button key={a.tab} style={P.actionBtn} onClick={() => goTo(a.tab, a.coachTab)} whileTap={{ scale: 0.98 }}>
-                <div style={P.actionLeft}>
-                  <div style={{ ...P.actionIconWrap, background: `color-mix(in srgb, ${a.accentCol} 7%, transparent)`, color: a.accentCol }}>
-                    <a.Icon />
-                  </div>
-                  <div>
-                    <span style={P.actionLabel}>{a.label}</span>
-                    <span style={P.actionHint}>{a.hint}</span>
-                  </div>
-                </div>
-                <Ic.Chevron/>
-              </motion.button>
-            ))}
-          </div>
+          {actionsReady && contextualActions.nextActions.length > 0 && (
+            <>
+              <SectionLabel>{t.overview.nextActions}</SectionLabel>
+              <div style={P.actionList}>
+                {contextualActions.nextActions.map(action => {
+                  const copy = actionCopy(action);
+                  const isRace = action.kind.startsWith("race_");
+                  const accentCol = isRace ? "var(--z-indigo)" : "var(--z-purple)";
+                  const ActionIcon = isRace ? Ic.Flag : Ic.MessageCircle;
+                  return (
+                    <motion.button key={`${action.kind}-${action.raceId ?? currentWeekId}`} style={P.actionBtn} onClick={() => openContextAction(action)} whileTap={{ scale: 0.98 }}>
+                      <div style={P.actionLeft}>
+                        <div style={{ ...P.actionIconWrap, background: `color-mix(in srgb, ${accentCol} 7%, transparent)`, color: accentCol }}>
+                          <ActionIcon />
+                        </div>
+                        <div>
+                          <span style={P.actionLabel}>{copy.label}</span>
+                          <span style={P.actionHint}>{copy.hint}</span>
+                        </div>
+                      </div>
+                      <Ic.Chevron/>
+                    </motion.button>
+                  );
+                })}
+              </div>
+            </>
+          )}
         </>
       )}
 
       <p style={P.motto}>{t.overview.motto}</p>
     </div>
   );
+}
+
+function TodayPlanSection({ items, supportActions, t, lang, onAction }) {
+  const TYPE_COL = {
+    easy:"#4A8E7B", long:"var(--z-accent)", tempo:"var(--z-amber)",
+    interval:"var(--z-purple)", strength:"var(--z-muted)", crosstrain:"#5E7FA8",
+  };
+  const supportByWorkout = new Map(supportActions.map(action => [action.workoutId, action]));
+
+  return (
+    <motion.section style={P.card} initial={{ opacity:0, y:6 }} animate={{ opacity:1, y:0 }}>
+      <p style={{ ...P.focusKicker, marginBottom:10 }}>{t.overview.todayActivity}</p>
+      {items.map((item, index) => {
+        const col = TYPE_COL[item.type] ?? "var(--z-dim)";
+        const typeLabel = t.coach?.planTypes?.[item.type] ?? item.type;
+        const supportAction = supportByWorkout.get(item.workoutId ?? `${item.day}-${item.type}`);
+        return (
+          <div key={item.workoutId ?? `${item.day}-${item.type}-${index}`} style={{ paddingTop:index ? 12 : 0, marginTop:index ? 12 : 0, borderTop:index ? "1px solid var(--z-border-muted)" : "none" }}>
+            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:8 }}>
+              <span style={{ fontSize:11, color:col, fontFamily:"var(--z-font-mono)", letterSpacing:"0.08em", background:`color-mix(in srgb, ${col} 9%, transparent)`, border:`1px solid color-mix(in srgb, ${col} 25%, transparent)`, borderRadius:4, padding:"2px 8px" }}>
+                {typeLabel.toUpperCase()}
+              </span>
+              {item.status === "done" || item.status === "over" ? <span style={{ fontSize:10, color:"var(--z-accent)", fontFamily:"var(--z-font-mono)" }}>{t.overview.completed}</span> : null}
+            </div>
+            <div style={{ display:"flex", gap:16, flexWrap:"wrap" }}>
+              {item.targetKm > 0 && <PlanMetric value={item.targetKm} unit="km" />}
+              {item.targetDurationMin > 0 && <PlanMetric value={item.targetDurationMin} unit={t.training.minuteShort} />}
+              {item.targetVertM > 0 && <PlanMetric value={`+${item.targetVertM}`} unit="m D+" />}
+            </div>
+            {item.note && <p style={{ fontSize:12, color:"var(--z-muted)", fontFamily:"var(--z-font-mono)", lineHeight:1.65, margin:"8px 0 0" }}>{localizePlanNote(item.note, lang)}</p>}
+            {supportAction && (
+              <button type="button" style={P.supportAction} onClick={() => onAction(supportAction)}>
+                <span>{t.overview.logSupport(typeLabel, supportAction.durationMin)}</span><Ic.Chevron />
+              </button>
+            )}
+          </div>
+        );
+      })}
+    </motion.section>
+  );
+}
+
+function PlanMetric({ value, unit }) {
+  return <div><span style={{ fontSize:22, fontFamily:"var(--z-font-serif)", color:"var(--z-t1)" }}>{value}</span><span style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"var(--z-font-mono)", marginLeft:3 }}>{unit}</span></div>;
 }
 
 function WeekStat({ value, unit, label, valueCol }) {
@@ -2050,6 +2100,7 @@ const P = {
   actionIconWrap: { width:34,height:34,borderRadius:8,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0 },
   actionLabel: { display:"block",fontSize:13,color:"var(--z-t1)",fontFamily:"monospace",marginBottom:2 },
   actionHint:  { display:"block",fontSize:11,color:"var(--z-muted)",letterSpacing:"0.08em",fontFamily:"monospace" },
+  supportAction:{ width:"100%",marginTop:10,padding:"9px 11px",display:"flex",alignItems:"center",justifyContent:"space-between",borderRadius:7,border:"1px solid color-mix(in srgb, var(--z-accent) 28%, transparent)",background:"color-mix(in srgb, var(--z-accent) 7%, transparent)",color:"var(--z-accent)",fontSize:11,fontFamily:"var(--z-font-mono)",letterSpacing:"0.04em",cursor:"pointer" },
   motto:       { textAlign:"center",fontSize:10,color:"var(--z-dim)",letterSpacing:"0.08em",fontFamily:"monospace",paddingTop:8,paddingBottom:4 },
   mondayBanner:{ background:"rgba(var(--z-purple-rgb), 0.06)",border:"1px solid rgba(var(--z-purple-rgb), 0.2)",borderRadius:10,padding:"12px 14px",marginBottom:16 },
 };

@@ -1513,6 +1513,9 @@ These records preserve replayability and explainability of planning changes. The
 - The current week always appears and carries live distance/vertical progress.
 - Current-week readiness is not plotted as a completed assessment; the readiness line ends at the latest completed week.
 - Home load commentary is generated from the current week plus the two latest completed weekly signals. Missing calendar weeks are not evidence, and a deload/peak relationship must never come from static copy or be inferred across a distant week gap.
+- Home contextual actions are derived from executable-plan adherence, the nearest non-terminal race within 12 weeks, and current coaching context. They are not substitutes for primary navigation.
+- An unmatched Strength/Core/Cross-train item may offer a prefilled manual-session draft beside Today's Plan; the athlete must review and save it explicitly.
+- Race and Coach actions deep-link to the selected race/tab or a prefilled unsent chat prompt. Home must not auto-complete, auto-save or auto-send these actions.
 
 ---
 

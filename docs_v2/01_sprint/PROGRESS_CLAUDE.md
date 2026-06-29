@@ -103,6 +103,7 @@
 ### Verification
 - `npm test -- --reporter=verbose` PASS — 13 test files, 150 tests.
 - `npm run build` PASS.
+
 - `git diff --check` PASS.
 - No commit/deploy was made during this audit; the working tree still contains the broader Coach planning work in progress.
 
@@ -1463,6 +1464,25 @@ weeklySignals/{weekId}  _features → Signal Engine → Prediction → AI Coach
 - `npm test -- --run src/lib/engines/homeOverviewEngine.test.js` PASS — 7 tests.
 - `npm run check:encoding` PASS.
 - `npm run build` PASS.
+
+### Home contextual actions — 2026-06-29
+
+- Removed the four static Dashboard shortcuts that duplicated bottom navigation.
+- Today's Plan now supports multiple same-day workouts instead of rendering only the first item.
+- Unmatched Strength/Core/Cross-train work shows a nearby action that opens Training / Session with date, type, duration and core focus prefilled.
+- The lower Dashboard section is now “Next Suggestions”, limited to:
+  - the nearest active race within 12 weeks, opening the exact RSI or live Prediction tab;
+  - a deterministic Coach suggestion with an editable, unsent prompt.
+- Gear, recovery check-in and plan generation are intentionally excluded.
+- Added navigation intents for Training session drafts, Race entity/tab selection and Coach chat drafts.
+- Prediction remains live-computed in the current race architecture, so Home says “View updated prediction” rather than claiming a persisted prediction is missing.
+
+### Verification
+
+- `npm test -- --run` PASS — 17 files, 182 tests.
+- `npm run check:encoding` PASS.
+- `npm run build` PASS.
+- Local browser smoke test PASS — app loaded without console warnings/errors; authenticated athlete flow remains covered by deterministic tests.
 
 ### Fueling + overnight correction — 2026-06-23
 

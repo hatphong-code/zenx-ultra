@@ -1512,6 +1512,7 @@ These records preserve replayability and explainability of planning changes. The
 - Missing weeks remain visible with zero kilometers.
 - The current week always appears and carries live distance/vertical progress.
 - Current-week readiness is not plotted as a completed assessment; the readiness line ends at the latest completed week.
+- Home load commentary is generated from the current week plus the two latest completed weekly signals. Missing calendar weeks are not evidence, and a deload/peak relationship must never come from static copy or be inferred across a distant week gap.
 
 ---
 

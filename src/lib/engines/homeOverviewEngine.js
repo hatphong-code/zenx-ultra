@@ -78,6 +78,29 @@ export function buildHomeWeekSeries(weeks = [], currentWeekId, count = 12) {
           ? Number(features.overallWeeklyReadiness ?? source?.readiness)
           : null,
       current: weekId === currentWeekId,
+      hasData: Boolean(source),
     };
   });
+}
+
+export function buildHomeLoadInsight(series = [], currentWeekId) {
+  const current = series.find(week => week?.weekId === currentWeekId)
+    ?? { weekId: currentWeekId, km: 0, current: true, hasData: false };
+  const completed = series
+    .filter(week => week?.hasData && week.weekId < currentWeekId)
+    .sort((a, b) => b.weekId.localeCompare(a.weekId));
+  const latest = completed[0] ?? null;
+  const previous = completed[1] ?? null;
+  const deltaPct = latest && previous && Number(previous.km) > 0
+    ? Math.round(((Number(latest.km) - Number(previous.km)) / Number(previous.km)) * 100)
+    : null;
+
+  return {
+    currentWeekId,
+    currentKm: Number(current.km ?? 0),
+    latest,
+    previous,
+    deltaPct,
+    trend: deltaPct == null ? "unknown" : deltaPct > 5 ? "up" : deltaPct < -5 ? "down" : "stable",
+  };
 }

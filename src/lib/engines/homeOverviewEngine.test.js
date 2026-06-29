@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildHomeWeekSeries, selectHomeOverviewContext } from "./homeOverviewEngine";
+import { buildHomeLoadInsight, buildHomeWeekSeries, selectHomeOverviewContext } from "./homeOverviewEngine";
 
 describe("Home overview context", () => {
   const weeks = [
@@ -75,5 +75,36 @@ describe("Home 12-week chart series", () => {
   it("includes an empty current week even before the first activity", () => {
     const series = buildHomeWeekSeries([], "2026-W26", 12);
     expect(series.at(-1)).toMatchObject({ weekId: "2026-W26", km: 0, readiness: null });
+  });
+});
+
+describe("Home load insight", () => {
+  it("compares the two latest completed weeks instead of using a stale hard-coded peak", () => {
+    const series = buildHomeWeekSeries([
+      { weekId: "2026-W25", totalDistance: 134.7 },
+      { weekId: "2026-W26", totalDistance: 70 },
+      { weekId: "2026-W27", totalDistance: 0 },
+    ], "2026-W27", 12);
+
+    expect(buildHomeLoadInsight(series, "2026-W27")).toMatchObject({
+      currentWeekId: "2026-W27",
+      currentKm: 0,
+      latest: { weekId: "2026-W26", km: 70 },
+      previous: { weekId: "2026-W25", km: 134.7 },
+      deltaPct: -48,
+      trend: "down",
+    });
+  });
+
+  it("does not treat empty calendar placeholders as completed training weeks", () => {
+    const series = buildHomeWeekSeries([
+      { weekId: "2026-W24", totalDistance: 64 },
+      { weekId: "2026-W27", totalDistance: 0 },
+    ], "2026-W27", 12);
+
+    const insight = buildHomeLoadInsight(series, "2026-W27");
+    expect(insight.latest.weekId).toBe("2026-W24");
+    expect(insight.previous).toBeNull();
+    expect(insight.trend).toBe("unknown");
   });
 });

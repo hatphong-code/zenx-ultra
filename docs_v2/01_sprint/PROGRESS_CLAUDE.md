@@ -1450,6 +1450,20 @@ weeklySignals/{weekId}  _features → Signal Engine → Prediction → AI Coach
 - `npm.cmd test` PASS — 15 files, 162 tests.
 - `npm.cmd run build` PASS.
 
+### Home load insight correction — 2026-06-29
+
+- Removed the static “down week after W18 peak (96 km)” copy from Home.
+- Home now identifies the current ISO week as in progress and compares only the two latest completed weekly signals.
+- Empty calendar placeholders are excluded from trend selection.
+- The trend is descriptive (higher/lower/stable), not an unsupported claim that a deload was intentional.
+- For the current W27 example, the insight reports W26 at 70 km, 48% below W25 at 134.7 km.
+
+### Verification
+
+- `npm test -- --run src/lib/engines/homeOverviewEngine.test.js` PASS — 7 tests.
+- `npm run check:encoding` PASS.
+- `npm run build` PASS.
+
 ### Fueling + overnight correction — 2026-06-23
 
 - Root cause: all trail sessions were used as the fueling denominator, while provider nutrition absence was converted to `fuelingUsed:false`.

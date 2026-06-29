@@ -86,7 +86,17 @@ const en = {
     kmThisWeek:   "km this week",
     vertThisWeek: "D+ this week",
     acwr:         "Acute/chronic ratio",
-    baseBuildNote:"Base-build block — down week after the W18 peak (96 km).",
+    loadInsight: ({ currentWeekId, currentKm, latest, previous, deltaPct, trend }) => {
+      const current = currentKm > 0
+        ? `${currentWeekId} is in progress: ${currentKm.toLocaleString("en-US")} km recorded.`
+        : `${currentWeekId} has just started; no load recorded yet.`;
+      if (!latest) return `${current} There is not enough history to assess the load trend.`;
+      if (!previous || deltaPct == null) return `${current} Latest completed week ${latest.weekId}: ${latest.km.toLocaleString("en-US")} km.`;
+      const comparison = trend === "stable"
+        ? "about level with"
+        : `${Math.abs(deltaPct)}% ${trend === "up" ? "above" : "below"}`;
+      return `${current} ${latest.weekId}: ${latest.km.toLocaleString("en-US")} km, ${comparison} ${previous.weekId} (${previous.km.toLocaleString("en-US")} km).`;
+    },
     // Gate
     engineLocked:    "ENGINE LOCKED",
     requiresProfile: "Requires Athlete Profile",

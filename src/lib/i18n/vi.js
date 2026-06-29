@@ -86,7 +86,17 @@ const vi = {
     kmThisWeek:   "km tuần này",
     vertThisWeek: "D+ tuần này",
     acwr:         "Tỷ lệ cấp/mạn",
-    baseBuildNote:"Block xây nền — tuần này giảm tải sau đỉnh W18 (96 km).",
+    loadInsight: ({ currentWeekId, currentKm, latest, previous, deltaPct, trend }) => {
+      const current = currentKm > 0
+        ? `${currentWeekId} đang diễn ra: ${currentKm.toLocaleString("vi-VN")} km đã ghi nhận.`
+        : `${currentWeekId} vừa bắt đầu; chưa có tải được ghi nhận.`;
+      if (!latest) return `${current} Chưa đủ lịch sử để đánh giá xu hướng tải.`;
+      if (!previous || deltaPct == null) return `${current} Tuần hoàn tất gần nhất ${latest.weekId}: ${latest.km.toLocaleString("vi-VN")} km.`;
+      const comparison = trend === "stable"
+        ? "gần tương đương"
+        : `${trend === "up" ? "cao hơn" : "thấp hơn"} ${Math.abs(deltaPct)}% so với`;
+      return `${current} ${latest.weekId}: ${latest.km.toLocaleString("vi-VN")} km, ${comparison} ${previous.weekId} (${previous.km.toLocaleString("vi-VN")} km).`;
+    },
     // Gate
     engineLocked:    "ENGINE BỊ KHÓA",
     requiresProfile: "Yêu cầu Hồ sơ Vận động viên",

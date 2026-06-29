@@ -11,7 +11,7 @@ import { detectTrainingBlock } from "../lib/engines/blockEngine";
 import BlockBadge from "../components/ui/BlockBadge";
 import { computeAthleteFeatures } from "../lib/engines/athleteEngine";
 import { computeWeeklyFeatures } from "../lib/engines/signalEngine";
-import { buildHomeWeekSeries, selectHomeOverviewContext } from "../lib/engines/homeOverviewEngine";
+import { buildHomeLoadInsight, buildHomeWeekSeries, selectHomeOverviewContext } from "../lib/engines/homeOverviewEngine";
 import { aggregateAthleteQuals, QUAL_SYSTEMS, getQualBadges, UTMB_CAT_COLOR } from "../lib/engines/qualificationSystems.js";
 import { toNum, getWeekId } from "../lib/utils";
 import { doc, getDoc } from "firebase/firestore";
@@ -643,6 +643,7 @@ function OverviewPage({ user, profile, ready, goTo, syncStatus }) {
       ? { label: t.overview.watchBand, color: "var(--z-amber)" }
       : { label: t.overview.atRiskBand, color: "var(--z-red)" };
   const weekSeries = buildHomeWeekSeries(overviewWeeks, currentWeekId, 12);
+  const loadInsight = buildHomeLoadInsight(weekSeries, currentWeekId);
   const isRecoveryBlock = String(blockResult?.currentBlock ?? "").toLowerCase() === "recovery";
   const focusDirective = isRecoveryBlock
     ? t.overview.focusRecovery
@@ -873,7 +874,7 @@ function OverviewPage({ user, profile, ready, goTo, syncStatus }) {
                   valueCol={Number(weekSummary.acwr) > 1.3 ? "var(--z-amber)" : "var(--z-accent)"}
                 />
               </div>
-              <p style={P.loadNote}>{t.overview.baseBuildNote}</p>
+              <p style={P.loadNote}>{t.overview.loadInsight(loadInsight)}</p>
             </motion.div>
           </section>
 

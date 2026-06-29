@@ -1,5 +1,5 @@
 # ZENX ULTRA — CURRENT SPRINT
-## Last updated: 2026-06-23
+## Last updated: 2026-06-29
 
 ## D5.2 — Coach Plan Flow + Recovery Context — DONE 2026-06-23
 
@@ -17,6 +17,7 @@
 | Home intelligence semantics | DONE 06-23 | Completed week drives readiness; current week drives progress/recovery; active plan drives today's instruction |
 | Coach weekly ordering | DONE 06-23 | Legacy Rest placeholders removed when a same-day workout exists; rows render Mon→Sun with multi-workouts adjacent |
 | Home locale + rolling chart | DONE 06-23 | Today Plan note uses Coach localization; 12-week chart always ends at current ISO week |
+| Home load insight | DONE 06-29 | Removed static W18/96 km copy; insight now compares the two latest completed weeks and treats W27 as in progress |
 
 ### D5.2 locked decisions
 
@@ -38,6 +39,7 @@
 - Home and Coach use the same localization function for structured workout notes.
 - The training-load chart always contains the current ISO week, including zero-activity weeks.
 - Current-week kilometers are shown as progress; current-week readiness remains unplotted until the week is complete.
+- Home load commentary must be derived from dated weekly signals; it must not infer an intentional deload from a distant or hard-coded peak.
 
 ---
 

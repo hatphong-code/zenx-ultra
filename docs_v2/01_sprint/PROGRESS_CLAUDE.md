@@ -1484,6 +1484,28 @@ weeklySignals/{weekId}  _features → Signal Engine → Prediction → AI Coach
 - `npm run build` PASS.
 - Local browser smoke test PASS — app loaded without console warnings/errors; authenticated athlete flow remains covered by deterministic tests.
 
+### Coach Chat Sprint 1 — precision foundation — 2026-06-29
+
+- Moved Coach system instructions and athlete evidence assembly from `CoachPage.jsx` to the authenticated Cloud Function.
+- `askCoach` now requires a Firebase ID token, validates message history and enforces per-user rolling and daily request limits.
+- Added server-owned `coach-evidence-v1` with:
+  - completed-week baseline and provisional current-week live session rollup;
+  - Active Plan today/next-48-hour items and server-side adherence matching;
+  - recent trend, session provenance, target race, freshness and missing-data metadata.
+- Locked personal-beta policy to `aiAllowed:true` for all ZenX session signals while retaining source provenance.
+- Claude response is constrained by JSON Schema: answer, intent, assessment/confidence, evidence, actions, uncertainty, follow-up, safety and planning context.
+- Coach UI now renders evidence/freshness chips, recommended actions, uncertainty and safety escalation.
+- Removed client-owned Chat system prompt and the misleading “Save Chat as Weekly Plan” bridge.
+- Chat is available with an athlete profile even before the first completed training week; missing evidence is explicit.
+
+### Verification
+
+- `node --check functions/coachRuntime.js` PASS.
+- `node --check functions/index.js` PASS.
+- `npm test -- --run` PASS — 18 files, 186 tests.
+- `npm run check:encoding` PASS.
+- `npm run build` PASS.
+
 ### Fueling + overnight correction — 2026-06-23
 
 - Root cause: all trail sessions were used as the fueling denominator, while provider nutrition absence was converted to `fuelingUsed:false`.

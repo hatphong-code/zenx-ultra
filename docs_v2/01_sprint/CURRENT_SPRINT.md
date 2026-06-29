@@ -19,6 +19,7 @@
 | Home locale + rolling chart | DONE 06-23 | Today Plan note uses Coach localization; 12-week chart always ends at current ISO week |
 | Home load insight | DONE 06-29 | Removed static W18/96 km copy; insight now compares the two latest completed weeks and treats W27 as in progress |
 | Home contextual actions | DONE 06-29 | Static navigation shortcuts replaced by support-session, upcoming-race and contextual Coach actions with exact deep links |
+| Coach Chat precision foundation | DONE 06-29 | Server-owned evidence, Firebase auth/rate limits, Active Plan adherence, structured response and evidence UI |
 
 ### D5.2 locked decisions
 
@@ -44,6 +45,11 @@
 - Dashboard actions are state-driven, not a duplicate navigation menu: support logging belongs beside today's plan; race and Coach suggestions are limited to two contextual cards.
 - Dashboard never surfaces Gear, recovery check-in or plan generation in contextual actions; those flows already have canonical surfaces.
 - Context actions must deep-link to the exact Training form, Race tab/entity or Coach chat draft, and must never auto-save or auto-send.
+- Coach Chat client sends only messages, language and structured planning constraints; the server owns evidence retrieval and system instructions.
+- Personal-beta policy: all ZenX `sessionSignals`, including provider-derived signals, are `aiAllowed:true` while the product is single-user testing. Provenance remains attached for a future policy change.
+- Current-week distance/vertical come from the live session rollup and remain provisional; current-week readiness is never presented as a completed assessment.
+- Chat output is schema-constrained and separates answer, evidence, actions, uncertainty, safety and planning context.
+- A chat transcript is not an executable Weekly Plan and cannot be saved as one.
 
 ---
 
@@ -109,7 +115,7 @@
 ## PHASE D4-INT — Device & Strava Integration 🔄 ACTIVE
 
 > Strategy: **device-first** (Garmin/COROS primary). Strava = bootstrap pipeline + fallback.
-> Canonical priority: `garmin > coros > suunto > strava`. AI/ML firewall: Strava luôn `aiAllowed:false`.
+> Canonical priority: `garmin > coros > suunto > strava`. Raw provider activity keeps its provider policy; personal-beta ZenX `sessionSignals` are temporarily `aiAllowed:true` for Coach.
 > Full decisions + schema: PROGRESS_CLAUDE.md → entry "[D4-INT … Architecture & Compliance Decisions]".
 
 | Module | Status | Notes |
@@ -127,8 +133,8 @@
 - Data model: `users/{uid}/activities/{provider_activityId}` + `provider`/`aiAllowed`/`dedupeKey`/`duplicateOf`
 - `sessionSignals/{derivedFromId}` — ZenX-native transform layer, aiAllowed:true, docId idempotent
 - `providerPolicy.js` = single source of truth cho AI-gating + dedup priority
-- Strava `aiAllowed:false` tuyệt đối — không có `aiAllowedDev` flag
-- AI Coach đọc `sessionSignals` (28-day window) qua `buildSessionContext()` client-side; CF không đổi
+- Raw Strava activities retain `aiAllowed:false`; personal single-user beta temporarily permits their ZenX-native `sessionSignals` as `aiAllowed:true` Coach evidence, with provenance preserved.
+- AI Coach đọc `sessionSignals` 28 ngày trong authenticated Cloud Function; client không còn dựng canonical evidence hoặc system prompt.
 - `manualOverride:true` trên weeklySignal doc → sync không bao giờ ghi đè
 
 ### NEXT — D4-INT-S4: FIT Parser + Device Adapters

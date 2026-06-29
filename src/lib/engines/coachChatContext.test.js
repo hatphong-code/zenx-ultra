@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   applyPlanningContextToAthlete,
-  extractPlanningContextBlock,
   inferPlanningContextFromUserText,
   mergeCoachPlanningContext,
   mergePlanningContextIntoPreferences,
@@ -16,15 +15,6 @@ describe("coach chat planning context", () => {
     expect(context.unavailableDays).toContain("tue");
     expect(context.maxWeekdayDurationMin).toBe(60);
     expect(context.terrainAccess).toBe("flat_only");
-  });
-
-  it("extracts and removes the model planning context block", () => {
-    const result = extractPlanningContextBlock(`Bạn nên giữ easy.\n<PLANNING_CONTEXT>
-{"preferredSessionCount":5,"verticalPreference":"more","confidence":0.9,"sources":["assistant_extraction"]}
-</PLANNING_CONTEXT>`);
-    expect(result.visibleText).toBe("Bạn nên giữ easy.");
-    expect(result.context.preferredSessionCount).toBe(5);
-    expect(result.context.verticalPreference).toBe("more");
   });
 
   it("merges chat intent into engine-compatible athlete and tolerance inputs", () => {

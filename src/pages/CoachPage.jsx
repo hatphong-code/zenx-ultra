@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { collection, addDoc, getDocs, query, orderBy, limit, serverTimestamp } from "firebase/firestore";
-import { db } from "../firebase";
+import { auth, db } from "../firebase";
 import { useLang } from "../lib/i18n/index.jsx";
 import viLocale from "../lib/i18n/vi";
 import enLocale from "../lib/i18n/en";
@@ -20,11 +20,9 @@ import { recalibrateMacroPlan } from "../lib/engines/macroPlanEngine";
 import { coachWeekSurfaceState } from "../lib/engines/coachPlanFlow";
 import {
   applyPlanningContextToAthlete,
-  extractPlanningContextBlock,
   inferPlanningContextFromUserText,
   mergeCoachPlanningContext,
   mergePlanningContextIntoPreferences,
-  planningContextPrompt,
 } from "../lib/engines/coachChatContext";
 
 /* ============================================================================
@@ -35,7 +33,6 @@ import {
  * ========================================================================== */
 
 const plansCol   = (uid) => collection(db, `users/${uid}/coachPlans`);
-const COACH_CHAT_MODEL = "claude-sonnet-4-5";
 const COACH_PLAN_MODEL = "claude-haiku-4-5";
 const COACH_URL   = "https://asia-southeast1-zenx-ultra.cloudfunctions.net/askCoach";
 const PLAN_URL    = "https://asia-southeast1-zenx-ultra.cloudfunctions.net/generatePlan";
@@ -53,29 +50,18 @@ function errorMessage(err, fallback = "Request failed.") {
   try { return JSON.stringify(err); } catch { return fallback; }
 }
 
-function weekSummaryText(weekly) {
-  if (!weekly) return "No weekly signal available.";
-  return `- Volume: ${weekly.totalDistance ?? weekly.weeklyKm ?? "N/A"}km / ${weekly.totalVertical ?? weekly.verticalGain ?? "N/A"}m vert
-- Longest run: ${weekly.longestRunKm ?? "N/A"}km · Sessions: ${weekly.sessionCount ?? "N/A"}
-- Back-to-back: ${weekly.hadBackToBack ?? "N/A"} · Overnight exposure: ${weekly.nightTotalHours ?? 0}h · Strength: ${weekly.hadStrengthSession ?? "N/A"}
-- In-session fueling: ${weekly._features?.fuelingStatus ?? "unknown"}${Number.isFinite(weekly._features?.fuelingConsistencyScore) ? ` · observed score ${weekly._features.fuelingConsistencyScore}/100` : ""}
-- Support work: Core ${weekly.coreDurationMin ?? 0}min · Strength ${weekly.strengthDurationMin ?? 0}min · Cross-train ${weekly.crossTrainDurationMin ?? 0}min
-- Recovery context: ${weekly.avgSleepHours ?? 7}h sleep · stress ${weekly.avgStressLevel ?? 5}/10 · ${weekly.recoveryIssueDays ?? 0} reported issue day(s)
-- Overall Readiness: ${weekly._features?.overallWeeklyReadiness ?? weekly.overallWeeklyReadiness ?? "N/A"}/100
-- Load Density: ${weekly._features?.weeklyLoadDensity ?? weekly.weeklyLoadDensity ?? "N/A"}
-- Long Run Readiness: ${weekly._features?.longRunReadinessScore ?? weekly.longRunReadinessScore ?? "N/A"}`;
-}
-
 // ── Cloud Function proxies ────────────────────────────────────────────────────
-async function callCoach(systemPrompt, messages) {
+async function callCoach(messages, lang, planningContext) {
+  const token = await auth.currentUser?.getIdToken();
+  if (!token) throw new Error("Authentication required.");
   const res = await fetch(COACH_URL, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ system: systemPrompt, messages }),
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ messages, lang, planningContext }),
   });
-  if (!res.ok) throw new Error(`Coach HTTP ${res.status}`);
   const data = await res.json();
-  if (data.content?.[0]?.text) return data.content[0].text;
+  if (!res.ok) throw new Error(errorMessage(data.error, `Coach HTTP ${res.status}`));
+  if (typeof data.answer === "string") return data;
   if (data.error) throw new Error(errorMessage(data.error, "Coach request failed."));
   throw new Error("Unexpected response format from coach.");
 }
@@ -99,79 +85,6 @@ async function callPlan(systemPrompt, messages) {
   if (data.content?.[0]?.text) return data.content[0].text;
   if (data.error) throw new Error(errorMessage(data.error, "Plan request failed."));
   throw new Error("Unexpected response format from plan generator.");
-}
-
-// ── System prompt: Chat Coach ─────────────────────────────────────────────────
-function buildSystem(ctx) {
-  const { athlete, weekly, currentWeekly, currentWeekId, races, lang, blockResult, chatPlanningContext } = ctx;
-  const isVi = lang === "vi";
-  const blockLine = blockResult
-    ? `\nTRAINING BLOCK: ${blockResult.currentBlock} (week ${blockResult.blockWeek}, confidence ${Math.round(blockResult.blockConfidence * 100)}%). ${blockResult.blockReason}. Avg ${blockResult.weeklyTrend.avgKm}km/week over ${blockResult.weeklyTrend.weeksAnalysed} weeks.`
-    : "";
-  return `You are ZenX Ultra AI Coach — a precision endurance intelligence system.
-
-Philosophy: "System over Emotion" · "Stillness in Motion"
-Respond in ${isVi ? "Vietnamese" : "English"}.
-Be direct, data-driven, specific. No fluff. Flag risk before opportunity.
-Keep responses under 280 words unless asked for detail.${blockLine}
-
-ATHLETE PROFILE:
-${athlete ? `
-- Physiology: ${JSON.stringify(athlete.physiology ?? {})}
-- Experience: level=${athlete.experience?.level}, ultras=${athlete.experience?.ultraCount}, trainingAge=${athlete.experience?.trainingAge}yr
-- Adaptation Capacity: ${athlete._features?.adaptationCapacityScore ?? "N/A"}
-- Fatigue Tolerance: ${athlete._features?.fatigueTolerance ?? "N/A"}
-- Experience Factor: ${athlete._features?.experienceWeightFactor ?? "N/A"}
-- Injury Risk: ${athlete._features?.injuryRiskSensitivity ?? "N/A"}
-` : "Not set up yet."}
-
-LAST COMPLETED TRAINING WEEK (${weekly?.weekId ?? "none"}):
-${weekly ? `
-- Volume: ${weekly.totalDistance}km / ${weekly.totalVertical}m vert
-- Longest run: ${weekly.longestRunKm}km · Sessions: ${weekly.sessionCount}
-- Back-to-back: ${weekly.hadBackToBack} · Overnight exposure: ${weekly.nightTotalHours ?? 0}h · Strength: ${weekly.hadStrengthSession}
-- In-session fueling: ${weekly._features?.fuelingStatus ?? "unknown"}${Number.isFinite(weekly._features?.fuelingConsistencyScore) ? ` · observed score ${weekly._features.fuelingConsistencyScore}/100` : ""}
-- Fueling contract: ordinary meals are assumed normal and are not scored. Only explicit in-session fueling evidence from sessions >=150 minutes is assessed; missing provider data is unknown, never failure.
-- Night contract: ordinary evening sessions are not night adaptation. Only sessions reaching the 02:00–05:00 circadian-low window count as overnight exposure.
-- Support work: Core ${weekly.coreDurationMin ?? 0}min · Strength ${weekly.strengthDurationMin ?? 0}min · Cross-train ${weekly.crossTrainDurationMin ?? 0}min
-- Recovery context: ${weekly.avgSleepHours ?? 7}h sleep · stress ${weekly.avgStressLevel ?? 5}/10 · ${weekly.recoveryIssueDays ?? 0} reported issue day(s)
-- Recovery contract: no report means normal (7h sleep, stress 5). Sleep/stress are low-weight, penalty-only context; never reward extra sleep or low stress.
-- Overall Readiness: ${weekly._features?.overallWeeklyReadiness ?? "N/A"}/100
-- Load Density: ${weekly._features?.weeklyLoadDensity ?? "N/A"}
-- Long Run Readiness: ${weekly._features?.longRunReadinessScore ?? "N/A"}
-` : "No training data logged yet."}
-
-CURRENT WEEK TO DATE (${currentWeekId ?? "unknown"}):
-${currentWeekly ? weekSummaryText(currentWeekly) : "No current-week weekly signal yet. Use recent session list below for current-week activities if present."}
-
-RECENT TRAINING SESSIONS (last 28 days):
-${ctx.sessionSignals?.length > 0 ? buildSessionContext(ctx.sessionSignals, 28) : "No synced sessions yet."}
-
-TARGET RACES:
-${races?.length > 0 ? races.map(r =>
-  `- ${r.name}: ${r.structure?.distanceKm}km, ${r.structure?.verticalGainM}m D+, RSI: ${r._rsi?.raceSeverityIndex ?? "N/A"}`
-).join("\n") : "No races set."}
-
-PLANNING INTAKE CAPTURED FROM THIS CHAT:
-${planningContextPrompt(chatPlanningContext)}
-
-ROLE AND INTAKE POLICY:
-- Your primary role in CHAT is to analyze, explain, and help the athlete make decisions. Do not pretend to publish or replace the deterministic plan.
-- When the conversation concerns future training or plan design, identify planning inputs from the user's own words: available/unavailable days, preferred long-run day, sessions per week, weekday/weekend time limits, hill/treadmill access, strength access, current pain/illness, race goal, and preferences for volume, D+, intensity, or recovery.
-- Ask at most ONE focused follow-up question per response, and only when a missing input would materially change the plan. Prioritize safety/health, schedule availability, time limits, then terrain access.
-- Treat user preferences as constraints or calibration signals, never as proof of physical capacity. Engine readiness, injury risk, execution history, and macro phase remain authoritative.
-- If the user reports pain, illness, or injury, explicitly flag it before discussing progression.
-- At the end of every planning-relevant response, append a machine-readable block using the schema below. Include only values explicitly stated by the user or safely extracted from their message; use null/[] for unknowns. This block is hidden by the UI:
-<PLANNING_CONTEXT>
-{"preferredLongRunDay":null,"unavailableDays":[],"preferredSessionCount":null,"maxWeekdayDurationMin":null,"maxWeekendDurationMin":null,"terrainAccess":null,"strengthAccess":null,"currentPainOrIllness":null,"goalNote":null,"volumePreference":null,"verticalPreference":null,"intensityPreference":null,"recoveryPreference":null,"confidence":0,"sources":["assistant_extraction"]}
-</PLANNING_CONTEXT>
-
-RULES:
-- Never fabricate data not in context above
-- Always reference specific numbers when available
-- If data is missing, say so and ask for it
-- When user asks about "last training week", analyze LAST COMPLETED TRAINING WEEK first, then mention CURRENT WEEK TO DATE separately if relevant.
-- AI may NOT replace deterministic engine outputs — only explain and recommend`;
 }
 
 // ── System prompt: Plan Generator (structured output) ─────────────────────────
@@ -1272,6 +1185,7 @@ function numFmt(value) {
 }
 
 function Bubble({ msg }) {
+  const { lang } = useLang();
   const isUser = msg.role === "user";
   if (isUser) {
     return (
@@ -1292,9 +1206,55 @@ function Bubble({ msg }) {
         display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: 2 }}><ZMark size={15} /></span>
       <div style={{ maxWidth: "84%", background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: "3px 12px 12px 12px", padding: "11px 13px" }}>
         <p style={{ fontSize: 13, lineHeight: 1.6, fontFamily: "var(--z-font-sans)", whiteSpace: "pre-wrap", margin: 0, color: "var(--z-t2)" }}>{msg.content}</p>
+        {msg.coach && <CoachEvidenceDetails response={msg.coach} lang={lang} />}
         <span style={{ display: "block", fontSize: 9.5, color: "var(--z-dim)", marginTop: 6, letterSpacing: "0.04em", fontFamily: "var(--z-font-mono)" }}>{msg.time}</span>
       </div>
     </motion.div>
+  );
+}
+
+function CoachEvidenceDetails({ response, lang }) {
+  const evidence = Array.isArray(response.evidence) ? response.evidence.slice(0, 4) : [];
+  const actions = Array.isArray(response.actions) ? response.actions.slice(0, 3) : [];
+  const uncertainty = Array.isArray(response.uncertainty) ? response.uncertainty.slice(0, 2) : [];
+  const statusColor = response.assessment?.status === "risk" ? "var(--z-red)"
+    : response.assessment?.status === "watch" ? "var(--z-amber)"
+      : response.assessment?.status === "stable" ? "var(--z-accent)" : "var(--z-muted)";
+  const confidenceRaw = Number(response.assessment?.confidence ?? 0);
+  const confidencePct = Math.round(Math.min(100, Math.max(0, confidenceRaw <= 1 ? confidenceRaw * 100 : confidenceRaw)));
+  const statusKey = response.assessment?.status ?? "insufficient_data";
+  const statusLabel = lang === "vi"
+    ? ({ stable:"ỔN ĐỊNH", watch:"THEO DÕI", risk:"RỦI RO", insufficient_data:"THIẾU DỮ LIỆU" }[statusKey] ?? statusKey)
+    : statusKey.replaceAll("_", " ").toUpperCase();
+  const freshnessLabel = value => lang === "vi"
+    ? ({ current:"HIỆN TẠI", completed:"HOÀN TẤT", provisional:"TẠM TÍNH", stale:"ĐÃ CŨ", default:"MẶC ĐỊNH", unknown:"CHƯA RÕ" }[value] ?? value)
+    : String(value).toUpperCase();
+  return (
+    <div style={{ marginTop:10, paddingTop:9, borderTop:"1px solid var(--z-border-muted)" }}>
+      <div style={{ display:"flex", gap:6, flexWrap:"wrap", alignItems:"center" }}>
+        <span style={{ fontSize:9, color:statusColor, border:`1px solid color-mix(in srgb, ${statusColor} 35%, transparent)`, borderRadius:4, padding:"2px 6px", fontFamily:"var(--z-font-mono)", letterSpacing:"0.06em" }}>
+          {statusLabel} · {confidencePct}%
+        </span>
+        {evidence.map((item, index) => (
+          <span key={`${item.source}-${item.label}-${index}`} title={`${item.source} · ${item.period}`} style={{ fontSize:9, color:"var(--z-muted)", background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:4, padding:"2px 6px", fontFamily:"var(--z-font-mono)" }}>
+            {item.label}: {item.value} · {freshnessLabel(item.freshness)}
+          </span>
+        ))}
+      </div>
+      {actions.length > 0 && (
+        <div style={{ marginTop:8 }}>
+          <span style={{ fontSize:9, color:"var(--z-dim)", fontFamily:"var(--z-font-mono)", letterSpacing:"0.08em" }}>{lang === "vi" ? "HÀNH ĐỘNG" : "ACTIONS"}</span>
+          {actions.map((item, index) => <p key={index} style={{ fontSize:11.5, color:"var(--z-t2)", margin:"4px 0 0", lineHeight:1.45 }}>• {item.action} <span style={{ color:"var(--z-dim)" }}>· {item.when}</span></p>)}
+        </div>
+      )}
+      {uncertainty.length > 0 && <p style={{ fontSize:10.5, color:"var(--z-muted)", margin:"8px 0 0", lineHeight:1.45 }}>{lang === "vi" ? "Chưa chắc chắn: " : "Uncertainty: "}{uncertainty.join(" · ")}</p>}
+      {response.safety?.level && response.safety.level !== "none" && (
+        <p style={{ fontSize:10.5, color:response.safety.level === "refer" ? "var(--z-red)" : "var(--z-amber)", margin:"8px 0 0", lineHeight:1.45 }}>
+          {response.safety.reason}{response.safety.referral ? ` · ${response.safety.referral}` : ""}
+        </p>
+      )}
+      {response.followUpQuestion && <p style={{ fontSize:11.5, color:"var(--z-accent)", margin:"8px 0 0", lineHeight:1.45 }}>{response.followUpQuestion}</p>}
+    </div>
   );
 }
 
@@ -1368,7 +1328,6 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
 
   const [adherence,     setAdherence]     = useState(null);
   const [blockResult,   setBlockResult]   = useState(null);
-  const [chatPlanState, setChatPlanState] = useState("idle");
 
   const [plans,         setPlans]         = useState([]);
   const [histLoading,   setHistLoading]   = useState(false);
@@ -1473,7 +1432,6 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
     const txt = (text ?? input).trim();
     if (!txt || loading) return;
     setInput("");
-    setChatPlanState("idle");
     const userMsg = { id: Date.now(), role: "user", content: txt, time: nowTime(lang) };
     setMessages(prev => [...prev, userMsg]);
     setLoading(true);
@@ -1483,49 +1441,23 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
       setChatPlanningContext(prev => mergeCoachPlanningContext(prev, directPlanningContext));
     }
     try {
-      const reply = await callCoach(buildSystem({
-        ...ctx,
-        lang,
-        blockResult,
-        chatPlanningContext: mergeCoachPlanningContext(chatPlanningContext, directPlanningContext),
-      }), historyRef.current);
-      const parsedReply = extractPlanningContextBlock(reply);
-      if (parsedReply.context) {
+      const mergedPlanningContext = mergeCoachPlanningContext(chatPlanningContext, directPlanningContext);
+      const reply = await callCoach(historyRef.current, lang, mergedPlanningContext);
+      if (reply.planningContext) {
         setChatPlanningContext(prev => mergeCoachPlanningContext(
           mergeCoachPlanningContext(prev, directPlanningContext),
-          parsedReply.context
+          reply.planningContext
         ));
       }
-      historyRef.current = [...historyRef.current, { role: "assistant", content: parsedReply.visibleText }];
+      historyRef.current = [...historyRef.current, { role: "assistant", content: reply.answer }];
       if (historyRef.current.length > 20) historyRef.current = historyRef.current.slice(-20);
-      setMessages(prev => [...prev, { id: Date.now() + 1, role: "assistant", content: parsedReply.visibleText, time: nowTime(lang) }]);
+      setMessages(prev => [...prev, { id: Date.now() + 1, role: "assistant", content: reply.answer, coach: reply, time: nowTime(lang) }]);
     } catch (e) {
       const errMsg = e.message?.includes("CORS") || e.message?.includes("fetch")
         ? t.coach.errorProxy
         : `${t.coach.errorConnect}: ${e.message}`;
       setMessages(prev => [...prev, { id: Date.now() + 2, role: "assistant", content: errMsg, time: nowTime(lang) }]);
     } finally { setLoading(false); }
-  }
-
-  // ── Save chat as plan (bridge) ─────────────────────────────────────────────────
-  async function saveChatAsPlan() {
-    if (chatPlanState !== "idle" || historyRef.current.length < 2) return;
-    setChatPlanState("saving");
-    try {
-      const weekId   = getWeekId();
-      const chatText = historyRef.current.map(m => `${m.role === "user" ? "You" : "Coach"}: ${m.content}`).join("\n\n");
-      await addDoc(plansCol(uid), {
-        weekId, generatedAt: serverTimestamp(), prompt: "[Chat]", response: chatText,
-        source: "chat", status: "draft", type: "chat_plan",
-        contextSnapshot: {
-          athleteFeatures: ctx.athlete?._features ?? null,
-          weeklyFeatures:  ctx.weekly?._features ?? null,
-          readiness:       ctx.weekly?._features?.overallWeeklyReadiness ?? null,
-        },
-        llmModel: COACH_CHAT_MODEL,
-      });
-      setChatPlanState("saved");
-    } catch { setChatPlanState("idle"); }
   }
 
   // ── Generate Plan ───────────────────────────────────────────────────────────────
@@ -1883,10 +1815,9 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
     }
   }
 
-  const hasCtx    = ctx.athlete && ctx.weekly;
+  const hasCtx    = Boolean(ctx.athlete);
   const suggested = t.coach.suggested;
   const chatSuggestions = messages.length <= 1 ? suggested : buildSmartSuggestions(messages, lang, suggested);
-  const showChatSave = !loading && messages.length >= 4 && hasCtx;
   const onlineLabel = lang === "vi" ? "TRỰC TUYẾN" : "ONLINE";
   const currentWeekId = getWeekId();
   const hasDraftPlan = Boolean(planText || planDocId || planItems?.length);
@@ -2175,21 +2106,6 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
               <button style={C.planCtaBtn} onClick={() => setActiveTab("week")}>
                 {lang === "vi" ? "Sang This Week để tạo plan →" : "Go to This Week to generate the weekly plan →"}
               </button>
-            </div>
-          )}
-
-          {showChatSave && (
-            <div style={{ padding: "0 16px 6px", display: "flex", gap: 8, flexShrink: 0 }}>
-              {chatPlanState === "idle" && <button style={C.chatSaveBtn} onClick={saveChatAsPlan}>📋 {s.chatSavePlan}</button>}
-              {chatPlanState === "saving" && <span style={{ fontSize: 11, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", padding: "7px 0" }}>…</span>}
-              {chatPlanState === "saved" && (
-                <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                  <span style={{ fontSize: 11, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em" }}>{s.chatPlanSaved}</span>
-                  <button style={{ ...C.chatSaveBtn, background: tint("accent", 0.12), borderColor: tint("accent", 0.35), color: "var(--z-accent)" }} onClick={() => setActiveTab("week")}>
-                    {lang === "vi" ? "Xem This Week →" : "View This Week →"}
-                  </button>
-                </div>
-              )}
             </div>
           )}
 
@@ -2505,7 +2421,6 @@ const C = {
   inputArea:  { display: "flex", gap: 8, alignItems: "flex-end", padding: "8px 0 14px", flexShrink: 0 },
   input:      { flex: 1, minWidth: 0, background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: 11, color: "var(--z-t1)", fontSize: 13, padding: "11px 13px", outline: "none", fontFamily: "var(--z-font-sans)", resize: "none", lineHeight: 1.5, maxHeight: 100, overflow: "auto" },
   sendBtn:    { width: 40, height: 40, borderRadius: 10, flexShrink: 0, background: "var(--z-accent)", border: "none", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", transition: "opacity .2s" },
-  chatSaveBtn:{ fontSize: 11, color: "var(--z-muted)", background: "rgba(var(--z-accent-rgb), 0.06)", border: "1px solid var(--z-border-muted)", borderRadius: 7, padding: "8px 12px", cursor: "pointer", fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em", minHeight: 36 },
   ghostBtn:   { fontSize: 10, color: "var(--z-muted)", background: "none", border: "1px solid var(--z-border-muted)", borderRadius: 6, padding: "5px 10px", cursor: "pointer", fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em", minHeight: 32, flexShrink: 0 },
   primaryBtn: { display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: "rgba(var(--z-accent-rgb), 0.1)", border: "1px solid rgba(var(--z-accent-rgb), 0.28)", borderRadius: 10, color: "var(--z-accent)", fontSize: 11.5, fontFamily: "var(--z-font-mono)", fontWeight: 500, letterSpacing: "0.06em", padding: "13px 16px", cursor: "pointer", minHeight: 46 },
   secondaryBtn: { display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: "rgba(var(--z-card-rgb), 0.7)", border: "1px solid var(--z-border-muted)", borderRadius: 8, color: "var(--z-muted)", fontSize: 11, fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em", padding: "9px 13px", cursor: "pointer", minHeight: 36 },

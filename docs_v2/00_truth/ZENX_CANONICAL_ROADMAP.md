@@ -585,7 +585,7 @@ Mode 3: GPX import → elevation profile + CP elevation/coordinate enrichment
 | Season Engine (unblocked khi 2+ races) | 🔲 | — |
 | Affiliate click tracking (client-side) | 🔲 | gear products[] flow |
 
-**Key design:** data model provider-agnostic (`users/{uid}/activities/{provider_activityId}`); `providerPolicy.js` = single source of truth cho AI-gating + dedup priority; dedup chạy ngầm (chỉ expose `syncEnabled` toggle); AI/ML consumers chỉ đọc `aiAllowed:true`. **Compliance trap:** Garmin-qua-Strava vẫn `aiAllowed:false` — provider = đường ống API, không phải thiết bị gốc. Full spec: PROGRESS_CLAUDE.md.
+**Key design:** data model provider-agnostic (`users/{uid}/activities/{provider_activityId}`); `providerPolicy.js` = single source of truth cho raw-provider provenance + dedup priority; dedup chạy ngầm (chỉ expose `syncEnabled` toggle). Raw Garmin-qua-Strava vẫn mang provider Strava và `aiAllowed:false`. Personal single-user beta hiện cho phép ZenX-native `sessionSignals` tương ứng làm Coach evidence với `aiAllowed:true`; provenance vẫn bắt buộc và exception này phải được review trước multi-user release. Full spec: PROGRESS_CLAUDE.md.
 
 ---
 
@@ -939,7 +939,7 @@ lat/lon at CP: gpx_track > gpx_waypoint > ai_parsed/manual
 23. **Dashboard widgets are configurable** — never hardcode widget visibility, always read from `adminConfig/dashboardWidgets`
 24. **Module-level components cannot access parent scope** — always pass handlers as props (e.g. `onRaceClick`, `onFieldClick`)
 25. **display:none over conditional render** — for tabs that need preserved state or cross-tab navigation (AdminRacesTab, AdminDashboardTab)
-26. **Integration data carries provider provenance** — mọi activity từ external API mang `provider` + `aiAllowed`; AI/ML consumers (AI Coach, Prediction ML, ML Pipeline) chỉ đọc `aiAllowed:true`; dedup theo canonical priority `garmin > coros > suunto > strava`; **Strava data luôn `aiAllowed:false`** (terms cấm AI/ML). Provider = đường ống API data đi qua, không phải thiết bị gốc.
+26. **Integration data carries provider provenance** — mọi raw activity từ external API mang `provider` + `aiAllowed`; dedup theo canonical priority `garmin > coros > suunto > strava`; raw Strava activity luôn `aiAllowed:false`. Personal single-user beta permits ZenX-native `sessionSignals` as `aiAllowed:true` Coach evidence while preserving source provenance; remove or legally re-approve this exception before multi-user release.
 27. **Coach authors weekly structure; Training executes it** — full 7-day plan explanation belongs to Coach/This Week; Training/Overview shows execution state only.
 28. **Manual Training input is non-provider only** — manual Session supports Strength and Cross-train; run/GPS activities come from provider sync.
 29. **Weekly plan generation is gated** — no duplicate active/draft plan per week; Sunday next-week generation requires the final current-week workout to be completed; Monday 00:00 unlocks the new week.

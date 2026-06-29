@@ -882,7 +882,7 @@ checklist: {
     ctxProfile:     "PROFILE",
     ctxTraining:    "TRAINING",
     ctxRaces:       "RACES",
-    versionLabel:   "AI COACH · v1.0",
+    versionLabel:   "AI COACH · v2.0 EVIDENCE",
     greetNoProfile: "No Athlete Profile yet. Complete your Profile first — I need physiological and experience data to coach you accurately.",
     greetNoTraining:"Profile loaded. No training data yet — log your first training week in the Training tab.",
     greetReady:     (weekId, km, vert, readiness) => `Context loaded.\n\nWeek ${weekId}: ${km}km · ${vert}m vert · Readiness ${readiness}/100\n\nWhat do you want to analyze?`,
@@ -927,8 +927,6 @@ checklist: {
     historyClose:   "CLOSE",
 
     // D5 — Coach Plan × Training Loop
-    chatSavePlan:   "Save as Weekly Plan",
-    chatPlanSaved:  "✓ Saved — switch to THIS WEEK to finalize",
     chatViewPlan:   "View THIS WEEK →",
     planActivate:   "Activate This Plan",
     planActivated:  "✓ Plan Active",

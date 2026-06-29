@@ -9,6 +9,15 @@ const logger = require("firebase-functions/logger");
 const { initializeApp, getApps } = require("firebase-admin/app");
 const { getAuth } = require("firebase-admin/auth");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
+const {
+  COACH_RESPONSE_SCHEMA,
+  buildCoachEvidenceBundle,
+  buildCoachSystem,
+  getIsoWeekId,
+  localDateParts,
+  parseCoachResponse,
+  sanitizeMessages,
+} = require("./coachRuntime");
 
 if (!getApps().length) initializeApp();
 
@@ -456,13 +465,78 @@ exports.appendRecentActivity = onRequest(
 );
 
 // ── askCoach ──────────────────────────────────────────────────────────────────
+async function enforceCoachRateLimit(db, uid, now = new Date()) {
+  const ref = db.doc(`coachRateLimits/${uid}`);
+  const dayKey = localDateParts(now).dateKey;
+  await db.runTransaction(async transaction => {
+    const snap = await transaction.get(ref);
+    const data = snap.exists ? snap.data() : {};
+    const windowStartedAt = data.windowStartedAt?.toDate?.() ?? new Date(0);
+    const resetWindow = now - windowStartedAt >= 10 * 60 * 1000;
+    const windowCount = resetWindow ? 0 : Number(data.windowCount ?? 0);
+    const dailyCount = data.dayKey === dayKey ? Number(data.dailyCount ?? 0) : 0;
+    if (windowCount >= 30 || dailyCount >= 300) {
+      const err = new Error("Coach request limit reached. Please try again later.");
+      err.status = 429;
+      throw err;
+    }
+    transaction.set(ref, {
+      uid,
+      dayKey,
+      dailyCount: dailyCount + 1,
+      windowStartedAt: resetWindow ? now : windowStartedAt,
+      windowCount: windowCount + 1,
+      updatedAt: now,
+    }, { merge: true });
+  });
+}
+
+async function loadCoachEvidence(db, uid, planningContext) {
+  const since = new Date(Date.now() - 28 * 86400000);
+  const [profileSnap, weeksSnap, sessionsSnap, racesSnap, plansSnap] = await Promise.all([
+    db.doc(`users/${uid}/ultraProfile/data`).get(),
+    db.collection(`users/${uid}/weeklySignals`).orderBy("weekId", "desc").limit(8).get(),
+    db.collection(`users/${uid}/sessionSignals`).where("date", ">=", since).orderBy("date", "desc").limit(100).get(),
+    db.collection(`users/${uid}/races`).orderBy("raceDate", "asc").limit(30).get(),
+    db.collection(`users/${uid}/coachPlans`).where("status", "==", "active").limit(10).get(),
+  ]);
+  const rows = snap => snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+  const activePlans = rows(plansSnap).sort((a, b) =>
+    (b.activatedAt?.toDate?.()?.getTime?.() ?? 0) - (a.activatedAt?.toDate?.()?.getTime?.() ?? 0)
+  );
+  const currentWeekId = getIsoWeekId(new Date());
+  return buildCoachEvidenceBundle({
+    profile: profileSnap.exists ? profileSnap.data() : null,
+    weeks: rows(weeksSnap),
+    // Personal beta: every ZenX sessionSignal is eligible for Coach evidence.
+    sessions: rows(sessionsSnap),
+    races: rows(racesSnap),
+    activePlan: activePlans.find(plan => plan.weekId === currentWeekId) ?? activePlans[0] ?? null,
+    planningContext,
+    now: new Date(),
+  });
+}
+
 exports.askCoach = onRequest(
   { secrets: [anthropicKey], region: "asia-southeast1" },
   async (req, res) => {
     setCORS(req, res);
     if (req.method === "OPTIONS") return res.status(204).send("");
+    if (req.method !== "POST") return res.status(405).json({ error: "Method Not Allowed" });
     try {
-      const { messages, system, max_tokens = 1000 } = req.body;
+      const user = await requireAuth(req);
+      const db = getFirestore();
+      await enforceCoachRateLimit(db, user.uid);
+      const messages = sanitizeMessages(req.body?.messages);
+      const lang = req.body?.lang === "vi" ? "vi" : "en";
+      const planningContextJson = req.body?.planningContext && typeof req.body.planningContext === "object"
+        ? JSON.stringify(req.body.planningContext)
+        : "";
+      const planningContext = planningContextJson && planningContextJson.length <= 6000
+        ? JSON.parse(planningContextJson)
+        : null;
+      const evidence = await loadCoachEvidence(db, user.uid, planningContext);
+      const system = buildCoachSystem(evidence, lang);
       const response = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
         headers: {
@@ -470,7 +544,13 @@ exports.askCoach = onRequest(
           "x-api-key":    anthropicKey.value(),
           "anthropic-version": "2023-06-01",
         },
-        body: JSON.stringify({ model: COACH_CHAT_MODEL, max_tokens, system, messages }),
+        body: JSON.stringify({
+          model: COACH_CHAT_MODEL,
+          max_tokens: 1400,
+          system,
+          messages,
+          output_config: { format: { type: "json_schema", schema: COACH_RESPONSE_SCHEMA } },
+        }),
       });
       const data = await response.json();
       if (!response.ok || data.error) {
@@ -478,10 +558,20 @@ exports.askCoach = onRequest(
         logger.error("askCoach upstream error", { status: response.status, message, error: data.error ?? null });
         return res.status(response.status || 500).json({ error: message });
       }
-      res.json(data);
+      const structured = parseCoachResponse(data);
+      res.json({
+        ...structured,
+        _meta: {
+          model: COACH_CHAT_MODEL,
+          evidenceVersion: evidence.version,
+          evidenceAsOf: evidence.asOf,
+          currentWeekId: evidence.currentWeekId,
+          dataQuality: evidence.dataQuality,
+        },
+      });
     } catch (err) {
       logger.error("askCoach error", err);
-      res.status(500).json({ error: err.message });
+      res.status(err.status || 500).json({ error: err.message });
     }
   }
 );

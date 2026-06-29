@@ -484,6 +484,16 @@ AI must NOT:
 
 AI exists to augment reasoning.
 
+## Coach Chat precision contract
+
+- The server owns identity verification, evidence retrieval, system instructions, rate limits and output validation.
+- The client cannot submit a system prompt or canonical athlete evidence.
+- Coach evidence is versioned and carries `asOf`, timezone, completion state, freshness, missingness and provenance.
+- Active Coach Plan, today/next-48-hour execution and adherence are first-class Chat evidence.
+- Current-week live volume is provisional; completed-week readiness remains the assessment baseline.
+- Responses are schema-constrained into answer, assessment, evidence, actions, uncertainty, safety and planning context.
+- During personal single-user beta, all ZenX `sessionSignals` are `aiAllowed:true`; this temporary policy must be reviewed before broader release.
+
 ---
 
 # 3.9 Domain-Specific Engines (ZenX Ultra — implemented D1–D3)
@@ -767,7 +777,7 @@ Principles:
 
 - **Provider = đường ống API, không phải thiết bị gốc** — một buổi chạy ghi trên Garmin nhưng kéo về qua Strava API mang `provider: "strava"`, không phải `"garmin"`. Quyền (AI/ML, display) áp theo provider của đường ống.
 - **Per-provider policy là data, không hardcode** — `providerPolicy.js` mã hóa `rank` + `aiAllowed` + `attributionRequired` + `needsApproval` cho mỗi provider; là single source of truth cho cả AI-gating lẫn dedup priority. Thêm provider mới = thêm 1 entry.
-- **AI/ML firewall theo provenance** — AI Coach, Prediction ML, ML Pipeline chỉ được đọc bản ghi `aiAllowed: true`. Provider có terms cấm AI/ML (vd Strava) luôn `aiAllowed: false`, dù data đã nằm trên server ZenX.
+- **AI/ML firewall theo provenance** — provider activities retain their original `provider` and policy flag. During the single-user personal beta, ZenX-native `sessionSignals` derived for the athlete are explicitly `aiAllowed:true` for Coach evaluation; this exception must be removed or legally re-approved before multi-user release.
 - **Canonical dedup theo priority** — cùng một activity về từ nhiều nguồn → giữ provider `rank` cao nhất làm canonical, các bản còn lại set `duplicateOf`. Dedup chạy ngầm; user không thấy logic provider.
 - **Connection ≠ active sync** — giữ token connection độc lập với cờ `syncEnabled` (user-controlled). Revoke phải gọi `deauthorize` của nguồn và giữ lại lịch sử đã ingest, không xóa.
 - **User không thấy tầng provider** — như race data, user chỉ thấy canonical activity; provider/dedup/aiAllowed là concern của tầng dữ liệu.

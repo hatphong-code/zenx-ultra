@@ -870,7 +870,7 @@ checklist: {
     ctxProfile:     "HỒ SƠ",
     ctxTraining:    "TẬP LUYỆN",
     ctxRaces:       "CUỘC ĐUA",
-    versionLabel:   "AI COACH · v1.0",
+    versionLabel:   "AI COACH · v2.0 EVIDENCE",
     greetNoProfile: "Chưa có Hồ sơ Vận động viên. Hãy hoàn thiện dữ liệu thể chất và kinh nghiệm tập luyện, thi đấu để coaching chính xác.",
     greetNoTraining:"Hồ sơ đã tải. Chưa có dữ liệu tập luyện — hãy ghi nhận tuần tập đầu tiên trong tab Tập luyện.",
     greetReady:     (weekId, km, vert, readiness) => `Ngữ cảnh đã tải.\n\nTuần ${weekId}: ${km}km · ${vert}m D+ · Độ sẵn sàng ${readiness}/100\n\nBắt đầu với câu hỏi nào?`,
@@ -912,8 +912,6 @@ checklist: {
     historyClose:   "ĐÓNG",
 
     // D5 — Coach Plan × Training Loop
-    chatSavePlan:   "Lưu thành Plan tuần",
-    chatPlanSaved:  "✓ Đã lưu — chuyển sang TUẦN NÀY để hoàn thiện",
     chatViewPlan:   "Xem TUẦN NÀY →",
     planActivate:   "Kích hoạt Plan tuần này",
     planActivated:  "✓ Plan đang active",

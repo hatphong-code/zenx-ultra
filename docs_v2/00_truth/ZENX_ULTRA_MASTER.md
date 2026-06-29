@@ -390,12 +390,15 @@ terrainMatch          ← shoe ↔ terrain compatibility
 ### 6.8 AI Coach Engine
 
 **Architecture:**
-- Cloud Function proxy (`askCoach`) → Anthropic API (claude-sonnet-4-5)
-- System prompt: injects athlete profile + training signals + race context
+- Authenticated Cloud Function orchestrator (`askCoach`) → Anthropic API (claude-sonnet-4-5)
+- Server-owned evidence bundle: athlete features, completed/current week, live session rollup, Active Plan today/next-48h/adherence, race and data quality
+- Client sends messages, language and planning constraints only; it cannot supply or override the system prompt
+- Structured response: answer + assessment + evidence + actions + uncertainty + safety + planning context
 - Response: explanation/editor layer over deterministic planning outputs
-- History: stored in `users/{uid}/coachPlans`
+- Chat transcript is session-local in Sprint 1; executable plan drafts alone belong in `users/{uid}/coachPlans`.
 - Post-race variant: `generatePostRacePlan` — uses race outcome + AI re-plan
 - AI must not replace canonical macro targets, weekly targets, `planItems`, support prescription or engine guardrails.
+- Personal-beta exception: all ZenX session signals are AI-eligible during single-user testing; provenance must remain available before multi-user release policy is finalized.
 
 ### 6.9 Checklist Engine (v3.0)
 
@@ -603,7 +606,7 @@ RacePage Course Detail must show source-backed race data, not inferred placehold
 | i18n VI/EN | ✅ Complete |
 | gearItems (Firestore) | ✅ 58 items seeded |
 | seedRaces.js | ✅ v3.0 — 7 events, 32 races |
-| providerPolicy.js | ✅ AI/ML firewall — Strava aiAllowed:false |
+| providerPolicy.js | ✅ Raw-provider provenance policy; personal-beta ZenX session signals are Coach-eligible |
 | activityTransform.js | ✅ sessionSignal transform + buildSessionContext |
 | integrationDb.js | ✅ session signal functions |
 | trainingDb.js | ✅ v2.1 + weeklySignals from sessionSignals |

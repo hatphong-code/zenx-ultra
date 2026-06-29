@@ -30,22 +30,6 @@ export function emptyCoachPlanningContext() {
   return { ...EMPTY_CONTEXT, unavailableDays: [], sources: [] };
 }
 
-export function extractPlanningContextBlock(text) {
-  if (typeof text !== "string") return { visibleText: "", context: null };
-  const match = text.match(/<PLANNING_CONTEXT>([\s\S]*?)<\/PLANNING_CONTEXT>/i);
-  if (!match) return { visibleText: text.trim(), context: null };
-  let context = null;
-  try {
-    context = normalizePlanningContext(JSON.parse(match[1]));
-  } catch {
-    context = null;
-  }
-  return {
-    visibleText: text.replace(match[0], "").trim(),
-    context,
-  };
-}
-
 export function inferPlanningContextFromUserText(text) {
   if (typeof text !== "string" || !text.trim()) return null;
   const raw = text.trim();

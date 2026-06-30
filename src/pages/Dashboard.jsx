@@ -1036,13 +1036,18 @@ function TodayPlanSection({ items, supportActions, t, lang, onAction }) {
         const col = TYPE_COL[item.type] ?? "var(--z-dim)";
         const typeLabel = t.coach?.planTypes?.[item.type] ?? item.type;
         const supportAction = supportByWorkout.get(item.workoutId ?? `${item.day}-${item.type}`);
+        const statusMeta = getTodayPlanStatusMeta(item, lang);
         return (
           <div key={item.workoutId ?? `${item.day}-${item.type}-${index}`} style={{ paddingTop:index ? 12 : 0, marginTop:index ? 12 : 0, borderTop:index ? "1px solid var(--z-border-muted)" : "none" }}>
             <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:8 }}>
               <span style={{ fontSize:11, color:col, fontFamily:"var(--z-font-mono)", letterSpacing:"0.08em", background:`color-mix(in srgb, ${col} 9%, transparent)`, border:`1px solid color-mix(in srgb, ${col} 25%, transparent)`, borderRadius:4, padding:"2px 8px" }}>
                 {typeLabel.toUpperCase()}
               </span>
-              {item.status === "done" || item.status === "over" ? <span style={{ fontSize:10, color:"var(--z-accent)", fontFamily:"var(--z-font-mono)" }}>{t.overview.completed}</span> : null}
+              {statusMeta && (
+                <span style={{ ...P.todayPlanStatus, color:statusMeta.color, borderColor:`color-mix(in srgb, ${statusMeta.color} 24%, transparent)`, background:`color-mix(in srgb, ${statusMeta.color} 7%, transparent)` }}>
+                  {statusMeta.label}
+                </span>
+              )}
             </div>
             <div style={{ display:"flex", gap:16, flexWrap:"wrap" }}>
               {item.targetKm > 0 && <PlanMetric value={item.targetKm} unit="km" />}
@@ -1060,6 +1065,28 @@ function TodayPlanSection({ items, supportActions, t, lang, onAction }) {
       })}
     </motion.section>
   );
+}
+
+function getTodayPlanStatusMeta(item, lang = "en") {
+  const isVi = lang === "vi";
+  const status = item?.status ?? "";
+  const actualLabel = getActualPlanLabel(item, isVi);
+  const suffix = actualLabel ? ` · ${actualLabel}` : "";
+  if (status === "today") return { label: isVi ? "HÔM NAY" : "TODAY", color:"var(--z-accent)" };
+  if (status === "done" || status === "completed_as_planned") return { label:`${isVi ? "HOÀN TẤT" : "DONE"}${suffix}`, color:"var(--z-accent)" };
+  if (status === "over" || status === "over_completed") return { label:`${isVi ? "VƯỢT" : "OVER"}${suffix}`, color:"var(--z-amber)" };
+  if (status === "short") return { label:`${isVi ? "THIẾU" : "SHORT"}${suffix}`, color:"var(--z-yellow)" };
+  if (status === "missed") return { label:isVi ? "BỎ LỠ" : "MISSED", color:"var(--z-red)" };
+  return null;
+}
+
+function getActualPlanLabel(item, isVi) {
+  const actualKm = Number(item?.actualKm ?? 0);
+  if (actualKm > 0) return `${Number(actualKm.toFixed(1)).toLocaleString(isVi ? "vi-VN" : "en-US")}km`;
+  const actualDurationMin = Number(item?.actualDurationMin ?? 0)
+    || Math.round(Number(item?.actuals?.[0]?.durationSec ?? item?.actuals?.[0]?.movingTimeSec ?? 0) / 60);
+  if (actualDurationMin > 0) return `${actualDurationMin}${isVi ? "p" : "min"}`;
+  return "";
 }
 
 function PlanMetric({ value, unit }) {
@@ -2242,6 +2269,7 @@ const P = {
   actionIconWrap: { width:34,height:34,borderRadius:8,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0 },
   actionLabel: { display:"block",fontSize:13,color:"var(--z-t1)",fontFamily:"monospace",marginBottom:2 },
   actionHint:  { display:"block",fontSize:11,color:"var(--z-muted)",letterSpacing:"0.08em",fontFamily:"monospace" },
+  todayPlanStatus:{ fontSize:10,border:"1px solid",borderRadius:4,padding:"2px 7px",fontFamily:"var(--z-font-mono)",letterSpacing:"0.06em",whiteSpace:"nowrap",textTransform:"uppercase" },
   supportAction:{ width:"100%",marginTop:10,padding:"9px 11px",display:"flex",alignItems:"center",justifyContent:"space-between",borderRadius:7,border:"1px solid color-mix(in srgb, var(--z-accent) 28%, transparent)",background:"color-mix(in srgb, var(--z-accent) 7%, transparent)",color:"var(--z-accent)",fontSize:11,fontFamily:"var(--z-font-mono)",letterSpacing:"0.04em",cursor:"pointer" },
   motto:       { textAlign:"center",fontSize:10,color:"var(--z-dim)",letterSpacing:"0.08em",fontFamily:"monospace",paddingTop:8,paddingBottom:4 },
   mondayBanner:{ background:"rgba(var(--z-purple-rgb), 0.06)",border:"1px solid rgba(var(--z-purple-rgb), 0.2)",borderRadius:10,padding:"12px 14px",marginBottom:16 },

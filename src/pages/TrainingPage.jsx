@@ -88,7 +88,7 @@ const trainingCopy = (lang = "en") => lang === "vi"
       formHint: "Phong độ: độ tươi mới tương đối. Dương là tươi hơn; quá cao kéo dài trong tuần build có thể là tải chưa đủ.",
       trendTitle: "THỂ LỰC · MỆT MỎI · PHONG ĐỘ",
       trendFitness: "Thể lực",
-      trendVolume: "Km tuần",
+      trendVolume: "Tải tuần",
       trendReadiness: "Sẵn sàng",
       trendInsightUp: "Sẵn sàng đang hồi phục; giữ nhịp theo plan và tránh tăng tải đột ngột.",
       trendInsightDown: "Sẵn sàng giảm nhẹ sau tải gần đây; ưu tiên kiểm soát cường độ và hồi phục.",
@@ -117,7 +117,7 @@ const trainingCopy = (lang = "en") => lang === "vi"
       formHint: "Form: relative freshness. Positive means fresher; too high for too long in a build week can signal under-loading.",
       trendTitle: "FITNESS · FATIGUE · FORM",
       trendFitness: "Fitness",
-      trendVolume: "Weekly km",
+      trendVolume: "Weekly load",
       trendReadiness: "Readiness",
       trendInsightUp: "Readiness is recovering; follow the plan and avoid sudden load jumps.",
       trendInsightDown: "Readiness has eased after recent load; keep intensity controlled and protect recovery.",
@@ -173,6 +173,39 @@ function calcAcwr(current, weeks = []) {
   const base = weeks.slice(1, 5).map(w => num(w.totalDistance)).filter(v => v > 0);
   const chronic = base.length ? base.reduce((a, b) => a + b, 0) / base.length : currentKm || 1;
   return chronic > 0 ? currentKm / chronic : 1;
+}
+
+function weekTrainingLoad(wk) {
+  const f = weekFeatures(wk);
+  const km = num(wk?.totalDistance);
+  const vert = num(wk?.totalVertical);
+  const hours = num(wk?.totalDurationHours);
+  const support = num(f.supportLoadIndex) / 4;
+  return Math.max(0, Math.round(
+    km +
+    (vert / 100) * 1.2 +
+    hours * 4 +
+    support
+  ));
+}
+
+function buildTrainingLoadModel(weeks = []) {
+  const rows = [...weeks]
+    .filter(w => w?.weekId)
+    .sort((a, b) => String(a.weekId).localeCompare(String(b.weekId)));
+  let ctl = null;
+  let atl = null;
+  const ctlAlpha = 1 - Math.exp(-7 / 42);
+  const atlAlpha = 1 - Math.exp(-7 / 7);
+  return rows.map(w => {
+    const load = weekTrainingLoad(w);
+    ctl = ctl == null ? load : ctl + ctlAlpha * (load - ctl);
+    atl = atl == null ? load : atl + atlAlpha * (load - atl);
+    const fitness = Math.round(ctl);
+    const fatigue = Math.round(atl);
+    const form = Math.round(ctl - atl);
+    return { ...w, trainingLoad: load, ctl: fitness, atl: fatigue, form };
+  });
 }
 
 function acwrStatus(acwr) {
@@ -468,12 +501,13 @@ function Badge({ label, color = "var(--z-amber)" }) {
 function LoadStatusCard({ current, weeks, lang, isCurrentWeek = false }) {
   const [openMetricHint, setOpenMetricHint] = useState(null);
   const copy = trainingCopy(lang);
-  const f = weekFeatures(current);
   const acwr = calcAcwr(current, weeks);
   const st = acwrStatus(acwr);
-  const ctl = clampPct(f.weeklyLoadDensity);
-  const atl = clampPct(100 - (f.overallWeeklyReadiness ?? 50));
-  const form = Math.round((f.overallWeeklyReadiness ?? 50) - (f.weeklyLoadDensity ?? 50) / 2);
+  const loadModel = buildTrainingLoadModel(weeks);
+  const currentModel = loadModel.at(-1) ?? { ctl: 0, atl: 0, form: 0 };
+  const ctl = currentModel.ctl;
+  const atl = currentModel.atl;
+  const form = currentModel.form;
   const marker = Math.max(0, Math.min(100, ((acwr - 0.6) / 1.2) * 100));
   const note = isCurrentWeek ? copy.loadInProgress : acwr < 0.8 ? copy.loadLow : acwr > 1.3 ? copy.loadHigh : copy.loadControlled;
   return (
@@ -551,13 +585,16 @@ function MetricDot({ label, value, color, sub, hint, open, onToggle }) {
 
 function TrendPanel({ weeks, lang }) {
   const copy = trainingCopy(lang);
-  const data = [...weeks].slice(0, 12).reverse();
-  const rows = data.length ? data : [{ weekId:getWeekId(), totalDistance:0, _features:{ overallWeeklyReadiness:0 } }];
-  const maxKm = Math.max(1, ...rows.map(w => num(w.totalDistance)));
+  const rows = buildTrainingLoadModel([...weeks].slice(0, 12));
+  const chartRows = rows.length ? rows : buildTrainingLoadModel([{ weekId:getWeekId(), totalDistance:0, totalVertical:0, totalDurationHours:0 }]);
   const last = rows.at(-1);
   const prev = rows.at(-2);
-  const readinessDelta = last && prev ? weekReadiness(last) - weekReadiness(prev) : 0;
-  const insight = readinessDelta >= 5 ? copy.trendInsightUp : readinessDelta <= -5 ? copy.trendInsightDown : copy.trendInsightFlat;
+  const formDelta = last && prev ? num(last.form) - num(prev.form) : 0;
+  const insight = formDelta >= 5
+    ? (lang === "vi" ? "Form đang tươi hơn: tải ngắn hạn thấp hơn nền tích lũy. Phù hợp cho hồi phục/taper; trong build thì vẫn cần đủ kích thích theo plan." : "Form is getting fresher: short-term load is below the accumulated base. Good for recovery/taper; in build weeks, keep enough stimulus in the plan.")
+    : formDelta <= -5
+      ? (lang === "vi" ? "Form đang âm hơn: tải ngắn hạn cao hơn nền tích lũy. Giữ cường độ có kiểm soát và theo dõi hồi phục." : "Form is more negative: short-term load is above the accumulated base. Keep intensity controlled and watch recovery.")
+      : (lang === "vi" ? "CTL/ATL đang ổn định; tiếp tục bám kế hoạch và theo dõi phản ứng sau buổi dài." : "CTL/ATL are stable; keep following the plan and watch the response after the long session.");
   const W = 320;
   const H = 188;
   const left = 34;
@@ -565,22 +602,29 @@ function TrendPanel({ weeks, lang }) {
   const top = 20;
   const base = 132;
   const plotW = right - left;
-  const xAt = (i) => rows.length === 1 ? left : left + i * (plotW / (rows.length - 1));
-  const yReadiness = (score) => base - (score / 100) * (base - top);
-  const yKm = (km) => base - (num(km) / maxKm) * (base - top);
-  const points = rows.map((w, i) => {
-    const x = xAt(i);
-    const y = yReadiness(weekReadiness(w));
-    return `${x},${y}`;
-  }).join(" ");
-  const loadPoints = rows.map((w, i) => `${xAt(i)},${yKm(num(w.totalDistance))}`).join(" ");
-  const xLabelEvery = rows.length > 8 ? 2 : 1;
+  const xAt = (i) => chartRows.length === 1 ? left : left + i * (plotW / (chartRows.length - 1));
+  const values = chartRows.flatMap(w => [num(w.ctl), num(w.atl), num(w.form)]);
+  const yMin = Math.min(-20, ...values);
+  const yMax = Math.max(20, ...values);
+  const yPad = Math.max(8, Math.round((yMax - yMin) * 0.12));
+  const domainMin = yMin - yPad;
+  const domainMax = yMax + yPad;
+  const yScale = (value) => base - ((num(value) - domainMin) / Math.max(1, domainMax - domainMin)) * (base - top);
+  const maxLoad = Math.max(1, ...chartRows.map(w => num(w.trainingLoad)));
+  const yLoad = (load) => base - (num(load) / maxLoad) * (base - top);
+  const linePoints = (key) => chartRows.map((w, i) => `${xAt(i)},${yScale(w[key])}`).join(" ");
+  const xLabelEvery = chartRows.length > 8 ? 2 : 1;
+  const zeroY = yScale(0);
+  const fitnessLabel = copy.trendFitness ?? (lang === "vi" ? "Thể lực" : "Fitness");
+  const fatigueLabel = copy.trendFatigue ?? (lang === "vi" ? "Mệt mỏi" : "Fatigue");
+  const formLabel = copy.trendForm ?? (lang === "vi" ? "Phong độ" : "Form");
   return (
     <section style={F.chartCard}>
       <div style={F.chartLegend}>
-        <LegendItem kind="bar" color="var(--z-accent)" label={copy.trendVolume} />
-        <LegendItem kind="line" color="var(--z-indigo)" label={copy.trendReadiness} />
-        <LegendItem kind="dash" color="var(--z-purple)" label={copy.trendFitness} />
+        <LegendItem kind="line" color="var(--z-accent)" label={fitnessLabel} />
+        <LegendItem kind="line" color="var(--z-indigo)" label={fatigueLabel} />
+        <LegendItem kind="dash" color="var(--z-amber)" label={formLabel} />
+        <LegendItem kind="bar" color="var(--z-purple)" label={copy.trendVolume} />
         <span style={{ marginLeft:"auto", color:"var(--z-muted)" }}>{lang === "vi" ? "12 TUẦN" : "12 WEEKS"}</span>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" height="188" style={{ display:"block", marginTop:8 }}>
@@ -590,39 +634,39 @@ function TrendPanel({ weeks, lang }) {
             <stop offset="100%" stopColor="var(--z-indigo)" stopOpacity="0.02" />
           </linearGradient>
         </defs>
-        {[0, 50, 100].map(score => {
-          const y = yReadiness(score);
+        {[domainMax, 0, domainMin].map(score => {
+          const y = yScale(score);
           return (
             <g key={score}>
               <line x1={left} x2={right} y1={y} y2={y} stroke="var(--z-border-muted)" strokeOpacity=".55" />
-              <text x={4} y={y + 3} fill="var(--z-dim)" fontSize="9" fontFamily="var(--z-font-mono)">{Math.round((score / 100) * maxKm)}</text>
-              <text x={right + 5} y={y + 3} fill="var(--z-dim)" fontSize="9" fontFamily="var(--z-font-mono)">{score}</text>
+              <text x={4} y={y + 3} fill="var(--z-dim)" fontSize="9" fontFamily="var(--z-font-mono)">{Math.round(score)}</text>
             </g>
           );
         })}
-        <text x={4} y={14} fill="var(--z-dim)" fontSize="9" fontFamily="var(--z-font-mono)">KM</text>
-        <text x={right - 22} y={14} fill="var(--z-dim)" fontSize="9" fontFamily="var(--z-font-mono)">READY</text>
+        <line x1={left} x2={right} y1={zeroY} y2={zeroY} stroke="var(--z-amber)" strokeOpacity=".35" strokeDasharray="4 4" />
+        <text x={4} y={14} fill="var(--z-dim)" fontSize="9" fontFamily="var(--z-font-mono)">LOAD</text>
+        <text x={right - 28} y={14} fill="var(--z-dim)" fontSize="9" fontFamily="var(--z-font-mono)">CTL/ATL</text>
         <line x1={left} x2={right} y1={base} y2={base} stroke="var(--z-border-muted)" />
-        <polygon points={`${left},${base} ${points} ${right},${base}`} fill="url(#trainArea)" />
-        <polyline points={points} fill="none" stroke="var(--z-indigo)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-        <polyline points={loadPoints} fill="none" stroke="var(--z-purple)" strokeWidth="1.6" strokeDasharray="3 3" strokeLinecap="round" />
-        {rows.map((w, i) => {
+        {chartRows.map((w, i) => {
           const x = xAt(i);
-          const h = Math.max(3, (num(w.totalDistance) / maxKm) * (base - top));
+          const h = Math.max(3, base - yLoad(w.trainingLoad));
           const weekNo = String(w.weekId ?? "").split("-W")[1] ?? "";
           return (
             <g key={`${w.weekId}-${i}`}>
-              <rect x={x - 4} y={base - h} width="8" height={h} rx="2" fill="var(--z-accent)" opacity={i === rows.length - 1 ? ".95" : ".62"}>
-                <title>{`${w.weekId}: ${round1(w.totalDistance)}km · readiness ${weekReadiness(w)}`}</title>
+              <rect x={x - 4} y={base - h} width="8" height={h} rx="2" fill="var(--z-purple)" opacity={i === chartRows.length - 1 ? ".50" : ".30"}>
+                <title>{`${w.weekId}: load ${w.trainingLoad} · CTL ${w.ctl} · ATL ${w.atl} · Form ${w.form}`}</title>
               </rect>
-              {i % xLabelEvery === 0 || i === rows.length - 1 ? (
+              {i % xLabelEvery === 0 || i === chartRows.length - 1 ? (
                 <text x={x} y={154} textAnchor="middle" fill="var(--z-dim)" fontSize="9" fontFamily="var(--z-font-mono)">{weekNo}</text>
               ) : null}
             </g>
           );
         })}
-        {rows.map((w, i) => (
-          <circle key={`${w.weekId}-r`} cx={xAt(i)} cy={yReadiness(weekReadiness(w))} r={i === rows.length - 1 ? 3 : 2} fill="var(--z-indigo)" />
+        <polyline points={linePoints("ctl")} fill="none" stroke="var(--z-accent)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        <polyline points={linePoints("atl")} fill="none" stroke="var(--z-indigo)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        <polyline points={linePoints("form")} fill="none" stroke="var(--z-amber)" strokeWidth="1.8" strokeDasharray="4 4" strokeLinecap="round" strokeLinejoin="round" />
+        {chartRows.map((w, i) => (
+          <circle key={`${w.weekId}-ctl`} cx={xAt(i)} cy={yScale(w.ctl)} r={i === chartRows.length - 1 ? 3 : 2} fill="var(--z-accent)" />
         ))}
         <text x={left} y={174} fill="var(--z-dim)" fontSize="9" fontFamily="var(--z-font-mono)">{lang === "vi" ? "Tuần ISO" : "ISO week"}</text>
       </svg>
@@ -1010,7 +1054,7 @@ export default function TrainingPage({ uid, initialTab, initialSessionDraft, onC
     writeWeeklySignalsFromSessionSignals(uid, currentWeekId)
       .catch(() => {})
       .finally(() => {
-        getRecentWeeklySignals(uid, 6).then(setWeeks).catch(() => {});
+        getRecentWeeklySignals(uid, 12).then(setWeeks).catch(() => {});
       });
   }, [mode, uid]);
   const [saving,  setSaving]  = useState(false);
@@ -1086,7 +1130,7 @@ export default function TrainingPage({ uid, initialTab, initialSessionDraft, onC
   // ── Load data ──────────────────────────────────────────────────────────────
   useEffect(() => {
     if (!uid) return;
-    getRecentWeeklySignals(uid, 6).then(setWeeks).catch(console.error);
+    getRecentWeeklySignals(uid, 12).then(setWeeks).catch(console.error);
     getRecentSessions(uid, 8).then(setSessions).catch(console.error);
     getActivePlan(uid).then(setActivePlan).catch(() => setActivePlan(null));
     getSessionSignalsRecent(db, uid, 14).then(setSessionSignals).catch(() => setSessionSignals([]));
@@ -1137,7 +1181,7 @@ export default function TrainingPage({ uid, initialTab, initialSessionDraft, onC
               await writeWeeklySignalsFromSessionSignals(uid, wkId);
             }
             // Refresh weekly signals so WeekCards reflect new data
-            const fresh = await getRecentWeeklySignals(uid, 6);
+            const fresh = await getRecentWeeklySignals(uid, 12);
             if (!cancelled) setWeeks(fresh);
             const freshSignals = await getSessionSignalsRecent(db, uid, 14).catch(() => []);
             if (!cancelled) setSessionSignals(freshSignals);
@@ -1248,7 +1292,7 @@ export default function TrainingPage({ uid, initialTab, initialSessionDraft, onC
       await addTrainingSession(uid, payload);
       await writeWeeklySignalsFromSessionSignals(uid, getWeekId(dateVal)).catch(() => null);
       const fresh = await getRecentSessions(uid, 8);
-      getRecentWeeklySignals(uid, 6).then(setWeeks).catch(() => {});
+      getRecentWeeklySignals(uid, 12).then(setWeeks).catch(() => {});
       getSessionSignalsRecent(db, uid, 14).then(setSessionSignals).catch(() => {});
       setSessions(fresh);
       setSess(defaultSess);
@@ -1270,7 +1314,7 @@ export default function TrainingPage({ uid, initialTab, initialSessionDraft, onC
       const weekId = getWeekId();
       await saveWeeklyContext(uid, weekId, computeWeeklyRecoveryContext(recoveryExceptions));
 
-      const fresh = await getRecentWeeklySignals(uid, 6);
+      const fresh = await getRecentWeeklySignals(uid, 12);
       setWeeks(fresh);
       setSaved(true);
       setShowCoachTrigger(true);

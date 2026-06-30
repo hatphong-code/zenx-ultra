@@ -33,11 +33,11 @@ const NEUTRALS = {
   cool: {
     dark: {
       accent: "#00C896",
-      bg: "#080C14", card: "#1A2335", panel: "#1E2535",
-      border: "#1E2D42", borderMuted: "#2D3A4F",
+      bg: "#070B12", card: "#121A29", panel: "#151D2B",
+      border: "#223049", borderMuted: "#2B3A55",
       t1: "#E8F2EE", t2: "#CFE3DC", label: "#AECEC4", muted: "#90B5AA", dim: "#728E84",
       heroTint: "rgba(8,12,20,0.62)",
-      bodyBg: "radial-gradient(1100px 700px at 50% -10%, #10161f 0%, #06080d 55%, #04060a 100%)",
+      bodyBg: "radial-gradient(1100px 700px at 50% -10%, #0e1420 0%, #05080d 55%, #03050a 100%)",
     },
     light: {
       accent: "#0E9E78",

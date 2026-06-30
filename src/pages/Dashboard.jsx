@@ -907,10 +907,10 @@ function OverviewPage({ user, profile, ready, goTo }) {
               </div>
             </div>
             <div style={P.signalStrip}>
-              <SignalMini icon={<Ic.Mountain />} label={t.overview.longRunReady} value={Math.round(homeContext.longRunReadiness)} color="var(--z-accent)" hint={t.overview.hintLongRunReady} />
-              <SignalMini icon={<Ic.Bolt />} label={t.overview.verticalStress} value={Math.round(homeContext.verticalStress)} color="var(--z-amber)" hint={t.overview.hintVerticalStress} />
-              <SignalMini icon={<Ic.Moon />} label={t.overview.avgSleep} value={homeContext.avgSleepHours} unit="h" color="var(--z-indigo)" hint={t.overview.hintAvgSleep} />
-              <SignalMini icon={<Ic.Heart />} label={t.overview.recoveryIssues} value={homeContext.recoveryIssueDays} color="var(--z-purple)" hint={t.overview.hintRecoveryIssues} />
+              <SignalMini icon={<Ic.Mountain />} label={t.overview.longRunReady} value={Math.round(homeContext.longRunReadiness)} color="var(--z-accent)" hint={t.overview.hintLongRunReady} hintAlign="left" />
+              <SignalMini icon={<Ic.Bolt />} label={t.overview.verticalStress} value={Math.round(homeContext.verticalStress)} color="var(--z-amber)" hint={t.overview.hintVerticalStress} hintAlign="left" />
+              <SignalMini icon={<Ic.Moon />} label={t.overview.avgSleep} value={homeContext.avgSleepHours} unit="h" color="var(--z-indigo)" hint={t.overview.hintAvgSleep} hintAlign="right" />
+              <SignalMini icon={<Ic.Heart />} label={t.overview.recoveryIssues} value={homeContext.recoveryIssueDays} color="var(--z-purple)" hint={t.overview.hintRecoveryIssues} hintAlign="right" />
             </div>
           </motion.section>
 
@@ -2004,8 +2004,11 @@ function ReadinessGauge({ value, band }) {
   );
 }
 
-function SignalMini({ icon, label, value, unit, color, hint }) {
+function SignalMini({ icon, label, value, unit, color, hint, hintAlign = "left" }) {
   const [open, setOpen] = useState(false);
+  const hintStyle = hintAlign === "right"
+    ? { ...P.signalHint, right: 0 }
+    : { ...P.signalHint, left: 0 };
   return (
     <div style={P.signalMini}>
       <span style={P.signalTopLine}>
@@ -2031,7 +2034,7 @@ function SignalMini({ icon, label, value, unit, color, hint }) {
         )}
       </span>
       {hint && open && (
-        <div style={P.signalHint} role="status">
+        <div style={hintStyle} role="status">
           {hint}
         </div>
       )}
@@ -2183,7 +2186,7 @@ const P = {
   setupLabel:  { fontSize:13,letterSpacing:"0.14em",color:"var(--z-amber)",fontFamily:"monospace",fontWeight:700 },
   setupDesc:   { fontSize:13,color:"var(--z-muted)",lineHeight:1.6,marginBottom:14,fontFamily:"monospace" },
   setupBtn:    { display:"flex",alignItems:"center",justifyContent:"space-between",width:"100%",padding:"11px 14px",background:"rgba(var(--z-accent-rgb), 0.06)",border:"1px solid rgba(var(--z-accent-rgb), 0.2)",borderRadius:7,color:"var(--z-accent)",fontSize:13,letterSpacing:"0.08em",cursor:"pointer",fontFamily:"monospace",fontWeight:700 },
-  focusCard:   { background:"var(--z-card)",border:"1px solid var(--z-border)",borderRadius:9,padding:16,position:"relative",overflow:"hidden" },
+  focusCard:   { background:"var(--z-card)",border:"1px solid var(--z-border)",borderRadius:9,padding:16,position:"relative" },
   focusAccentLine:{ position:"absolute",top:0,left:0,width:132,height:2,background:"linear-gradient(90deg, var(--z-amber), rgba(var(--z-amber-rgb), 0))",borderRadius:2 },
   focusTop:    { display:"flex",alignItems:"center",gap:16 },
   focusText:   { flex:1,minWidth:0 },
@@ -2206,7 +2209,7 @@ const P = {
   signalLabelRow:{ display:"flex",alignItems:"center",justifyContent:"center",gap:4,minWidth:0,marginTop:4 },
   signalLabel: { display:"block",minWidth:0,fontSize:9,color:"var(--z-muted)",letterSpacing:"0.03em",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",textAlign:"center" },
   signalInfoBtn:{ width:13,height:13,borderRadius:"50%",display:"inline-flex",alignItems:"center",justifyContent:"center",background:"transparent",border:"1px solid",fontSize:8,lineHeight:1,fontFamily:"var(--z-font-mono)",padding:0,cursor:"pointer",flexShrink:0 },
-  signalHint:  { position:"fixed",left:"50%",bottom:"calc(88px + env(safe-area-inset-bottom))",transform:"translateX(-50%)",width:"min(300px, calc(100vw - 32px))",padding:"10px 11px",borderRadius:10,border:"1px solid var(--z-border-muted)",background:"var(--z-panel)",color:"var(--z-muted)",boxShadow:"0 16px 34px rgba(0,0,0,0.34)",fontSize:11,lineHeight:1.45,fontFamily:"var(--z-font-mono)",letterSpacing:"0.01em",zIndex:70,textAlign:"left" },
+  signalHint:  { position:"absolute",bottom:"calc(100% + 8px)",width:"min(238px, calc(100vw - 48px))",padding:"10px 11px",borderRadius:10,border:"1px solid var(--z-border-muted)",background:"var(--z-panel)",color:"var(--z-muted)",boxShadow:"0 16px 34px rgba(0,0,0,0.34)",fontSize:11,lineHeight:1.45,fontFamily:"var(--z-font-mono)",letterSpacing:"0.01em",zIndex:70,textAlign:"left" },
   scoreGrid:   { display:"grid",gridTemplateColumns:"1fr 1fr",gap:8 },
   sCard:       { background:"var(--z-card)",border:"1px solid var(--z-border)",borderRadius:9,padding:"14px 14px 13px" },
   sVal:        { display:"block",fontSize:26,fontFamily:"monospace",fontWeight:500,lineHeight:1 },

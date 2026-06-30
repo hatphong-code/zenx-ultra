@@ -236,7 +236,7 @@ function ProviderSyncPill({ syncStatus, onClick }) {
 
 // ── Root Dashboard ─────────────────────────────────────────────────────────────
 export default function Dashboard({ user, onSignOut }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const [tab,          setTab]          = useState("overview");
   const [navigationIntent, setNavigationIntent] = useState(null);
   const [profile,      setProfile]      = useState(null);
@@ -490,7 +490,7 @@ export default function Dashboard({ user, onSignOut }) {
             <button key={id} style={S.navBtn} onClick={() => goToTab(id)}>
               {active && <span style={{ ...S.navMarker, background: "var(--z-accent)" }} />}
               <span style={{ color: col }}><Icon /></span>
-              <span style={{ ...S.navLabel, color: col }}>{t.nav[key]}</span>
+              <span style={{ ...S.navLabel, ...(lang === "vi" ? S.navLabelVi : null), color: col }}>{t.nav[key]}</span>
             </button>
           );
         })}
@@ -2036,7 +2036,8 @@ const S = {
   nav:         { position:"fixed",bottom:0,left:"50%",transform:"translateX(-50%)",width:"100%",maxWidth:480,background:"rgba(var(--z-bg-rgb), 0.97)",backdropFilter:"blur(12px)",borderTop:"1px solid var(--z-border)",display:"flex",padding:"6px 0 calc(6px + env(safe-area-inset-bottom))",zIndex:100 },
   navBtn:      { flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:3,padding:"7px 2px",background:"none",border:"none",cursor:"pointer",position:"relative" },
   navMarker:   { position:"absolute",top:0,width:20,height:2,borderRadius:1 },
-  navLabel:    { fontSize:10,letterSpacing:"0.06em",fontFamily:"monospace",fontWeight:500,textTransform:"uppercase" },
+  navLabel:    { fontSize:10,letterSpacing:"0.06em",fontFamily:"monospace",fontWeight:500,textTransform:"uppercase",whiteSpace:"nowrap",lineHeight:1.1 },
+  navLabelVi:  { fontSize:9,letterSpacing:"0.01em" },
   // Account menu
   userMenu:    { position:"absolute",top:"calc(100% + 8px)",right:0,width:200,background:"var(--z-bg)",border:"1px solid var(--z-border)",borderRadius:9,padding:"6px 0",zIndex:200,boxShadow:"0 8px 24px rgba(0,0,0,0.35)" },
   menuEmail:   { fontSize:11,color:"var(--z-dim)",fontFamily:"monospace",letterSpacing:"0.06em",padding:"6px 14px 8px",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" },

@@ -87,6 +87,54 @@ function formatDashboardDate(date = new Date(), lang = "en") {
   });
 }
 
+function timestampToDate(value) {
+  if (!value) return null;
+  const date = value?.toDate ? value.toDate() : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function raceDisplayName(race) {
+  return race?._snapshot?.name ?? race?.name ?? race?.raceName ?? null;
+}
+
+function selectTargetRace(races = [], now = new Date()) {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const candidates = races
+    .filter(race => {
+      const date = timestampToDate(race?.raceDate);
+      return date && date >= today && ["target", "registered", "planned"].includes(race?.status ?? "target");
+    })
+    .sort((a, b) => timestampToDate(a.raceDate) - timestampToDate(b.raceDate));
+  return candidates.find(race => race.status === "target")
+    ?? candidates.find(race => race.status === "registered")
+    ?? candidates[0]
+    ?? null;
+}
+
+function buildHomeRacePlanContext({ activePlan, races, currentWeekId }) {
+  const planningModule = activePlan?.planningModule ?? null;
+  const macroPlan = planningModule?.macroPlan ?? activePlan?.macroPlan ?? null;
+  const weeks = macroPlan?.weeks ?? planningModule?.roadmap ?? [];
+  const macroWeek = activePlan?.macroWeek
+    ?? planningModule?.currentMacroWeek
+    ?? weeks.find(week => week?.weekId === currentWeekId)
+    ?? null;
+  const targetRace = planningModule?.targetRace ?? activePlan?.targetRace ?? selectTargetRace(races);
+  const weekIndex = macroWeek?.macroWeek
+    ?? (weeks.findIndex(week => week?.weekId === currentWeekId) >= 0
+      ? weeks.findIndex(week => week?.weekId === currentWeekId) + 1
+      : null);
+  const totalWeeks = weeks.length || macroPlan?.horizon?.weeksToRace || null;
+  return {
+    targetRace,
+    raceName: raceDisplayName(targetRace),
+    macroWeek,
+    weekIndex,
+    totalWeeks,
+    phase: macroWeek?.phase ?? macroWeek?.block ?? null,
+  };
+}
+
 const NAV_ITEMS = [
   { id: "overview",  key: "home",     Icon: Ic.Activity },
   { id: "training",  key: "training", Icon: Ic.Mountain },
@@ -570,6 +618,7 @@ function OverviewPage({ user, profile, ready, goTo }) {
   const [todayPlanItems, setTodayPlanItems] = useState([]);
   const [homeAdherence, setHomeAdherence] = useState(null);
   const [upcomingRaces, setUpcomingRaces] = useState([]);
+  const [activePlan, setActivePlan] = useState(null);
   const [actionsReady, setActionsReady] = useState(false);
   const [hasActivePlan, setHasActivePlan] = useState(false);
   const [planStatusReady, setPlanStatusReady] = useState(false);
@@ -584,6 +633,7 @@ function OverviewPage({ user, profile, ready, goTo }) {
     setTodayPlanItems([]);
     setHomeAdherence(null);
     setUpcomingRaces([]);
+    setActivePlan(null);
     setActionsReady(false);
     getRecentWeeklySignals(user.uid, 12)
       .then(rows => {
@@ -603,6 +653,7 @@ function OverviewPage({ user, profile, ready, goTo }) {
     ])
       .then(([plan, sessionSignals, races]) => {
         setUpcomingRaces(races);
+        setActivePlan(plan);
         if (!plan?.planItems?.length || (plan.weekId ?? null) !== getWeekId()) return;
         setHasActivePlan(true);
         const adherence = matchPlanToActuals(plan.planItems, plan.weekId, sessionSignals);
@@ -674,9 +725,11 @@ function OverviewPage({ user, profile, ready, goTo }) {
   const homeReadiness = homeContext.homeReadiness;
   const homeReadinessBand = homeReadiness >= 70
     ? { label: t.overview.readyBand, color: "var(--z-accent)" }
-    : homeReadiness >= 45
+    : homeReadiness >= 55
       ? { label: t.overview.watchBand, color: "var(--z-amber)" }
-      : { label: t.overview.atRiskBand, color: "var(--z-red)" };
+      : homeReadiness >= 35
+        ? { label: t.overview.loadManageBand, color: "var(--z-amber)" }
+        : { label: t.overview.atRiskBand, color: "var(--z-red)" };
   const weekSeries = buildHomeWeekSeries(overviewWeeks, currentWeekId, 12);
   const loadInsight = buildHomeLoadInsight(weekSeries, currentWeekId);
   const contextualActions = buildHomeActions({
@@ -686,21 +739,45 @@ function OverviewPage({ user, profile, ready, goTo }) {
     completedWeeks: recentWeeks,
     homeReadiness,
   });
+  const racePlanContext = buildHomeRacePlanContext({ activePlan, races: upcomingRaces, currentWeekId });
+  const hasRacePlanContext = Boolean(racePlanContext.raceName || racePlanContext.weekIndex);
   const isRecoveryBlock = String(blockResult?.currentBlock ?? "").toLowerCase() === "recovery";
-  const focusDirective = isRecoveryBlock
-    ? t.overview.focusRecovery
-    : homeReadiness >= 70
+  const focusDirective = hasRacePlanContext
+    ? t.overview.focusRacePlan
+    : isRecoveryBlock
+      ? t.overview.focusRecovery
+      : homeReadiness >= 70
       ? t.overview.focusProgress
-      : homeReadiness >= 45
+      : homeReadiness >= 35
         ? t.overview.focusDeload
         : t.overview.focusRecovery;
-  const focusReason = (isRecoveryBlock ? t.overview.focusReasonRecovery : t.overview.focusReason)(
-    Math.round(f?.fatigueTolerance ?? 69),
-    homeReadiness,
-    Number(focusWeek?.totalDistance ?? 0).toLocaleString(),
-    Number(focusWeek?.totalVertical ?? 0).toLocaleString(),
-    focusWeek?.weekId ?? "—",
-  );
+  const focusReason = hasRacePlanContext
+    ? t.overview.focusReasonRacePlan({
+        raceName: racePlanContext.raceName,
+        currentWeekId,
+        currentWeekIndex: racePlanContext.weekIndex,
+        totalWeeks: racePlanContext.totalWeeks,
+        completedWeekId: focusWeek?.weekId ?? "—",
+        completedKm: Number(focusWeek?.totalDistance ?? 0).toLocaleString(),
+        completedVert: Number(focusWeek?.totalVertical ?? 0).toLocaleString(),
+        readiness: homeReadiness,
+        phase: racePlanContext.phase,
+      })
+    : (isRecoveryBlock ? t.overview.focusReasonRecovery : t.overview.focusReason)(
+        Math.round(f?.fatigueTolerance ?? 69),
+        homeReadiness,
+        Number(focusWeek?.totalDistance ?? 0).toLocaleString(),
+        Number(focusWeek?.totalVertical ?? 0).toLocaleString(),
+        focusWeek?.weekId ?? "—",
+      );
+  const focusContextLabel = hasRacePlanContext
+    ? t.overview.racePlanContext({
+        raceName: racePlanContext.raceName,
+        currentWeekId,
+        currentWeekIndex: racePlanContext.weekIndex,
+        totalWeeks: racePlanContext.totalWeeks,
+      })
+    : t.overview.weeklyReadiness;
   const dashboardDateLabel = formatDashboardDate(new Date(), lang);
   const actionCopy = action => t.overview.contextActions[action.kind](action);
   const openContextAction = action => {
@@ -803,7 +880,7 @@ function OverviewPage({ user, profile, ready, goTo }) {
             <div style={P.focusTop}>
               <ReadinessGauge value={homeReadiness} band={homeReadinessBand} />
               <div style={P.focusText}>
-                <p style={P.focusSub}>{t.overview.weeklyReadiness}</p>
+                <p style={P.focusSub}>{focusContextLabel}</p>
                 <h2 style={P.focusTitle}>
                   {focusDirective}
                 </h2>

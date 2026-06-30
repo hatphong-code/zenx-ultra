@@ -102,10 +102,22 @@ const en = {
     focusProgress: "Keep progression steady",
     focusDeload:  "Reduce load 15-20% this week",
     focusRecovery:"Prioritize recovery",
+    focusRacePlan:"Manage load",
     focusReason:  (fatigue, readiness, km, vert, weekId) => `Completed ${weekId} readiness is ${readiness}, based on ${km} km · ${vert} m D+ and fatigue tolerance ${fatigue}. Use the current plan as the execution guide.`,
     focusReasonRecovery: (fatigue, readiness, km, vert, weekId) => `${weekId} closed at ${km} km · ${vert} m D+ with readiness ${readiness}. Current signals lean recovery: keep today's work easy, absorb the load, and watch how the body responds.`,
+    focusReasonRacePlan: ({ raceName, currentWeekId, currentWeekIndex, totalWeeks, completedWeekId, completedKm, readiness }) => {
+      const race = raceName ? ` in the ${raceName} race plan` : " in the race plan";
+      const week = currentWeekIndex ? `${currentWeekId} is week ${currentWeekIndex}${totalWeeks ? `/${totalWeeks}` : ""}` : `${currentWeekId} is in progress`;
+      return `${completedWeekId} reached ${completedKm} km with baseline readiness ${readiness}. ${week}${race}; this is a load-management signal, not a local alarm. Follow today's planned session, absorb the load, and avoid extra stress outside the target.`;
+    },
+    racePlanContext: ({ raceName, currentWeekId, currentWeekIndex, totalWeeks }) => {
+      const race = raceName ? `RACE PLAN · ${raceName}` : "RACE PLAN";
+      const week = currentWeekIndex ? `${currentWeekId} · Week ${currentWeekIndex}${totalWeeks ? `/${totalWeeks}` : ""}` : currentWeekId;
+      return `${race} · ${week}`;
+    },
     readyBand:    "READY",
     watchBand:    "WATCH",
+    loadManageBand:"LOAD MGMT",
     atRiskBand:   "AT RISK",
     longRunReady: "Long-run ready",
     verticalStress:"Vertical stress",

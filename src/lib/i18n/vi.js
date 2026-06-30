@@ -102,10 +102,22 @@ const vi = {
     focusProgress: "Giữ nhịp tiến triển",
     focusDeload:  "Giảm tải 15-20% tuần này",
     focusRecovery:"Ưu tiên phục hồi",
+    focusRacePlan:"Cần quản trị tải",
     focusReason:  (fatigue, readiness, km, vert, weekId) => `${weekId} đã hoàn tất với readiness ${readiness}, dựa trên ${km} km · ${vert} m D+ và sức chịu mệt ${fatigue}. Thực hiện theo kế hoạch tuần hiện tại.`,
     focusReasonRecovery: (fatigue, readiness, km, vert, weekId) => `${weekId} kết thúc ở ${km} km · ${vert} m D+ với readiness ${readiness}. Tín hiệu hiện tại nghiêng về phục hồi: ưu tiên bài nhẹ, hấp thụ tải và theo dõi phản ứng cơ thể.`,
+    focusReasonRacePlan: ({ raceName, currentWeekId, currentWeekIndex, totalWeeks, completedWeekId, completedKm, readiness }) => {
+      const race = raceName ? ` trong kế hoạch thi đấu ${raceName}` : " trong kế hoạch thi đấu";
+      const week = currentWeekIndex ? `${currentWeekId} là tuần ${currentWeekIndex}${totalWeeks ? `/${totalWeeks}` : ""}` : `${currentWeekId} đang diễn ra`;
+      return `${completedWeekId} đạt ${completedKm} km với readiness nền ${readiness}. ${week}${race}; đây là tín hiệu cần quản trị mệt tích lũy, không phải cảnh báo cục bộ. Hôm nay bám bài theo kế hoạch, ưu tiên hấp thụ tải và tránh thêm stress ngoài mục tiêu.`;
+    },
+    racePlanContext: ({ raceName, currentWeekId, currentWeekIndex, totalWeeks }) => {
+      const race = raceName ? `KẾ HOẠCH THI ĐẤU · ${raceName}` : "KẾ HOẠCH THI ĐẤU";
+      const week = currentWeekIndex ? `${currentWeekId} · Tuần ${currentWeekIndex}${totalWeeks ? `/${totalWeeks}` : ""}` : currentWeekId;
+      return `${race} · ${week}`;
+    },
     readyBand:    "SẴN SÀNG",
     watchBand:    "THEO DÕI",
+    loadManageBand:"QUẢN TRỊ TẢI",
     atRiskBand:   "RỦI RO",
     longRunReady: "Sẵn sàng chạy dài",
     verticalStress:"Áp lực độ dốc",

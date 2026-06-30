@@ -2007,10 +2007,12 @@ function ReadinessGauge({ value, band }) {
 function SignalMini({ icon, label, value, unit, color }) {
   return (
     <div style={P.signalMini}>
-      <span style={{ ...P.signalIcon, color }}>{icon}</span>
-      <span style={P.signalValueWrap}>
-        <span style={{ ...P.signalValue, color }}>{value}</span>
-        {unit && <span style={P.signalUnit}>{unit}</span>}
+      <span style={P.signalTopLine}>
+        <span style={{ ...P.signalIcon, color }}>{icon}</span>
+        <span style={P.signalValueWrap}>
+          <span style={{ ...P.signalValue, color }}>{value}</span>
+          {unit && <span style={P.signalUnit}>{unit}</span>}
+        </span>
       </span>
       <span style={P.signalLabel}>{label}</span>
     </div>
@@ -2175,12 +2177,13 @@ const P = {
   gaugeSub:    { fontSize:10,color:"var(--z-dim)",letterSpacing:"0.1em",fontFamily:"var(--z-font-mono)" },
   gaugeBand:   { fontSize:10,letterSpacing:"0.14em",fontFamily:"var(--z-font-mono)",fontWeight:700 },
   signalStrip: { display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:8,marginTop:14,paddingTop:14,borderTop:"1px solid var(--z-border-muted)" },
-  signalMini:  { minWidth:0 },
-  signalIcon:  { display:"block",height:16,marginBottom:2 },
+  signalMini:  { minWidth:0,textAlign:"center" },
+  signalTopLine:{ display:"inline-flex",alignItems:"center",justifyContent:"center",gap:5,minHeight:22 },
+  signalIcon:  { display:"inline-flex",alignItems:"center",height:16 },
   signalValueWrap:{ display:"flex",alignItems:"baseline",gap:2 },
   signalValue: { display:"block",fontSize:17,fontWeight:600,fontFamily:"var(--z-font-mono)",lineHeight:1.1 },
   signalUnit:  { fontSize:9,color:"var(--z-dim)",fontFamily:"var(--z-font-mono)" },
-  signalLabel: { display:"block",fontSize:9,color:"var(--z-muted)",letterSpacing:"0.03em",marginTop:4,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis" },
+  signalLabel: { display:"block",fontSize:9,color:"var(--z-muted)",letterSpacing:"0.03em",marginTop:4,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",textAlign:"center" },
   scoreGrid:   { display:"grid",gridTemplateColumns:"1fr 1fr",gap:8 },
   sCard:       { background:"var(--z-card)",border:"1px solid var(--z-border)",borderRadius:9,padding:"14px 14px 13px" },
   sVal:        { display:"block",fontSize:26,fontFamily:"monospace",fontWeight:500,lineHeight:1 },

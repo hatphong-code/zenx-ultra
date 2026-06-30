@@ -2037,7 +2037,7 @@ const S = {
   navBtn:      { flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:3,padding:"7px 2px",background:"none",border:"none",cursor:"pointer",position:"relative" },
   navMarker:   { position:"absolute",top:0,width:20,height:2,borderRadius:1 },
   navLabel:    { fontSize:10,letterSpacing:"0.06em",fontFamily:"monospace",fontWeight:500,textTransform:"uppercase",whiteSpace:"nowrap",lineHeight:1.1 },
-  navLabelVi:  { fontSize:9,letterSpacing:"0.01em" },
+  navLabelVi:  { fontSize:10,letterSpacing:"0.01em" },
   // Account menu
   userMenu:    { position:"absolute",top:"calc(100% + 8px)",right:0,width:200,background:"var(--z-bg)",border:"1px solid var(--z-border)",borderRadius:9,padding:"6px 0",zIndex:200,boxShadow:"0 8px 24px rgba(0,0,0,0.35)" },
   menuEmail:   { fontSize:11,color:"var(--z-dim)",fontFamily:"monospace",letterSpacing:"0.06em",padding:"6px 14px 8px",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" },

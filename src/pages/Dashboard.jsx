@@ -456,7 +456,7 @@ export default function Dashboard({ user, onSignOut }) {
             initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -3 }} transition={{ duration: 0.16 }}
             style={{ minHeight: "100%" }}>
-            {tab === "overview" && <OverviewPage user={user} profile={profile} ready={ready} goTo={goToTab} syncStatus={syncStatus}/>}
+            {tab === "overview" && <OverviewPage user={user} profile={profile} ready={ready} goTo={goToTab}/>}
             {tab === "training" && (hasProfile ? <TrainingPage uid={user?.uid} initialTab={navigationIntent?.subTab} initialSessionDraft={navigationIntent?.sessionDraft} onCoachTrigger={() => goToTab("coach", { subTab:"plan" })}/> : <Gate label="Signal Engine" goTo={goToTab}/>)}
             {tab === "race"     && (hasProfile ? <RacePage     uid={user?.uid} initialTab={navigationIntent?.subTab} initialRaceId={navigationIntent?.raceId}/> : <Gate label="Race Intelligence" goTo={goToTab}/>)}
             {tab === "coach"    && (hasProfile ? <CoachPage    uid={user?.uid} initialTab={navigationIntent?.subTab ?? "week"} initialPrompt={navigationIntent?.initialPrompt}/> : <Gate label="AI Coach" goTo={goToTab}/>)}
@@ -549,7 +549,7 @@ function InfoSectionLabel({ children, hint }) {
 }
 
 // ── Overview ──────────────────────────────────────────────────────────────────
-function OverviewPage({ user, profile, ready, goTo, syncStatus }) {
+function OverviewPage({ user, profile, ready, goTo }) {
   const { t, lang }  = useLang();
   const f      = profile?._features;
   const name   = user?.displayName?.split(" ")[0] ?? "Athlete";
@@ -730,19 +730,17 @@ function OverviewPage({ user, profile, ready, goTo, syncStatus }) {
         <div>
           <p style={P.greetSub}>{hi}</p>
           <h1 style={P.greetName}>{name}</h1>
-          <p style={P.greetMeta}>
-            {profile
-              ? `${t.overview.syncedLabel} ${fmtSyncAge(syncStatus?.lastAt, lang) ?? "—"}`
-              : t.common.setup}
-            {" · "}{t.overview.weekLabel(currentWeekId)}
-          </p>
+          {!profile && <p style={P.greetMeta}>{t.common.setup}</p>}
           {blockResult && (
             <motion.div style={{ marginTop: 10 }} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}>
               <BlockBadge blockResult={blockResult} t={t} />
             </motion.div>
           )}
         </div>
-        <div style={P.dateText}>{dashboardDateLabel}</div>
+        <div style={P.dateStack}>
+          <div style={P.dateText}>{dashboardDateLabel}</div>
+          <div style={P.dateWeek}>{t.overview.weekLabel(currentWeekId)}</div>
+        </div>
       </div>
 
       {/* Setup CTA */}
@@ -2051,7 +2049,9 @@ const P = {
   greetSub:    { fontSize:13,color:"var(--z-muted)",letterSpacing:"0.08em",marginBottom:4 },
   greetName:   { fontSize:30,fontFamily:"var(--z-font-serif)",fontWeight:400,color:"var(--z-t1)",lineHeight:1 },
   greetMeta:   { fontSize:10,color:"var(--z-dim)",letterSpacing:"0.08em",fontFamily:"monospace",marginTop:8 },
-  dateText:    { flexShrink:0,fontSize:11,color:"var(--z-muted)",letterSpacing:"0.04em",fontFamily:"monospace",whiteSpace:"nowrap",paddingTop:5 },
+  dateStack:   { flexShrink:0,display:"flex",flexDirection:"column",alignItems:"flex-end",gap:3,paddingTop:5 },
+  dateText:    { fontSize:11,color:"var(--z-muted)",letterSpacing:"0.04em",fontFamily:"monospace",whiteSpace:"nowrap" },
+  dateWeek:    { fontSize:10,color:"var(--z-dim)",letterSpacing:"0.04em",fontFamily:"monospace",whiteSpace:"nowrap" },
   setupCard:   { background:"var(--z-panel)",border:"1px solid rgba(var(--z-amber-rgb), 0.25)",borderRadius:10,padding:16,marginBottom:4 },
   setupTop:    { display:"flex",alignItems:"center",gap:8,marginBottom:10 },
   pulse:       { width:6,height:6,borderRadius:"50%",background:"var(--z-amber)",display:"inline-block",animation:"pulse 2s ease-in-out infinite" },

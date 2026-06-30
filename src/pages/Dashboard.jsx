@@ -72,6 +72,21 @@ function fmtSyncAge(ts, lang = "en") {
   return d.toLocaleDateString();
 }
 
+function formatDashboardDate(date = new Date(), lang = "en") {
+  if (lang === "vi") {
+    const weekdays = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+    const day = String(date.getDate()).padStart(2, "0");
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    return `${weekdays[date.getDay()]} · ${day}/${month}`;
+  }
+
+  return date.toLocaleDateString("en-US", {
+    weekday: "short",
+    month:   "short",
+    day:     "numeric",
+  });
+}
+
 const NAV_ITEMS = [
   { id: "overview",  key: "home",     Icon: Ic.Activity },
   { id: "training",  key: "training", Icon: Ic.Mountain },
@@ -683,7 +698,7 @@ function OverviewPage({ user, profile, ready, goTo, syncStatus }) {
     Number(focusWeek?.totalVertical ?? 0).toLocaleString(),
     focusWeek?.weekId ?? "—",
   );
-  const dateLocale = lang === "vi" ? "vi-VN" : "en-GB";
+  const dashboardDateLabel = formatDashboardDate(new Date(), lang);
   const actionCopy = action => t.overview.contextActions[action.kind](action);
   const openContextAction = action => {
     if (action.kind === "support_log") {
@@ -727,11 +742,7 @@ function OverviewPage({ user, profile, ready, goTo, syncStatus }) {
             </motion.div>
           )}
         </div>
-        <div style={P.dateBadge}>
-          <span style={P.dateText}>
-            {new Date().toLocaleDateString(dateLocale, { weekday: "short", day: "2-digit", month: "short" }).toUpperCase()}
-          </span>
-        </div>
+        <div style={P.dateText}>{dashboardDateLabel}</div>
       </div>
 
       {/* Setup CTA */}
@@ -2036,12 +2047,11 @@ const S = {
 
 const P = {
   page:        { padding:"16px 16px 0", display:"flex", flexDirection:"column", gap:14 },
-  greetRow:    { display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:2 },
+  greetRow:    { display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12,marginBottom:2 },
   greetSub:    { fontSize:13,color:"var(--z-muted)",letterSpacing:"0.08em",marginBottom:4 },
   greetName:   { fontSize:30,fontFamily:"var(--z-font-serif)",fontWeight:400,color:"var(--z-t1)",lineHeight:1 },
   greetMeta:   { fontSize:10,color:"var(--z-dim)",letterSpacing:"0.08em",fontFamily:"monospace",marginTop:8 },
-  dateBadge:   { background:"var(--z-panel)",border:"1px solid var(--z-border-muted)",borderRadius:8,padding:"8px 12px" },
-  dateText:    { fontSize:12,color:"var(--z-muted)",letterSpacing:"0.1em",fontFamily:"monospace" },
+  dateText:    { flexShrink:0,fontSize:11,color:"var(--z-muted)",letterSpacing:"0.04em",fontFamily:"monospace",whiteSpace:"nowrap",paddingTop:5 },
   setupCard:   { background:"var(--z-panel)",border:"1px solid rgba(var(--z-amber-rgb), 0.25)",borderRadius:10,padding:16,marginBottom:4 },
   setupTop:    { display:"flex",alignItems:"center",gap:8,marginBottom:10 },
   pulse:       { width:6,height:6,borderRadius:"50%",background:"var(--z-amber)",display:"inline-block",animation:"pulse 2s ease-in-out infinite" },

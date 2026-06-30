@@ -22,7 +22,7 @@ const cvar = (tok) => `var(--z-${tok})`;
 export default function BlockBadge({ blockResult, t }) {
   if (!blockResult) return null;
 
-  const { currentBlock, blockWeek, blockConfidence, weeklyTrend } = blockResult;
+  const { currentBlock, blockWeek, blockConfidence } = blockResult;
   const tok       = BLOCK_TOK[currentBlock] ?? "muted";
   const label     = t?.[`block${currentBlock}`] || t?.coach?.[`block${currentBlock}`] || currentBlock;
   const weekLabel = t?.blockWeekLabel || t?.coach?.blockWeekLabel || "Week";
@@ -54,11 +54,6 @@ export default function BlockBadge({ blockResult, t }) {
       )}
       {isLowConf && (
         <span style={{ fontSize: 10, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)" }}>~</span>
-      )}
-      {!isLowConf && weeklyTrend?.avgKm > 0 && (
-        <span style={{ fontFamily: "var(--z-font-mono)", fontSize: 10, color: "var(--z-dim)", letterSpacing: "0.04em" }}>
-          · {weeklyTrend.avgKm}km
-        </span>
       )}
     </div>
   );

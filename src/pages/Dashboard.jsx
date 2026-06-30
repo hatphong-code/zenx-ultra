@@ -618,7 +618,9 @@ function OverviewPage({ user, profile, ready, goTo }) {
     // Training Block Engine
     getWeeklySignalsRecent(user.uid, 4)
       .then(weeks => {
-        if (weeks.length >= 1) setBlockResult(detectTrainingBlock(weeks, null));
+        const completedWeeks = weeks.filter(week => week?.weekId && week.weekId < getWeekId());
+        const blockWeeks = completedWeeks.length >= 2 ? completedWeeks : weeks;
+        if (blockWeeks.length >= 1) setBlockResult(detectTrainingBlock(blockWeeks, null));
       })
       .catch(() => {});
   }, [user?.uid, profile]);

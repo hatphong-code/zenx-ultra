@@ -115,6 +115,11 @@ const en = {
       const week = currentWeekIndex ? `${currentWeekId} · Week ${currentWeekIndex}${totalWeeks ? `/${totalWeeks}` : ""}` : currentWeekId;
       return `${race} · ${week}`;
     },
+    racePlanBadge: ({ raceName, currentWeekIndex, totalWeeks }) => {
+      const race = raceName ?? "Race plan";
+      const week = currentWeekIndex ? `Week ${currentWeekIndex}${totalWeeks ? `/${totalWeeks}` : ""}` : "In progress";
+      return `${race} · ${week}`;
+    },
     readyBand:    "READY",
     watchBand:    "WATCH",
     loadManageBand:"LOAD MGMT",

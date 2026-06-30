@@ -115,6 +115,11 @@ const vi = {
       const week = currentWeekIndex ? `${currentWeekId} · Tuần ${currentWeekIndex}${totalWeeks ? `/${totalWeeks}` : ""}` : currentWeekId;
       return `${race} · ${week}`;
     },
+    racePlanBadge: ({ raceName, currentWeekIndex, totalWeeks }) => {
+      const race = raceName ?? "Kế hoạch thi đấu";
+      const week = currentWeekIndex ? `Tuần ${currentWeekIndex}${totalWeeks ? `/${totalWeeks}` : ""}` : "Đang diễn ra";
+      return `${race} · ${week}`;
+    },
     readyBand:    "SẴN SÀNG",
     watchBand:    "THEO DÕI",
     loadManageBand:"QUẢN TRỊ TẢI",

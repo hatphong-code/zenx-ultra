@@ -598,6 +598,21 @@ function InfoSectionLabel({ children, hint }) {
 }
 
 // ── Overview ──────────────────────────────────────────────────────────────────
+function RacePlanBadge({ context, t }) {
+  const label = t.overview.racePlanBadge({
+    raceName: context?.raceName,
+    currentWeekIndex: context?.weekIndex,
+    totalWeeks: context?.totalWeeks,
+  });
+
+  return (
+    <div style={P.racePlanBadge}>
+      <span style={P.racePlanDot} />
+      <span style={P.racePlanBadgeText}>{label}</span>
+    </div>
+  );
+}
+
 function OverviewPage({ user, profile, ready, goTo }) {
   const { t, lang }  = useLang();
   const f      = profile?._features;
@@ -811,7 +826,11 @@ function OverviewPage({ user, profile, ready, goTo }) {
           <p style={P.greetSub}>{hi}</p>
           <h1 style={P.greetName}>{name}</h1>
           {!profile && <p style={P.greetMeta}>{t.common.setup}</p>}
-          {blockResult && (
+          {hasRacePlanContext ? (
+            <motion.div style={{ marginTop: 10 }} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}>
+              <RacePlanBadge context={racePlanContext} t={t} />
+            </motion.div>
+          ) : blockResult && (
             <motion.div style={{ marginTop: 10 }} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}>
               <BlockBadge blockResult={blockResult} t={t} />
             </motion.div>
@@ -2133,6 +2152,9 @@ const P = {
   dateStack:   { flexShrink:0,display:"flex",flexDirection:"column",alignItems:"flex-end",gap:3,paddingTop:5 },
   dateText:    { fontSize:11,color:"var(--z-muted)",letterSpacing:"0.04em",fontFamily:"monospace",whiteSpace:"nowrap" },
   dateWeek:    { fontSize:10,color:"var(--z-dim)",letterSpacing:"0.04em",fontFamily:"monospace",whiteSpace:"nowrap" },
+  racePlanBadge:{ display:"inline-flex",alignItems:"center",gap:8,maxWidth:260,padding:"6px 12px",borderRadius:999,background:"rgba(var(--z-accent-rgb), 0.08)",border:"1px solid rgba(var(--z-accent-rgb), 0.24)",color:"var(--z-accent)" },
+  racePlanDot: { width:7,height:7,borderRadius:"50%",background:"var(--z-accent)",flexShrink:0 },
+  racePlanBadgeText:{ minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",fontSize:10.5,fontFamily:"var(--z-font-mono)",fontWeight:600,letterSpacing:"0.06em",textTransform:"uppercase" },
   setupCard:   { background:"var(--z-panel)",border:"1px solid rgba(var(--z-amber-rgb), 0.25)",borderRadius:10,padding:16,marginBottom:4 },
   setupTop:    { display:"flex",alignItems:"center",gap:8,marginBottom:10 },
   pulse:       { width:6,height:6,borderRadius:"50%",background:"var(--z-amber)",display:"inline-block",animation:"pulse 2s ease-in-out infinite" },

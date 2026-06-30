@@ -907,10 +907,10 @@ function OverviewPage({ user, profile, ready, goTo }) {
               </div>
             </div>
             <div style={P.signalStrip}>
-              <SignalMini icon={<Ic.Mountain />} label={t.overview.longRunReady} value={Math.round(homeContext.longRunReadiness)} color="var(--z-accent)" />
-              <SignalMini icon={<Ic.Bolt />} label={t.overview.verticalStress} value={Math.round(homeContext.verticalStress)} color="var(--z-amber)" />
-              <SignalMini icon={<Ic.Moon />} label={t.overview.avgSleep} value={homeContext.avgSleepHours} unit="h" color="var(--z-indigo)" />
-              <SignalMini icon={<Ic.Heart />} label={t.overview.recoveryIssues} value={homeContext.recoveryIssueDays} color="var(--z-purple)" />
+              <SignalMini icon={<Ic.Mountain />} label={t.overview.longRunReady} value={Math.round(homeContext.longRunReadiness)} color="var(--z-accent)" hint={t.overview.hintLongRunReady} />
+              <SignalMini icon={<Ic.Bolt />} label={t.overview.verticalStress} value={Math.round(homeContext.verticalStress)} color="var(--z-amber)" hint={t.overview.hintVerticalStress} />
+              <SignalMini icon={<Ic.Moon />} label={t.overview.avgSleep} value={homeContext.avgSleepHours} unit="h" color="var(--z-indigo)" hint={t.overview.hintAvgSleep} />
+              <SignalMini icon={<Ic.Heart />} label={t.overview.recoveryIssues} value={homeContext.recoveryIssueDays} color="var(--z-purple)" hint={t.overview.hintRecoveryIssues} />
             </div>
           </motion.section>
 
@@ -2004,7 +2004,8 @@ function ReadinessGauge({ value, band }) {
   );
 }
 
-function SignalMini({ icon, label, value, unit, color }) {
+function SignalMini({ icon, label, value, unit, color, hint }) {
+  const [open, setOpen] = useState(false);
   return (
     <div style={P.signalMini}>
       <span style={P.signalTopLine}>
@@ -2014,7 +2015,26 @@ function SignalMini({ icon, label, value, unit, color }) {
           {unit && <span style={P.signalUnit}>{unit}</span>}
         </span>
       </span>
-      <span style={P.signalLabel}>{label}</span>
+      <span style={P.signalLabelRow}>
+        <span style={P.signalLabel}>{label}</span>
+        {hint && (
+          <button
+            type="button"
+            aria-label={hint}
+            aria-expanded={open}
+            onClick={() => setOpen(v => !v)}
+            onBlur={() => setTimeout(() => setOpen(false), 120)}
+            style={{ ...P.signalInfoBtn, color: open ? color : "var(--z-dim)", borderColor: open ? color : "var(--z-border-muted)" }}
+          >
+            i
+          </button>
+        )}
+      </span>
+      {hint && open && (
+        <div style={P.signalHint} role="status">
+          {hint}
+        </div>
+      )}
     </div>
   );
 }
@@ -2177,13 +2197,16 @@ const P = {
   gaugeSub:    { fontSize:10,color:"var(--z-dim)",letterSpacing:"0.1em",fontFamily:"var(--z-font-mono)" },
   gaugeBand:   { fontSize:10,letterSpacing:"0.14em",fontFamily:"var(--z-font-mono)",fontWeight:700 },
   signalStrip: { display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:8,marginTop:14,paddingTop:14,borderTop:"1px solid var(--z-border-muted)" },
-  signalMini:  { minWidth:0,textAlign:"center" },
+  signalMini:  { minWidth:0,textAlign:"center",position:"relative" },
   signalTopLine:{ display:"inline-flex",alignItems:"center",justifyContent:"center",gap:5,minHeight:22 },
   signalIcon:  { display:"inline-flex",alignItems:"center",height:16 },
   signalValueWrap:{ display:"flex",alignItems:"baseline",gap:2 },
   signalValue: { display:"block",fontSize:17,fontWeight:600,fontFamily:"var(--z-font-mono)",lineHeight:1.1 },
   signalUnit:  { fontSize:9,color:"var(--z-dim)",fontFamily:"var(--z-font-mono)" },
-  signalLabel: { display:"block",fontSize:9,color:"var(--z-muted)",letterSpacing:"0.03em",marginTop:4,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",textAlign:"center" },
+  signalLabelRow:{ display:"flex",alignItems:"center",justifyContent:"center",gap:4,minWidth:0,marginTop:4 },
+  signalLabel: { display:"block",minWidth:0,fontSize:9,color:"var(--z-muted)",letterSpacing:"0.03em",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",textAlign:"center" },
+  signalInfoBtn:{ width:13,height:13,borderRadius:"50%",display:"inline-flex",alignItems:"center",justifyContent:"center",background:"transparent",border:"1px solid",fontSize:8,lineHeight:1,fontFamily:"var(--z-font-mono)",padding:0,cursor:"pointer",flexShrink:0 },
+  signalHint:  { position:"fixed",left:"50%",bottom:"calc(88px + env(safe-area-inset-bottom))",transform:"translateX(-50%)",width:"min(300px, calc(100vw - 32px))",padding:"10px 11px",borderRadius:10,border:"1px solid var(--z-border-muted)",background:"var(--z-panel)",color:"var(--z-muted)",boxShadow:"0 16px 34px rgba(0,0,0,0.34)",fontSize:11,lineHeight:1.45,fontFamily:"var(--z-font-mono)",letterSpacing:"0.01em",zIndex:70,textAlign:"left" },
   scoreGrid:   { display:"grid",gridTemplateColumns:"1fr 1fr",gap:8 },
   sCard:       { background:"var(--z-card)",border:"1px solid var(--z-border)",borderRadius:9,padding:"14px 14px 13px" },
   sVal:        { display:"block",fontSize:26,fontFamily:"monospace",fontWeight:500,lineHeight:1 },

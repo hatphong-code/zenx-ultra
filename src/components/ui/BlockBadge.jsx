@@ -24,8 +24,8 @@ export default function BlockBadge({ blockResult, t }) {
 
   const { currentBlock, blockWeek, blockConfidence, weeklyTrend } = blockResult;
   const tok       = BLOCK_TOK[currentBlock] ?? "muted";
-  const label     = t?.coach?.[`block${currentBlock}`] || currentBlock;
-  const weekLabel = t?.coach?.blockWeekLabel || "Week";
+  const label     = t?.[`block${currentBlock}`] || t?.coach?.[`block${currentBlock}`] || currentBlock;
+  const weekLabel = t?.blockWeekLabel || t?.coach?.blockWeekLabel || "Week";
   const isLowConf = blockConfidence < 0.55;
 
   return (

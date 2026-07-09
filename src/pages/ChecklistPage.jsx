@@ -11,7 +11,7 @@ import { useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLang } from "../lib/i18n/index.jsx";
 import { auth, db } from "../firebase";
-import { collection, getDocs, doc, getDoc } from "firebase/firestore";
+import { collection, getDocs, doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
 import { computeAthleteFeatures } from "../lib/engines/athleteEngine.js";
 import {
   computeChecklist,
@@ -421,9 +421,16 @@ export default function ChecklistPage({ uid, activeRaceId, races: racesProp, reg
       const envDoc     = envSnap.docs.find(d => d.id === selectedRaceId);
       const envFeatures = envDoc?.data()?.envFeatures || raceData?.environment?.envFeatures || null;
 
-      const predDocs = predSnap.docs.filter(d => d.data().raceId === selectedRaceId);
-      predDocs.sort((a,b) => (b.data().createdAt||"").localeCompare(a.data().createdAt||""));
-      const prediction = predDocs[0]?.data() || null;
+      const predDocs = predSnap.docs.filter(d => {
+        const data = d.data();
+        return data.raceId === selectedRaceId || data.linkedRaceId === selectedRaceId;
+      });
+      predDocs.sort((a,b) => {
+        const av = a.data().createdAt?.toMillis?.() ?? 0;
+        const bv = b.data().createdAt?.toMillis?.() ?? 0;
+        return bv - av;
+      });
+      const prediction = rawRace._prediction ?? predDocs[0]?.data()?.outputs ?? predDocs[0]?.data() ?? null;
 
       // D3-S4: normalize enriched registry gear into ChecklistItem format before engine
       const activeRegistryGear = selectedRaceId === activeRaceId ? registryGear : null;
@@ -487,12 +494,42 @@ export default function ChecklistPage({ uid, activeRaceId, races: racesProp, reg
       result._orgShortName = derivedShort;
 
       setChecklist(result);
-      setChecked({});
+      setChecked(rawRace.prepProgress?.checked ?? {});
+      const resolvedUid = uid || auth.currentUser?.uid;
+      if (resolvedUid) {
+        setDoc(doc(db, "users", resolvedUid, "races", selectedRaceId), {
+          checklistSummary:{ version:result.version, status:result.status, confidence:result.confidence, missingEvidence:result.missingEvidence, generatedAt:serverTimestamp() },
+          _staleFlags:{ checklist:false, fueling:false },
+          updatedAt:serverTimestamp(),
+        }, { merge:true }).catch(error => console.warn("Checklist summary save failed:", error.message));
+      }
     }).catch(err => { console.error(err); setError("Failed to compute checklist."); })
       .finally(() => setLoading(false));
   }, [selectedRaceId, registryGear, checkpoints, lang]);
 
-  const toggleCheck = id => setChecked(p => ({ ...p, [id]: !p[id] }));
+  const toggleCheck = id => setChecked(previous => {
+    const next = { ...previous, [id]: !previous[id] };
+    const allItems = [...(checklist?.gear?.items ?? []), ...(checklist?.nutrition?.items ?? [])];
+    const mandatoryItems = (checklist?.gear?.items ?? []).filter(item => item._source === "registry");
+    const checkedCount = allItems.filter(item => next[item.id]).length;
+    const mandatoryRemaining = mandatoryItems.filter(item => !next[item.id]).length;
+    const resolvedUid = uid || auth.currentUser?.uid;
+    if (resolvedUid && selectedRaceId) {
+      setDoc(doc(db, "users", resolvedUid, "races", selectedRaceId), {
+        prepProgress: {
+          version: "race_prep_progress_v1",
+          checked: next,
+          checkedCount,
+          totalCount: allItems.length,
+          completionPct: allItems.length ? Math.round((checkedCount / allItems.length) * 100) : 0,
+          mandatoryRemaining,
+          updatedAt: serverTimestamp(),
+        },
+        updatedAt: serverTimestamp(),
+      }, { merge:true }).catch(error => console.warn("Checklist progress save failed:", error.message));
+    }
+    return next;
+  });
 
   // ── Split gear items into MANDATORY tab vs RACE PACK tab ────────────────────
   // MANDATORY tab = ALL BTC items (mandatory with penalty + BTC recommended)
@@ -612,6 +649,11 @@ export default function ChecklistPage({ uid, activeRaceId, races: racesProp, reg
           <div style={{ marginBottom:12 }}>
             <ConfidenceMeter score={checklist.confidence} label={s.confidence}/>
           </div>
+          {checklist.status !== "official_ready" && checklist.missingEvidence?.length > 0 && (
+            <div style={{ marginBottom:12, padding:"8px 10px", border:"1px solid rgba(var(--z-amber-rgb), 0.25)", borderRadius:6, color:"var(--z-amber)", fontSize:11, fontFamily:"monospace" }}>
+              {lang === "vi" ? "ĐANG BỔ SUNG DỮ LIỆU" : "DATA STILL COLLECTING"} · {checklist.missingEvidence.join(" · ").replaceAll("_", " ")}
+            </div>
+          )}
 
           {/* Template banner */}
           <TemplateBanner templateMeta={templateMeta} s={s} lang={lang}/>

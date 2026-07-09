@@ -217,13 +217,28 @@ export function computePrediction(
   const hasWeekly   = Object.keys(weeklyFeatures).length  > 2;
   const hasRSI      = Object.keys(rsi).length             > 2;
   const hasCutoff   = effectiveCutoff !== null;
+  const profileCompleteness = athleteFeatures.profileCompleteness ?? null;
+  const profilePenalty = Number(profileCompleteness?.confidencePenalty ?? 0);
   const confidenceScore =
-    (hasAthlete ? 35 : 0) +
+    Math.max(0, (hasAthlete ? 35 : 0) - profilePenalty) +
     (hasWeekly  ? 35 : 0) +
     (hasRSI     ? 15 : 0) +
     (hasCutoff  ? 15 : 0);
 
+  const missingEvidence = [
+    !hasAthlete && "athlete_profile",
+    !hasWeekly && "recent_training",
+    !hasRSI && "race_analysis",
+    !hasCutoff && "official_cutoff",
+    ...(profileCompleteness?.missing ?? []).map(item => `profile_${item}`),
+  ].filter(Boolean);
+  const status = !hasAthlete || !hasRSI ? "insufficient_data" : !hasWeekly ? "collecting" : "active";
+  const uncertaintyPct = status === "active" ? Math.max(6, Math.round((100 - confidenceScore) * .35)) : 25;
+
   return {
+    engineVersion: "prediction_v3_1",
+    status,
+    missingEvidence,
     // Core outputs
     finishProbabilityScore,
     finishProbabilityBand,
@@ -250,6 +265,11 @@ export function computePrediction(
     riskEscalationSignal,
     riskFactors,
     confidenceScore,
+    estimatedFinishRangeHrs: [
+      parseFloat(Math.max(0, estimatedFinishHrs * (1 - uncertaintyPct / 100)).toFixed(2)),
+      parseFloat((estimatedFinishHrs * (1 + uncertaintyPct / 100)).toFixed(2)),
+    ],
+    evidence: { hasAthlete, hasWeekly, hasRSI, hasOfficialCutoff:hasCutoff, uncertaintyPct, profileCompleteness },
 
     _breakdown: { readinessScore, difficulty, estimatedPaceMinPerKm },
   };

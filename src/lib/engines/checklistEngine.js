@@ -764,21 +764,23 @@ export function computeGearChecklist(raceData, athleteFeatures, envFeatures, reg
 // ─────────────────────────────────────────────
 
 export function computeChecklistConfidence(raceData, athleteFeatures, envFeatures, fuelingProfile, registryGear = null) {
-  let score = 60;
+  let score = 15;
 
-  if (raceData?.distanceKm)     score += 5;
-  if (raceData?.elevationGain)  score += 5;
-  if (raceData?.terrainType)    score += 5;
-  if (raceData?.cutoffTime || raceData?.totalCutoffHrs) score += 3;
-  if (raceData?.startTime)      score += 3;
+  if (raceData?.distanceKm)     score += 10;
+  if (raceData?.elevationGain)  score += 8;
+  if (raceData?.terrainType)    score += 7;
+  if (raceData?.cutoffTime || raceData?.totalCutoffHrs) score += 5;
+  if (raceData?.startTime)      score += 5;
   // v3.0: registry gear bonus replaces raceOrg template bonus
-  if (registryGear?.mandatory?.length > 0) score += 6;
-  else if (registryGear?.recommended?.length > 0) score += 2;
-  if (athleteFeatures?.weightKg) score += 2;
-  if (athleteFeatures?.gutProfile?.sensitivity) score += 3;
+  if (registryGear?.mandatory?.length > 0) score += 20;
+  else if (registryGear?.recommended?.length > 0) score += 7;
+  if (athleteFeatures?.weightKg) score += 3;
+  if (athleteFeatures?.gutProfile?.sensitivity) score += 5;
+  if (athleteFeatures?.profileCompleteness?.complete?.includes("foot_gear")) score += 4;
+  if (athleteFeatures?.profileCompleteness?.complete?.includes("injury_health")) score += 3;
   if (envFeatures?.temperature !== undefined)   score += 5;
   if (envFeatures?.rainCondition)               score += 3;
-  if (fuelingProfile?.kcalPerHour)              score += 2;
+  if (fuelingProfile?.kcalPerHour)              score += 4;
 
   return Math.min(100, score);
 }
@@ -843,10 +845,27 @@ export function computeChecklist({
     raceData, athleteFeatures, envFeatures, fuelingProfile, registryGear
   );
 
+  const missingEvidence = [
+    !raceData?.distanceKm && "distance",
+    !raceData?.elevationGain && "elevation_gain",
+    !raceData?.terrainType && "terrain_type",
+    !raceData?.totalCutoffHrs && "official_cutoff",
+    !(registryGear?.mandatory?.length > 0) && "official_mandatory_gear",
+    envFeatures?.temperature === undefined && "race_conditions",
+  ].filter(Boolean);
+
   return {
+    version: "checklist_v3_1",
     nutrition,
     gear,
     confidence,
+    status: confidence >= 80 ? "official_ready" : confidence >= 55 ? "provisional" : "collecting",
+    missingEvidence,
+    provenance: {
+      officialGear: registryGear?.mandatory?.length > 0,
+      engineFallback: true,
+      predictionUsed: Boolean(prediction),
+    },
     templateMeta:  gear.templateMeta,
     generatedAt:   new Date().toISOString(),
     raceId:        raceData.id || null,

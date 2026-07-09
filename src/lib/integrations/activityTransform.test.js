@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  activityToSessionSignals,
   activityToSessionSignal,
   buildSessionContext,
   classifyFuelingRequirement,
   inferNight,
   manualActivityToActivity,
+  transformStravaActivities,
 } from "./activityTransform";
 
 describe("manual support activity pipeline", () => {
@@ -78,5 +80,60 @@ describe("session context semantics", () => {
     expect(signal.fuelingRequirement).toBe("recommended");
     expect(signal.fuelingDataStatus).toBe("unknown");
     expect(signal.fuelingUsed).toBeNull();
+  });
+});
+
+describe("Strava support activity pipeline", () => {
+  it("keeps zero-distance Strava strength activities for display and support signals", () => {
+    const activities = transformStravaActivities([{
+      id: 123,
+      type: "WeightTraining",
+      name: "Core, upper and legs",
+      start_date: "2026-07-06T12:30:00Z",
+      start_date_local: "2026-07-06T19:30:00",
+      distance: 0,
+      moving_time: 36 * 60,
+      total_elevation_gain: 0,
+      calories: 160,
+    }]);
+    const signals = activityToSessionSignals([{ ...activities[0], id: "strava_123" }]);
+
+    expect(activities).toHaveLength(1);
+    expect(activities[0]).toMatchObject({
+      provider: "strava",
+      providerId: "123",
+      aiAllowed: false,
+      activityType: "Strength",
+      distanceKm: 0,
+      movingTimeSec: 36 * 60,
+      calories: 160,
+      strengthFocus: ["core", "legs", "upper"],
+      strengthFocusSource: "provider_text_inferred",
+    });
+    expect(signals).toHaveLength(1);
+    expect(signals[0]).toMatchObject({
+      derivedFromId: "strava_123",
+      source: "strava_derived",
+      activityType: "Strength",
+      distanceKm: 0,
+      durationSec: 36 * 60,
+      calories: 160,
+      strengthFocus: ["core", "legs", "upper"],
+      strengthFocusSource: "provider_text_inferred",
+      aiAllowed: true,
+    });
+  });
+
+  it("still drops unsupported zero-distance Strava placeholder activities", () => {
+    const activities = transformStravaActivities([{
+      id: 456,
+      type: "Run",
+      start_date: "2026-07-06T12:30:00Z",
+      start_date_local: "2026-07-06T19:30:00",
+      distance: 0,
+      moving_time: 0,
+    }]);
+
+    expect(activities).toHaveLength(0);
   });
 });

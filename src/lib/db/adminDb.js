@@ -27,6 +27,8 @@ import {
 } from "firebase/firestore";
 import { auth } from "../../firebase";
 import { appendActivityEntry } from "./adminSummaryDb";
+import { buildRacePublication, diffRacePublications } from "../domain/racePublication";
+import { computeRaceAnalysis } from "../engines/raceAnalysisEngine";
 
 async function getCurrentActor(db) {
   const user = auth.currentUser;
@@ -558,6 +560,75 @@ export async function upsertRaceAdmin(db, eventId, editionId, raceId, data) {
 
 export async function saveRaceAdmin(db, eventId, editionId, raceId, data) {
   return upsertRaceAdmin(db, eventId, editionId, raceId, data);
+}
+
+function stripUndefined(value) {
+  if (Array.isArray(value)) return value.map(stripUndefined);
+  if (!value || typeof value !== "object" || value instanceof Date || value?.toDate || value?._methodName || value?.constructor?.name?.includes("FieldValue")) return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([, item]) => item !== undefined)
+      .map(([key, item]) => [key, stripUndefined(item)])
+  );
+}
+
+export async function publishRaceRevision(db, eventId, editionId, raceId) {
+  const ref = raceDocRef(db, eventId, editionId, raceId);
+  const [raceSnap, checkpoints] = await Promise.all([
+    getDoc(ref),
+    getCheckpoints(db, eventId, editionId, raceId),
+  ]);
+  if (!raceSnap.exists()) throw new Error("Race not found");
+
+  const raw = raceSnap.data();
+  const nextRevision = Math.max(0, Number(raw.publicationRevision ?? 0)) + 1;
+  const race = stripUndefined(Object.fromEntries(
+    Object.entries(raw).filter(([key]) => ![
+      "publishedSnapshot", "_analysis", "publicationStage", "publicationRevision",
+      "publicationCompleteness", "createdAt", "updatedAt", "publishedAt",
+    ].includes(key))
+  ));
+  const publication = buildRacePublication({ race, checkpoints, revision: nextRevision });
+  const analysis = { ...computeRaceAnalysis({ race, checkpoints }), revision: nextRevision };
+  const previousHistoryRef = nextRevision > 1
+    ? doc(collection(ref, "publicationHistory"), `r${String(nextRevision - 1).padStart(4, "0")}`)
+    : null;
+  const previousHistory = previousHistoryRef ? await getDoc(previousHistoryRef) : null;
+  const changes = diffRacePublications(previousHistory?.exists() ? previousHistory.data() : null, publication);
+  publication.changedFields = changes.changedFields;
+  publication.criticalFields = changes.criticalFields;
+  publication.requiresAcknowledgement = changes.requiresAcknowledgement;
+  const historyRef = doc(collection(ref, "publicationHistory"), `r${String(nextRevision).padStart(4, "0")}`);
+  const batch = writeBatch(db);
+  const publishedAt = serverTimestamp();
+
+  batch.set(historyRef, stripUndefined({ ...publication, raceAnalysis: analysis, immutable: true, publishedAt }));
+  batch.update(ref, stripUndefined({
+    publishedSnapshot: race,
+    publicationRevision: nextRevision,
+    publicationStage: publication.publicationStage,
+    publicationCompleteness: publication.completeness,
+    publicationChangedFields: changes.changedFields,
+    publicationCriticalFields: changes.criticalFields,
+    publicationRequiresAcknowledgement: changes.requiresAcknowledgement,
+    _analysis: analysis,
+    publishedAt,
+    updatedAt: publishedAt,
+  }));
+  await batch.commit();
+
+  try {
+    await appendDataLog(db, eventId, editionId, raceId, {
+      action: "race_revision_published",
+      source: "manual",
+      to: nextRevision,
+      note: `${publication.publicationStage} · RSI ${analysis.score} · confidence ${analysis.confidence}%`,
+    });
+  } catch (error) {
+    console.warn("[dataLog] publishRaceRevision log failed (non-fatal):", error.message);
+  }
+
+  return { revision: nextRevision, publication, analysis };
 }
 
 async function touchRaceDataQuality(db, eventId, editionId, raceId, reason = "checkpoint_updated") {

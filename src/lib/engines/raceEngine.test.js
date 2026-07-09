@@ -251,6 +251,12 @@ describe("normalizeFirestoreCheckpoints", () => {
     expect(result[2]._lat).toBeNull();
   });
 
+  it("preserves checkpoint provenance for logistics UI", () => {
+    const result = normalizeFirestoreCheckpoints(FIRESTORE_CHECKPOINTS, START_DATE, START_TIME);
+    expect(result[0]._cpDocId).toBe("cp1");
+    expect(result[0].source).toBe("registry");
+  });
+
   it("filters out CPs without distanceFromStartKm", () => {
     const cpsWithNull = [
       { code: "CP1", order: 1, distanceFromStartKm: 20, hasServices: true },

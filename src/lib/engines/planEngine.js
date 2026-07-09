@@ -25,10 +25,10 @@ const BLOCK_RULES = {
 
 // Strava/Garmin activityType → planItem type compatibility
 const TYPE_COMPAT = {
-  long:       ["TrailRun", "Run", "Hike"],
-  easy:       ["Run", "TrailRun", "Walk", "Hike"],
-  tempo:      ["Run", "TrailRun"],
-  interval:   ["Run", "TrailRun"],
+  long:       ["TrailRun", "Run", "VirtualRun", "Treadmill", "Hike", "StairStepper"],
+  easy:       ["Run", "TrailRun", "VirtualRun", "Treadmill", "Walk", "Hike", "StairStepper"],
+  tempo:      ["Run", "TrailRun", "VirtualRun", "Treadmill"],
+  interval:   ["Run", "TrailRun", "VirtualRun", "Treadmill"],
   strength:   ["Strength", "WeightTraining"],
   crosstrain: ["CrossTraining", "Ride", "Swim", "Walk", "Yoga"],
   rest:       [],
@@ -103,6 +103,7 @@ export function stripPlanJson(responseText) {
 export function buildWeeklyPlanBlueprint({
   athlete = null,
   weekly = null,
+  weeklySignals = [],
   blockResult = null,
   targetRace = null,
   targetWeekId = null,
@@ -122,15 +123,17 @@ export function buildWeeklyPlanBlueprint({
   const block = normalizePlanningBlock(macroBlock ?? blockResult?.currentBlock, lastWeekKm, Boolean(macroBlock));
   const rule = BLOCK_RULES[block] ?? BLOCK_RULES.Base;
   const sessionBaseline = getSessionWeeklyBaseline(uniqueSessionSignals, targetWeekId);
+  const weeklyHistoryBaseline = getWeeklyHistoryBaseline(weeklySignals, targetWeekId);
   const trendKm = num(blockResult?.weeklyTrend?.avgKm, 0);
   const trendVertM = num(blockResult?.weeklyTrend?.avgVertical, 0);
   const baselineKm = chooseLoadBaselineKm({
     lastWeekKm,
+    weeklyAvgKm: weeklyHistoryBaseline.avgKm,
     trendKm,
     sessionAvgKm: sessionBaseline.avgKm,
     athlete,
   });
-  const baselineVertM = Math.max(lastWeekVertM, trendVertM, sessionBaseline.avgVertM);
+  const baselineVertM = Math.max(lastWeekVertM, weeklyHistoryBaseline.avgVertM, trendVertM, sessionBaseline.avgVertM);
   const readiness = clamp(num(features.overallWeeklyReadiness ?? weekly?.overallWeeklyReadiness, 50), 0, 100);
   const loadDensity = clamp(num(features.weeklyLoadDensity ?? weekly?.weeklyLoadDensity, 50), 0, 100);
   const longRunReadiness = clamp(num(features.longRunReadinessScore ?? weekly?.longRunReadinessScore, 50), 0, 100);
@@ -158,30 +161,50 @@ export function buildWeeklyPlanBlueprint({
   if (longRunReadiness < 35) riskFlags.push("low_long_run_readiness");
   if (supportLoad >= 75) riskFlags.push("high_support_load");
 
+  const positiveReviewFeedback = hasPositivePlanReviewFeedback(calibration);
+  const hardSafetyGuardrail =
+    injuryRisk >= 70 ||
+    Boolean(intake.currentPainOrIllness);
   const criticalReadiness =
     readiness < 25 ||
     (readiness < 35 && loadDensity >= 75) ||
     Boolean(intake.currentPainOrIllness);
-  const riskLevel = riskFlags.includes("high_injury_risk") || criticalReadiness
+
+  const resilientAthlete = adaptation >= 75 && fatigueTolerance >= 65 && injuryRisk < 50;
+  const explicitPositiveReview = hasExplicitPositivePlanReviewFeedback(calibration);
+  const guardedPositiveReview =
+    positiveReviewFeedback &&
+    explicitPositiveReview &&
+    resilientAthlete &&
+    !hardSafetyGuardrail;
+  const riskLevel = hardSafetyGuardrail || (criticalReadiness && !guardedPositiveReview)
     ? "high"
     : riskFlags.length > 0
     ? "moderate"
     : "normal";
-
-  const resilientAthlete = adaptation >= 75 && fatigueTolerance >= 65 && injuryRisk < 50;
-  const controlledModerateRisk = riskLevel === "moderate" && resilientAthlete && loadDensity < 65;
+  const controlledModerateRisk = riskLevel === "moderate" && resilientAthlete && (loadDensity < 65 || guardedPositiveReview);
   const feedbackProgressOverride = calibration.volumeToleranceBias > 0.06 || calibration.longRunToleranceBias > 0.04;
   const maxIncrease = riskLevel === "high"
     ? -0.25
     : riskLevel === "moderate"
-    ? controlledModerateRisk ? (calibration.volumeToleranceBias > 0 ? 0.08 : 0) : feedbackProgressOverride ? 0.03 : resilientAthlete ? -0.10 : -0.15
+    ? controlledModerateRisk
+      ? guardedPositiveReview ? 0.12 : (calibration.volumeToleranceBias > 0 ? 0.08 : 0)
+      : feedbackProgressOverride ? 0.03 : resilientAthlete ? -0.10 : -0.15
     : resilientAthlete
     ? 0.14
     : 0.10;
-  const minDelta = riskLevel === "high" ? -0.45 : riskLevel === "moderate" ? -0.15 : -0.10;
+  const minDelta = riskLevel === "high" ? -0.45 : riskLevel === "moderate" ? (guardedPositiveReview ? -0.05 : -0.15) : -0.10;
   const volumeDelta = clamp(rule.volumeDelta + calibration.volumeToleranceBias + executionBias.volume, minDelta, maxIncrease);
   const tacticalTargetKm = round1(Math.max(12, baselineKm * (1 + volumeDelta)));
-  const targetKm = chooseWeeklyTargetFromMacro(tacticalTargetKm, macroWeek, riskLevel);
+  const macroPlannedKm = num(macroWeek?.plannedKm, 0);
+  const rawTargetKm = chooseWeeklyTargetFromMacro(tacticalTargetKm, macroWeek, riskLevel);
+  const targetKm = guardedPositiveReview && macroPlannedKm > 0
+    ? round1(clamp(
+        rawTargetKm,
+        macroPlannedKm * 1.08,
+        macroPlannedKm * (1.22 + Math.max(0, calibration.volumeToleranceBias) * 0.8)
+      ))
+    : rawTargetKm;
   const vertDelta = clamp(volumeDelta + calibration.verticalToleranceBias + executionBias.vertical, minDelta, maxIncrease + 0.04);
   const verticalModel = computeVerticalTarget({
     targetKm,
@@ -254,7 +277,7 @@ export function buildWeeklyPlanBlueprint({
     longRunDay: preferredLongRunDay,
   }), lockedItems, targetKm, targetVertM, {
     preserveLongRun: (calibration.longRunToleranceBias > 0 || num(raceTarget?.distanceKm, 0) > 42 || num(raceTarget?.verticalGainM, 0) >= 1500) && riskLevel !== "high",
-    preserveMeaningfulUltraRuns: isTrailUltraTarget && riskLevel !== "high",
+    preserveMeaningfulUltraRuns: isTrailUltraTarget && riskLevel !== "high" && !(guardedPositiveReview && targetKm < 35),
     preferredLongRunDay,
     calibration,
   });
@@ -280,9 +303,12 @@ export function buildWeeklyPlanBlueprint({
       baselineVertM,
       loadBaselineSources: {
         lastWeekKm,
+        weeklyAvgKm: weeklyHistoryBaseline.avgKm,
         trendKm,
         sessionAvgKm: sessionBaseline.avgKm,
-        weeksAnalysed: sessionBaseline.weeksAnalysed,
+        weeksAnalysed: Math.max(weeklyHistoryBaseline.weeksAnalysed, sessionBaseline.weeksAnalysed),
+        weeklyWeeksAnalysed: weeklyHistoryBaseline.weeksAnalysed,
+        sessionWeeksAnalysed: sessionBaseline.weeksAnalysed,
       },
       readiness,
       loadDensity,
@@ -297,7 +323,10 @@ export function buildWeeklyPlanBlueprint({
       injuryRisk,
       adaptation,
       fatigueTolerance,
+      profileCompleteness: athleteFeatures.profileCompleteness ?? null,
       coachPreferences: calibration,
+      positiveReviewFeedback,
+      guardedPositiveReview,
       planningContext: intake,
       raceTarget,
       verticalModel,
@@ -413,32 +442,38 @@ export function matchPlanToActuals(planItems, weekId, sessionSignals) {
     }
 
     // Best match: prefer type-compatible activity, break ties by distance
-    const best = compatibleActuals.reduce((a, b) =>
-      matchQuality(b, item) > matchQuality(a, item) ? b : a
-    );
-    usedSignalIds.add(best._matchId);
+    const fulfillment = buildWorkoutFulfillment(item, compatibleActuals);
+    fulfillment.signals.forEach(sig => usedSignalIds.add(sig._matchId));
 
-    const actualKm  = best.distanceKm ?? 0;
-    const actualDurationMin = Math.round(num(best.durationSec, 0) / 60);
+    const actualKm = fulfillment.distanceKm;
+    const actualVertM = fulfillment.elevationGainM;
+    const actualDurationMin = fulfillment.durationMin;
     const deviation = item.targetKm > 0
       ? Math.round(((actualKm - item.targetKm) / item.targetKm) * 100)
       : null;
 
     // Completion threshold: ±20% on distance, or 75% of duration for support work.
-    let status;
-    if (item.targetKm === 0) {
-      const durationRatio = actualDurationMin / Math.max(num(item.targetDurationMin, 0), 1);
-      status = durationRatio >= 0.75 ? (durationRatio > 1.25 ? "over" : "done") : "short";
-    } else if (deviation !== null && deviation < -20) {
-      status = "short";   // did less than 80% of target
-    } else if (deviation !== null && deviation > 20) {
-      status = "over";    // exceeded by >20% (flag, not failure)
-    } else {
-      status = "done";
-    }
+    const status = classifyFulfillmentStatus(item, fulfillment, deviation);
     if (status === "done" || status === "over") completedCount++;
 
-    return { ...item, actuals: [stripMatchId(best)], status, deviation, actualKm, actualDurationMin };
+    return {
+      ...item,
+      actuals: fulfillment.signals.map(stripMatchId),
+      fulfillment: {
+        version: "workout_fulfillment_v1",
+        mode: fulfillment.signals.length > 1 ? "split_activity" : "single_activity",
+        activityCount: fulfillment.signals.length,
+        activityIds: fulfillment.signals
+          .map(sig => sig.derivedFromId ?? sig.activityId ?? sig.providerActivityId ?? null)
+          .filter(Boolean),
+        hasElevationData: fulfillment.hasElevationData,
+      },
+      status,
+      deviation,
+      actualKm,
+      actualVertM,
+      actualDurationMin,
+    };
   });
 
   const adherencePct = plannedActiveCount > 0
@@ -483,6 +518,8 @@ function distributePlanItems({
   const preferredLongRunDay = normalizeLongRunDay(longRunDay);
   const baseRunDays = activeSessionCount >= 6
     ? ["tue", "wed", "thu", "fri", "sat", "sun"]
+    : activeSessionCount <= 4
+    ? ["tue", "thu", "sat", "sun"]
     : ["tue", "wed", "fri", "sat", "sun"];
   const runDays = baseRunDays.includes(preferredLongRunDay)
     ? baseRunDays
@@ -645,9 +682,16 @@ function fitPlanAroundLockedItems(planItems, lockedItems, targetKm, targetVertM,
   const longItem = options.preserveLongRun
     ? merged.find(item => !isLocked(item) && item.type === "long" && num(item.targetKm, 0) > 0)
     : null;
-  const preserveLongRun = Boolean(longItem && remainingKm >= num(longItem.targetKm, 0) + 8);
-  const protectedLongKm = preserveLongRun ? num(longItem.targetKm, 0) : 0;
-  const protectedLongVert = preserveLongRun ? num(longItem.targetVertM, 0) : 0;
+  const longRunFeedback = normalizeCoachPreferences(options.calibration).longRunToleranceBias > 0.04;
+  const longRunReserveKm = longRunFeedback ? 3 : 8;
+  const longRunRemainingShare = longRunFeedback ? 0.70 : 1;
+  const preserveLongRun = Boolean(longItem && remainingKm >= Math.min(num(longItem.targetKm, 0), remainingKm * longRunRemainingShare) + longRunReserveKm);
+  const protectedLongKm = preserveLongRun
+    ? round1(Math.min(num(longItem.targetKm, 0), remainingKm * longRunRemainingShare))
+    : 0;
+  const protectedLongVert = preserveLongRun
+    ? Math.round(num(longItem.targetVertM, 0) * (protectedLongKm / Math.max(num(longItem.targetKm, 0), 1)))
+    : 0;
 
   const unlockedRunItems = merged.filter(item =>
     !isLocked(item) &&
@@ -663,7 +707,14 @@ function fitPlanAroundLockedItems(planItems, lockedItems, targetKm, targetVertM,
 
   const scaled = merged.map(item => {
     if (isLocked(item) || num(item.targetKm, 0) <= 0) return item;
-    if (preserveLongRun && item.day === longItem.day) return item;
+    if (preserveLongRun && item.day === longItem.day) {
+      return {
+        ...item,
+        targetKm: protectedLongKm,
+        targetDurationMin: Math.round(durationFor(protectedLongKm, item.type)),
+        targetVertM: protectedLongVert,
+      };
+    }
     const targetKmScaled = round1(item.targetKm * kmScale);
     return {
       ...item,
@@ -672,10 +723,147 @@ function fitPlanAroundLockedItems(planItems, lockedItems, targetKm, targetVertM,
       targetVertM: Math.round(item.targetVertM * (preserveLongRun ? unprotectedVertScale : vertScale)),
     };
   });
+  const consolidated = consolidateTinyRunWorkouts(scaled, {
+    isLocked,
+    preferredLongRunDay: options.preferredLongRunDay ?? "sat",
+  });
 
   return options.preserveMeaningfulUltraRuns
-    ? preserveMeaningfulUltraRunShape(scaled, isLocked, options.preferredLongRunDay ?? "sat")
-    : sortPlanItems(scaled);
+    ? sortPlanItems(preserveMeaningfulUltraRunShape(consolidated, isLocked, options.preferredLongRunDay ?? "sat"))
+    : sortPlanItems(consolidated);
+}
+
+function consolidateTinyRunWorkouts(items, { isLocked = () => false, preferredLongRunDay = "sat" } = {}) {
+  const unlockedRuns = items.filter(item =>
+    !isLocked(item) &&
+    ["easy", "long", "tempo", "interval"].includes(item.type) &&
+    num(item.targetKm, 0) > 0
+  );
+  const tinyRuns = unlockedRuns.filter(item => isTinyRunWorkout(item));
+  if (!tinyRuns.length) return items;
+  const stableRuns = unlockedRuns.filter(item => !tinyRuns.includes(item));
+  if (stableRuns.length) {
+    const tinyKmBudget = round1(tinyRuns.reduce((sum, item) => sum + num(item.targetKm, 0), 0));
+    const tinyVertBudget = Math.round(tinyRuns.reduce((sum, item) => sum + num(item.targetVertM, 0), 0));
+    const preferredLong = normalizeLongRunDay(preferredLongRunDay);
+    const priority = { [preferredLong]: 0, sun: 1, sat: 2, thu: 3, tue: 4, wed: 5, fri: 6 };
+    if (tinyKmBudget >= 3.5) {
+      const keepTiny = [...tinyRuns].sort((a, b) =>
+        (priority[a.day] ?? 9) - (priority[b.day] ?? 9)
+          || num(b.targetKm, 0) - num(a.targetKm, 0)
+      )[0];
+      return items.map(item => {
+        if (!tinyRuns.includes(item)) return item;
+        if (item === keepTiny) {
+          return {
+            ...item,
+            targetKm: tinyKmBudget,
+            targetDurationMin: Math.round(durationFor(tinyKmBudget, item.type)),
+            targetVertM: tinyVertBudget,
+            note: `${item.note ?? ""} Tiny runs consolidated into this meaningful easy session.`.trim(),
+          };
+        }
+        return planItem(item.day, "rest", 0, 0, 0, "none", "Rest or mobility. Tiny run volume consolidated into a meaningful session.");
+      });
+    }
+    const receivers = [...stableRuns]
+      .sort((a, b) => {
+        const typeScoreA = a.type === "long" ? -3 : a.type === "tempo" || a.type === "interval" ? -1 : 0;
+        const typeScoreB = b.type === "long" ? -3 : b.type === "tempo" || b.type === "interval" ? -1 : 0;
+        return typeScoreA - typeScoreB
+          || (priority[a.day] ?? 9) - (priority[b.day] ?? 9)
+          || num(b.targetKm, 0) - num(a.targetKm, 0);
+      })
+      .slice(0, Math.min(stableRuns.length, tinyKmBudget >= 4 ? 2 : 1));
+    const receiverDays = new Set(receivers.map(item => item.day));
+    const totalReceiverKm = receivers.reduce((sum, item) => sum + num(item.targetKm, 0), 0);
+    let usedKm = 0;
+    let usedVert = 0;
+    const boosted = new Map(receivers.map((item, index) => {
+      const last = index === receivers.length - 1;
+      const share = totalReceiverKm > 0 ? num(item.targetKm, 0) / totalReceiverKm : 1 / receivers.length;
+      const addKm = last ? round1(tinyKmBudget - usedKm) : round1(tinyKmBudget * share);
+      const addVert = last ? Math.max(0, tinyVertBudget - usedVert) : Math.round(tinyVertBudget * share);
+      usedKm += addKm;
+      usedVert += addVert;
+      const km = round1(num(item.targetKm, 0) + addKm);
+      return [item.day, {
+        ...item,
+        targetKm: km,
+        targetDurationMin: Math.round(durationFor(km, item.type)),
+        targetVertM: Math.round(num(item.targetVertM, 0) + addVert),
+        note: `${item.note ?? ""} Tiny runs consolidated into this meaningful session.`.trim(),
+      }];
+    }));
+    return items.map(item => {
+      if (tinyRuns.includes(item)) {
+        return planItem(item.day, "rest", 0, 0, 0, "none", "Rest or mobility. Tiny run volume consolidated into a meaningful session.");
+      }
+      if (receiverDays.has(item.day)) return boosted.get(item.day) ?? item;
+      return item;
+    });
+  }
+
+  const kmBudget = round1(unlockedRuns.reduce((sum, item) => sum + num(item.targetKm, 0), 0));
+  const vertBudget = Math.round(unlockedRuns.reduce((sum, item) => sum + num(item.targetVertM, 0), 0));
+  if (kmBudget < 3.5) {
+    return items.map(item => tinyRuns.includes(item)
+      ? planItem(item.day, "rest", 0, 0, 0, "none", "Rest or mobility. Remaining volume is too small for a meaningful run.")
+      : item
+    );
+  }
+
+  const preferredLong = normalizeLongRunDay(preferredLongRunDay);
+  const priority = { [preferredLong]: 0, sun: 1, sat: 2, thu: 3, tue: 4, wed: 5, fri: 6 };
+  const keepCount = clamp(
+    Math.floor(kmBudget / 5),
+    1,
+    Math.min(unlockedRuns.length, kmBudget < 12 ? 2 : 3)
+  );
+  const keepers = [...unlockedRuns]
+    .sort((a, b) => {
+      const typeScoreA = a.type === "long" ? -3 : a.type === "tempo" || a.type === "interval" ? -1 : 0;
+      const typeScoreB = b.type === "long" ? -3 : b.type === "tempo" || b.type === "interval" ? -1 : 0;
+      return typeScoreA - typeScoreB
+        || (priority[a.day] ?? 9) - (priority[b.day] ?? 9)
+        || num(b.targetKm, 0) - num(a.targetKm, 0);
+    })
+    .slice(0, keepCount);
+  const keeperDays = new Set(keepers.map(item => item.day));
+  const keeperWeights = keepers.map(item =>
+    item.type === "long" ? 1.45 : item.type === "tempo" || item.type === "interval" ? 1.15 : 1
+  );
+  const totalWeight = keeperWeights.reduce((sum, value) => sum + value, 0);
+  let usedKm = 0;
+  let usedVert = 0;
+  const redistributed = new Map(keepers.map((item, index) => {
+    const last = index === keepers.length - 1;
+    const km = last ? round1(kmBudget - usedKm) : round1(kmBudget * (keeperWeights[index] / totalWeight));
+    const vert = last ? Math.max(0, vertBudget - usedVert) : Math.round(vertBudget * (keeperWeights[index] / totalWeight));
+    usedKm += km;
+    usedVert += vert;
+    return [item.day, {
+      ...item,
+      targetKm: km,
+      targetDurationMin: Math.round(durationFor(km, item.type)),
+      targetVertM: vert,
+      note: `${item.note ?? ""} Remaining low-volume runs consolidated to avoid meaningless micro-workouts.`.trim(),
+    }];
+  }));
+
+  return items.map(item => {
+    if (!unlockedRuns.includes(item)) return item;
+    if (keeperDays.has(item.day)) return redistributed.get(item.day) ?? item;
+    return planItem(item.day, "rest", 0, 0, 0, "none", "Rest or mobility. Volume consolidated into fewer meaningful sessions.");
+  });
+}
+
+function isTinyRunWorkout(item) {
+  const km = num(item.targetKm, 0);
+  if (km <= 0) return false;
+  if (item.type === "long") return km < 6;
+  if (item.type === "tempo" || item.type === "interval") return km < 4;
+  return km < 3;
 }
 
 function adjustTargetsForLockedActuals({ merged, isLocked, targetKm, targetVertM, lockedKm, lockedVert, options }) {
@@ -1137,14 +1325,40 @@ function isBeginnerAthlete(athlete) {
   return level.includes("beginner") || (trainingAge > 0 && trainingAge < 1.5 && ultraCount === 0);
 }
 
-function chooseLoadBaselineKm({ lastWeekKm, trendKm, sessionAvgKm, athlete }) {
+function chooseLoadBaselineKm({ lastWeekKm, weeklyAvgKm, trendKm, sessionAvgKm, athlete }) {
   const fallback = defaultWeeklyKm(athlete);
-  const candidates = [lastWeekKm, trendKm, sessionAvgKm].filter(v => num(v, 0) > 0);
+  const rollingPrimary = Math.max(num(weeklyAvgKm, 0), num(sessionAvgKm, 0), num(trendKm, 0));
+  if (rollingPrimary > 0) {
+    const floor = Math.max(fallback, rollingPrimary * 0.85);
+    const ceiling = Math.max(rollingPrimary * 1.10, num(lastWeekKm, 0) * 1.25, fallback);
+    return round1(clamp(rollingPrimary, floor, ceiling));
+  }
+
+  const candidates = [lastWeekKm].filter(v => num(v, 0) > 0);
   if (!candidates.length) return fallback;
   const maxObserved = Math.max(...candidates);
   const last = num(lastWeekKm, 0) || maxObserved;
   const jumpCap = last * 1.25;
   return round1(Math.min(Math.max(maxObserved, fallback), jumpCap));
+}
+
+function getWeeklyHistoryBaseline(weeklySignals = [], targetWeekId = null) {
+  const rows = (weeklySignals ?? [])
+    .filter(week => week?.weekId && week.weekId !== targetWeekId)
+    .map(week => ({
+      weekId: String(week.weekId),
+      km: num(week.totalDistance ?? week.weeklyKm, 0),
+      vertM: num(week.totalVertical ?? week.verticalGain, 0),
+    }))
+    .filter(row => row.km > 0)
+    .sort((a, b) => b.weekId.localeCompare(a.weekId))
+    .slice(0, 4);
+  if (!rows.length) return { avgKm: 0, avgVertM: 0, weeksAnalysed: 0 };
+  return {
+    avgKm: round1(rows.reduce((sum, row) => sum + row.km, 0) / rows.length),
+    avgVertM: Math.round(rows.reduce((sum, row) => sum + row.vertM, 0) / rows.length),
+    weeksAnalysed: rows.length,
+  };
 }
 
 function chooseWeeklyTargetFromMacro(tacticalTargetKm, macroWeek, riskLevel) {
@@ -1222,7 +1436,24 @@ function normalizeCoachPreferences(preferences) {
     longRunToleranceBias: clamp(num(raw.longRunToleranceBias, 0), -0.05, 0.08),
     verticalToleranceBias: clamp(num(raw.verticalToleranceBias, 0), -0.08, 0.08),
     feedbackCount: Math.max(0, Math.round(num(raw.feedbackCount, 0))),
+    lastFeedbackReason: String(raw.lastFeedbackReason ?? ""),
   };
+}
+
+function hasPositivePlanReviewFeedback(calibration = {}) {
+  const reason = String(calibration.lastFeedbackReason ?? "");
+  return calibration.volumeToleranceBias > 0.06 ||
+    calibration.longRunToleranceBias > 0.04 ||
+    reason.includes("too_easy") ||
+    reason.includes("prefer_longer_long_run") ||
+    reason.includes("need_more_vert");
+}
+
+function hasExplicitPositivePlanReviewFeedback(calibration = {}) {
+  const reason = String(calibration.lastFeedbackReason ?? "");
+  return reason.includes("too_easy") ||
+    reason.includes("prefer_longer_long_run") ||
+    reason.includes("need_more_vert");
 }
 
 function normalizePlanningContext(context) {
@@ -1376,8 +1607,46 @@ function sigToDate(sig) {
   return isNaN(d) ? null : d;
 }
 
+function buildWorkoutFulfillment(item, compatibleActuals = []) {
+  const signals = [...compatibleActuals].sort((a, b) => matchQuality(b, item) - matchQuality(a, item));
+  const distanceKm = round1(signals.reduce((sum, sig) => sum + num(sig.distanceKm, 0), 0));
+  const elevationGainM = Math.round(signals.reduce((sum, sig) => sum + num(sig.elevationGainM, 0), 0));
+  const durationSec = Math.round(signals.reduce((sum, sig) => sum + num(sig.durationSec ?? sig.movingTimeSec, 0), 0));
+  const movingTimeSec = Math.round(signals.reduce((sum, sig) => sum + num(sig.movingTimeSec ?? sig.durationSec, 0), 0));
+  const hasElevationData = signals.some(sig => sig.elevationGainM != null || sig.totalElevationGain != null);
+  return {
+    signals,
+    distanceKm,
+    elevationGainM,
+    durationSec,
+    movingTimeSec,
+    durationMin: Math.round(durationSec / 60),
+    hasElevationData,
+  };
+}
+
+function classifyFulfillmentStatus(item, fulfillment, distanceDeviation) {
+  if (item.targetKm === 0) {
+    const durationRatio = fulfillment.durationMin / Math.max(num(item.targetDurationMin, 0), 1);
+    return durationRatio >= 0.75 ? (durationRatio > 1.25 ? "over" : "done") : "short";
+  }
+
+  const distanceShort = distanceDeviation !== null && distanceDeviation < -20;
+  const distanceOver = distanceDeviation !== null && distanceDeviation > 20;
+  const targetVertM = num(item.targetVertM, 0);
+  const shouldEvaluateVert = targetVertM > 0 && fulfillment.hasElevationData;
+  const vertRatio = shouldEvaluateVert ? fulfillment.elevationGainM / Math.max(targetVertM, 1) : null;
+  const vertShort = vertRatio !== null && vertRatio < 0.8;
+  const vertOver = vertRatio !== null && vertRatio > 1.2;
+
+  if (distanceShort || vertShort) return "short";
+  if (distanceOver || vertOver) return "over";
+  return "done";
+}
+
 function typeScore(activityType, planType) {
-  return (TYPE_COMPAT[planType] ?? []).includes(activityType) ? 10 : 0;
+  const raw = String(activityType ?? "").toLowerCase();
+  return (TYPE_COMPAT[planType] ?? []).some(type => String(type).toLowerCase() === raw) ? 10 : 0;
 }
 
 export function dedupeSessionSignals(sessionSignals = []) {

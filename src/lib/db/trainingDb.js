@@ -8,6 +8,7 @@ import {
 import { db } from "../../firebase";
 import { computeWeeklyFeatures } from "../engines/signalEngine";
 import { computeWeeklyRecoveryContext } from "../engines/recoveryContextEngine";
+import { buildRaceContextTransition } from "../engines/planContinuityEngine";
 import {
   manualActivityToActivity,
   activityToSessionSignal,
@@ -19,6 +20,8 @@ const weekCol = (uid) => collection(db, `users/${uid}/weeklySignals`);
 const weekRef = (uid, weekId) => doc(db, `users/${uid}/weeklySignals/${weekId}`);
 const recoveryCol = (uid) => collection(db, `users/${uid}/recoveryCheckins`);
 const recoveryRef = (uid, dateKey) => doc(db, `users/${uid}/recoveryCheckins/${dateKey}`);
+const activityRef = (uid, activityId) => doc(db, `users/${uid}/activities/${activityId}`);
+const sessionSignalRef = (uid, signalId) => doc(db, `users/${uid}/sessionSignals/${signalId}`);
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -56,6 +59,22 @@ function isTrailSurface(s) {
 // ── Session CRUD ─────────────────────────────────────────────────────────────
 
 export async function addTrainingSession(uid, data) {
+  if (data?.activityType === "strength") {
+    const enriched = await tryEnrichExistingStrengthActivity(uid, data).catch(error => {
+      console.warn("addTrainingSession: strength enrichment lookup failed", error);
+      return null;
+    });
+    if (enriched?.activityId) {
+      await addDoc(sessCol(uid), {
+        ...data,
+        source: "manual_enrichment",
+        enrichedActivityId: enriched.activityId,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      return enriched.activityId;
+    }
+  }
   // Legacy write (trainingSessions) — kept for backward compat with getRecentSessions
   const ref = await addDoc(sessCol(uid), {
     ...data,
@@ -87,6 +106,74 @@ export async function addTrainingSession(uid, data) {
   }
 
   return ref.id;
+}
+
+export async function enrichStrengthActivity(uid, activityId, enrichment = {}) {
+  if (!uid || !activityId) throw new Error("Missing uid/activityId");
+  const focus = Array.isArray(enrichment.strengthFocus)
+    ? [...new Set(enrichment.strengthFocus.filter(Boolean))]
+    : [];
+  const perceivedEffort = Number(enrichment.perceivedEffort);
+  const userEnrichment = {
+    strengthFocus: focus,
+    strengthFocusSource: "user_enrichment",
+    perceivedEffort: Number.isFinite(perceivedEffort) && perceivedEffort > 0 ? perceivedEffort : null,
+    notes: enrichment.notes ?? null,
+    updatedAt: new Date().toISOString(),
+  };
+  const payload = {
+    strengthFocus: focus,
+    strengthFocusSource: "user_enrichment",
+    userEnrichment,
+    updatedAt: serverTimestamp(),
+  };
+  if (userEnrichment.perceivedEffort) payload.perceivedEffort = userEnrichment.perceivedEffort;
+
+  await Promise.all([
+    setDoc(activityRef(uid, activityId), payload, { merge: true }),
+    setDoc(sessionSignalRef(uid, activityId), {
+      strengthFocus: payload.strengthFocus,
+      strengthFocusSource: payload.strengthFocusSource,
+      perceivedEffort: payload.perceivedEffort ?? null,
+      userEnrichment,
+      updatedAt: serverTimestamp(),
+    }, { merge: true }),
+  ]);
+  return { activityId, strengthFocus: focus };
+}
+
+async function tryEnrichExistingStrengthActivity(uid, data) {
+  const focus = Array.isArray(data?.strengthFocus) ? data.strengthFocus.filter(Boolean) : [];
+  if (!focus.length) return null;
+  const date = data.date instanceof Date ? data.date : data.date ? new Date(data.date) : null;
+  if (!date || isNaN(date.getTime())) return null;
+  const start = new Date(date);
+  start.setHours(0, 0, 0, 0);
+  const end = new Date(start);
+  end.setDate(start.getDate() + 1);
+
+  const snap = await getDocs(query(
+    sigCol(uid),
+    where("date", ">=", Timestamp.fromDate(start)),
+    where("date", "<", Timestamp.fromDate(end))
+  ));
+  const durationSec = Number(data.duration ?? 0) * 60;
+  const target = snap.docs
+    .map(d => ({ id: d.id, ...d.data() }))
+    .filter(sig => {
+      const type = String(sig.activityType ?? "").toLowerCase();
+      const source = String(sig.source ?? "");
+      const hasFocus = Array.isArray(sig.strengthFocus) && sig.strengthFocus.length > 0;
+      return (type.includes("strength") || type.includes("weight")) && !source.includes("manual") && !hasFocus;
+    })
+    .sort((a, b) => Math.abs(durationSec - Number(a.durationSec ?? 0)) - Math.abs(durationSec - Number(b.durationSec ?? 0)))[0];
+
+  if (!target?.id) return null;
+  return enrichStrengthActivity(uid, target.id, {
+    strengthFocus: focus,
+    perceivedEffort: data.perceivedEffort,
+    notes: data.notes,
+  });
 }
 
 export async function getRecentSessions(uid, count = 10) {
@@ -616,7 +703,7 @@ const macroPlanReviewsCol = (uid) => collection(db, `users/${uid}/macroPlanRevie
  * @param {string} uid
  * @param {string} planDocId
  */
-export async function saveActivePlan(uid, planDocId) {
+export async function saveActivePlan(uid, planDocId, continuity = null) {
   const activeQ = query(plansCol(uid), where("status", "==", "active"));
   const activeSnap = await getDocs(activeQ);
   const batch = writeBatch(db);
@@ -626,6 +713,8 @@ export async function saveActivePlan(uid, planDocId) {
       batch.update(d.ref, {
         status:     "archived",
         archivedAt: serverTimestamp(),
+        supersededByPlanId: planDocId,
+        "contextState.status": "superseded",
       });
     }
   });
@@ -633,8 +722,39 @@ export async function saveActivePlan(uid, planDocId) {
   batch.update(planRef(uid, planDocId), {
     status:      "active",
     activatedAt: serverTimestamp(),
+    "contextState.status": "active",
+    ...(continuity?.parentPlanId ? {
+      lineageId: continuity.lineageId ?? continuity.parentPlanId,
+      parentPlanId: continuity.parentPlanId,
+      planVersion: continuity.nextVersion ?? 2,
+      continuity,
+    } : {}),
   });
   await batch.commit();
+}
+
+export async function markActivePlanContextTransition(uid, change = {}) {
+  const activePlan = await getActivePlan(uid);
+  if (!activePlan) return null;
+  const transition = buildRaceContextTransition({ activePlan, ...change });
+  if (!transition) return null;
+  await updateDoc(planRef(uid, activePlan.id), {
+    contextState: transition,
+    contextChangedAt: serverTimestamp(),
+  });
+  return { planId: activePlan.id, transition };
+}
+
+export async function restoreActivePlanContext(uid, planId, raceId) {
+  await updateDoc(planRef(uid, planId), {
+    contextState: {
+      version: "race_context_transition_v1",
+      status: "active",
+      toRaceId: raceId ?? null,
+      reason: "planning_race_restored",
+    },
+    contextChangedAt: serverTimestamp(),
+  });
 }
 
 /**
@@ -792,6 +912,8 @@ export async function applyFullPlanReview(uid, {
       version: planningModule.version,
       targetWeekId: planningModule.targetWeekId,
       targetRace: planningModule.targetRace,
+      planningCalendar: planningModule.planningCalendar,
+      postRaceTransition: planningModule.postRaceTransition,
       relationship: planningModule.relationship,
       timeline: planningModule.timeline,
       roadmap: macroPlan.weeks,

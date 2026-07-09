@@ -125,7 +125,7 @@ export function computeRSI(structure = {}, environment = {}) {
   const thermalStressIndex = clamp(Math.round(
     Math.max(0, maxTempCelsius - 20) * 3 +
     (humidityPercent > 70 ? (humidityPercent - 70) * 0.5 : 0) +
-    ({ sheltered: 10, moderate: 0, exposed: -5 }[windExposure] ?? 0)
+    ({ sheltered: -5, moderate: 0, exposed: 10 }[windExposure] ?? 0)
   ));
 
   // ── Checkpoint complexity ──────────────────────────────────────────────────
@@ -178,6 +178,7 @@ export function computeRSI(structure = {}, environment = {}) {
   ));
 
   return {
+    engineVersion: "rsi_v3_1",
     raceSeverityIndex,
     terrainTechnicalityIndex:     techScore,
     checkpointComplexityIndex,
@@ -196,6 +197,12 @@ export function computeRSI(structure = {}, environment = {}) {
     startDate,
     perCpAnalysis,
     tightestCp,
+    evidence: {
+      hasOfficialCutoff: Number(totalCutoffHrs) > 0,
+      checkpointCount: perCpAnalysis.length,
+      checkpointCutoffCount: perCpAnalysis.filter(cp => cp.cotHrsFromStart != null).length,
+      weatherBasis: environment?.basis ?? "reference_or_manual",
+    },
     _breakdown: {
       distScore, vertScore, techScore, cutoffScore,
       nightScore, altScore, altitudeShockIndex,
@@ -291,6 +298,9 @@ export function normalizeFirestoreCheckpoints(checkpoints = [], startDate, start
       );
 
       return {
+        _cpDocId:          cp._cpDocId       ?? null,
+        _legacy:           cp._legacy        ?? false,
+        source:            cp.source         ?? (cp._cpDocId ? "registry" : null),
         cpLabel:          cp.code ?? cp.name ?? `CP${cp.order}`,
         cpName:           cp.name ?? null,
         kmMark:           cp.distanceFromStartKm,

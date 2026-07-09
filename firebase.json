@@ -7,14 +7,20 @@
         "source": "/strava/callback",
         "function": { "functionId": "stravaOAuthCallback", "region": "asia-southeast1" }
       },
+      { "source": "/privacy", "destination": "/privacy.html" },
+      { "source": "/terms", "destination": "/terms.html" },
       { "source": "**", "destination": "/index.html" }
     ],
     "redirects": [],
     "cleanUrls": true,
     "headers": [
       {
-        "source": "**/*.@(js|jsx|ts|tsx)",
+        "source": "/assets/**",
         "headers": [{ "key": "Cache-Control", "value": "max-age=31536000,immutable" }]
+      },
+      {
+        "source": "/sw.js",
+        "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }]
       },
       {
         "source": "**",

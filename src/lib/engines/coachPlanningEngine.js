@@ -1,6 +1,9 @@
 import { assessPlanExecution } from "./executionAssessmentEngine";
 import { assessAthleteLevel, buildMacroPlan, getMacroWeekForWeekId, recalibrateMacroPlan } from "./macroPlanEngine";
 import { buildWeeklyPlanBlueprint } from "./planEngine";
+import { buildRacePlanningCalendar } from "./multiRacePlanningEngine";
+import { applyPostRaceTransitionToMacroPlan, applyPostRaceTransitionToWeeklyBlueprint } from "./postRaceTransitionEngine";
+import { normalizeAthleteProfileV2 } from "./profileFeatureAdapter";
 
 export function buildCoachPlanningModule({
   athlete = null,
@@ -15,16 +18,21 @@ export function buildCoachPlanningModule({
   planningContext = null,
   activePlan = null,
   macroPlanOverride = null,
+  postRaceTransition = null,
   maxWeeks = 16,
 } = {}) {
   if (!targetWeekId) {
     throw new Error("targetWeekId is required to build a coach planning module");
   }
 
+  const engineAthlete = athlete
+    ? { ...athlete, experience: normalizeAthleteProfileV2(athlete).experience }
+    : null;
   const race = targetRace ?? selectTargetRace(races);
+  const planningCalendar = buildRacePlanningCalendar({ races, primaryRace: race });
   const completedWeeklySignals = (weeklySignals ?? []).filter(w => w?.weekId && w.weekId !== targetWeekId);
   const levelAssessment = assessAthleteLevel({
-    athlete,
+    athlete: engineAthlete,
     weeklySignals: completedWeeklySignals,
     sessionSignals,
     races,
@@ -37,7 +45,7 @@ export function buildCoachPlanningModule({
         planningLevel: levelAssessment.planningLevel,
       }
     : buildMacroPlan({
-        athlete,
+        athlete: engineAthlete,
         weeklySignals: completedWeeklySignals,
         sessionSignals,
         races,
@@ -58,7 +66,7 @@ export function buildCoachPlanningModule({
         note: planningContext?.goalNote ?? "Calibrated from AI Coach planning intake.",
       })
     : null;
-  const macroPlan = chatRevisedMacroPlan
+  const unconstrainedMacroPlan = chatRevisedMacroPlan
     ? {
         ...chatRevisedMacroPlan,
         strategy: {
@@ -68,6 +76,7 @@ export function buildCoachPlanningModule({
         },
       }
     : baseMacroPlan;
+  const macroPlan = applyPostRaceTransitionToMacroPlan(unconstrainedMacroPlan, postRaceTransition);
   const macroWeek = getMacroWeekForWeekId(macroPlan, targetWeekId) ?? macroPlan.weeks?.[0] ?? null;
   const executionAssessment = activePlan?.planItems?.length
     ? assessPlanExecution({
@@ -76,9 +85,10 @@ export function buildCoachPlanningModule({
         sessionSignals,
       })
     : null;
-  const weeklyBlueprint = buildWeeklyPlanBlueprint({
-    athlete,
+  const baseWeeklyBlueprint = buildWeeklyPlanBlueprint({
+    athlete: engineAthlete,
     weekly,
+    weeklySignals: completedWeeklySignals,
     blockResult,
     targetRace: race,
     targetWeekId,
@@ -89,12 +99,15 @@ export function buildCoachPlanningModule({
     levelAssessment,
     executionAssessment,
   });
+  const weeklyBlueprint = applyPostRaceTransitionToWeeklyBlueprint(baseWeeklyBlueprint, postRaceTransition);
 
   return {
-    version: "coach_planning_module_v1",
+    version: "coach_planning_module_v3",
     status: "draft",
     targetWeekId,
     targetRace: macroPlan.targetRace,
+    planningCalendar,
+    postRaceTransition,
     levelAssessment,
     macroPlan,
     currentMacroWeek: macroWeek,
@@ -102,12 +115,14 @@ export function buildCoachPlanningModule({
     weeklyBlueprint,
     relationship: buildWeekRelationship({ macroWeek, weeklyBlueprint }),
     timeline: buildTimeline(macroPlan, targetWeekId),
-    rationale: buildRationale({ macroPlan, macroWeek, weeklyBlueprint, levelAssessment, executionAssessment }),
+    rationale: buildRationale({ macroPlan, macroWeek, weeklyBlueprint, levelAssessment, executionAssessment, planningCalendar, postRaceTransition }),
     contracts: {
       parent: "macroPlan",
       child: "weeklyBlueprint",
       grandchild: "planItems",
       sourceOfTruth: "deterministic_engine",
+      seasonParent: "planningCalendar",
+      transitionGuardrail: "postRaceTransition",
     },
   };
 }
@@ -173,7 +188,7 @@ function buildTimeline(macroPlan, targetWeekId) {
   };
 }
 
-function buildRationale({ macroPlan, macroWeek, weeklyBlueprint, levelAssessment, executionAssessment }) {
+function buildRationale({ macroPlan, macroWeek, weeklyBlueprint, levelAssessment, executionAssessment, planningCalendar, postRaceTransition }) {
   const inputs = weeklyBlueprint?.engineInputs ?? {};
   const relationship = buildWeekRelationship({ macroWeek, weeklyBlueprint });
   const reasons = [];
@@ -198,6 +213,13 @@ function buildRationale({ macroPlan, macroWeek, weeklyBlueprint, levelAssessment
   if (relationship.adjustmentDirection !== "on_macro") {
     reasons.push(`Weekly target is ${Math.abs(relationship.kmDeltaPct)}% ${relationship.adjustmentDirection === "above_macro" ? "above" : "below"} macro because tactical readiness/history adjusted the parent target.`);
   }
+  if (planningCalendar?.nextConstraint) {
+    const constraint = planningCalendar.nextConstraint;
+    reasons.push(`Next registered race is ${constraint.gapDays} days after the primary; bridge mode ${constraint.mode} with ${constraint.minimumRecoveryDays} minimum recovery days.`);
+  }
+  if (postRaceTransition) {
+    reasons.push(`Post-race transition ${postRaceTransition.phase}: ${postRaceTransition.remainingRecoveryDays} recovery days remain; future load capped at ${Math.round(postRaceTransition.maxLoadFactor * 100)}%.`);
+  }
   return {
     summary: reasons.slice(0, 4).join(" "),
     reasons,
@@ -216,7 +238,10 @@ function describeWeeklyRole(macroWeek, weeklyBlueprint) {
 }
 
 function selectTargetRace(races = []) {
-  return races.find(r => r.status === "target") ?? races.find(r => r.status === "registered") ?? races[0] ?? null;
+  return races.find(r => (r.commitment ?? r.status) === "registered")
+    ?? races.find(r => (r.commitment ?? r.status) === "target")
+    ?? races[0]
+    ?? null;
 }
 
 function round1(value) {

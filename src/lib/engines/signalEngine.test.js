@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeWeeklyFeatures } from "./signalEngine";
+import { computeInjuryPreventionSignal, computeWeeklyFeatures } from "./signalEngine";
 
 describe("support training signals", () => {
   it("models core and cross-train without inflating terrain exposure", () => {
@@ -20,6 +20,33 @@ describe("support training signals", () => {
     expect(features.coreSupportIndex).toBeGreaterThan(15);
     expect(features.crossTrainSupportIndex).toBeGreaterThan(10);
     expect(features.supportLoadIndex).toBeGreaterThan(0);
+  });
+});
+
+describe("injury prevention signal", () => {
+  it("requires at least two chronic-load weeks", () => {
+    expect(computeInjuryPreventionSignal([{ totalDistance:50 }, { totalDistance:45 }]).status).toBe("insufficient_data");
+  });
+
+  it("detects a high acute load spike", () => {
+    const result = computeInjuryPreventionSignal([
+      { totalDistance:100, totalVertical:3000 },
+      { totalDistance:45, totalVertical:1000 },
+      { totalDistance:50, totalVertical:1000 },
+      { totalDistance:48, totalVertical:1200 },
+    ]);
+    expect(result.status).toBe("high");
+    expect(result.acwr).toBeGreaterThan(1.5);
+    expect(result.recommendation).toBe("reduce_intensity");
+  });
+
+  it("keeps a stable load balanced", () => {
+    const result = computeInjuryPreventionSignal([
+      { totalDistance:50, totalVertical:1000 },
+      { totalDistance:48, totalVertical:1000 },
+      { totalDistance:52, totalVertical:900 },
+    ]);
+    expect(result).toMatchObject({ status:"balanced", recommendation:"proceed_as_planned" });
   });
 });
 

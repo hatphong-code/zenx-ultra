@@ -285,6 +285,35 @@ describe("buildWeeklyPlanBlueprint", () => {
     expect(Math.min(...easyRuns.map(item => item.targetKm))).toBeGreaterThanOrEqual(6.5);
   });
 
+  it("uses completed 4-week rolling history as the primary load baseline instead of one low week", () => {
+    const blueprint = buildWeeklyPlanBlueprint({
+      athlete: ATHLETE_STRONG,
+      weekly: {
+        totalDistance: 20,
+        totalVertical: 300,
+        _features: {
+          overallWeeklyReadiness: 68,
+          weeklyLoadDensity: 34,
+          longRunReadinessScore: 64,
+        },
+      },
+      weeklySignals: [
+        { weekId: "2026-W27", totalDistance: 20, totalVertical: 300, longestRunKm: 8 },
+        { weekId: "2026-W26", totalDistance: 58, totalVertical: 1200, longestRunKm: 22 },
+        { weekId: "2026-W25", totalDistance: 54, totalVertical: 1100, longestRunKm: 20 },
+        { weekId: "2026-W24", totalDistance: 50, totalVertical: 900, longestRunKm: 18 },
+      ],
+      blockResult: { currentBlock: "Base" },
+      targetRace: { name: "VTM 70K", structure: { distanceKm: 70, verticalGainM: 2470 }, status: "registered" },
+      targetWeekId: "2026-W28",
+    });
+
+    expect(blueprint.engineInputs.loadBaselineSources.weeklyWeeksAnalysed).toBe(4);
+    expect(blueprint.engineInputs.baselineKm).toBeGreaterThan(44);
+    expect(blueprint.weekTargets.totalKm).toBeGreaterThan(44);
+    expect(blueprint.weekTargets.totalKm).toBeLessThan(60);
+  });
+
   it("does not turn low long-run readiness alone into a high-risk weekly deload", () => {
     const blueprint = buildWeeklyPlanBlueprint({
       athlete: ATHLETE_STRONG,
@@ -489,6 +518,100 @@ describe("buildWeeklyPlanBlueprint", () => {
     expect(sun.targetKm).toBeGreaterThanOrEqual(10);
   });
 
+  it("consolidates mid-week low remaining volume instead of creating micro-run workouts", () => {
+    const blueprint = buildWeeklyPlanBlueprint({
+      athlete: ATHLETE_STRONG,
+      weekly: {
+        totalDistance: 40,
+        totalVertical: 500,
+        _features: {
+          overallWeeklyReadiness: 24,
+          weeklyLoadDensity: 82,
+          longRunReadinessScore: 30,
+        },
+      },
+      blockResult: { currentBlock: "Base" },
+      targetRace: { name: "VTM 70K", structure: { distanceKm: 70, verticalGainM: 2470 }, status: "registered" },
+      targetWeekId: "2026-W28",
+      macroWeek: {
+        weekId: "2026-W28",
+        phase: "Base",
+        block: "Base",
+        plannedKm: 20.2,
+        plannedVertM: 247,
+        longRunKm: 7,
+      },
+      sessionSignals: [{
+        date: new Date("2026-07-06T06:00:00"),
+        distanceKm: 10.2,
+        elevationGainM: 16,
+        durationSec: 70 * 60,
+        activityType: "Run",
+      }],
+    });
+
+    const runItems = blueprint.planItems.filter(item => item.targetKm > 0);
+    const unlockedRuns = runItems.filter(item => !item.locked);
+
+    expect(blueprint.weekTargets.totalKm).toBeGreaterThanOrEqual(17.5);
+    expect(blueprint.weekTargets.totalKm).toBeLessThanOrEqual(21.5);
+    expect(runItems.find(item => item.day === "mon")?.locked).toBe(true);
+    expect(unlockedRuns.length).toBeLessThanOrEqual(2);
+    expect(Math.min(...unlockedRuns.map(item => item.targetKm))).toBeGreaterThanOrEqual(3);
+    expect(blueprint.planItems.some(item => item.targetKm > 0 && item.targetKm < 1)).toBe(false);
+  });
+
+  it("makes too-easy and longer-long-run feedback materially affect guarded low-volume plans", () => {
+    const args = {
+      athlete: ATHLETE_STRONG,
+      weekly: {
+        totalDistance: 40,
+        totalVertical: 500,
+        _features: {
+          overallWeeklyReadiness: 24,
+          weeklyLoadDensity: 82,
+          longRunReadinessScore: 30,
+        },
+      },
+      blockResult: { currentBlock: "Base" },
+      targetRace: { name: "VTM 70K", structure: { distanceKm: 70, verticalGainM: 2470 }, status: "registered" },
+      targetWeekId: "2026-W28",
+      macroWeek: {
+        weekId: "2026-W28",
+        phase: "Base",
+        block: "Base",
+        plannedKm: 20.2,
+        plannedVertM: 247,
+        longRunKm: 7,
+      },
+      sessionSignals: [{
+        date: new Date("2026-07-06T06:00:00"),
+        distanceKm: 10.2,
+        elevationGainM: 16,
+        durationSec: 70 * 60,
+        activityType: "Run",
+      }],
+    };
+    const baseline = buildWeeklyPlanBlueprint(args);
+    const adjusted = buildWeeklyPlanBlueprint({
+      ...args,
+      coachPreferences: {
+        volumeToleranceBias: 0.10,
+        longRunToleranceBias: 0.08,
+        lastFeedbackReason: "too_easy+prefer_longer_long_run",
+        feedbackCount: 1,
+      },
+    });
+
+    expect(baseline.riskLevel).toBe("high");
+    expect(adjusted.riskLevel).toBe("moderate");
+    expect(adjusted.engineInputs.guardedPositiveReview).toBe(true);
+    expect(adjusted.weekTargets.totalKm).toBeGreaterThan(baseline.weekTargets.totalKm + 5);
+    expect(adjusted.weekTargets.totalKm).toBeLessThanOrEqual(30);
+    expect(adjusted.weekTargets.longRunKm).toBeGreaterThan(baseline.weekTargets.longRunKm + 2);
+    expect(adjusted.planItems.some(item => item.targetKm > 0 && item.targetKm < 1)).toBe(false);
+  });
+
   it("makes too-easy plus longer-long-run feedback visibly change a rebased replacement plan", () => {
     const baseArgs = {
       athlete: {
@@ -586,6 +709,59 @@ describe("multi-workout day adherence", () => {
     expect(result.dayResults.find(item => item.workoutId === "wed_easy")?.status).toBe("done");
     expect(result.dayResults.find(item => item.workoutId === "wed_core")?.status).toBe("done");
     expect(result.weekSummary.completedCount).toBe(2);
+  });
+
+  it("aggregates split same-day run activities into one planned workout fulfillment", () => {
+    const planItems = [
+      { workoutId: "wed_easy_vert", day: "wed", type: "easy", targetKm: 10, targetDurationMin: 75, targetVertM: 200 },
+    ];
+    const result = matchPlanToActuals(planItems, "2026-W25", [
+      {
+        derivedFromId: "strava_distance",
+        date: new Date("2026-06-17T07:00:00"),
+        activityType: "Run",
+        distanceKm: 10,
+        durationSec: 60 * 60,
+        elevationGainM: 30,
+      },
+      {
+        derivedFromId: "strava_vert_topup",
+        date: new Date("2026-06-17T18:00:00"),
+        activityType: "Hike",
+        distanceKm: 2,
+        durationSec: 35 * 60,
+        elevationGainM: 180,
+      },
+    ]);
+
+    const workout = result.dayResults[0];
+    expect(workout.status).toBe("done");
+    expect(workout.actualKm).toBe(12);
+    expect(workout.actualVertM).toBe(210);
+    expect(workout.actualDurationMin).toBe(95);
+    expect(workout.actuals).toHaveLength(2);
+    expect(workout.fulfillment).toMatchObject({
+      mode: "split_activity",
+      activityCount: 2,
+      activityIds: ["strava_distance", "strava_vert_topup"],
+      hasElevationData: true,
+    });
+    expect(result.weekSummary.completedCount).toBe(1);
+    expect(result.weekSummary.totalActualKm).toBe(12);
+  });
+
+  it("keeps a vertical-target workout short when split activities do not cover D+", () => {
+    const result = matchPlanToActuals([
+      { workoutId: "wed_easy_vert", day: "wed", type: "easy", targetKm: 10, targetDurationMin: 75, targetVertM: 200 },
+    ], "2026-W25", [
+      { derivedFromId: "run", date: new Date("2026-06-17T07:00:00"), activityType: "Run", distanceKm: 10.5, durationSec: 65 * 60, elevationGainM: 40 },
+      { derivedFromId: "walk", date: new Date("2026-06-17T18:00:00"), activityType: "Walk", distanceKm: 1, durationSec: 20 * 60, elevationGainM: 30 },
+    ]);
+
+    expect(result.dayResults[0].actualKm).toBe(11.5);
+    expect(result.dayResults[0].actualVertM).toBe(70);
+    expect(result.dayResults[0].status).toBe("short");
+    expect(result.weekSummary.completedCount).toBe(0);
   });
 
   it("does not let a run complete a planned core or cross-train workout", () => {

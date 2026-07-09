@@ -8,6 +8,7 @@
 // Phase 1: Manual race data (distance, elevation, checkpoints count, expected time)
 // Phase 2 (D3-F3): GPX import → per-segment exact computation
 import { clamp } from "../utils";
+import { buildFuelingAthleteInput } from "./profileFeatureAdapter";
 
 // ── Constants ────────────────────────────────────────────────────────────────
 const KCAL_PER_KM_PER_KG     = 0.9;   // running energy cost
@@ -114,13 +115,15 @@ export function resolveFuelingProfile(
  * @returns {object}                — full fueling plan with per-checkpoint breakdown
  */
 export function computeFuelingPlan(athleteProfile = {}, raceData = {}) {
+  const normalizedAthlete = buildFuelingAthleteInput(athleteProfile, athleteProfile);
   const {
     weight              = 65,
     gutProfile          = {},
     raceHistory         = {},
     ultraCount          = 0,
     fuelingFrequencyMin = 45,
-  } = athleteProfile;
+    fuelingLearningProfile = null,
+  } = normalizedAthlete;
 
   // Resolve gel ratio via hierarchy
   const resolved = resolveFuelingProfile(
@@ -129,7 +132,16 @@ export function computeFuelingPlan(athleteProfile = {}, raceData = {}) {
     raceData.cpFoodAvailability ?? "full",
     ultraCount,
   );
-  const avgGelRatio = resolved.gelRatio;
+  const learningActive = fuelingLearningProfile?.status === "active";
+  const learnedTarget = learningActive ? fuelingLearningProfile.targetGelRatioPct : null;
+  const avgGelRatio = clamp(
+    (learnedTarget ?? resolved.gelRatio)
+    + (learningActive ? Number(fuelingLearningProfile.gelRatioAdjustmentPoints ?? 0) : 0)
+  );
+  const frequencyAdjustmentMin = learningActive
+    ? Math.max(-10, Math.min(0, Number(fuelingLearningProfile.fuelingFrequencyAdjustmentMin ?? 0)))
+    : 0;
+  const effectiveFuelingFrequencyMin = Math.max(30, fuelingFrequencyMin + frequencyAdjustmentMin);
 
   const {
     distanceKm        = 50,
@@ -181,7 +193,7 @@ export function computeFuelingPlan(athleteProfile = {}, raceData = {}) {
   const realFoodGramsTotal = Math.round(realFoodKcalTotal / REAL_FOOD_KCAL_PER_G);
 
   // Fueling events count
-  const fuelingEvents = Math.floor((estimatedFinishHrs * 60) / fuelingFrequencyMin);
+  const fuelingEvents = Math.floor((estimatedFinishHrs * 60) / effectiveFuelingFrequencyMin);
 
   // ── Step 5: Per-checkpoint breakdown ─────────────────────────────────────
   // v2.0: if registry checkpoints[] available → use real km marks.
@@ -261,11 +273,11 @@ export function computeFuelingPlan(athleteProfile = {}, raceData = {}) {
       detail: `Heat adds ~${Math.round((heatMultiplier - 1) * 100)}% energy demand. Hydration and electrolytes critical.`,
     });
 
-  if (fuelingFrequencyMin > 60)
+  if (effectiveFuelingFrequencyMin > 60)
     riskFlags.push({
       flag: "FUELING_GAPS",
       severity: "info",
-      detail: `Fueling every ${fuelingFrequencyMin} min may leave energy gaps on technical segments. Consider 30–45 min intervals.`,
+      detail: `Fueling every ${effectiveFuelingFrequencyMin} min may leave energy gaps on technical segments. Consider 30–45 min intervals.`,
     });
 
   // ── Step 7: Confidence ────────────────────────────────────────────────────
@@ -291,7 +303,7 @@ export function computeFuelingPlan(athleteProfile = {}, raceData = {}) {
     gelRatioPct:      Math.round(gelRatio * 100),
     realFoodRatioPct: Math.round(realFoodRatio * 100),
     fuelingEvents,
-    fuelingFrequencyMin,
+    fuelingFrequencyMin: effectiveFuelingFrequencyMin,
 
     // Per-checkpoint — v2.0: real km marks if registry CPs available
     checkpoints:    checkpointRows,
@@ -301,8 +313,22 @@ export function computeFuelingPlan(athleteProfile = {}, raceData = {}) {
     riskFlags,
 
     // Fueling profile resolution
-    fuelingSource:  resolved.source,
-    fuelingSrcNote: resolved.note,
+    fuelingSource:  learningActive ? "post_race_learning" : resolved.source,
+    fuelingSrcNote: learningActive
+      ? `Personalized from ${fuelingLearningProfile.sampleCount} post-race fueling record(s)`
+      : resolved.note,
+    fuelingLearning: {
+      status: learningActive ? "applied" : "collecting",
+      profileVersion: fuelingLearningProfile?.version ?? null,
+      sampleCount: fuelingLearningProfile?.sampleCount ?? 0,
+      gelRatioAdjustmentPoints: learningActive ? fuelingLearningProfile.gelRatioAdjustmentPoints ?? 0 : 0,
+      fuelingFrequencyAdjustmentMin: learningActive ? fuelingLearningProfile.fuelingFrequencyAdjustmentMin ?? 0 : 0,
+    },
+    rawFuelingBaseline: {
+      gelRatioPct: resolved.gelRatio,
+      fuelingFrequencyMin,
+      source: resolved.source,
+    },
 
     // Meta
     confidenceScore,

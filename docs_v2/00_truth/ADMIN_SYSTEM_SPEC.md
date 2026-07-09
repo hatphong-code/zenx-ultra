@@ -2,7 +2,9 @@
 ## ZenX Ultra — Admin Dashboard + Config System
 ### Version: v0.4
 ### Date: 2026-05-31
-### Status: D3 MVP + Dashboard v2 deployed — D4 Config Tab sprint active
+### Status: `FOUNDATION` — D3 MVP/Dashboard v2 deployed; Config completion `PLANNED`
+
+> Last reconciled: 2026-07-03. General, Milestones and Integrations configuration exist. Permissions, DataLog, Registry and Import Profiles completion is tracked in `ZENX_CANONICAL_ROADMAP.md`; this document remains the admin-domain specification, not the current sprint board.
 
 ---
 
@@ -366,3 +368,11 @@ Config System tabs:
    AdminDashboardTab + AdminRacesTab always mounted.
    Conditional render gây unmount → mất state → jumpToRace race condition.
    Trade-off: slightly more memory, but correct navigation behavior.
+
+---
+
+## 8. CURRENT RECONCILIATION -- 2026-07-07
+
+Functional Admin Config baseline is implemented for General, Milestones, Dashboard,
+Integrations, Permissions, DataLog, Registry and structured Import Profiles.
+Remaining Admin Config work is broader UI polish and future affiliate/admin surfaces.

@@ -151,3 +151,45 @@ export function computeWeeklyFeatures(sig = {}) {
     overallWeeklyReadiness,
   };
 }
+
+function weeklyTrainingLoad(week = {}) {
+  return Math.max(0,
+    Number(week.totalDistance ?? 0)
+    + Number(week.totalVertical ?? 0) / 100
+    + Number(week._features?.supportLoadIndex ?? week.supportLoadIndex ?? 0) * 0.25
+  );
+}
+
+export function computeInjuryPreventionSignal(weeklySignals = [], athleteFeatures = {}) {
+  const rows = weeklySignals.filter(Boolean);
+  if (!rows.length) return { version:"injury_prevention_v1", status:"insufficient_data", acwr:null, loadBalanceScore:null, recommendation:"collect_training_data" };
+  const acuteLoad = weeklyTrainingLoad(rows[0]);
+  const chronicRows = rows.slice(1, 4).filter(week => weeklyTrainingLoad(week) > 0);
+  if (chronicRows.length < 2) return { version:"injury_prevention_v1", status:"insufficient_data", acuteLoad:Math.round(acuteLoad), acwr:null, loadBalanceScore:null, recommendation:"collect_training_data" };
+  const chronicLoad = chronicRows.reduce((sum, week) => sum + weeklyTrainingLoad(week), 0) / chronicRows.length;
+  const acwr = chronicLoad > 0 ? Math.round((acuteLoad / chronicLoad) * 100) / 100 : null;
+  const recoveryIssueDays = Number(rows[0].recoveryIssueDays ?? 0);
+  const injurySensitivity = Number(athleteFeatures.injuryRiskSensitivity ?? 30);
+  const ratioPenalty = acwr == null ? 25 : acwr > 1.5 ? 45 : acwr > 1.3 ? 25 : acwr < 0.6 ? 18 : acwr < 0.8 ? 8 : 0;
+  const recoveryPenalty = Math.min(25, recoveryIssueDays * 7);
+  const sensitivityPenalty = Math.max(0, injurySensitivity - 35) * 0.3;
+  const loadBalanceScore = clamp(Math.round(100 - ratioPenalty - recoveryPenalty - sensitivityPenalty));
+  const status = acwr > 1.5 || recoveryIssueDays >= 3 ? "high"
+    : acwr > 1.3 || loadBalanceScore < 60 ? "caution"
+    : "balanced";
+  const recommendation = status === "high" ? "reduce_intensity"
+    : status === "caution" ? "easy_or_recovery"
+    : acwr < 0.8 ? "rebuild_gradually"
+    : "proceed_as_planned";
+  return {
+    version:"injury_prevention_v1",
+    status,
+    acuteLoad:Math.round(acuteLoad * 10) / 10,
+    chronicLoad:Math.round(chronicLoad * 10) / 10,
+    acwr,
+    loadBalanceScore,
+    recoveryIssueDays,
+    injurySensitivity,
+    recommendation,
+  };
+}

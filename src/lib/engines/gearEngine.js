@@ -1,8 +1,10 @@
 // ZenX Ultra — Gear Engine v1.1 (Shoes + Trail Poles)
 import { clamp } from "../utils";
+import { normalizeAthleteProfileV2 } from "./profileFeatureAdapter";
 
 // ── Shoe features ─────────────────────────────────────────────────────────────
 export function computeShoeFeatures(shoe = {}, athleteProfile = null) {
+  const athlete = normalizeAthleteProfileV2(athleteProfile ?? {});
   const { lifecycle = {}, geometry = {}, terrainProfile = {} } = shoe;
 
   const km     = lifecycle.totalKm        ?? 0;
@@ -27,8 +29,8 @@ export function computeShoeFeatures(shoe = {}, athleteProfile = null) {
 
   // Fit vs athlete foot morphology
   let fitSuitabilityScore = 75;
-  if (athleteProfile?.footMorphology) {
-    const { footWidth, archType } = athleteProfile.footMorphology;
+  if (athlete?.footMorphology) {
+    const { footWidth, archType } = athlete.footMorphology;
     const widthMatrix = {
       narrow:       { narrow: 95, standard: 80, wide: 60, "extra-wide": 40 },
       standard:     { narrow: 70, standard: 95, wide: 85, "extra-wide": 65 },
@@ -61,6 +63,7 @@ export function computeShoeFeatures(shoe = {}, athleteProfile = null) {
 
 // ── Trail Pole features ───────────────────────────────────────────────────────
 export function computePoleFeatures(pole = {}, athleteProfile = null) {
+  const athlete = normalizeAthleteProfileV2(athleteProfile ?? {});
   const { lifecycle = {}, specs = {} } = pole;
 
   const km     = lifecycle.totalKm        ?? 0;
@@ -78,7 +81,7 @@ export function computePoleFeatures(pole = {}, athleteProfile = null) {
     lifecycleRemainingScore <= 30  ? "monitor"      : "ok";
 
   // Pole suitability: match terrain + athlete weight
-  const weight       = athleteProfile?.physiology?.weight ?? 70;
+  const weight       = athlete.weightKg ?? 70;
   const weightFactor = weight > 80 ? 0.9 : weight < 55 ? 1.1 : 1.0;
 
   // Carbon poles better for lighter runners on technical terrain
@@ -115,4 +118,43 @@ export function getWarningMessage(level, t) {
     monitor:      t.gear.monitor,
   };
   return map[level] ?? null;
+}
+
+export function computeGearRotationAdvisor({ shoes = [], poles = [], race = null, athleteProfile = null } = {}) {
+  const raceTechnicality = Number(race?.structure?.technicalityIndex ?? race?._rsi?.technicalityIndex ?? 5);
+  const raceTerrain = raceTechnicality >= 7 ? "trailTechnical" : raceTechnicality >= 4 ? "mountain" : "trailEasy";
+  const shoeRankings = shoes.filter(shoe => !shoe.lifecycle?.isRetired).map(shoe => {
+    const features = computeShoeFeatures(shoe, athleteProfile);
+    const terrainScore = Number(shoe.terrainProfile?.[raceTerrain] ?? features.terrainCompatibilityScore);
+    const raceFitScore = clamp(Math.round(terrainScore * .4 + features.fitSuitabilityScore * .3 + features.shoeLifecycleRemainingScore * .3));
+    const purchasePrice = Number(shoe.purchase?.price ?? shoe.purchasePrice);
+    const costPerKm = Number.isFinite(purchasePrice) && purchasePrice > 0 && features.effectiveKm > 0 ? Math.round((purchasePrice / features.effectiveKm) * 100) / 100 : null;
+    return {
+      id:shoe.id, name:[shoe.brand, shoe.model].filter(Boolean).join(" "), gearType:"shoe",
+      raceFitScore, lifecycleRemaining:features.shoeLifecycleRemainingScore,
+      eligibleForRace:features.shoeLifecycleRemainingScore > 20 && raceFitScore >= 60,
+      replacementIntent:features.shoeLifecycleRemainingScore <= 20,
+      costPerKm,
+    };
+  }).sort((a, b) => b.raceFitScore - a.raceFitScore);
+  const poleRankings = poles.filter(pole => !pole.lifecycle?.isRetired).map(pole => {
+    const features = computePoleFeatures(pole, athleteProfile);
+    return {
+      id:pole.id, name:[pole.brand, pole.model].filter(Boolean).join(" "), gearType:"pole",
+      raceFitScore:clamp(features.poleSuitabilityScore * .65 + features.lifecycleRemainingScore * .35),
+      lifecycleRemaining:features.lifecycleRemainingScore,
+      eligibleForRace:features.raceReadinessFlag,
+      replacementIntent:features.lifecycleRemainingScore <= 20,
+    };
+  }).sort((a, b) => b.raceFitScore - a.raceFitScore);
+  return {
+    version:"gear_rotation_v1",
+    raceId:race?.id ?? null,
+    primaryShoe:shoeRankings.find(item => item.eligibleForRace) ?? null,
+    backupShoe:shoeRankings.filter(item => item.eligibleForRace)[1] ?? null,
+    primaryPole:poleRankings.find(item => item.eligibleForRace) ?? null,
+    shoeRankings,
+    poleRankings,
+    replacementIntents:[...shoeRankings, ...poleRankings].filter(item => item.replacementIntent),
+  };
 }

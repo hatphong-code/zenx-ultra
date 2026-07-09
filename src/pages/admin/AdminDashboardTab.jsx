@@ -407,14 +407,14 @@ function PipelineBar({ races }) {
 
 // ─── MissingDataPanel widget ──────────────────────────────────────────────────
 const MISSING_META = {
-  qualifications: { label:"Qualifications",  color:"#8B6FD4" },
-  mandatoryGear:  { label:"Mandatory Gear",  color:"#E27D60" },
-  checkpoints:    { label:"Checkpoints",     color:"#EF9F27" },
-  cutoffs:        { label:"Cutoffs",         color:"#F4B860" },
-  gpxTrack:       { label:"GPX Track",       color:"#4FB3A9" },
-  elevationGain:  { label:"Elevation Gain",  color:"#6C8EEF" },
-  specialRules:   { label:"Special Rules",   color:"#9FAEA7" },
-  terrainType:    { label:"Terrain Type",    color:"#9FAEA7" },
+  qualifications: { label:"Qualifications",  color:"#8B6FD4", action:"Race drawer" },
+  mandatoryGear:  { label:"Mandatory Gear",  color:"#E27D60", action:"Gear matrix" },
+  checkpoints:    { label:"Checkpoints",     color:"#EF9F27", action:"Import Mode 2" },
+  cutoffs:        { label:"Cutoffs",         color:"#F4B860", action:"CP table" },
+  gpxTrack:       { label:"GPX Track",       color:"#4FB3A9", action:"Import Mode 3" },
+  elevationGain:  { label:"Elevation Gain",  color:"#6C8EEF", action:"GPX/Admin" },
+  specialRules:   { label:"Special Rules",   color:"#9FAEA7", action:"Race drawer" },
+  terrainType:    { label:"Terrain Type",    color:"#9FAEA7", action:"Race drawer" },
 };
 
 function MissingDataPanel({ races, onFieldClick, activeField }) {
@@ -440,7 +440,7 @@ function MissingDataPanel({ races, onFieldClick, activeField }) {
       </div>
       <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
         {counts.map(([field,count]) => {
-          const meta = MISSING_META[field]||{ label:field.replace(/_/g," "), color:T.inkSec };
+          const meta = MISSING_META[field]||{ label:field.replace(/_/g," "), color:T.inkSec, action:"Review" };
           const max8 = Math.min(8,count);
           const dotColor = count>=6?T.red:count>=4?T.amber:T.gold;
           return (
@@ -452,7 +452,10 @@ function MissingDataPanel({ races, onFieldClick, activeField }) {
               style={{ display:"flex", alignItems:"center", gap:8, cursor:onFieldClick?"pointer":"default",
                 background:activeField===field?`${T.teal}14`:"transparent",
                 borderRadius:4, padding:"2px 4px", margin:"0 -4px", transition:"background 0.1s" }}>
-              <div style={{ flex:1, fontSize:11, color:activeField===field?T.teal:T.inkSec, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis", fontWeight:activeField===field?600:400 }}>{meta.label}</div>
+              <div style={{ flex:1, minWidth:0 }}>
+                <div style={{ fontSize:11, color:activeField===field?T.teal:T.inkSec, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis", fontWeight:activeField===field?600:400 }}>{meta.label}</div>
+                <div style={{ fontSize:9, color:T.inkMute, fontFamily:"'JetBrains Mono',monospace", marginTop:1 }}>{meta.action}</div>
+              </div>
               <div style={{ display:"flex", gap:3 }}>
                 {Array.from({length:8}).map((_,i) => (
                   <div key={i} style={{ width:7, height:7, borderRadius:2, background:i<max8?dotColor:T.border }} />

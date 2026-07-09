@@ -5,6 +5,16 @@
 ### Scope: User-facing pages only (Dashboard, Training, Race, Gear, Coach, Checklist)
 ### Out of scope: Admin / Topo Atlas (`adminTokens.js` is the admin spec)
 
+> Last reconciled: 2026-07-03. Implementation status belongs to `ZENX_CANONICAL_ROADMAP.md` and `../01_sprint/CURRENT_SPRINT.md`; this file defines visual and interaction rules only.
+
+### Race logistics interaction
+
+- Keep the default Race Card compact; checkpoint logistics expand only by direct CP selection or an explicit detail action.
+- Use horizontal checkpoint selection plus All/Drop Bag/Cutoff filters instead of rendering every logistics field at once.
+- Surface registry provenance beside selected checkpoint detail.
+- Drop-bag markers use the purple logistics accent; they do not replace status or safety colors.
+- Preparation/Race Week/Race Day may raise logistics prominence, but early training remains course/readiness-first.
+
 ---
 
 ## v1.1 UPDATE SUMMARY

@@ -8,12 +8,14 @@
 //   • distanceKey removal deferred to D4 after full user migration confirmed
 
 import {
-  collection, addDoc, getDocs, updateDoc, deleteDoc, doc, setDoc, getDoc,
-  query, orderBy, where, serverTimestamp,
+  collection, addDoc, getDocs, updateDoc, doc, setDoc, getDoc,
+  query, orderBy, where, serverTimestamp, writeBatch,
 } from "firebase/firestore";
 import { db } from "../../firebase";
 import { computeRSI, deriveCotHrsFromLocalCutoff } from "../engines/raceEngine";
 import { computePrediction } from "../engines/predictionEngine";
+import { deriveFuelingLearningProfile } from "../engines/fuelingLearningEngine";
+import { buildRaceDistanceChange } from "../engines/raceDistanceChangeEngine";
 
 const raceCol = (uid) => collection(db, `users/${uid}/races`);
 const predCol = (uid) => collection(db, `users/${uid}/predictions`);
@@ -51,7 +53,7 @@ function buildSnapshot(raceData) {
  * buildStaleFlags — initial state: all false (just computed)
  */
 function freshStaleFlags() {
-  return { rsi: false, prediction: false, fueling: false };
+  return { rsi: false, prediction: false, fueling: false, checklist: false };
 }
 
 // ── Write Operations ────────────────────────────────────────────────────────────
@@ -128,8 +130,17 @@ export async function addRace(uid, raceData) {
  */
 export async function updateRace(uid, raceId, raceData) {
   const rsi      = computeRSI(raceData.structure ?? {}, raceData.environment ?? {});
-  const snapshot = buildSnapshot(raceData);
+  const baseSnapshot = buildSnapshot(raceData);
+  const snapshot = {
+    ...baseSnapshot,
+    distanceKm:raceData.structure?.distanceKm ?? baseSnapshot.distanceKm,
+    elevationGain:raceData.structure?.verticalGainM ?? baseSnapshot.elevationGain,
+    totalCutoffHrs:raceData.totalCutoffHrs ?? baseSnapshot.totalCutoffHrs,
+  };
   const raceRef  = doc(db, `users/${uid}/races/${raceId}`);
+  const currentSnap = await getDoc(raceRef);
+  if (!currentSnap.exists()) throw new Error("race_not_found");
+  const distanceChange = buildRaceDistanceChange({ raceId, previous:currentSnap.data(), next:{ ...raceData, _snapshot:snapshot } });
 
   const updates = {
     // Registry link update (only if provided — preserves existing if not)
@@ -152,12 +163,24 @@ export async function updateRace(uid, raceId, raceData) {
     // Recomputed RSI — flags cleared on explicit save
     _rsi: { ...rsi, rsiVersion: "2.0", computedAt: serverTimestamp() },
     "_staleFlags.rsi": false,   // RSI was just recomputed
+    "_staleFlags.prediction": Boolean(distanceChange),
+    "_staleFlags.fueling": Boolean(distanceChange),
+    "_staleFlags.checklist": Boolean(distanceChange),
+    ...(distanceChange ? { lastDistanceChange:{ ...distanceChange, changedAt:serverTimestamp() } } : {}),
 
     updatedAt: serverTimestamp(),
   };
 
-  await updateDoc(raceRef, updates);
-  return { id: raceId, rsi };
+  if (distanceChange) {
+    const historyRef = doc(collection(db, `users/${uid}/races/${raceId}/distanceChangeHistory`));
+    const batch = writeBatch(db);
+    batch.update(raceRef, updates);
+    batch.set(historyRef, { ...distanceChange, immutable:true, createdAt:serverTimestamp() });
+    await batch.commit();
+  } else {
+    await updateDoc(raceRef, updates);
+  }
+  return { id: raceId, rsi, distanceChange };
 }
 
 /**
@@ -165,7 +188,11 @@ export async function updateRace(uid, raceId, raceData) {
  */
 export async function deleteRace(uid, raceId) {
   const raceRef = doc(db, `users/${uid}/races/${raceId}`);
-  await deleteDoc(raceRef);
+  await updateDoc(raceRef, {
+    status: "archived",
+    deletedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
 }
 
 /**
@@ -174,7 +201,9 @@ export async function deleteRace(uid, raceId) {
 export async function getRaces(uid) {
   const q    = query(raceCol(uid), orderBy("raceDate", "asc"));
   const snap = await getDocs(q);
-  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  return snap.docs
+    .map(d => ({ id: d.id, ...d.data() }))
+    .filter(race => race.status !== "archived" && !race.deletedAt);
 }
 
 /**
@@ -206,6 +235,7 @@ export async function markStale(uid, raceId, flags = {}) {
   if (flags.rsi        != null) updates["_staleFlags.rsi"]        = flags.rsi;
   if (flags.prediction != null) updates["_staleFlags.prediction"]  = flags.prediction;
   if (flags.fueling    != null) updates["_staleFlags.fueling"]     = flags.fueling;
+  if (flags.checklist  != null) updates["_staleFlags.checklist"]   = flags.checklist;
   updates.updatedAt = serverTimestamp();
   await updateDoc(raceRef, updates);
 }
@@ -219,6 +249,7 @@ export async function clearStaleFlags(uid, raceId) {
     "_staleFlags.rsi":        false,
     "_staleFlags.prediction": false,
     "_staleFlags.fueling":    false,
+    "_staleFlags.checklist":  false,
     updatedAt: serverTimestamp(),
   });
 }
@@ -243,7 +274,8 @@ export async function clearStaleFlags(uid, raceId) {
  * @returns {Array} checkpoints — normalized array for engine consumption
  */
 export async function getRaceCheckpoints(uid, userRaceId, raceDoc) {
-  const { eventId, editionId, raceId, perCpCutoffs } = raceDoc ?? {};
+  const { eventId, editionId, raceId } = raceDoc ?? {};
+  const perCpCutoffs = raceDoc?.structure?.perCpCutoffs ?? raceDoc?.perCpCutoffs ?? [];
 
   // Registry path — preferred source
   if (eventId && editionId && raceId) {
@@ -488,8 +520,61 @@ export async function saveRaceFuelingOutcome(uid, raceId, outcome) {
 }
 
 export async function updateRaceStatus(uid, raceId, status) {
+  if (status === "completed" || status === "finished") {
+    return setRaceOutcome(uid, raceId, { status: "finished", source: "user" });
+  }
   const raceRef = doc(db, `users/${uid}/races/${raceId}`);
   await updateDoc(raceRef, { status, updatedAt: serverTimestamp() });
+}
+
+export async function setRaceOutcome(uid, raceId, outcome = {}) {
+  const canonicalStatus = outcome.status === "completed" ? "finished" : outcome.status;
+  if (!["finished", "dnf", "dns"].includes(canonicalStatus)) throw new Error("invalid_race_outcome");
+  const raceRef = doc(db, `users/${uid}/races/${raceId}`);
+  const current = await getDoc(raceRef);
+  if (!current.exists()) throw new Error("race_not_found");
+  const previous = current.data().outcome ?? null;
+  const historyRef = doc(collection(db, `users/${uid}/races/${raceId}/outcomeHistory`));
+  const legacyStatus = canonicalStatus === "finished" ? "completed" : canonicalStatus;
+  const source = outcome.source ?? "user";
+  const next = {
+    version: "race_outcome_v1",
+    status: canonicalStatus,
+    source,
+    confidence: Number(outcome.confidence ?? (source === "user" ? 100 : 0)),
+    evidence: outcome.evidence ?? null,
+    reason: outcome.reason ?? null,
+    confirmedByUser: source === "user",
+    updatedAt: serverTimestamp(),
+  };
+  const batch = writeBatch(db);
+  batch.update(raceRef, {
+    status: legacyStatus,
+    outcome: next,
+    outcomeInference: outcome.inference ?? null,
+    updatedAt: serverTimestamp(),
+    ...(outcome.metadata ?? {}),
+  });
+  batch.set(historyRef, {
+    version: "race_outcome_event_v1",
+    raceId,
+    previousStatus: previous?.status ?? null,
+    status: canonicalStatus,
+    source,
+    confidence: next.confidence,
+    evidence: next.evidence,
+    reason: next.reason,
+    createdAt: serverTimestamp(),
+  });
+  await batch.commit();
+  return next;
+}
+
+export async function saveRaceOutcomeInference(uid, raceId, inference) {
+  await updateDoc(doc(db, `users/${uid}/races/${raceId}`), {
+    outcomeInference: { ...inference, evaluatedAt: serverTimestamp() },
+    updatedAt: serverTimestamp(),
+  });
 }
 
 export async function cancelRace(uid, raceId, reason, notes = "") {
@@ -504,33 +589,29 @@ export async function cancelRace(uid, raceId, reason, notes = "") {
 }
 
 export async function markRaceDNF(uid, raceId, reason, atCp = "") {
-  const raceRef = doc(db, `users/${uid}/races/${raceId}`);
-  await updateDoc(raceRef, {
-    status:     "dnf",
-    dnfReason:  reason,
-    dnfAtCp:    atCp,
-    dnfAt:      serverTimestamp(),
-    updatedAt:  serverTimestamp(),
+  return setRaceOutcome(uid, raceId, {
+    status: "dnf", source: "user", reason,
+    metadata: { dnfReason: reason, dnfAtCp: atCp, dnfAt: serverTimestamp() },
   });
 }
 
 export async function markRaceDNS(uid, raceId, reason) {
-  const raceRef = doc(db, `users/${uid}/races/${raceId}`);
-  await updateDoc(raceRef, {
-    status:     "dns",
-    dnsReason:  reason,
-    dnsAt:      serverTimestamp(),
-    updatedAt:  serverTimestamp(),
+  return setRaceOutcome(uid, raceId, {
+    status: "dns", source: "user", reason,
+    metadata: { dnsReason: reason, dnsAt: serverTimestamp() },
   });
 }
 
 export async function getRaceHistory(uid) {
   const snap = await getDocs(raceCol(uid));
-  const completed = snap.docs
-    .map(d => ({ id: d.id, ...d.data() }))
-    .filter(r => r.status === "completed" && r.fuelingOutcome?.gelRatioPct != null);
+  const allRaces = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  const completed = allRaces.filter(r =>
+    (r.outcome?.status === "finished" || r.status === "completed")
+    && r.fuelingOutcome?.gelRatioPct != null
+  );
+  const learningProfile = deriveFuelingLearningProfile(allRaces);
 
-  if (completed.length === 0) return { avgGelRatio: null, raceCount: 0, races: [] };
+  if (completed.length === 0) return { avgGelRatio: null, raceCount: 0, races: [], learningProfile };
 
   const avg = Math.round(
     completed.reduce((sum, r) => sum + r.fuelingOutcome.gelRatioPct, 0) / completed.length
@@ -539,6 +620,7 @@ export async function getRaceHistory(uid) {
   return {
     avgGelRatio: avg,
     raceCount:   completed.length,
+    learningProfile,
     races:       completed.map(r => ({
       id:          r.id,
       name:        r.name ?? r._snapshot?.name ?? "",

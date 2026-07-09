@@ -9,6 +9,8 @@ import { saveRaceOutcome, getRaceOutcome } from "../lib/db/userRaceDb";
 import { getAthleteProfile } from "../lib/db/profileDb";
 import { getRecentWeeklySignals } from "../lib/db/trainingDb";
 import { computeAthleteFeatures } from "../lib/engines/athleteEngine";
+import { buildRaceDiary, buildRaceDiarySharePayload, prepareRaceDiaryDraft } from "../lib/engines/raceDiaryEngine";
+import { getRaceDiary, recordRaceDiaryShare, saveRaceDiaryRevision } from "../lib/db/raceDiaryDb";
 
 const POST_RACE_URL = "https://asia-southeast1-zenx-ultra.cloudfunctions.net/generatePostRacePlan";
 const plansCol = (uid) => collection(db, `users/${uid}/coachPlans`);
@@ -243,6 +245,79 @@ function AiRePlanPanel({ raceOutcome, uid, lang, t }) {
   );
 }
 
+function RaceDiaryPanel({ uid, race, outcome, lang }) {
+  const generated = buildRaceDiary({ race, outcome, learningSummary:race.learningSummary, lang });
+  const [draft, setDraft] = useState(() => prepareRaceDiaryDraft(generated));
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState(null);
+
+  useEffect(() => {
+    if (!uid || !race?.id || !generated) return;
+    let active = true;
+    getRaceDiary(uid, race.id).then(saved => {
+      if (active) setDraft(prepareRaceDiaryDraft(generated, saved));
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [uid, race?.id, outcome?.status]);
+
+  if (!draft) return null;
+
+  async function save() {
+    setBusy(true); setMessage(null);
+    try {
+      const saved = await saveRaceDiaryRevision(uid, race.id, draft);
+      setDraft(previous => ({ ...previous, revision:saved.revision }));
+      setEditing(false);
+      setMessage(lang === "vi" ? `Đã lưu revision ${saved.revision}` : `Revision ${saved.revision} saved`);
+    } catch (error) {
+      setMessage(error.message);
+    } finally { setBusy(false); }
+  }
+
+  async function share() {
+    setBusy(true); setMessage(null);
+    try {
+      const payload = buildRaceDiarySharePayload(draft);
+      let method = "clipboard";
+      if (navigator.share) {
+        await navigator.share(payload);
+        method = "system_share";
+      } else {
+        await navigator.clipboard.writeText(payload.text);
+      }
+      await recordRaceDiaryShare(uid, race.id, method);
+      setMessage(lang === "vi" ? "Đã chia sẻ theo yêu cầu của bạn" : "Shared by your explicit action");
+    } catch (error) {
+      if (error?.name !== "AbortError") setMessage(error.message);
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <div style={{ marginTop:12, borderTop:"1px solid var(--z-border)", paddingTop:12 }}>
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:8 }}>
+        <FieldLabel>{lang === "vi" ? "NHẬT KÝ RACE · RIÊNG TƯ" : "RACE DIARY · PRIVATE"}</FieldLabel>
+        <span style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"monospace" }}>REV {draft.revision}</span>
+      </div>
+      {editing ? <>
+        <input value={draft.title} onChange={event => setDraft(previous => ({ ...previous, title:event.target.value }))} style={{ ...inputStyle, marginBottom:8 }}/>
+        <textarea value={draft.text} onChange={event => setDraft(previous => ({ ...previous, text:event.target.value }))} style={{ ...inputStyle, minHeight:150, resize:"vertical", marginBottom:8 }}/>
+        <div style={{ display:"flex", gap:6 }}>
+          <button onClick={save} disabled={busy || !draft.text.trim()} style={diaryButtonStyle}>{busy ? "..." : (lang === "vi" ? "LƯU REVISION" : "SAVE REVISION")}</button>
+          <button onClick={() => setEditing(false)} disabled={busy} style={diaryButtonStyle}>{lang === "vi" ? "HUỶ" : "CANCEL"}</button>
+        </div>
+      </> : <>
+        <pre style={{ margin:"0 0 9px", whiteSpace:"pre-wrap", color:"var(--z-t2)", fontSize:12, lineHeight:1.65, fontFamily:"monospace" }}>{draft.text}</pre>
+        <div style={{ display:"flex", gap:6 }}>
+          <button onClick={() => setEditing(true)} disabled={busy} style={diaryButtonStyle}>{lang === "vi" ? "CHỈNH SỬA" : "EDIT"}</button>
+          <button onClick={share} disabled={busy} style={diaryButtonStyle}>{lang === "vi" ? "CHIA SẺ CÓ CHỦ ĐÍCH" : "SHARE EXPLICITLY"}</button>
+        </div>
+      </>}
+      {message && <div style={{ marginTop:7, fontSize:10, color:"var(--z-accent)", fontFamily:"monospace" }}>{message}</div>}
+    </div>
+  );
+}
+
 // ─── Main component ────────────────────────────────────────────────────────────
 export default function RaceOutcomePanel({ race, uid, t, onSaved }) {
   const lang = t?.lang ?? "en";
@@ -385,6 +460,22 @@ export default function RaceOutcomePanel({ race, uid, t, onSaved }) {
             <motion.div key={i} style={{ height: 10, borderRadius: 3, background: "var(--z-border-muted)", width: `${w}%` }}
               animate={{ opacity: [0.4, 0.7, 0.4] }} transition={{ duration: 1.4, repeat: Infinity, delay: i * 0.15 }} />
           ))}
+        </div>
+      )}
+
+      {!loading && race.learningSummary?.performanceCalibration && (
+        <div style={{ padding: "9px 10px", marginBottom: 10, borderRadius: 7, background: "rgba(var(--z-indigo-rgb), 0.06)", border: "1px solid rgba(var(--z-indigo-rgb), 0.18)" }}>
+          <FieldLabel>{lang === "vi" ? "HỌC TỪ KẾT QUẢ" : "POST-RACE LEARNING"}</FieldLabel>
+          {race.learningSummary.performanceCalibration.finishTimeComparable && (
+            <Row
+              label={lang === "vi" ? "So với dự đoán" : "Vs prediction"}
+              value={`${race.learningSummary.performanceCalibration.finishTimeErrorHours > 0 ? "+" : ""}${race.learningSummary.performanceCalibration.finishTimeErrorHours}h · ${race.learningSummary.performanceCalibration.direction?.replaceAll("_", " ")}`}
+            />
+          )}
+          <Row
+            label={lang === "vi" ? "Kinh nghiệm tích lũy" : "Experience aggregate"}
+            value={`${race.learningSummary.experienceAggregate?.completedTrailRaces ?? 0} finished · ${race.learningSummary.experienceAggregate?.longestCompletedKm ?? 0}km max`}
+          />
         </div>
       )}
 
@@ -572,6 +663,8 @@ export default function RaceOutcomePanel({ race, uid, t, onSaved }) {
           t={t}
         />
       )}
+
+      {outcome && !editing && <RaceDiaryPanel uid={uid} race={race} outcome={outcome} lang={lang}/>}
     </motion.div>
   );
 }
@@ -591,4 +684,9 @@ const inputStyle = {
   background: "var(--z-card)", border: "1px solid var(--z-border-muted)", borderRadius: 7,
   color: "var(--z-t1)", fontSize: 13, padding: "9px 12px", outline: "none",
   fontFamily: "monospace", lineHeight: 1.5, transition: "border-color 0.2s",
+};
+
+const diaryButtonStyle = {
+  background:"none", border:"1px solid var(--z-border-muted)", borderRadius:5,
+  color:"var(--z-muted)", padding:"6px 10px", fontSize:10, fontFamily:"monospace", cursor:"pointer",
 };

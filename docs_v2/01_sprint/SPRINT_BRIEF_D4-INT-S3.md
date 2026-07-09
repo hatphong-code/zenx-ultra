@@ -1,9 +1,11 @@
 # SPRINT BRIEF — D4-INT-S3: Replace Manual-Log UX
 
+> **Status: `HISTORICAL` — completed 2026-06-03.** This brief records the original proposal. The proposed dev-mode AI bypass was rejected; current provider provenance and AI policy are defined by `../00_truth/ZENX_CANONICAL_ARCHITECTURE.md`. Do not execute this brief as written.
+
 **Phase:** D4-INT — Device & Strava Integration  
 **Sprint:** S3 — Replace Manual-Log UX  
 **Depends on:** D4-INT-S2 ✅ DONE 2026-06-03  
-**Status:** 🔲 PLANNED  
+**Final status:** `DONE` 2026-06-03
 
 ---
 

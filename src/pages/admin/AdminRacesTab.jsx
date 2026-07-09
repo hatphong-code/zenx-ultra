@@ -32,6 +32,7 @@ import {
   resolveFieldConflict,
   getDataLog,
   appendDataLog,
+  publishRaceRevision,
   getCheckpoints as getCheckpointsAdmin,
   saveCheckpointAdmin,
   deleteCheckpointAdmin,
@@ -1352,6 +1353,22 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled, can = () 
     finally { setSaving(false); }
   }
 
+  async function handlePublishRace(race) {
+    if (!race?.id || !selectedEvent?.id || !selectedEdition?.id) return;
+    setSaving(true);
+    try {
+      const result = await publishRaceRevision(db, selectedEvent.id, selectedEdition.id, race.id);
+      const updated = await getRaces(db, selectedEvent.id, selectedEdition.id);
+      setRaces(updated);
+      setEditingRace(updated.find(item => item.id === race.id) ?? race);
+      flash(`✓ Published revision ${result.revision} · ${result.publication.publicationStage}`);
+    } catch (error) {
+      flash(`⚠ ${error.message}`);
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function handleDeleteEvent() {
     if (!selectedEvent) return;
     if (!window.confirm(`Delete event "${selectedEvent.nameShort}"?\nThis will also delete all editions and races. This cannot be undone.`)) return;
@@ -1444,6 +1461,7 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled, can = () 
           edition={selectedEdition}
           event={selectedEvent}
           onSave={handleSaveRace}
+          onPublish={handlePublishRace}
           onClose={() => setEditingRace(null)}
           onDelete={async () => {
             const result = await handleDeleteRace(editingRace);
@@ -1945,6 +1963,7 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled, can = () 
           race={editingRace}
           edition={selectedEdition}
           onSave={handleSaveRace}
+          onPublish={handlePublishRace}
           onClose={() => { setAddingRace(false); setEditingRace(null); }}
           onDelete={editingRace ? async () => {
             const result = await handleDeleteRace(editingRace);
@@ -2685,6 +2704,7 @@ function RaceDrawer({
   edition,
   event,
   onSave,
+  onPublish,
   onClose,
   onDelete,
   saving,
@@ -3086,6 +3106,11 @@ function RaceDrawer({
           ) : <div />}
           <div style={{ display: "flex", gap: 8 }}>
             <Btn variant="ghost" size="md" onClick={onClose}>{isWorkspace ? "Back to Races" : "Cancel"}</Btn>
+            {mode === "edit" && (
+              <Btn variant="secondary" size="md" onClick={() => onPublish?.(form)} disabled={saving}>
+                Publish revision {Number(race?.publicationRevision ?? 0) + 1}
+              </Btn>
+            )}
             <Btn variant="primary" size="md" onClick={() => onSave(form)} disabled={saving}>
               {saving ? "Saving…" : (mode === "new" ? "Create Race" : "Save Changes")}
             </Btn>

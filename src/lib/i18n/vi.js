@@ -238,7 +238,7 @@ const vi = {
     recoveryDefault: "Mặc định bình thường: ngủ 7 giờ · stress 5/10.",
     recoveryOnlyWhenNeeded: "Chỉ ghi nhận ngày bạn ngủ không đủ hoặc cảm thấy stress cao bất thường.",
     weekLogRole: "Week Log là bản xem trước tín hiệu tự động từ Strava/manual support. Không cần nhập gì nếu tuần đã đồng bộ ổn.",
-    sessionRole: "Buổi chạy lấy từ Strava/Garmin. Tab này chủ yếu dùng để ghi nhận Sức mạnh, Core, Cross-train hoặc fallback khi thiết bị chưa đồng bộ.",
+    sessionRole: "Buổi chạy và một số buổi Strength/Core có thể đồng bộ từ Strava/Garmin. Tab này dùng để bổ sung focus, ghi nhận Cross-train hoặc fallback khi thiết bị chưa đồng bộ.",
     historyRole: "Weekly Signals là dữ liệu engine dùng cho Coach; Activity History là nhật ký hoạt động đã đồng bộ và buổi bổ trợ thủ công.",
     poorSleep: "NGỦ KHÔNG ĐỦ",
     highStress: "STRESS CAO",
@@ -618,6 +618,11 @@ fueling: {
   notesPlaceholder:"VD: GEL 20km/gói, Taiwin 2 bình, ăn tại mỗi CP...",
   saveOutcome:     "LƯU KẾT QUẢ",
   outcomeSaved:    "ĐÃ LƯU ✓",
+  calibrationApplied: "ĐÃ CÁ NHÂN HÓA",
+  calibrationRaces: "RACE",
+  calibrationBand: "NHÓM CỰ LY",
+  calibrationGlobal: "LỊCH SỬ TOÀN BỘ",
+  calibrationCollecting: "MÔ HÌNH GỐC · ĐANG THU THẬP DỮ LIỆU HIỆU CHỈNH",
 
   raceOutcome: {
     completedTitle: "Đã hoàn thành giải",

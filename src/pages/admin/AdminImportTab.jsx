@@ -26,6 +26,11 @@ import {
 } from "../../lib/db/adminDb";
 import { loadImportProfilesConfig } from "../../lib/db/adminSummaryDb";
 import {
+  summarizeGearMatrixPreview,
+  summarizeMode1Evidence,
+  summarizeServiceMerge,
+} from "../../lib/admin/adminImportValidation";
+import {
   parseTrackFile,
   parseStationsFile,
   matchWaypointsToCps,
@@ -475,6 +480,36 @@ function Mode1Import({ db, canExtract, canCommit }) {
         {step === "review" && result && (
           <>
             <div style={{ fontSize: 12, color: "#A0BEB6", marginBottom: 8 }}>Review extracted data:</div>
+            {(() => {
+              const evidenceSummary = summarizeMode1Evidence(result);
+              return (
+                <div style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+                  gap: 8,
+                  marginBottom: 10,
+                }}>
+                  {[
+                    ["Source", evidenceSummary.sourceType],
+                    ["Evidence", evidenceSummary.totalEvidence],
+                    ["Review", evidenceSummary.reviewCount],
+                    ["Low conf", evidenceSummary.lowConfidenceCount],
+                  ].map(([label, value]) => (
+                    <div key={label} style={{ background: T.surfaceInset, border: `1px solid ${evidenceSummary.reviewRequired && label === "Review" ? T.summitBorder : T.border}`, borderRadius: 6, padding: "8px 10px" }}>
+                      <div style={{ fontFamily: T.fontMono, fontSize: 9, color: T.inkFaint, letterSpacing: "0.12em", textTransform: "uppercase" }}>{label}</div>
+                      <div style={{ fontFamily: T.fontDisplay, fontSize: 16, fontWeight: 700, color: evidenceSummary.reviewRequired && label === "Review" ? T.summit : T.ink }}>{value || "-"}</div>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
+            {summarizeMode1Evidence(result).reviewItems.length > 0 && (
+              <div style={{ background: T.summitBg, border: `1px solid ${T.summitBorder}`, borderRadius: 8, padding: "8px 10px", marginBottom: 10, color: T.summit, fontSize: 12 }}>
+                {summarizeMode1Evidence(result).reviewItems.slice(0, 4).map((item, index) => (
+                  <div key={index}>REVIEW - {item.field}: {item.sourceText || item.value || "check source"} ({Math.round(Number(item.confidence ?? 0) * 100)}%)</div>
+                ))}
+              </div>
+            )}
             <div style={S.preview}>{JSON.stringify(result, null, 2)}</div>
             {error && <div style={{ color: "#E05555", fontSize: 12, margin: "8px 0" }}>⚠ {error}</div>}
             <div style={{ ...S.row, marginTop: 12 }}>
@@ -1231,6 +1266,102 @@ function applyCheckpointServiceProfile(cps, profile) {
   });
 }
 
+function normalizeServiceExtractionRows(rows = []) {
+  return (Array.isArray(rows) ? rows : []).map((row, index) => {
+    const services = Array.isArray(row.services) ? row.services.filter(Boolean) : [];
+    return {
+      ...row,
+      id: row.id || `service_${String(index).padStart(3, "0")}`,
+      code: row.code ? String(row.code).trim() : "",
+      name: row.name ? String(row.name).trim() : "",
+      order: Number.isFinite(Number(row.order)) ? Number(row.order) : null,
+      distanceFromStartKm: toNumberOrNull(row.distanceFromStartKm),
+      services,
+      hasServices: Boolean(row.hasServices || services.length),
+      hasRealFood: Boolean(row.hasRealFood || services.includes("aid_station_warm_meal")),
+      hasDroppingBag: Boolean(row.hasDroppingBag || services.includes("drop_bag")),
+      assistanceAllowed: row.assistanceAllowed !== false,
+      serviceRaw: row.serviceRaw || row.evidence?.sourceText || "",
+      serviceEvidence: row.evidence || null,
+      dataSource: "ai_service_image",
+    };
+  });
+}
+
+function serviceMatchScore(cp, row, index) {
+  let score = 0;
+  const cpCode = String(cp.code || "").trim().toLowerCase();
+  const rowCode = String(row.code || "").trim().toLowerCase();
+  const cpName = String(cp.name || "").trim().toLowerCase();
+  const rowName = String(row.name || "").trim().toLowerCase();
+  if (cpCode && rowCode && cpCode === rowCode) score += 100;
+  if (cpName && rowName && cpName === rowName) score += 80;
+  if (cpName && rowName && (cpName.includes(rowName) || rowName.includes(cpName))) score += 45;
+  if (row.order != null && Number(cp.order) === Number(row.order)) score += 35;
+  if (row.distanceFromStartKm != null && cp.distanceFromStartKm != null && Math.abs(Number(cp.distanceFromStartKm) - Number(row.distanceFromStartKm)) <= 0.5) score += 30;
+  if (!rowCode && !rowName && row.order == null && Number(cp.order) === index) score += 15;
+  return score;
+}
+
+function mergeServiceRowsIntoCheckpoints(existingCps = [], serviceRows = []) {
+  const base = Array.isArray(existingCps) && existingCps.length
+    ? existingCps
+    : serviceRows.map((row, index) => ({
+        id: `cp_${String(index).padStart(3, "0")}`,
+        code: row.code || assignCode(row.name, index, serviceRows.length),
+        name: row.name || row.code || `Service ${index + 1}`,
+        order: row.order ?? index,
+        distanceFromStartKm: row.distanceFromStartKm,
+        segmentDistanceKm: null,
+        segmentElevGain: null,
+        segmentElevLoss: null,
+        cumulativeElevGain: null,
+        cumulativeElevLoss: null,
+        cutoffArrivalDatetime: null,
+        cutoffDepartureDatetime: null,
+        lat: null,
+        lon: null,
+        elevationM: null,
+        assistanceAllowed: true,
+        dataSource: "ai_service_image",
+      }));
+
+  const used = new Set();
+  const checkpoints = base.map((cp, cpIndex) => {
+    let best = null;
+    let bestScore = 0;
+    serviceRows.forEach((row, rowIndex) => {
+      if (used.has(rowIndex)) return;
+      const score = serviceMatchScore(cp, row, cpIndex);
+      if (score > bestScore) {
+        best = { row, rowIndex };
+        bestScore = score;
+      }
+    });
+    if (!best || bestScore < 30) return cp;
+    used.add(best.rowIndex);
+    const services = [...new Set([...(cp.services || []), ...(best.row.services || [])])];
+    return {
+      ...cp,
+      services,
+      hasServices: Boolean(cp.hasServices || best.row.hasServices || services.length),
+      hasRealFood: Boolean(cp.hasRealFood || best.row.hasRealFood),
+      hasDroppingBag: Boolean(cp.hasDroppingBag || best.row.hasDroppingBag),
+      assistanceAllowed: cp.assistanceAllowed !== false && best.row.assistanceAllowed !== false,
+      serviceRaw: best.row.serviceRaw || cp.serviceRaw || null,
+      serviceEvidence: best.row.serviceEvidence || cp.serviceEvidence || null,
+      serviceMergeScore: bestScore,
+      serviceImportSource: "ai_service_image",
+      dataSource: cp.dataSource || "ai_service_image",
+    };
+  });
+  return {
+    checkpoints,
+    matchedCount: used.size,
+    unmatchedRows: serviceRows.filter((_, index) => !used.has(index)),
+  };
+}
+
 function Mode2Import({ db, canExtract, canCommit }) {
   const [step, setStep] = useState("select");
   const [events, setEvents] = useState([]);
@@ -1250,6 +1381,7 @@ function Mode2Import({ db, canExtract, canCommit }) {
   const [raceStartIso, setRaceStartIso] = useState("");
   const [cutoffsResolved, setCutoffsResolved] = useState(false);
   const [importProfiles, setImportProfiles] = useState(null);
+  const [serviceMergeSummary, setServiceMergeSummary] = useState(null);
 
   React.useEffect(() => {
     import("../../lib/db/adminDb").then(m => m.getRaceEvents(db)).then(setEvents).catch(() => {});
@@ -1276,6 +1408,7 @@ function Mode2Import({ db, canExtract, canCommit }) {
   function handleRaceSelect(rid) {
     setRaceId(rid);
     setCutoffsResolved(false);
+    setServiceMergeSummary(null);
     const race = races.find(r => r.id === rid);
     if (race && race.startDate && race.startTime) {
       setRaceStartIso(race.startDate + "T" + race.startTime);
@@ -1287,15 +1420,15 @@ function Mode2Import({ db, canExtract, canCommit }) {
   // ── Main extract handler ──────────────────────────────────────────────────
   async function handleExtract() {
     if (!raceId) return;
-    if (inputMode === "image" && !canExtract) {
+    if ((inputMode === "image" || inputMode === "service_image") && !canExtract) {
       setError("import:write permission required to run AI extraction.");
       return;
     }
-    setLoading(true); setError(null); setParseMethod(null);
+    setLoading(true); setError(null); setParseMethod(null); setServiceMergeSummary(null);
 
     try {
       // ── IMAGE mode → AI ──────────────────────────────────────────────────
-      if (inputMode === "image") {
+      if (inputMode === "image" || inputMode === "service_image") {
         if (images.length === 0) { setError("Upload at least one image"); setLoading(false); return; }
         const base64Images = await Promise.all(
           images.map(file => new Promise((res, rej) => {
@@ -1310,7 +1443,7 @@ function Mode2Import({ db, canExtract, canCommit }) {
           {
             method: "POST",
             headers: await authHeaders(),
-            body: JSON.stringify({ images: base64Images, mode: "checkpoints", text: "" }),
+            body: JSON.stringify({ images: base64Images, mode: inputMode === "service_image" ? "service_image" : "checkpoints", text: "" }),
           }
         );
         const fnData = await fnResponse.json().catch(() => ({}));
@@ -1323,6 +1456,26 @@ function Mode2Import({ db, canExtract, canCommit }) {
         const sourceStr = fnData.text || fnData.result || fnData.raw || "";
         const parsed = extractJsonArray(sourceStr);
         if (!parsed) throw new Error(fnData.error || "No JSON array in response");
+        if (inputMode === "service_image") {
+          const serviceRows = normalizeServiceExtractionRows(parsed);
+          const existingCps = await getCheckpoints(db, eventId, editionId, raceId).catch(() => []);
+          const mergeResult = mergeServiceRowsIntoCheckpoints(
+            checkpoints.length ? checkpoints : existingCps,
+            serviceRows
+          );
+          setCheckpoints(normalizeCheckpointList(mergeResult.checkpoints, "ai_service_image"));
+          setServiceMergeSummary({
+            extracted: serviceRows.length,
+            matchedCount: mergeResult.matchedCount,
+            unmatchedRows: mergeResult.unmatchedRows,
+            existingCheckpointCount: existingCps.length,
+          });
+          setParseMethod("ai_service_image");
+          setReplaceExisting(false);
+          setCutoffsResolved(false);
+          setStep("review");
+          return;
+        }
         // Post-process: compute segments from cumulative
         const cps = Array.isArray(parsed) ? parsed : [];
         const processed = cps.map((cp, i) => {
@@ -1415,6 +1568,15 @@ function Mode2Import({ db, canExtract, canCommit }) {
       setError("import:write and races:write permissions required to import checkpoints.");
       return;
     }
+    if (
+      parseMethod === "ai_service_image" &&
+      serviceMergeSummary &&
+      serviceMergeSummary.extracted > 0 &&
+      serviceMergeSummary.matchedCount === 0
+    ) {
+      setError("Service image import has zero matched rows. Import checkpoints first or use clearer CP codes/names.");
+      return;
+    }
     setLoading(true); setError(null);
     try {
       await writeAiCheckpoints(db, eventId, editionId, raceId, checkpoints, replaceExisting);
@@ -1435,6 +1597,8 @@ function Mode2Import({ db, canExtract, canCommit }) {
     race: selectedRace,
   });
   const checkpointValidation = validateCheckpointImport(checkpoints, selectedRace);
+  const serviceMergeHealth = summarizeServiceMerge(serviceMergeSummary);
+  const serviceMergeBlocking = parseMethod === "ai_service_image" && serviceMergeHealth.zeroMatchBlocked;
 
   return (
     <div style={S.root}>
@@ -1499,6 +1663,7 @@ function Mode2Import({ db, canExtract, canCommit }) {
               {/* Input mode tabs */}
               <div style={{ display: "flex", gap: 6, marginBottom: 14 }}>
                 {[
+                  { id: "service_image", label: "SERVICE IMAGE", hint: "JPG/PNG service icons" },
                   { id: "image", label: "IMAGE",      hint: "JPG/PNG — uses AI vision" },
                   { id: "text",  label: "PASTE TEXT",  hint: "Copy from website — instant parse" },
                   { id: "file",  label: "FILE",         hint: "CSV / HTML / TSV — instant parse" },
@@ -1506,7 +1671,7 @@ function Mode2Import({ db, canExtract, canCommit }) {
                   const active = inputMode === tab.id;
                   return (
                     <button key={tab.id}
-                      onClick={() => { setInputMode(tab.id); setImages([]); setTextInput(""); setError(null); }}
+                      onClick={() => { setInputMode(tab.id); setImages([]); setTextInput(""); setError(null); setServiceMergeSummary(null); }}
                       title={tab.hint}
                       style={{
                         padding: "6px 12px", borderRadius: 6, cursor: "pointer",
@@ -1520,7 +1685,7 @@ function Mode2Import({ db, canExtract, canCommit }) {
                     >{tab.label}</button>
                   );
                 })}
-                {inputMode !== "image" && (
+                {inputMode !== "image" && inputMode !== "service_image" && (
                   <span style={{
                     marginLeft: 4, fontSize: 10, color: T.glacier,
                     fontFamily: T.fontMono, alignSelf: "center",
@@ -1529,10 +1694,10 @@ function Mode2Import({ db, canExtract, canCommit }) {
               </div>
 
               {/* Image mode */}
-              {inputMode === "image" && (
+              {(inputMode === "image" || inputMode === "service_image") && (
                 <Dropzone
                   accept="image/jpeg,image/png,image/webp"
-                  label="Drop cut-off table image (JPG/PNG)"
+                  label={inputMode === "service_image" ? "Drop service / aid-station image (JPG/PNG)" : "Drop cut-off table image (JPG/PNG)"}
                   onFile={f => setImages(prev => [...prev.slice(0, 2), f])}
                 />
               )}
@@ -1591,15 +1756,15 @@ function Mode2Import({ db, canExtract, canCommit }) {
                 style={{ ...S.btn, ...S.btnPrimary, marginTop: 10 }}
                 onClick={handleExtract}
                 disabled={loading ||
-                  (inputMode === "image" && !canExtract) ||
-                  (inputMode === "image" && images.length === 0) ||
+                  ((inputMode === "image" || inputMode === "service_image") && !canExtract) ||
+                  ((inputMode === "image" || inputMode === "service_image") && images.length === 0) ||
                   (inputMode === "text" && !textInput.trim()) ||
                   (inputMode === "file" && images.length === 0)
                 }
               >
                 {loading
-                  ? (inputMode === "image" ? "Extracting with AI..." : "Parsing...")
-                  : (inputMode === "image" ? "Extract with AI" : "Parse Checkpoints")}
+                  ? ((inputMode === "image" || inputMode === "service_image") ? "Extracting with AI..." : "Parsing...")
+                  : (inputMode === "service_image" ? "Extract Services with AI" : inputMode === "image" ? "Extract with AI" : "Parse Checkpoints")}
               </button>
             </>
           )}
@@ -1626,6 +1791,13 @@ function Mode2Import({ db, canExtract, canCommit }) {
                 fontFamily: T.fontMono, fontWeight: 700, letterSpacing: "0.1em",
                 background: T.skyBg, color: T.sky, border: `1px solid ${T.skyBorder}`,
               }}>AI VISION</span>
+            )}
+            {parseMethod === "ai_service_image" && (
+              <span style={{
+                fontSize: 10, padding: "2px 8px", borderRadius: 3,
+                fontFamily: T.fontMono, fontWeight: 700, letterSpacing: "0.1em",
+                background: T.glacierBg, color: T.glacier, border: `1px solid ${T.glacierBorder}`,
+              }}>AI SERVICE MERGE</span>
             )}
           </div>
 
@@ -1667,6 +1839,35 @@ function Mode2Import({ db, canExtract, canCommit }) {
               {[...checkpointValidation.errors, ...checkpointValidation.warnings].slice(0, 5).map((msg, i) => (
                 <div key={i}>{checkpointValidation.errors.includes(msg) ? "ERROR" : "WARN"} - {msg}</div>
               ))}
+            </div>
+          )}
+
+          {parseMethod === "ai_service_image" && serviceMergeSummary && (
+            <div style={{
+              background: serviceMergeBlocking ? T.bloodBg : serviceMergeSummary.unmatchedRows.length ? T.summitBg : T.glacierBg,
+              border: `1px solid ${serviceMergeBlocking ? T.bloodBorder : serviceMergeSummary.unmatchedRows.length ? T.summitBorder : T.glacierBorder}`,
+              borderRadius: 8,
+              padding: "10px 12px",
+              marginBottom: 12,
+              fontSize: 12,
+              color: serviceMergeBlocking ? T.blood : serviceMergeSummary.unmatchedRows.length ? T.summit : T.glacier,
+              lineHeight: 1.5,
+            }}>
+              <div style={{ fontWeight: 700, marginBottom: 4 }}>
+                Service image merge: {serviceMergeHealth.matched}/{serviceMergeHealth.extracted} rows matched
+              </div>
+              {serviceMergeSummary.existingCheckpointCount === 0 && (
+                <div>WARN - No existing checkpoints were found; service rows were converted into provisional checkpoint rows.</div>
+              )}
+              {serviceMergeBlocking && (
+                <div>ERROR - No service rows matched checkpoints. Check CP codes/names or import checkpoints first.</div>
+              )}
+              {serviceMergeSummary.unmatchedRows.length > 0 && !serviceMergeBlocking && (
+                <div>
+                  WARN - Unmatched service rows: {serviceMergeSummary.unmatchedRows.slice(0, 4).map(row => row.code || row.name || row.id).join(", ")}
+                  {serviceMergeSummary.unmatchedRows.length > 4 ? "..." : ""}
+                </div>
+              )}
             </div>
           )}
 
@@ -1751,7 +1952,7 @@ function Mode2Import({ db, canExtract, canCommit }) {
           {error && <div style={{ color: T.blood, fontSize: 12, margin: "8px 0" }}>⚠ {error}</div>}
           <div style={{ display: "flex", gap: 8 }}>
             <button style={{ ...S.btn, ...S.btnSecondary }} onClick={() => setStep("select")}>← Back</button>
-            <button style={{ ...S.btn, ...S.btnPrimary }} onClick={handleImport} disabled={loading || !canCommit || checkpointValidation.errors.length > 0}>
+            <button style={{ ...S.btn, ...S.btnPrimary }} onClick={handleImport} disabled={loading || !canCommit || checkpointValidation.errors.length > 0 || serviceMergeBlocking}>
               {loading ? "Importing..." : `Import ${checkpoints.length} Checkpoints`}
             </button>
           </div>
@@ -1762,7 +1963,7 @@ function Mode2Import({ db, canExtract, canCommit }) {
         <div style={{ color: T.glacier, fontSize: 13 }}>
           ✓ Imported {checkpoints.length} checkpoints
           <div style={{ marginTop: 8 }}>
-            <button style={{ ...S.btn, ...S.btnSecondary }} onClick={() => { setStep("select"); setCheckpoints([]); setImages([]); setTextInput(""); setError(null); }}>
+            <button style={{ ...S.btn, ...S.btnSecondary }} onClick={() => { setStep("select"); setCheckpoints([]); setImages([]); setTextInput(""); setError(null); setServiceMergeSummary(null); }}>
               Import Another
             </button>
           </div>
@@ -2564,6 +2765,29 @@ function Mode4Import({ db, canExtract, canCommit }) {
       {error && <div style={{ ...S.card, borderColor: T.bloodBorder, background: T.bloodBg, color: T.blood, fontSize: 12 }}>{error}</div>}
       {preview && (
         <div style={{ ...S.card }}>
+          {(() => {
+            const gearSummary = summarizeGearMatrixPreview(preview);
+            return (
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 8, marginBottom: 12 }}>
+                {[
+                  ["Affected", gearSummary.affectedRaceCount],
+                  ["Changes", gearSummary.changeCount],
+                  ["Unmapped", gearSummary.unmappedCount],
+                  ["Can apply", gearSummary.canApply ? "YES" : "NO"],
+                ].map(([label, value]) => (
+                  <div key={label} style={{
+                    background: T.surfaceInset,
+                    border: `1px solid ${label === "Unmapped" && gearSummary.unmappedCount ? T.summitBorder : label === "Can apply" && !gearSummary.canApply ? T.bloodBorder : T.border}`,
+                    borderRadius: 6,
+                    padding: "8px 10px",
+                  }}>
+                    <div style={{ fontFamily: T.fontMono, fontSize: 9, color: T.inkFaint, letterSpacing: "0.12em", textTransform: "uppercase" }}>{label}</div>
+                    <div style={{ fontFamily: T.fontDisplay, fontSize: 16, fontWeight: 700, color: label === "Can apply" && !gearSummary.canApply ? T.blood : label === "Unmapped" && gearSummary.unmappedCount ? T.summit : T.ink }}>{value}</div>
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
           <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginBottom: 12 }}>
             <div>
               <div style={{ fontSize: 13, fontWeight: 700, color: T.ink }}>{matrix?.sourceLabel}</div>

@@ -76,6 +76,25 @@ const DEFAULT_PERMISSIONS_CONFIG = {
   staff: {},
 };
 
+const DEFAULT_DATA_LOG_CONFIG = {
+  features: {
+    "race.field_updated":       { enabled: true, level: "full" },
+    "race.field_resolved":      { enabled: true, level: "full" },
+    "race.fields_imported":     { enabled: true, level: "summary" },
+    "race.gpx_imported":        { enabled: true, level: "summary" },
+    "race.checkpoints_written": { enabled: true, level: "summary" },
+    "race.gear_updated":        { enabled: true, level: "summary" },
+    "race.note_added":          { enabled: true, level: "full" },
+    "edition.duplicated":       { enabled: true, level: "minimal" },
+  },
+  levels: {
+    full:    { logFrom: true,  logTo: true,  logNote: true,  logBy: true },
+    summary: { logFrom: false, logTo: true,  logNote: true,  logBy: true },
+    minimal: { logFrom: false, logTo: false, logNote: false, logBy: true },
+  },
+  overrides: {},
+};
+
 function normalizePermissionsConfig(config = {}) {
   const roles = { ...DEFAULT_PERMISSIONS_CONFIG.roles, ...(config?.roles ?? {}) };
   Object.keys(roles).forEach(roleId => {
@@ -100,18 +119,20 @@ function FieldLabel({ children }) {
   return <div style={{ ...ADMIN_TYPE.label, marginBottom: 6 }}>{children}</div>;
 }
 
-function ConfigInput({ label, value, onChange, type = "text", hint, error }) {
+function ConfigInput({ label, value, onChange, type = "text", hint, error, disabled = false }) {
   return (
     <div style={{ marginBottom: 14 }}>
       <FieldLabel>{label}</FieldLabel>
       <input
         type={type}
         value={value ?? ""}
+        disabled={disabled}
         onChange={e => onChange(type === "number" ? Number(e.target.value) : e.target.value)}
         style={{
           ...ADMIN_S.input,
           marginBottom: 0,
           borderColor: error ? ADMIN_COLORS.accentRed : ADMIN_COLORS.surfaceBorder,
+          opacity: disabled ? 0.7 : 1,
         }}
       />
       {error && <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.accentRed, marginTop: 4 }}>{error}</div>}
@@ -874,6 +895,261 @@ function DashboardWidgetsTab({ config, onSave, onDirtyChange }) {
         dirty={dirty}
         error={error}
         disabled={false}
+      />
+    </div>
+  );
+}
+
+function DataLogTab({ config, onSave, canWrite, onDirtyChange }) {
+  const [form, setForm] = useState(() => normalizeDataLogConfig(config));
+  const [base, setBase] = useState(() => normalizeDataLogConfig(config));
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState(null);
+  const [newOverrideKey, setNewOverrideKey] = useState("");
+  const [newOverrideLevel, setNewOverrideLevel] = useState("summary");
+
+  useEffect(() => {
+    const next = normalizeDataLogConfig(config);
+    setBase(clone(next));
+    setForm(clone(next));
+    setSaved(false);
+    setError(null);
+  }, [config]);
+
+  const dirty = JSON.stringify(form) !== JSON.stringify(base);
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+
+  const levelIds = Object.keys(form.levels);
+  const featureRows = Object.entries(form.features).sort(([a], [b]) => a.localeCompare(b));
+  const overrideRows = Object.entries(form.overrides).sort(([a], [b]) => a.localeCompare(b));
+
+  const updateFeature = (featureKey, patch) => {
+    setForm(prev => ({
+      ...prev,
+      features: {
+        ...prev.features,
+        [featureKey]: {
+          ...prev.features[featureKey],
+          ...patch,
+        },
+      },
+    }));
+    setSaved(false);
+  };
+
+  const updateLevelFlag = (levelName, flag, value) => {
+    setForm(prev => ({
+      ...prev,
+      levels: {
+        ...prev.levels,
+        [levelName]: {
+          ...prev.levels[levelName],
+          [flag]: value,
+        },
+      },
+    }));
+    setSaved(false);
+  };
+
+  const addOverride = () => {
+    const key = newOverrideKey.trim();
+    if (!key) return;
+    setForm(prev => ({
+      ...prev,
+      overrides: {
+        ...prev.overrides,
+        [key]: { level: newOverrideLevel },
+      },
+    }));
+    setNewOverrideKey("");
+    setNewOverrideLevel("summary");
+    setSaved(false);
+  };
+
+  const removeOverride = (key) => {
+    setForm(prev => {
+      const overrides = { ...prev.overrides };
+      delete overrides[key];
+      return { ...prev, overrides };
+    });
+    setSaved(false);
+  };
+
+  const handleSave = async () => {
+    setSaving(true); setError(null);
+    try {
+      const payload = normalizeDataLogConfig(form);
+      await onSave("dataLogConfig", payload);
+      setBase(clone(payload));
+      setForm(clone(payload));
+      setSaved(true);
+      onDirtyChange?.(false);
+    } catch (e) {
+      setError(e.message);
+    }
+    setSaving(false);
+  };
+
+  const handleReset = () => {
+    setForm(clone(base));
+    setSaved(false);
+    setError(null);
+    onDirtyChange?.(false);
+  };
+
+  return (
+    <div style={{ maxWidth: 980 }}>
+      <div style={{ ...ADMIN_TYPE.base, color: ADMIN_COLORS.textMuted, marginBottom: 18, lineHeight: 1.6 }}>
+        Configure audit granularity for Admin race writes. Existing appendDataLog call sites read this policy automatically.
+      </div>
+
+      <div style={{ ...ADMIN_S.cardInset, marginBottom: 18, overflowX: "auto" }}>
+        <div style={{ ...ADMIN_S.rowBetween, marginBottom: 12, gap: 12, alignItems: "flex-start" }}>
+          <div>
+            <div style={{ ...ADMIN_TYPE.md, fontWeight: 700, color: ADMIN_COLORS.textPrimary }}>Feature Policies</div>
+            <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle, marginTop: 3 }}>
+              Enable or disable each audit feature and choose how much detail is retained.
+            </div>
+          </div>
+          <span style={{ ...ADMIN_S.badge, ...ADMIN_S.badgeActive }}>{featureRows.length} features</span>
+        </div>
+        <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 720 }}>
+          <thead>
+            <tr>
+              <th style={permissionTh}>Feature</th>
+              <th style={permissionTh}>Enabled</th>
+              <th style={permissionTh}>Level</th>
+              <th style={permissionTh}>Stored fields</th>
+            </tr>
+          </thead>
+          <tbody>
+            {featureRows.map(([featureKey, feature]) => {
+              const level = form.levels[feature.level] || {};
+              const stored = [
+                level.logFrom ? "from" : null,
+                level.logTo ? "to" : null,
+                level.logNote ? "note" : null,
+                level.logBy ? "actor" : null,
+              ].filter(Boolean).join(", ") || "actor only";
+              return (
+                <tr key={featureKey}>
+                  <td style={permissionTd}>
+                    <div style={{ ...ADMIN_TYPE.md, color: ADMIN_COLORS.textPrimary, fontFamily: ADMIN_TYPE.fontMono }}>{featureKey}</div>
+                  </td>
+                  <td style={permissionTd}>
+                    <ConfigToggle
+                      label={feature.enabled ? "On" : "Off"}
+                      value={feature.enabled}
+                      onChange={value => canWrite && !saving && updateFeature(featureKey, { enabled: value })}
+                    />
+                  </td>
+                  <td style={permissionTd}>
+                    <select
+                      value={feature.level}
+                      onChange={e => updateFeature(featureKey, { level: e.target.value })}
+                      disabled={!canWrite || saving}
+                      style={{ ...ADMIN_S.input, marginBottom: 0, minWidth: 120 }}
+                    >
+                      {levelIds.map(levelId => <option key={levelId} value={levelId}>{levelId}</option>)}
+                    </select>
+                  </td>
+                  <td style={permissionTd}>
+                    <span style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle }}>{stored}</span>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 14 }}>
+        <div style={{ ...ADMIN_S.cardInset }}>
+          <div style={{ ...ADMIN_TYPE.md, fontWeight: 700, marginBottom: 10 }}>Level Definitions</div>
+          {levelIds.map(levelName => (
+            <div key={levelName} style={{ padding: "10px 0", borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}` }}>
+              <div style={{ ...ADMIN_TYPE.md, color: ADMIN_COLORS.textPrimary, fontFamily: ADMIN_TYPE.fontMono, marginBottom: 8 }}>{levelName}</div>
+              {["logFrom", "logTo", "logNote", "logBy"].map(flag => (
+                <ConfigToggle
+                  key={flag}
+                  label={flag}
+                  value={!!form.levels[levelName]?.[flag]}
+                  onChange={value => canWrite && !saving && updateLevelFlag(levelName, flag, value)}
+                />
+              ))}
+            </div>
+          ))}
+        </div>
+
+        <div style={{ ...ADMIN_S.cardInset }}>
+          <div style={{ ...ADMIN_TYPE.md, fontWeight: 700, marginBottom: 4 }}>Overrides</div>
+          <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle, marginBottom: 12, lineHeight: 1.45 }}>
+            Optional race or series override keys. Call sites may pass an overrideKey; if absent, feature policy is used.
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 110px auto", gap: 8, marginBottom: 12 }}>
+            <input
+              value={newOverrideKey}
+              onChange={e => setNewOverrideKey(e.target.value)}
+              placeholder="utmb_mb or small_local_race"
+              disabled={!canWrite || saving}
+              style={{ ...ADMIN_S.input, marginBottom: 0 }}
+            />
+            <select
+              value={newOverrideLevel}
+              onChange={e => setNewOverrideLevel(e.target.value)}
+              disabled={!canWrite || saving}
+              style={{ ...ADMIN_S.input, marginBottom: 0 }}
+            >
+              {levelIds.map(levelId => <option key={levelId} value={levelId}>{levelId}</option>)}
+            </select>
+            <button
+              onClick={addOverride}
+              disabled={!canWrite || saving || !newOverrideKey.trim()}
+              style={{ ...ADMIN_S.btn, ...ADMIN_S.btnPrimary, opacity: canWrite && newOverrideKey.trim() ? 1 : 0.55 }}
+            >
+              Add
+            </button>
+          </div>
+          {overrideRows.length === 0 ? (
+            <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.textSubtle, padding: "18px 0" }}>No overrides configured.</div>
+          ) : (
+            overrideRows.map(([key, override]) => (
+              <div key={key} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 100px auto", gap: 8, alignItems: "center", padding: "8px 0", borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}` }}>
+                <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.textPrimary, fontFamily: ADMIN_TYPE.fontMono, overflow: "hidden", textOverflow: "ellipsis" }}>{key}</div>
+                <select
+                  value={override.level}
+                  onChange={e => setForm(prev => ({ ...prev, overrides: { ...prev.overrides, [key]: { level: e.target.value } } }))}
+                  disabled={!canWrite || saving}
+                  style={{ ...ADMIN_S.input, marginBottom: 0 }}
+                >
+                  {levelIds.map(levelId => <option key={levelId} value={levelId}>{levelId}</option>)}
+                </select>
+                <button onClick={() => removeOverride(key)} disabled={!canWrite || saving} style={{ ...ADMIN_S.btn, ...ADMIN_S.btnGhost }}>
+                  Remove
+                </button>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
+      {!canWrite && (
+        <div style={{ ...ADMIN_TYPE.base, fontSize: 11, color: ADMIN_COLORS.textSubtle, marginTop: 12 }}>
+          Read-only - config write access required to modify DataLog policy.
+        </div>
+      )}
+
+      <SaveBar
+        onSave={handleSave}
+        onReset={handleReset}
+        saving={saving}
+        saved={saved}
+        dirty={dirty}
+        error={error}
+        disabled={!canWrite}
       />
     </div>
   );
@@ -1754,6 +2030,405 @@ const registryDeleteStyle = {
   opacity: 0.75,
 };
 
+function normalizeImportProfilesConfig(config = {}) {
+  const profiles = config?.profiles && typeof config.profiles === "object" ? config.profiles : {};
+  return {
+    ...config,
+    profiles: Object.fromEntries(Object.entries(profiles).map(([key, profile]) => {
+      const id = String(profile?.id || key || "").trim();
+      return [id || key, {
+        id: id || key,
+        label: profile?.label || id || key,
+        description: profile?.description || "",
+        match: {
+          seriesIds: Array.isArray(profile?.match?.seriesIds) ? profile.match.seriesIds : [],
+          keywords: Array.isArray(profile?.match?.keywords) ? profile.match.keywords : [],
+          serviceCountOnly: profile?.match?.serviceCountOnly === true,
+        },
+        serviceCounts: profile?.serviceCounts && typeof profile.serviceCounts === "object" ? profile.serviceCounts : {},
+      }];
+    })),
+  };
+}
+
+function profileToForm(profile = {}) {
+  return {
+    id: profile.id || "",
+    label: profile.label || "",
+    description: profile.description || "",
+    seriesIdsText: (profile.match?.seriesIds || []).join(", "),
+    keywordsText: (profile.match?.keywords || []).join(", "),
+    serviceCountOnly: profile.match?.serviceCountOnly === true,
+    serviceRows: Object.entries(profile.serviceCounts || {})
+      .sort(([a], [b]) => Number(a.replace("+", "")) - Number(b.replace("+", "")))
+      .map(([key, rule]) => ({
+        key,
+        label: rule?.label || "",
+        servicesText: Array.isArray(rule?.services) ? rule.services.join(", ") : "",
+        hasServices: rule?.hasServices !== false,
+        hasRealFood: rule?.hasRealFood === true,
+        hasDroppingBag: rule?.hasDroppingBag === true,
+      })),
+  };
+}
+
+function formToProfile(form) {
+  const id = String(form.id || "").trim().toLowerCase().replace(/[^a-z0-9_]/g, "_");
+  const serviceCounts = {};
+  for (const row of form.serviceRows || []) {
+    const rawKey = String(row.key || "").trim();
+    if (!rawKey) continue;
+    const key = rawKey.startsWith("+") ? rawKey : `+${rawKey}`;
+    serviceCounts[key] = {
+      label: row.label || key,
+      services: normalizeAliases(row.servicesText).map(v => v.toLowerCase().replace(/[^a-z0-9_]/g, "_")),
+      hasServices: row.hasServices !== false,
+      hasRealFood: row.hasRealFood === true,
+      hasDroppingBag: row.hasDroppingBag === true,
+    };
+  }
+  return {
+    id,
+    label: form.label || id,
+    description: form.description || "",
+    match: {
+      seriesIds: normalizeAliases(form.seriesIdsText).map(v => v.toLowerCase().replace(/[^a-z0-9_]/g, "_")),
+      keywords: normalizeAliases(form.keywordsText).map(v => v.toLowerCase()),
+      serviceCountOnly: form.serviceCountOnly === true,
+    },
+    serviceCounts,
+  };
+}
+
+function ImportProfilesStructuredTab({ config, onSave, canWrite, onDirtyChange }) {
+  const [base, setBase] = useState(() => normalizeImportProfilesConfig(config));
+  const [draft, setDraft] = useState(() => normalizeImportProfilesConfig(config));
+  const [selectedId, setSelectedId] = useState("");
+  const [form, setForm] = useState(() => profileToForm());
+  const [rawText, setRawText] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const next = normalizeImportProfilesConfig(config);
+    const firstId = Object.keys(next.profiles)[0] || "";
+    setBase(clone(next));
+    setDraft(clone(next));
+    setSelectedId(firstId);
+    setForm(profileToForm(next.profiles[firstId]));
+    setRawText(JSON.stringify(next, null, 2));
+    setSaved(false);
+    setError("");
+  }, [config]);
+
+  const selectedDraftForm = selectedId ? profileToForm(draft.profiles?.[selectedId]) : profileToForm();
+  const dirty = JSON.stringify(draft) !== JSON.stringify(base) || JSON.stringify(form) !== JSON.stringify(selectedDraftForm);
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+
+  const profileIds = Object.keys(draft.profiles || {}).sort();
+
+  const commitFormToDraft = (nextForm = form) => {
+    const profile = formToProfile(nextForm);
+    if (!profile.id) {
+      setError("Profile ID is required.");
+      return null;
+    }
+    setDraft(prev => {
+      const profiles = { ...(prev.profiles || {}) };
+      if (selectedId && selectedId !== profile.id) delete profiles[selectedId];
+      profiles[profile.id] = profile;
+      const next = { ...prev, profiles };
+      setRawText(JSON.stringify(next, null, 2));
+      return next;
+    });
+    setSelectedId(profile.id);
+    setForm(profileToForm(profile));
+    setSaved(false);
+    setError("");
+    return profile;
+  };
+
+  const selectProfile = (id) => {
+    if (selectedId) commitFormToDraft();
+    setSelectedId(id);
+    setForm(profileToForm(draft.profiles[id]));
+    setError("");
+  };
+
+  const addProfile = () => {
+    const id = `profile_${profileIds.length + 1}`;
+    const profile = {
+      id,
+      label: "New service profile",
+      description: "",
+      match: { seriesIds: [], keywords: [], serviceCountOnly: true },
+      serviceCounts: {},
+    };
+    setDraft(prev => {
+      const next = { ...prev, profiles: { ...(prev.profiles || {}), [id]: profile } };
+      setRawText(JSON.stringify(next, null, 2));
+      return next;
+    });
+    setSelectedId(id);
+    setForm(profileToForm(profile));
+    setSaved(false);
+  };
+
+  const deleteProfile = (id) => {
+    if (!id || !window.confirm(`Delete import profile "${id}"?`)) return;
+    setDraft(prev => {
+      const profiles = { ...(prev.profiles || {}) };
+      delete profiles[id];
+      const next = { ...prev, profiles };
+      const firstId = Object.keys(profiles)[0] || "";
+      setSelectedId(firstId);
+      setForm(profileToForm(profiles[firstId]));
+      setRawText(JSON.stringify(next, null, 2));
+      return next;
+    });
+    setSaved(false);
+  };
+
+  const updateServiceRow = (index, patch) => {
+    setForm(prev => ({
+      ...prev,
+      serviceRows: prev.serviceRows.map((row, i) => i === index ? { ...row, ...patch } : row),
+    }));
+    setSaved(false);
+  };
+
+  const addServiceRow = () => {
+    setForm(prev => ({
+      ...prev,
+      serviceRows: [
+        ...(prev.serviceRows || []),
+        { key: "+", label: "", servicesText: "", hasServices: true, hasRealFood: false, hasDroppingBag: false },
+      ],
+    }));
+    setSaved(false);
+  };
+
+  const removeServiceRow = (index) => {
+    setForm(prev => ({
+      ...prev,
+      serviceRows: prev.serviceRows.filter((_, i) => i !== index),
+    }));
+    setSaved(false);
+  };
+
+  const applyRawJson = () => {
+    try {
+      const payload = normalizeImportProfilesConfig(JSON.parse(rawText));
+      const firstId = Object.keys(payload.profiles)[0] || "";
+      setDraft(payload);
+      setSelectedId(firstId);
+      setForm(profileToForm(payload.profiles[firstId]));
+      setError("");
+      setSaved(false);
+    } catch (e) {
+      setError(`Invalid JSON: ${e.message}`);
+    }
+  };
+
+  const handleSave = async () => {
+    setSaving(true); setError(""); setSaved(false);
+    try {
+      let payload = draft;
+      if (selectedId) {
+        const profile = formToProfile(form);
+        if (!profile.id) throw new Error("Profile ID is required.");
+        const profiles = { ...(draft.profiles || {}) };
+        if (selectedId !== profile.id) delete profiles[selectedId];
+        profiles[profile.id] = profile;
+        payload = normalizeImportProfilesConfig({ ...draft, profiles });
+      }
+      await onSave("importProfiles", payload);
+      setBase(clone(payload));
+      setDraft(clone(payload));
+      setSelectedId(Object.keys(payload.profiles)[0] || "");
+      setRawText(JSON.stringify(payload, null, 2));
+      setSaved(true);
+      onDirtyChange?.(false);
+    } catch (e) {
+      setError(e.message);
+    }
+    setSaving(false);
+  };
+
+  const handleReset = () => {
+    const firstId = Object.keys(base.profiles)[0] || "";
+    setDraft(clone(base));
+    setSelectedId(firstId);
+    setForm(profileToForm(base.profiles[firstId]));
+    setRawText(JSON.stringify(base, null, 2));
+    setSaved(false);
+    setError("");
+    onDirtyChange?.(false);
+  };
+
+  const inputDisabled = !canWrite || saving;
+  const selectedProfile = selectedId ? draft.profiles[selectedId] : null;
+
+  return (
+    <div style={{ maxWidth: 1100 }}>
+      <div style={{ marginBottom: 18 }}>
+        <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.accentAmber, letterSpacing: "0.16em", textTransform: "uppercase", marginBottom: 4 }}>
+          Import Profiles
+        </div>
+        <h2 style={{ ...ADMIN_TYPE.lg, margin: 0, color: ADMIN_COLORS.textPrimary }}>Service Mapping Profiles</h2>
+        <p style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.textMuted, margin: "4px 0 0", maxWidth: 680 }}>
+          Structured editor for checkpoint service vocabularies. Import Mode 2 reads this same Firestore document.
+        </p>
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(220px, 280px) minmax(0, 1fr)", gap: 14, alignItems: "start" }}>
+        <div style={{ ...ADMIN_S.cardInset }}>
+          <div style={{ ...ADMIN_S.rowBetween, marginBottom: 10 }}>
+            <FieldLabel>Profiles</FieldLabel>
+            <button onClick={addProfile} disabled={inputDisabled} style={{ ...ADMIN_S.btn, ...ADMIN_S.btnPrimary, padding: "4px 8px", opacity: inputDisabled ? 0.55 : 1 }}>
+              Add
+            </button>
+          </div>
+          {profileIds.length === 0 && <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.textSubtle }}>No profiles yet.</div>}
+          {profileIds.map(id => {
+            const profile = draft.profiles[id];
+            const active = id === selectedId;
+            return (
+              <button
+                key={id}
+                onClick={() => selectProfile(id)}
+                style={{
+                  width: "100%",
+                  textAlign: "left",
+                  background: active ? ADMIN_COLORS.accentBlueBg : "transparent",
+                  border: `1px solid ${active ? ADMIN_COLORS.accentBlueBorder : ADMIN_COLORS.surfaceBorder}`,
+                  borderRadius: ADMIN_RADIUS.md,
+                  padding: "9px 10px",
+                  marginBottom: 8,
+                  cursor: "pointer",
+                  color: ADMIN_COLORS.textPrimary,
+                  fontFamily: ADMIN_TYPE.fontFamily,
+                }}
+              >
+                <div style={{ ...ADMIN_TYPE.md, fontWeight: 700 }}>{profile.label || id}</div>
+                <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle, marginTop: 3 }}>
+                  {(profile.match?.seriesIds || []).join(", ") || "keyword/service match"} - {Object.keys(profile.serviceCounts || {}).length} packages
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        <div style={{ minWidth: 0 }}>
+          {selectedProfile ? (
+            <div style={{ ...ADMIN_S.cardInset, marginBottom: 14 }}>
+              <div style={{ ...ADMIN_S.rowBetween, alignItems: "flex-start", gap: 12, marginBottom: 12 }}>
+                <div>
+                  <div style={{ ...ADMIN_TYPE.md, fontWeight: 700, color: ADMIN_COLORS.textPrimary }}>Profile Detail</div>
+                  <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle }}>Matching rules + service package decoder.</div>
+                </div>
+                <button onClick={() => deleteProfile(selectedId)} disabled={inputDisabled} style={{ ...ADMIN_S.btn, ...ADMIN_S.btnGhost, color: ADMIN_COLORS.accentRed }}>
+                  Delete
+                </button>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
+                <ConfigInput disabled={inputDisabled} label="Profile ID" value={form.id} onChange={v => setForm(f => ({ ...f, id: v }))} hint="Stable id, e.g. utmb_service_counts" />
+                <ConfigInput disabled={inputDisabled} label="Label" value={form.label} onChange={v => setForm(f => ({ ...f, label: v }))} />
+              </div>
+              <ConfigInput disabled={inputDisabled} label="Description" value={form.description} onChange={v => setForm(f => ({ ...f, description: v }))} />
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
+                <ConfigInput disabled={inputDisabled} label="Series IDs" value={form.seriesIdsText} onChange={v => setForm(f => ({ ...f, seriesIdsText: v }))} hint="Comma-separated, e.g. utmb_world_series" />
+                <ConfigInput disabled={inputDisabled} label="Keywords" value={form.keywordsText} onChange={v => setForm(f => ({ ...f, keywordsText: v }))} hint="Comma-separated event/race keywords" />
+              </div>
+              <ConfigToggle
+                label="Match service-count-only imports"
+                value={form.serviceCountOnly}
+                onChange={value => !inputDisabled && setForm(f => ({ ...f, serviceCountOnly: value }))}
+                hint="Use this profile when imported checkpoints contain serviceCount values."
+              />
+              <button onClick={() => commitFormToDraft()} disabled={inputDisabled} style={{ ...ADMIN_S.btn, ...ADMIN_S.btnPrimary, opacity: inputDisabled ? 0.55 : 1 }}>
+                Apply Profile Changes
+              </button>
+            </div>
+          ) : (
+            <div style={{ ...ADMIN_S.emptyState, marginBottom: 14 }}>Create an import profile to begin.</div>
+          )}
+
+          {selectedProfile && (
+            <div style={{ ...ADMIN_S.cardInset, marginBottom: 14, overflowX: "auto" }}>
+              <div style={{ ...ADMIN_S.rowBetween, marginBottom: 12 }}>
+                <FieldLabel>Service Count Packages</FieldLabel>
+                <button onClick={addServiceRow} disabled={inputDisabled} style={{ ...ADMIN_S.btn, ...ADMIN_S.btnPrimary, padding: "4px 8px", opacity: inputDisabled ? 0.55 : 1 }}>
+                  Add Package
+                </button>
+              </div>
+              <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 820 }}>
+                <thead>
+                  <tr>
+                    <th style={permissionTh}>Key</th>
+                    <th style={permissionTh}>Label</th>
+                    <th style={permissionTh}>Services CSV</th>
+                    <th style={permissionTh}>Food</th>
+                    <th style={permissionTh}>Drop bag</th>
+                    <th style={permissionTh}></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(form.serviceRows || []).map((row, index) => (
+                    <tr key={`${row.key}-${index}`}>
+                      <td style={permissionTd}><input value={row.key} disabled={inputDisabled} onChange={e => updateServiceRow(index, { key: e.target.value })} style={{ ...ADMIN_S.input, marginBottom: 0, width: 58 }} /></td>
+                      <td style={permissionTd}><input value={row.label} disabled={inputDisabled} onChange={e => updateServiceRow(index, { label: e.target.value })} style={{ ...ADMIN_S.input, marginBottom: 0, minWidth: 180 }} /></td>
+                      <td style={permissionTd}><input value={row.servicesText} disabled={inputDisabled} onChange={e => updateServiceRow(index, { servicesText: e.target.value })} style={{ ...ADMIN_S.input, marginBottom: 0, minWidth: 240 }} /></td>
+                      <td style={permissionTd}><input type="checkbox" disabled={inputDisabled} checked={row.hasRealFood} onChange={e => updateServiceRow(index, { hasRealFood: e.target.checked, hasServices: true })} /></td>
+                      <td style={permissionTd}><input type="checkbox" disabled={inputDisabled} checked={row.hasDroppingBag} onChange={e => updateServiceRow(index, { hasDroppingBag: e.target.checked, hasServices: true })} /></td>
+                      <td style={permissionTd}><button onClick={() => removeServiceRow(index)} disabled={inputDisabled} style={{ ...ADMIN_S.btn, ...ADMIN_S.btnGhost }}>Remove</button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {(form.serviceRows || []).length === 0 && (
+                <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.textSubtle, padding: "18px 0" }}>No service count packages configured.</div>
+              )}
+            </div>
+          )}
+
+          <div style={{ ...ADMIN_S.cardInset }}>
+            <FieldLabel>Advanced JSON</FieldLabel>
+            <textarea
+              value={rawText}
+              onChange={e => { setRawText(e.target.value); setSaved(false); }}
+              disabled={inputDisabled}
+              spellCheck={false}
+              style={{ ...ADMIN_S.input, minHeight: 220, resize: "vertical", fontFamily: ADMIN_TYPE.fontMono, fontSize: 11, lineHeight: 1.55, opacity: canWrite ? 1 : 0.75 }}
+            />
+            <div style={{ ...ADMIN_S.rowBetween, gap: 10, flexWrap: "wrap" }}>
+              <div style={{ ...ADMIN_TYPE.xs, color: error ? ADMIN_COLORS.accentRed : saved ? ADMIN_COLORS.accentBlue : ADMIN_COLORS.textSubtle }}>
+                {error || (saved ? "Saved" : "Raw JSON is advanced mode; click Apply JSON before saving if edited.")}
+              </div>
+              <button onClick={applyRawJson} disabled={inputDisabled} style={{ ...ADMIN_S.btn, ...ADMIN_S.btnGhost, opacity: inputDisabled ? 0.55 : 1 }}>
+                Apply JSON
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <SaveBar
+        onSave={handleSave}
+        onReset={handleReset}
+        saving={saving}
+        saved={saved}
+        dirty={dirty}
+        error={error}
+        disabled={!canWrite}
+      />
+    </div>
+  );
+}
+
 function ImportProfilesTab({ config, onSave, canWrite, onDirtyChange }) {
   const baseText = JSON.stringify(config || { profiles: {} }, null, 2);
   const [text, setText] = useState(baseText);
@@ -2182,7 +2857,7 @@ const CONFIG_TABS = [
   { id: "dashboard",  label: "Dashboard",        phase: null },
   { id: "permissions",label: "Permissions",      phase: null },
   { id: "integrations", label: "Integrations",    phase: null },
-  { id: "datalog",    label: "DataLog",          phase: "D4", locked: true },
+  { id: "datalog",    label: "DataLog",          phase: null },
   { id: "registry",   label: "Registry",         phase: null },
   { id: "seed",       label: "Data Utilities",   phase: null },
   { id: "import",     label: "Import Profiles",  phase: null },
@@ -2267,7 +2942,7 @@ export default function AdminConfigTab({ can = () => true, initialTab = "general
     );
   }
 
-  const noConfig = !config.system || !config.milestones || !config.dashboardWidgets || !config.permissions || !config.importProfiles;
+  const noConfig = !config.system || !config.milestones || !config.dashboardWidgets || !config.permissions || !config.dataLogConfig || !config.importProfiles;
 
   return (
     <div style={{ display: "flex", height: "100%", fontFamily: ADMIN_TYPE.fontFamily, color: ADMIN_COLORS.textPrimary }}>
@@ -2379,7 +3054,14 @@ export default function AdminConfigTab({ can = () => true, initialTab = "general
         {active === "integrations" && (
           <IntegrationsTab canWrite={can("config", "write")} />
         )}
-        {active === "datalog"     && <LockedTab label="DataLog Configuration"   phase="D4" />}
+        {active === "datalog"     && (
+          <DataLogTab
+            config={config.dataLogConfig}
+            onSave={handleSave}
+            canWrite={can("config", "write")}
+            onDirtyChange={dirty => setTabDirty("datalog", dirty)}
+          />
+        )}
         {active === "registry"    && <RegistryTab canWrite={can("config", "write")} initialEditorMode={registryMode} />}
         {active === "seed"        && (
           can("seed", "read")
@@ -2387,7 +3069,7 @@ export default function AdminConfigTab({ can = () => true, initialTab = "general
             : <LockedTab label="Data Utilities require seed access" phase="ADMIN" />
         )}
         {active === "import"      && (
-          <ImportProfilesTab
+          <ImportProfilesStructuredTab
             config={config.importProfiles}
             onSave={handleSave}
             canWrite={can("config", "write")}
@@ -2397,4 +3079,27 @@ export default function AdminConfigTab({ can = () => true, initialTab = "general
       </div>
     </div>
   );
+}
+
+function normalizeDataLogConfig(config = {}) {
+  const levels = { ...DEFAULT_DATA_LOG_CONFIG.levels, ...(config?.levels ?? {}) };
+  const features = { ...DEFAULT_DATA_LOG_CONFIG.features, ...(config?.features ?? {}) };
+  Object.keys(features).forEach(featureKey => {
+    const feature = features[featureKey] ?? {};
+    features[featureKey] = {
+      enabled: feature.enabled !== false,
+      level: levels[feature.level] ? feature.level : "full",
+    };
+  });
+
+  const overrides = {};
+  Object.entries(config?.overrides ?? {}).forEach(([key, override]) => {
+    const normalizedKey = String(key || "").trim();
+    if (!normalizedKey) return;
+    overrides[normalizedKey] = {
+      level: levels[override?.level] ? override.level : "full",
+    };
+  });
+
+  return { features, levels, overrides };
 }

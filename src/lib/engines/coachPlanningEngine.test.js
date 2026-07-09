@@ -50,7 +50,8 @@ describe("buildCoachPlanningModule", () => {
       maxWeeks: 12,
     });
 
-    expect(module.version).toBe("coach_planning_module_v1");
+    expect(module.version).toBe("coach_planning_module_v3");
+    expect(module.planningCalendar.primary.id).toBe("ccc");
     expect(module.contracts.parent).toBe("macroPlan");
     expect(module.contracts.child).toBe("weeklyBlueprint");
     expect(module.macroPlan.weeks).toHaveLength(12);
@@ -94,6 +95,19 @@ describe("buildCoachPlanningModule", () => {
     expect(module.macroPlan.revision.signals).toContain("more_recovery");
     expect(module.weeklyBlueprint.engineInputs.planningContext.unavailableDays).toEqual(["thu"]);
     expect(module.weeklyBlueprint.planItems.find(item => item.day === "thu").type).toBe("rest");
+  });
+
+  it("selects Registered before Target when the caller does not provide a primary", () => {
+    const registered = { ...TARGET_RACE, id: "registered", status: "registered", name: "Registered Race" };
+    const module = buildCoachPlanningModule({
+      athlete: ATHLETE,
+      weekly: WEEKLY_HISTORY[0],
+      weeklySignals: WEEKLY_HISTORY,
+      races: [TARGET_RACE, registered],
+      targetWeekId: "2026-W25",
+    });
+    expect(module.targetRace.id).toBe("registered");
+    expect(module.planningCalendar.primary.id).toBe("registered");
   });
 
   it("does not compound the same chat macro calibration when reusing the plan", () => {

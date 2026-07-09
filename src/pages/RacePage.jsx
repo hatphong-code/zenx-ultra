@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLang } from "../lib/i18n";
-import { addRace, getRaces, updateRace, deleteRace, saveRaceFuelingOutcome, getRaceHistory, updateRaceStatus, cancelRace, markRaceDNF, markRaceDNS, clearStaleFlags, loadRaceWithCheckpoints, buildRaceEngineInput, buildPredictionInput } from "../lib/db/userRaceDb.js";
+import { addRace, getRaces, updateRace, deleteRace, saveRaceFuelingOutcome, getRaceHistory, updateRaceStatus, cancelRace, markRaceDNF, markRaceDNS, setRaceOutcome, loadRaceWithCheckpoints, buildRaceEngineInput } from "../lib/db/userRaceDb.js";
 import { computeRSI, classifyCutoffStructure, normalizeFirestoreCheckpoints } from "../lib/engines/raceEngine";
 import { getAthleteProfile } from "../lib/db/profileDb";
 import { getRecentWeeklySignals } from "../lib/db/trainingDb";
@@ -19,6 +19,21 @@ import SaveButton   from "../components/ui/SaveButton";
 import { Button, EmptyState, PageHeader, TabBar, ZCard } from "../components/ui";
 import RaceOutcomePanel from "../components/RaceOutcomePanel";
 import ChecklistPage    from "./ChecklistPage";
+import { recomputeRaceCampaign } from "../lib/flows/raceCampaignFlow";
+import { calculatePrepLeadDays, deriveRaceCampaignLifecycle, orderPreRaceCampaigns, resolvePlanningRace, resolvePrimaryRace } from "../lib/domain/raceCampaign";
+import { acknowledgeRaceUpdate } from "../lib/db/raceCampaignDb";
+import { getRaceFocus, setRaceFocus } from "../lib/db/raceFocusDb";
+import { reconcileActivePlanRaceContext } from "../lib/flows/racePlanContinuityFlow";
+import { reconcileRaceOutcomes } from "../lib/flows/raceOutcomeFlow";
+import { getActivitiesForDisplay } from "../lib/db/integrationDb";
+import { db } from "../firebase";
+import { assessOfflineRaceBundle, buildOfflineRaceBundle } from "../lib/offline/raceBundle";
+import { deleteOfflineRaceBundle, listOfflineRaceBundles, saveOfflineRaceBundle } from "../lib/offline/raceBundleDb";
+import { listLocalRaceDayCheckinCorrections, listLocalRaceDayCheckins } from "../lib/offline/raceBundleDb";
+import { correctRaceDayCheckin, recordRaceDayCheckin, syncRaceDayCheckins } from "../lib/offline/raceDayCheckinSync";
+import { buildCheckpointScenario } from "../lib/engines/raceDayExecutionEngine";
+import { rankRaceEntries } from "../lib/engines/raceEntryIntelligenceEngine";
+import { deriveRaceLogistics, filterRaceLogistics } from "../lib/engines/raceLogisticsEngine";
 
 // Cloud Function URL — same region as askCoach
 const WEATHER_FN = "https://asia-southeast1-zenx-ultra.cloudfunctions.net/getWeather";
@@ -29,6 +44,13 @@ function fmtCutoff(hrs) {
   const h = Math.floor(hrs);
   const m = Math.round((hrs - h) * 60);
   return m > 0 ? `${h}h ${m}m` : `${h}h`;
+}
+
+function formatPredictionEvidence(item) {
+  return String(item)
+    .replace(/^profile_/, "")
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, c => c.toUpperCase());
 }
 
 // ── Date helpers ───────────────────────────────────────────────────────────────
@@ -63,7 +85,7 @@ function deriveIsMultiDay(startTime, totalCutoffHrs) {
 }
 
 // Terminal statuses — no further action needed
-const TERMINAL_STATUSES = ["completed", "cancelled", "dnf", "dns"];
+const TERMINAL_STATUSES = ["finished", "completed", "cancelled", "dnf", "dns"];
 
 function raceCardStatusPriority(status) {
   return status === "registered" ? 0 : status === "target" ? 1 : 2;
@@ -79,16 +101,19 @@ function raceCardDateValue(race) {
   }
 }
 
-function sortRaceCards(races) {
-  return [...races].sort((a, b) => {
+function sortRaceCards(races, focusRaceId = null) {
+  const active = orderPreRaceCampaigns(races, { focusRaceId });
+  const activeIds = new Set(active.map(race => race.id));
+  const inactive = races.filter(race => !activeIds.has(race.id)).sort((a, b) => {
     const sp = raceCardStatusPriority(a.status) - raceCardStatusPriority(b.status);
     if (sp !== 0) return sp;
     return raceCardDateValue(a) - raceCardDateValue(b);
   });
+  return [...active, ...inactive];
 }
 
-function getPrimaryRace(races) {
-  return sortRaceCards(races).find(r => !TERMINAL_STATUSES.includes(r.status));
+function getPrimaryRace(races, focusRaceId = null) {
+  return resolvePrimaryRace(races, new Date(), focusRaceId) ?? sortRaceCards(races, focusRaceId).find(r => !TERMINAL_STATUSES.includes(r.status));
 }
 
 // ── RSI Gauge ──────────────────────────────────────────────────────────────────
@@ -577,10 +602,13 @@ function ProbDisplay({ pred }) {
     confidenceScore,
     estimatedFinishHrs, cutoffSafetyMargin,
     estimatedPaceMinPerKm, effectiveCutoff,
+    calibration,
+    status, missingEvidence = [], estimatedFinishRangeHrs,
   } = pred;
 
   const col    = p >= 70 ? "var(--z-accent)" : p >= 50 ? "var(--z-amber)" : "var(--z-red)";
   const sigCol = { none:"var(--z-accent)", watch:"var(--z-yellow)", warning:"var(--z-amber)", critical:"var(--z-red)" }[riskEscalationSignal] ?? "var(--z-muted)";
+  const profileMissing = missingEvidence.filter(item => String(item).startsWith("profile_"));
 
   function fmtHrs(h) {
     if (h == null) return "—";
@@ -597,6 +625,11 @@ function ProbDisplay({ pred }) {
 
   return (
     <motion.div style={S.predCard} initial={{ opacity:0, y:8 }} animate={{ opacity:1, y:0 }}>
+      {status && status !== "active" && (
+        <div style={{ marginBottom:10, padding:"8px 10px", border:"1px solid rgba(var(--z-amber-rgb), 0.25)", borderRadius:6, color:"var(--z-amber)", fontSize:11, fontFamily:"monospace" }}>
+          {status.toUpperCase().replaceAll("_", " ")} · {missingEvidence.join(" · ").replaceAll("_", " ")}
+        </div>
+      )}
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:10 }}>
         <SectionLabel style={{ marginBottom:0 }}>{t.race.finishProb}</SectionLabel>
         <span style={{ fontSize:11, letterSpacing:"0.1em", color:sigCol, border:`1px solid color-mix(in srgb, ${sigCol} 25%, transparent)`, padding:"2px 7px", borderRadius:3, fontFamily:"monospace" }}>
@@ -611,11 +644,37 @@ function ProbDisplay({ pred }) {
         <motion.div style={{ height:"100%", borderRadius:2, background:col }} initial={{ width:0 }} animate={{ width:`${p}%` }} transition={{ duration:1 }}/>
       </div>
 
+      <div style={{
+        marginBottom:12, padding:"6px 8px", borderRadius:5,
+        border:"1px solid var(--z-border-muted)", background:"rgba(var(--z-bg-rgb), 0.16)",
+        color: calibration?.status === "applied" ? "var(--z-accent)" : "var(--z-dim)",
+        fontSize:10, fontFamily:"monospace", letterSpacing:"0.06em",
+      }}>
+        {calibration?.status === "applied"
+          ? `${t.race.calibrationApplied ?? "PERSONALIZED"} · ${Math.max(calibration.probabilitySamples ?? 0, calibration.finishTimeSamples ?? 0)} ${t.race.calibrationRaces ?? "RACES"} · ${calibration.probabilitySource === "distance_band" || calibration.finishTimeSource === "distance_band" ? (t.race.calibrationBand ?? "DISTANCE BAND") : (t.race.calibrationGlobal ?? "GLOBAL")}`
+          : (t.race.calibrationCollecting ?? "BASE MODEL · CALIBRATION COLLECTING")}
+      </div>
+
+      {profileMissing.length > 0 && (
+        <div style={{ marginBottom:12, padding:"8px 9px", borderRadius:6, border:"1px solid rgba(var(--z-amber-rgb), 0.24)", background:"rgba(var(--z-amber-rgb), 0.06)" }}>
+          <div style={{ fontSize:10, color:"var(--z-amber)", fontFamily:"monospace", letterSpacing:"0.1em", marginBottom:5 }}>
+            PROFILE CONFIDENCE GUARD
+          </div>
+          <div style={{ display:"flex", flexWrap:"wrap", gap:5 }}>
+            {profileMissing.slice(0, 4).map(item => (
+              <span key={item} style={{ fontSize:10.5, color:"var(--z-muted)", border:"1px solid var(--z-border-muted)", padding:"2px 6px", borderRadius:3, fontFamily:"monospace" }}>
+                {formatPredictionEvidence(item)}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
       {estimatedFinishHrs && (
         <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:6, marginBottom:12,
           background:"rgba(var(--z-bg-rgb), 0.2)", borderRadius:7, padding:"8px 6px" }}>
           {[
-            [t.race.estFinishTime, fmtHrs(estimatedFinishHrs), "var(--z-t1)"],
+            [t.race.estFinishTime, estimatedFinishRangeHrs?.length === 2 ? `${fmtHrs(estimatedFinishRangeHrs[0])}–${fmtHrs(estimatedFinishRangeHrs[1])}` : fmtHrs(estimatedFinishHrs), "var(--z-t1)"],
             [t.race.cutoffBuffer,  cutoffSafetyMargin != null ? fmtHrs(cutoffSafetyMargin) : "—", marginCol],
             [t.race.paceRequired,  estimatedPaceMinPerKm ? `${estimatedPaceMinPerKm}'/km` : "—", "var(--z-muted)"],
           ].map(([lbl, val, c]) => (
@@ -947,7 +1006,7 @@ function FuelingOutcomeForm({ uid, raceId, existing, autoOpen = false, onSaved }
  * - Race is FUTURE (not past) → show "CANCEL RACE" with reason selector
  * - Race is PAST → show "MARK COMPLETED", "DNF", "DNS" buttons
  */
-function RaceActionPanel({ race, uid, onStatusChanged }) {
+function RaceActionPanel({ race, uid, onStatusChanged, onCancelled }) {
   const { t } = useLang();
   const [cancelOpen,  setCancelOpen]  = useState(false);
   const [cancelReason, setCancelReason] = useState("injury");
@@ -959,13 +1018,14 @@ function RaceActionPanel({ race, uid, onStatusChanged }) {
   const [dnsReason,   setDnsReason]   = useState("injury");
   const [busy,        setBusy]        = useState(false);
   const [completingId, setCompletingId] = useState(null);
+  const [overrideOpen, setOverrideOpen] = useState(false);
 
   const status = race.status;
   const past   = isRacePast(race);
 
   // ── Terminal status badge ──────────────────────────────────────────────────
   const terminalStyle = {
-    completed: { color:"var(--z-muted)", border:"1px solid rgba(var(--z-muted-rgb), 0.3)", bg:"rgba(var(--z-muted-rgb), 0.06)", label:"✓ COMPLETED" },
+    completed: { color:"var(--z-muted)", border:"1px solid rgba(var(--z-muted-rgb), 0.3)", bg:"rgba(var(--z-muted-rgb), 0.06)", label:"✓ FINISHED" },
     cancelled: { color:"var(--z-red)", border:"1px solid rgba(var(--z-red-rgb), 0.25)", bg:"rgba(var(--z-red-rgb), 0.06)",  label:"✕ CANCELLED" },
     dnf:       { color:"var(--z-amber)", border:"1px solid rgba(var(--z-amber-rgb), 0.3)",  bg:"rgba(var(--z-amber-rgb), 0.06)", label:"◐ DNF" },
     dns:       { color:"var(--z-dim)", border:"1px solid rgba(var(--z-dim-rgb), 0.4)",   bg:"rgba(var(--z-dim-rgb), 0.06)",  label:"— DNS" },
@@ -985,6 +1045,27 @@ function RaceActionPanel({ race, uid, onStatusChanged }) {
             <span style={{ color:"var(--z-dim)", marginLeft:8 }}>· at {race.dnfAtCp}</span>
           )}
         </div>
+        {["completed", "dnf", "dns"].includes(status) && (
+          <div style={{ marginTop:6 }}>
+            {race.outcome?.source === "activity_inference" && (
+              <div style={{ fontSize:9, color:"var(--z-indigo)", fontFamily:"monospace", textAlign:"center", marginBottom:5 }}>
+                AUTO · {race.outcome.confidence ?? 0}% CONFIDENCE · USER CAN OVERRIDE
+              </div>
+            )}
+            <button disabled={busy} onClick={() => setOverrideOpen(open => !open)} style={{ width:"100%", padding:"6px", background:"transparent", border:"1px solid var(--z-border-muted)", borderRadius:6, color:"var(--z-dim)", fontSize:9, fontFamily:"monospace", letterSpacing:"0.08em", cursor:"pointer" }}>
+              {overrideOpen ? "CLOSE" : "CORRECT OUTCOME"}
+            </button>
+            {overrideOpen && (
+              <div style={{ display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:5, marginTop:5 }}>
+                {["finished", "dnf", "dns"].map(value => (
+                  <button key={value} disabled={busy} onClick={() => doOverride(value)} style={{ padding:"7px 4px", borderRadius:6, border:"1px solid var(--z-border-muted)", background:"var(--z-card)", color:"var(--z-muted)", fontSize:9, fontFamily:"monospace", cursor:"pointer" }}>
+                    {value.toUpperCase()}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
         {/* Fueling outcome for completed races */}
         {status === "completed" && (
           <FuelingOutcomeForm
@@ -1016,6 +1097,9 @@ function RaceActionPanel({ race, uid, onStatusChanged }) {
     setBusy(true);
     try {
       await cancelRace(uid, race.id, cancelReason, cancelNotes);
+      if (onCancelled) {
+        await onCancelled(race).catch(error => console.warn("[RacePage] plan continuity transition:", error));
+      }
       setCancelOpen(false);
       onStatusChanged?.();
     } catch (e) { console.error(e); }
@@ -1128,6 +1212,12 @@ function RaceActionPanel({ race, uid, onStatusChanged }) {
   // ── PAST RACE ────────────────────────────────────────────────────────────────
   return (
     <div style={{ marginTop:10 }}>
+      {race.outcomeInference?.status && !race.outcomeInference.autoApplicable && (
+        <div style={{ marginBottom:7, padding:"8px 10px", borderRadius:7, background:"rgba(var(--z-indigo-rgb), 0.06)", border:"1px solid rgba(var(--z-indigo-rgb), 0.2)", fontSize:10, color:"var(--z-indigo)", fontFamily:"monospace", lineHeight:1.45 }}>
+          ACTIVITY SUGGESTION · {race.outcomeInference.status.toUpperCase()} · {race.outcomeInference.confidence}% CONFIDENCE<br/>
+          <span style={{ color:"var(--z-dim)" }}>Needs your confirmation — not applied automatically.</span>
+        </div>
+      )}
       {/* Primary: MARK COMPLETED */}
       {!dnfOpen && !dnsOpen && (
         <button onClick={doComplete} disabled={busy} style={{
@@ -1249,6 +1339,157 @@ function RaceActionPanel({ race, uid, onStatusChanged }) {
 }
 
 // ── Fueling Panel ──────────────────────────────────────────────────────────────
+function OfflineRaceControl({ uid, race, prediction, fueling, carry, checkpoints, gear, environment, existing, lang, onChanged }) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const freshness = assessOfflineRaceBundle(existing, race);
+  const save = async () => {
+    setBusy(true); setMessage("");
+    try {
+      const bundle = buildOfflineRaceBundle({ uid, race, prediction, fueling, carry, checkpoints, gear, environment });
+      await saveOfflineRaceBundle(bundle);
+      navigator.storage?.persist?.().catch(() => false);
+      setMessage(lang === "vi" ? "Đã lưu race bundle trên thiết bị." : "Race bundle saved on this device.");
+      onChanged?.();
+    } catch (error) { setMessage(error.message); }
+    finally { setBusy(false); }
+  };
+  const remove = async () => {
+    setBusy(true);
+    try { await deleteOfflineRaceBundle(uid, race.id); setMessage(""); onChanged?.(); }
+    finally { setBusy(false); }
+  };
+  return (
+    <ZCard style={{ marginBottom:12, borderColor:"rgba(var(--z-indigo-rgb), 0.28)" }}>
+      <div style={{ display:"flex", justifyContent:"space-between", gap:10, alignItems:"center" }}>
+        <div>
+          <SectionLabel>{lang === "vi" ? "RACE-DAY OFFLINE" : "RACE-DAY OFFLINE"}</SectionLabel>
+          <p style={{ margin:0, color:"var(--z-muted)", fontSize:11, lineHeight:1.5 }}>
+            {existing
+              ? (lang === "vi" ? `Đã lưu ${new Date(existing.savedAt).toLocaleString("vi-VN")}` : `Saved ${new Date(existing.savedAt).toLocaleString()}`)
+              : (lang === "vi" ? "Lưu prediction, checkpoint, fueling và gear trên thiết bị này." : "Keep prediction, checkpoints, fueling and gear on this device.")}
+          </p>
+          {existing && freshness.requiresUpdate && <div style={{ color:"var(--z-amber)", fontSize:10, fontFamily:"monospace", marginTop:4 }}>{lang === "vi" ? "BUNDLE CẦN CẬP NHẬT" : "BUNDLE UPDATE REQUIRED"} · {freshness.reasons.join(" · ")}</div>}
+        </div>
+        <div style={{ display:"flex", gap:6, flexShrink:0 }}>
+          <Button variant="primary" disabled={busy} onClick={save}>{busy ? "..." : existing ? (lang === "vi" ? "CẬP NHẬT" : "UPDATE") : (lang === "vi" ? "LƯU OFFLINE" : "SAVE OFFLINE")}</Button>
+          {existing && <Button variant="danger" disabled={busy} onClick={remove}>{lang === "vi" ? "XÓA" : "REMOVE"}</Button>}
+        </div>
+      </div>
+      {message && <div style={{ marginTop:8, color:"var(--z-accent)", fontSize:10, fontFamily:"monospace" }}>{message}</div>}
+    </ZCard>
+  );
+}
+
+function RaceContextStrip({ race, lifecycle, lang, onJourney, onPreparation }) {
+  if (!race) return null;
+  const commitment = race.commitment ?? race.status ?? "target";
+  const days = lifecycle?.daysToRace;
+  const phase = lifecycle?.phase ?? "training";
+  const preparationOpen = ["preparation", "race_week", "race_day"].includes(phase);
+  const phaseCopy = {
+    training: lang === "vi" ? "Ưu tiên tập luyện và readiness. Chưa cần mở toàn bộ gear/checklist." : "Training and readiness are the priority. Detailed gear and checklist can wait.",
+    preparation: lang === "vi" ? "Đã đến lúc khóa logistics, gear và fueling." : "It is time to lock logistics, gear and fueling.",
+    race_week: lang === "vi" ? "Race week: giảm quyết định mới, kiểm tra và thực thi." : "Race week: reduce new decisions, verify and execute.",
+    race_day: lang === "vi" ? "Race day: theo kế hoạch đã khóa và checkpoint thực tế." : "Race day: follow the locked plan and real checkpoint evidence.",
+  }[phase] ?? (lang === "vi" ? "Theo dõi readiness và kế hoạch hiện tại." : "Follow current readiness and plan context.");
+  return (
+    <div style={{ display:"grid", gridTemplateColumns:"minmax(0,1fr) auto", gap:12, alignItems:"center", padding:"10px 12px", marginBottom:12, border:"1px solid var(--z-border-muted)", borderRadius:8, background:"var(--z-panel)" }}>
+      <div style={{ minWidth:0 }}>
+        <div style={{ display:"flex", gap:6, alignItems:"center", marginBottom:4 }}>
+          <span style={{ color:commitment === "registered" ? "var(--z-accent)" : "var(--z-indigo)", fontSize:9, fontFamily:"monospace", letterSpacing:"0.1em" }}>{String(commitment).toUpperCase()}</span>
+          {Number.isFinite(days) && <span style={{ color:"var(--z-t1)", fontSize:11, fontFamily:"var(--z-font-serif)" }}>{days === 0 ? "RACE DAY" : `D-${Math.max(0, days)}`}</span>}
+        </div>
+        <div style={{ color:"var(--z-t1)", fontSize:13, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{race.name ?? race._snapshot?.name}</div>
+        <div style={{ color:"var(--z-muted)", fontSize:10, lineHeight:1.5, marginTop:3 }}>{phaseCopy}</div>
+      </div>
+      <Button onClick={preparationOpen ? onPreparation : onJourney}>{preparationOpen ? (lang === "vi" ? "CHUẨN BỊ" : "PREPARE") : (lang === "vi" ? "HÀNH TRÌNH" : "JOURNEY")}</Button>
+    </div>
+  );
+}
+
+function OfflineRaceBundleView({ bundle, lang }) {
+  const checkpoints = bundle.checkpoints ?? [];
+  const gear = [...(bundle.gear?.mandatory ?? []), ...(bundle.gear?.recommended ?? [])];
+  const [checkins, setCheckins] = useState([]);
+  const [corrections, setCorrections] = useState([]);
+  const [busyCp, setBusyCp] = useState(null);
+  const reloadCheckins = () => Promise.all([
+    listLocalRaceDayCheckins(bundle.uid, bundle.raceId),
+    listLocalRaceDayCheckinCorrections(bundle.uid, bundle.raceId),
+  ]).then(([rows, correctionRows]) => { setCheckins(rows); setCorrections(correctionRows); }).catch(() => {});
+  useEffect(() => {
+    reloadCheckins();
+    const sync = () => syncRaceDayCheckins(bundle.uid, bundle.raceId).then(reloadCheckins).catch(() => {});
+    if (navigator.onLine) sync();
+    window.addEventListener("online", sync);
+    return () => window.removeEventListener("online", sync);
+  }, [bundle.uid, bundle.raceId]);
+  const effectiveCheckins = checkins.map(checkin => {
+    const correction = corrections.filter(item => item.originalCheckinId === checkin.id).sort((a, b) => String(b.correctedAt).localeCompare(String(a.correctedAt)))[0];
+    return correction ?? checkin;
+  });
+  const checkinByCp = new Map(effectiveCheckins.map(checkin => [checkin.cpLabel, checkin]));
+  const scenario = buildCheckpointScenario({ bundle, checkins:effectiveCheckins });
+  const checkIn = async cpLabel => {
+    setBusyCp(cpLabel);
+    try {
+      await recordRaceDayCheckin(bundle, cpLabel);
+      await reloadCheckins();
+      if (navigator.onLine) await syncRaceDayCheckins(bundle.uid, bundle.raceId).then(reloadCheckins).catch(() => {});
+    } finally { setBusyCp(null); }
+  };
+  const correctNow = async checkin => {
+    if (!window.confirm(lang === "vi" ? `Sửa thời gian ${checkin.cpLabel} thành thời điểm hiện tại? Bản ghi cũ vẫn được giữ.` : `Correct ${checkin.cpLabel} to the current time? The original record will be preserved.`)) return;
+    setBusyCp(checkin.cpLabel);
+    try {
+      const original = checkins.find(item => item.cpLabel === checkin.cpLabel) ?? checkin;
+      await correctRaceDayCheckin(bundle, original, new Date());
+      await reloadCheckins();
+      if (navigator.onLine) await syncRaceDayCheckins(bundle.uid, bundle.raceId).then(reloadCheckins).catch(() => {});
+    } finally { setBusyCp(null); }
+  };
+  return (
+    <div>
+      <div style={{ color:"var(--z-indigo)", fontSize:10, fontFamily:"monospace", letterSpacing:"0.1em", marginBottom:8 }}>OFFLINE BUNDLE · {new Date(bundle.savedAt).toLocaleString(lang === "vi" ? "vi-VN" : undefined)}</div>
+      <ZCard style={{ marginBottom:10 }}>
+        <SectionLabel>{bundle.race.name}</SectionLabel>
+        <div style={{ color:"var(--z-muted)", fontSize:12 }}>{bundle.race.distanceKm ?? "—"} km · +{bundle.race.elevationGainM ?? "—"} m · COT {bundle.race.totalCutoffHrs ?? "—"}h</div>
+        {bundle.prediction && <div style={{ marginTop:8, color:"var(--z-t1)", fontSize:12 }}>{lang === "vi" ? "Dự báo" : "Prediction"}: {bundle.prediction.finishProbabilityScore ?? "—"}% · {bundle.prediction.estimatedFinishHrs ?? "—"}h</div>}
+      </ZCard>
+      <ZCard style={{ marginBottom:10 }}>
+        <SectionLabel>CHECKPOINTS</SectionLabel>
+        {checkpoints.length ? checkpoints.map(cp => {
+          const checkin = checkinByCp.get(cp.cpLabel);
+          const color = checkin?.status === "cutoff_risk" ? "var(--z-red)" : checkin?.status === "behind" ? "var(--z-amber)" : "var(--z-accent)";
+          return <div key={cp.id ?? cp.cpLabel} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:8, padding:"7px 0", borderBottom:"1px solid var(--z-border-muted)", color:"var(--z-muted)", fontSize:11 }}>
+            <div><div>{cp.cpLabel} · {cp.kmMark} km</div><div style={{ color:"var(--z-dim)", marginTop:2 }}>COT {cp.cotHrsFromStart ?? "—"}h</div></div>
+            {checkin
+              ? <div style={{ textAlign:"right" }}><div style={{ color, fontFamily:"monospace", fontSize:10 }}>{checkin.status.toUpperCase()}<br/>{new Date(checkin.checkedAt).toLocaleTimeString(lang === "vi" ? "vi-VN" : undefined, { hour:"2-digit", minute:"2-digit" })} · {checkin.syncStatus.toUpperCase()}</div><button onClick={() => correctNow(checkin)} disabled={busyCp === cp.cpLabel} style={{ marginTop:3, border:0, background:"transparent", color:"var(--z-dim)", fontSize:8, fontFamily:"monospace", cursor:"pointer" }}>{lang === "vi" ? "SỬA THÀNH BÂY GIỜ" : "CORRECT TO NOW"}</button></div>
+              : <Button disabled={busyCp === cp.cpLabel} onClick={() => checkIn(cp.cpLabel)}>{busyCp === cp.cpLabel ? "..." : (lang === "vi" ? "ĐẾN CP" : "CHECK IN")}</Button>}
+          </div>;
+        }) : <div style={{ color:"var(--z-dim)", fontSize:11 }}>No checkpoint data</div>}
+      </ZCard>
+      {scenario && <ZCard style={{ marginBottom:10, borderColor:scenario.status === "cutoff_risk" ? "rgba(var(--z-red-rgb), 0.35)" : "rgba(var(--z-amber-rgb), 0.28)" }}>
+        <SectionLabel>{lang === "vi" ? "KỊCH BẢN CP TIẾP THEO" : "NEXT CHECKPOINT SCENARIO"}</SectionLabel>
+        <div style={{ color:"var(--z-t1)", fontSize:12, marginBottom:5 }}>{scenario.nextCp ? `${scenario.nextCp} · km ${scenario.nextKm}` : (lang === "vi" ? "Tiếp tục về đích" : "Continue to finish")}</div>
+        <div style={{ color:"var(--z-muted)", fontSize:11, lineHeight:1.6 }}>
+          {scenario.action === "safety_decision" ? (lang === "vi" ? "Dự báo đã vượt COT. Ưu tiên quyết định an toàn và làm theo hướng dẫn BTC." : "Projected beyond COT. Prioritize safety and follow organizer instructions.")
+            : scenario.action === "controlled_push" ? (lang === "vi" ? "Biên dưới 30 phút. Giảm thời gian dừng, giữ nỗ lực có kiểm soát; không sprint bù." : "Margin under 30 minutes. Reduce stop time and use a controlled effort; do not sprint to compensate.")
+            : scenario.action === "protect_stops" ? (lang === "vi" ? "Biên đang thu hẹp. Giữ pacing và kiểm soát thời gian ở trạm." : "Margin is narrowing. Hold pacing and control station time.")
+            : (lang === "vi" ? "Đang đúng kế hoạch. Giữ pacing, fueling và không tăng effort sớm." : "On plan. Hold pacing and fueling; do not increase effort early.")}
+          {scenario.requiredPaceMinPerKm && ` · ${scenario.requiredPaceMinPerKm} min/km max to COT`}
+        </div>
+      </ZCard>}
+      {(bundle.fueling || gear.length > 0) && <ZCard>
+        <SectionLabel>{lang === "vi" ? "FUELING & GEAR" : "FUELING & GEAR"}</SectionLabel>
+        {bundle.fueling && <div style={{ color:"var(--z-muted)", fontSize:11, marginBottom:8 }}>{bundle.fueling.gelUnitsTotal ?? "—"} gels · {bundle.fueling.fuelingFrequencyMin ?? "—"} min · {bundle.fueling.realFoodGramsTotal ?? "—"}g real food</div>}
+        {gear.slice(0, 20).map((item, index) => <div key={item.id ?? item.gearItemId ?? index} style={{ color:"var(--z-muted)", fontSize:11, padding:"3px 0" }}>• {item.name ?? item.label ?? item.gearItemId}</div>)}
+      </ZCard>}
+    </div>
+  );
+}
+
 function FuelingPanel({ plan }) {
   const { t } = useLang();
   const [expanded, setExpanded] = useState(false);
@@ -1261,6 +1502,7 @@ function FuelingPanel({ plan }) {
     fuelingSource, fuelingSrcNote } = plan;
 
   const srcBadge = {
+    post_race_learning:     { label:"PERSONALIZED", color:"var(--z-accent)" },
     race_history:          { label:"RACE HISTORY", color:"var(--z-accent)" },
     athlete_preference:    { label:"ATHLETE PREF", color:"var(--z-purple)" },
     gut_constraint:        { label:"GUT: NO GEL",  color:"var(--z-red)" },
@@ -1497,7 +1739,7 @@ function QualificationBadges({ qualifications, size = "sm" }) {
 function StaleFlagsBanner({ race, uid, onRecomputed }) {
   const { t } = useLang();
   const flags = race._staleFlags ?? {};
-  const stale = flags.rsi || flags.prediction || flags.fueling;
+  const stale = flags.rsi || flags.prediction || flags.fueling || flags.checklist;
   const [busy, setBusy] = useState(false);
 
   if (!stale) return null;
@@ -1506,13 +1748,13 @@ function StaleFlagsBanner({ race, uid, onRecomputed }) {
     flags.rsi        && "RSI",
     flags.prediction && "PREDICTION",
     flags.fueling    && "FUELING",
+    flags.checklist  && "CHECKLIST",
   ].filter(Boolean).join(" · ");
 
   async function handleRecompute() {
     setBusy(true);
     try {
-      // Clear flags — actual recompute happens when user opens RSI/Prediction tab
-      await clearStaleFlags(uid, race.id);
+      await recomputeRaceCampaign(uid, race.id, { triggeredBy: "stale_refresh" });
       onRecomputed?.();
     } catch (e) { console.error(e); }
     finally { setBusy(false); }
@@ -1553,7 +1795,7 @@ function StaleFlagsBanner({ race, uid, onRecomputed }) {
  * → fills form with _snapshot + FK fields
  * User can also tap "Custom race" to use free-form RaceForm instead.
  */
-function RacePickerForm({ onPicked, onCustom, t, S }) {
+function RacePickerForm({ onPicked, onCustom, t, S, apfAssessment = null, experience = {} }) {
   const [step,      setStep]      = useState(1);   // 1 | 2 | 3
   const [events,    setEvents]    = useState([]);
   const [editions,  setEditions]  = useState([]);
@@ -1657,6 +1899,7 @@ function RacePickerForm({ onPicked, onCustom, t, S }) {
   }
 
   const DIFF_COLOR = { B:"var(--z-accent)", A:"var(--z-yellow)", S:"var(--z-amber)", SS:"var(--z-red)" };
+  const recommendationByRace = new Map(rankRaceEntries(races, { apfAssessment, experience }).map(item => [item.race.id, item.recommendation]));
 
   const filteredEvents = events.filter(e => {
     if (!search.trim()) return true;
@@ -1783,6 +2026,8 @@ function RacePickerForm({ onPicked, onCustom, t, S }) {
           )}
           {!loading && races.map(race => {
             const diffCol = DIFF_COLOR[race.difficultyTier] ?? "var(--z-muted)";
+            const recommendation = recommendationByRace.get(race.id);
+            const fitColor = recommendation?.fit === "good_fit" ? "var(--z-accent)" : recommendation?.fit === "stretch" ? "var(--z-yellow)" : recommendation?.fit === "ambitious" ? "var(--z-amber)" : "var(--z-red)";
             return (
               <button key={race.id} onClick={() => pickRace(race)} style={{
                 width:"100%", padding:"10px 12px", marginBottom:6, textAlign:"left",
@@ -1799,6 +2044,7 @@ function RacePickerForm({ onPicked, onCustom, t, S }) {
                   </div>
                 </div>
                 <div style={{ display:"flex", gap:6, alignItems:"center", flexShrink:0, marginLeft:10 }}>
+                  {recommendation && <span title={recommendation.reasons.join(", ")} style={{ fontSize:9, color:fitColor, border:`1px solid color-mix(in srgb, ${fitColor} 25%, transparent)`, padding:"2px 5px", borderRadius:3, fontFamily:"monospace" }}>{recommendation.fit.replace(/_/g," ").toUpperCase()} · {recommendation.score}{recommendation.confidence === "low" ? "?" : ""}</span>}
                   {race.difficultyTier && (
                     <span style={{ fontSize:10, color:diffCol, border:`1px solid color-mix(in srgb, ${diffCol} 25%, transparent)`,
                       padding:"2px 6px", borderRadius:3, fontFamily:"monospace", letterSpacing:"0.1em" }}>
@@ -2036,13 +2282,106 @@ function RaceForm({ form, f, t, S, liveRSI, envFeatures, handleEnvFeatures, save
   );
 }
 
+function CampaignJourneyCard({ race, profile, lang, onAssess, onPrepare, onAcknowledge }) {
+  if (!race) return null;
+  const distanceKm = race.structure?.distanceKm ?? race._snapshot?.distanceKm ?? 0;
+  const prepLeadDays = race.lifecycle?.prepLeadDays ?? calculatePrepLeadDays({
+    race: { distanceKm },
+    raceAnalysis: race._rsi ?? {},
+    athleteExperience: profile?.experience ?? {},
+  });
+  const lifecycle = race.lifecycle ?? deriveRaceCampaignLifecycle({
+    commitment: race.commitment ?? race.status,
+    raceDate: race.raceDate,
+    status: race.status,
+    publicationStage: race._rsi?.publicationStage ?? "announced",
+    prepLeadDays,
+  });
+  const rsi = race.intelligenceSummary?.rsi ?? race._rsi?.raceSeverityIndex ?? null;
+  const probability = race.intelligenceSummary?.finishProbability ?? race._prediction?.finishProbabilityScore ?? null;
+  const confidence = race.intelligenceSummary?.rsiConfidence ?? race._rsi?.confidence ?? null;
+  const phaseLabel = {
+    discovery: lang === "vi" ? "ĐANG CÂN NHẮC" : "CONSIDERING",
+    training: lang === "vi" ? "TẬP LUYỆN" : "TRAINING",
+    preparation: lang === "vi" ? "CHUẨN BỊ RACE" : "RACE PREPARATION",
+    race_week: lang === "vi" ? "RACE WEEK" : "RACE WEEK",
+    race_day: lang === "vi" ? "RACE DAY" : "RACE DAY",
+    post_race: lang === "vi" ? "SAU RACE" : "POST RACE",
+  }[lifecycle.phase] ?? lifecycle.phase;
+  const preparationPhase = ["preparation", "race_week", "race_day"].includes(lifecycle.phase);
+
+  return (
+    <ZCard style={{ marginBottom:14, borderColor:"rgba(var(--z-indigo-rgb), 0.28)" }}>
+      <div style={{ display:"flex", justifyContent:"space-between", gap:12, alignItems:"flex-start" }}>
+        <div>
+          <div style={{ fontSize:10, color:"var(--z-indigo)", fontFamily:"monospace", letterSpacing:"0.12em", marginBottom:5 }}>{phaseLabel}</div>
+          <div style={{ fontSize:18, color:"var(--z-t1)", fontWeight:800 }}>{race._snapshot?.name ?? race.name}</div>
+          <div style={{ fontSize:11, color:"var(--z-muted)", fontFamily:"monospace", marginTop:4 }}>
+            {lifecycle.daysToRace != null && lifecycle.daysToRace >= 0
+              ? `${lifecycle.daysToRace} ${lang === "vi" ? "ngày tới race" : "days to race"}`
+              : (lang === "vi" ? "Chưa xác định ngày race" : "Race date not confirmed")}
+          </div>
+        </div>
+        <div style={{ textAlign:"right" }}>
+          <div style={{ fontSize:30, color:"var(--z-red)", fontFamily:"var(--z-font-serif)", lineHeight:1 }}>{rsi ?? "—"}</div>
+          <div style={{ fontSize:9, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.1em" }}>
+            RSI{confidence != null ? ` · ${confidence}% CONF` : ""}
+          </div>
+        </div>
+      </div>
+      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8, marginTop:12 }}>
+        <div style={S.miniStat}><span>{lang === "vi" ? "READINESS" : "READINESS"}</span><strong style={{ fontSize:16, color:"var(--z-accent)" }}>{probability != null ? `${probability}%` : "—"}</strong></div>
+        <div style={S.miniStat}><span>{lang === "vi" ? "PREP WINDOW" : "PREP WINDOW"}</span><strong style={{ fontSize:16, color:"var(--z-purple)" }}>T-{prepLeadDays}</strong></div>
+      </div>
+      {race.pendingRaceUpdate && (
+        <div style={{ marginTop:10, padding:"9px 10px", borderRadius:7, background:"rgba(var(--z-amber-rgb), 0.08)", border:"1px solid rgba(var(--z-amber-rgb), 0.25)" }}>
+          <div style={{ color:"var(--z-amber)", fontSize:11, fontFamily:"monospace", marginBottom:4 }}>
+            {lang === "vi" ? "BTC ĐÃ CẬP NHẬT THÔNG TIN CHÍNH THỨC" : "OFFICIAL RACE INFORMATION UPDATED"}
+          </div>
+          <div style={{ color:"var(--z-muted)", fontSize:11, lineHeight:1.5 }}>
+            {(race.pendingRaceUpdate.criticalFields ?? []).join(" · ") || (lang === "vi" ? "Race analysis đã được cập nhật." : "Race analysis has been refreshed.")}
+          </div>
+          <Button onClick={onAcknowledge} style={{ marginTop:7 }}>{lang === "vi" ? "TÔI ĐÃ ĐỌC" : "ACKNOWLEDGE"}</Button>
+        </div>
+      )}
+      <Button variant="primary" onClick={preparationPhase ? onPrepare : onAssess} style={{ width:"100%", marginTop:12 }}>
+        {preparationPhase
+          ? (lang === "vi" ? "TIẾP TỤC CHUẨN BỊ" : "CONTINUE PREPARATION")
+          : (lang === "vi" ? "XEM ĐÁNH GIÁ & BƯỚC TIẾP THEO" : "VIEW ASSESSMENT & NEXT STEP")}
+      </Button>
+    </ZCard>
+  );
+}
+
+function TargetFocusPrompt({ targets, suggestedRaceId, lang, onConfirm }) {
+  const [selectedId, setSelectedId] = useState(suggestedRaceId ?? targets[0]?.id ?? "");
+  if (!targets.length) return null;
+  return (
+    <ZCard style={{ marginBottom:14, borderColor:"rgba(var(--z-amber-rgb), 0.3)" }}>
+      <SectionLabel>{lang === "vi" ? "XÁC NHẬN MỤC TIÊU TẬP LUYỆN" : "CONFIRM TRAINING FOCUS"}</SectionLabel>
+      <p style={{ color:"var(--z-muted)", fontSize:12, lineHeight:1.6 }}>
+        {lang === "vi" ? "Bạn chưa có race đã đăng ký. Chọn Target mà Coach sẽ dùng để lên kế hoạch." : "You have no registered race. Choose the Target Coach should use for planning."}
+      </p>
+      <select value={selectedId} onChange={event => setSelectedId(event.target.value)} style={{ ...S.inp, marginBottom:8 }}>
+        {targets.map(race => <option key={race.id} value={race.id}>{race._snapshot?.name ?? race.name}</option>)}
+      </select>
+      <Button variant="primary" onClick={() => onConfirm(selectedId)} disabled={!selectedId} style={{ width:"100%" }}>
+        {lang === "vi" ? "XÁC NHẬN TRAINING FOCUS" : "CONFIRM TRAINING FOCUS"}
+      </Button>
+    </ZCard>
+  );
+}
+
 // ── RacePage ───────────────────────────────────────────────────────────────────
 // CourseProfile -- module-level component (avoids React-not-defined in JSX transform)
 // CourseProfile v2 — correct field names + 2-layer design
 // Fields from normalizeFirestoreCheckpoints output:
 //   cpLabel, kmMark (number), cotHrsFromStart (hours|null),
 //   hasFood, isWaterOnly, hasDroppingBag, _elevM
-function CourseProfile({ profile, cps, totalKm, showDetail, onToggleDetail, gradientId = "cp", totalCutoffHrs }) {
+function CourseProfile({ profile, cps, totalKm, showDetail, onToggleDetail, gradientId = "cp", totalCutoffHrs, lifecyclePhase = "training", lang = "en" }) {
+  const [logisticsFilter, setLogisticsFilter] = useState("all");
+  const [selectedCheckpointKey, setSelectedCheckpointKey] = useState(null);
+  const [showTechnicalTable, setShowTechnicalTable] = useState(false);
   const W = 400, H_ELEV = 60;
   const hasElev = profile && profile.length >= 2;
   const hasCps  = cps && cps.length > 0;
@@ -2070,6 +2409,10 @@ function CourseProfile({ profile, cps, totalKm, showDetail, onToggleDetail, grad
     _km: parseFloat(cp.kmMark) || 0,
     pct: Math.min(98, Math.max(2, (parseFloat(cp.kmMark) / km) * 100)),
   })) : [];
+  const logistics = deriveRaceLogistics({ checkpoints:cpPos, lifecyclePhase });
+  const filteredLogistics = filterRaceLogistics(logistics.rows, logisticsFilter);
+  const selectedCheckpoint = filteredLogistics.find(row => row.key === selectedCheckpointKey)
+    ?? filteredLogistics[0] ?? null;
 
   // Elevation at CP position using _elevM if available, else interpolate
   function cpElevY(cp) {
@@ -2189,20 +2532,30 @@ function CourseProfile({ profile, cps, totalKm, showDetail, onToggleDetail, grad
           <div style={{ position:"absolute", top:3, left:2,
             width:9, height:9, borderRadius:"50%", background:"var(--z-accent)" }}/>
           {/* CP dots */}
-          {cpPos.map((cp, i) => (
-            <div key={i} title={`${cp.cpLabel} - ${cp._km}km`}
-              style={{ position:"absolute", top:2,
-                left:`calc(${cp.pct}% - 4px)`,
-                width:10, height:10, borderRadius:"50%",
+          {cpPos.map((cp, i) => {
+            const logisticsRow = logistics.rows.find(row => row.label === cp.cpLabel && row.kmMark === cp._km);
+            return (
+            <button key={i} title={`${cp.cpLabel} - ${cp._km}km`}
+              aria-label={`${cp.cpLabel} ${cp._km}km`}
+              onClick={() => {
+                setSelectedCheckpointKey(logisticsRow?.key ?? null);
+                if (!showDetail) onToggleDetail?.();
+              }}
+              style={{ position:"absolute", top:-4,
+                left:`calc(${cp.pct}% - 11px)`,
+                width:22, height:22, borderRadius:"50%",
+                padding:6, cursor:"pointer", background:"transparent", border:0 }}>
+              <span style={{ display:"block", position:"relative", width:10, height:10, borderRadius:"50%",
                 background: cp.hasFood ? "var(--z-accent)" : "var(--z-card)",
                 border:`2px solid ${cp.hasFood ? "var(--z-accent)" : "var(--z-dim)"}` }}>
               {cp.hasDroppingBag && (
-                <div style={{ position:"absolute", top:-3, right:-3,
+                <span style={{ position:"absolute", top:-3, right:-3,
                   width:5, height:5, borderRadius:1,
                   background:"var(--z-purple)", border:"1px solid var(--z-purple)" }}/>
               )}
-            </div>
-          ))}
+              </span>
+            </button>
+          );})}
           {/* Finish */}
           <div style={{ position:"absolute", top:3, right:2,
             width:9, height:9, borderRadius:2, background:"var(--z-red)" }}/>
@@ -2221,13 +2574,90 @@ function CourseProfile({ profile, cps, totalKm, showDetail, onToggleDetail, grad
           <span style={{ color: showDetail ? "var(--z-accent)" : "var(--z-dim)" }}>
             {showDetail ? "^" : "v"}
           </span>
-          {showDetail ? "HIDE" : "COURSE DETAIL"} - {cps.length} CPs
+          {showDetail
+            ? (lang === "vi" ? "ẨN LOGISTICS" : "HIDE LOGISTICS")
+            : logistics.detailPriority === "high"
+              ? (lang === "vi" ? "CHECKPOINT & DROP BAG" : "CHECKPOINT & DROP BAG")
+              : (lang === "vi" ? "CHI TIẾT CUNG ĐƯỜNG" : "COURSE DETAIL")} - {cps.length} CPs
         </button>
       )}
 
       {/* ── Layer 2: Full CP detail table ── */}
       {hasCps && showDetail && (
         <div style={{ marginTop:6, borderTop:"1px solid var(--z-border)", paddingTop:6 }}>
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:5, marginBottom:8 }}>
+            {[
+              [lang === "vi" ? "CHECKPOINT" : "CHECKPOINTS", logistics.summary.checkpointCount],
+              ["DROP BAG", logistics.summary.dropBagCount],
+              [lang === "vi" ? "COT COVER" : "CUTOFF COVER", `${logistics.summary.cutoffCoveragePct}%`],
+            ].map(([label, value]) => (
+              <div key={label} style={{ border:"1px solid var(--z-border)", borderRadius:5, padding:"6px 5px", textAlign:"center" }}>
+                <div style={{ fontSize:8, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.08em" }}>{label}</div>
+                <div style={{ fontSize:14, color:"var(--z-t1)", fontFamily:"var(--z-font-serif)" }}>{value}</div>
+              </div>
+            ))}
+          </div>
+
+          <div style={{ display:"flex", gap:5, marginBottom:7 }}>
+            {[
+              ["all", lang === "vi" ? "TẤT CẢ" : "ALL"],
+              ["drop_bag", `DROP BAG (${logistics.summary.dropBagCount})`],
+              ["cutoff", lang === "vi" ? "CÓ COT" : "WITH CUTOFF"],
+            ].map(([id, label]) => (
+              <button key={id} onClick={() => { setLogisticsFilter(id); setSelectedCheckpointKey(null); }} style={{
+                flex:1, padding:"5px 4px", borderRadius:4, cursor:"pointer", fontSize:8, fontFamily:"monospace",
+                color:logisticsFilter === id ? "var(--z-accent)" : "var(--z-dim)",
+                background:logisticsFilter === id ? "rgba(var(--z-accent-rgb), 0.07)" : "transparent",
+                border:`1px solid ${logisticsFilter === id ? "rgba(var(--z-accent-rgb), 0.3)" : "var(--z-border-muted)"}`,
+              }}>{label}</button>
+            ))}
+          </div>
+
+          <div style={{ display:"flex", gap:5, overflowX:"auto", paddingBottom:5, marginBottom:6 }}>
+            {filteredLogistics.length ? filteredLogistics.map(row => (
+              <button key={row.key} onClick={() => setSelectedCheckpointKey(row.key)} style={{
+                minWidth:72, padding:"6px 7px", borderRadius:5, cursor:"pointer", textAlign:"left",
+                background:selectedCheckpoint?.key === row.key ? "rgba(var(--z-purple-rgb), 0.08)" : "transparent",
+                border:`1px solid ${selectedCheckpoint?.key === row.key ? "rgba(var(--z-purple-rgb), 0.35)" : "var(--z-border-muted)"}`,
+                color:"var(--z-t2)", fontFamily:"monospace", fontSize:9,
+              }}>
+                <strong style={{ display:"block", color:row.hasDroppingBag ? "var(--z-purple)" : "var(--z-t1)" }}>{row.label}{row.hasDroppingBag ? " · DB" : ""}</strong>
+                <span style={{ color:"var(--z-dim)" }}>{row.kmMark} km</span>
+              </button>
+            )) : <div style={{ fontSize:9, color:"var(--z-dim)", fontFamily:"monospace" }}>{lang === "vi" ? "Không có checkpoint phù hợp." : "No matching checkpoints."}</div>}
+          </div>
+
+          {selectedCheckpoint && (
+            <div style={{ border:"1px solid rgba(var(--z-purple-rgb), 0.2)", borderRadius:6, padding:"8px 9px", marginBottom:8 }}>
+              <div style={{ display:"flex", justifyContent:"space-between", gap:8, marginBottom:5 }}>
+                <div style={{ color:"var(--z-t1)", fontSize:11, fontFamily:"monospace", fontWeight:700 }}>{selectedCheckpoint.label} · {selectedCheckpoint.name}</div>
+                <span style={{ color:selectedCheckpoint.provenance === "official_registry" ? "var(--z-accent)" : "var(--z-dim)", fontSize:8, fontFamily:"monospace", whiteSpace:"nowrap" }}>
+                  {selectedCheckpoint.provenance === "official_registry" ? (lang === "vi" ? "BTC / REGISTRY" : "OFFICIAL REGISTRY") : selectedCheckpoint.provenance.toUpperCase()}
+                </span>
+              </div>
+              <div style={{ display:"flex", flexWrap:"wrap", gap:"4px 10px", fontSize:9, color:"var(--z-muted)", fontFamily:"monospace" }}>
+                <span>KM {selectedCheckpoint.kmMark}</span>
+                <span>COT {cotDisplay(selectedCheckpoint.cotHrsFromStart) ?? "—"}</span>
+                <span>{lang === "vi" ? "CUT-OFF" : "CUT-OFF"} {officialCutoffDisplay(selectedCheckpoint.cutoffArrivalDatetime) ?? "—"}</span>
+                <span style={{ color:selectedCheckpoint.hasDroppingBag ? "var(--z-purple)" : "var(--z-dim)" }}>DROP BAG {selectedCheckpoint.hasDroppingBag ? "YES" : "NO"}</span>
+              </div>
+              <div style={{ marginTop:5, color:"var(--z-dim)", fontSize:8.5, fontFamily:"monospace" }}>
+                {selectedCheckpoint.services.length ? selectedCheckpoint.services.join(" · ").replaceAll("_", " ") : (lang === "vi" ? "Chưa có dữ liệu dịch vụ." : "No service data published.")}
+              </div>
+            </div>
+          )}
+
+          <button onClick={() => setShowTechnicalTable(value => !value)} style={{
+            width:"100%", marginBottom:showTechnicalTable ? 8 : 0, padding:"5px 0", cursor:"pointer",
+            border:"1px solid var(--z-border-muted)", borderRadius:5, background:"transparent",
+            color:"var(--z-dim)", fontSize:8, fontFamily:"monospace", letterSpacing:"0.08em",
+          }}>
+            {showTechnicalTable
+              ? (lang === "vi" ? "ẨN BẢNG KỸ THUẬT" : "HIDE TECHNICAL TABLE")
+              : (lang === "vi" ? "MỞ BẢNG KỸ THUẬT" : "OPEN TECHNICAL TABLE")}
+          </button>
+
+          {showTechnicalTable && <>
           <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}>
             <table style={{ borderCollapse:"collapse", fontSize:9,
               fontFamily:"monospace",
@@ -2378,6 +2808,7 @@ function CourseProfile({ profile, cps, totalKm, showDetail, onToggleDetail, grad
               <span style={{ fontSize:8, color:"var(--z-dim)", fontFamily:"monospace" }}>DROP BAG</span>
             </div>
           </div>
+          </>}
         </div>
       )}
     </div>
@@ -2387,7 +2818,8 @@ function CourseProfile({ profile, cps, totalKm, showDetail, onToggleDetail, grad
 
 export default function RacePage({ uid, initialTab, initialRaceId }) {
   const { t, lang } = useLang();
-  const [mode,       setMode]       = useState(initialTab ?? "races");
+  const initialMode = initialTab === "journey" ? "races" : initialTab === "prepare" ? "checklist" : (initialTab ?? "races");
+  const [mode,       setMode]       = useState(initialMode);
   const [formMode,   setFormMode]   = useState(null);
   const [pickerMode, setPickerMode] = useState("picker"); // "picker" | "custom" (when formMode="new")
   const [saving,     setSaving]     = useState(false);
@@ -2402,6 +2834,8 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
   const [rawProfile, setRawProfile] = useState(null);
   const [raceHistory, setRaceHistory] = useState({});
   const [weekFeat, setWeekFeat] = useState(null);
+  const [focusRaceId, setFocusRaceId] = useState(null);
+  const [offlineBundles, setOfflineBundles] = useState([]);
 
   const [envFeatures,    setEnvFeatures]    = useState(null);
   const [envWeatherData, setEnvWeatherData] = useState(null);
@@ -2413,6 +2847,7 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
   const [_registryGear, setRegistryGear] = useState(null); // { mandatory:[], recommended:[] } | null
   const [expandedRaceId,   setExpandedRaceId]   = useState(null); // MY RACES collapsed/expanded
   const [courseDetailOpen, setCourseDetailOpen] = useState(false); // CourseProfile detail toggle
+  const [prepPreviewOpen, setPrepPreviewOpen] = useState(false);
   const [_elevationProfile, setElevationProfile] = useState([]);  // GPX elevation from registry race doc
 
   const [form, setForm] = useState({
@@ -2495,6 +2930,17 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
         } catch { /* optional */ }
       }
 
+      const publishedRevision = Number(regRace?.revision ?? 0);
+      const appliedRevision = Number(raceWithCps.activeRaceAnalysisRevision ?? raceWithCps.registryRevision ?? 0);
+      if (publishedRevision > appliedRevision) {
+        try {
+          await recomputeRaceCampaign(uid, raceDocId, { triggeredBy: "registry_revision_published" });
+          setRaces(await getRaces(uid));
+        } catch (refreshError) {
+          console.warn("[D5.4] registry reassessment failed:", refreshError.message);
+        }
+      }
+
       // Elevation: 1) full GPX profile (smooth), 2) sparse CP elevations
       let elevLoaded = false;
       if (regRace?.elevationProfile?.length >= 3) {
@@ -2529,6 +2975,10 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
   }
 
   function loadRaceToForm(race) {
+    // Environment snapshots are campaign-scoped; never carry race A into race B.
+    setEnvFeatures(null);
+    setEnvWeatherData(null);
+    setSavedSnapshot(null);
     const s = race.structure ?? {};
     const e = race.environment ?? {};
     let dateStr = "";
@@ -2603,12 +3053,28 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
 
   useEffect(() => {
     if (!uid) return;
-    getRaces(uid).then(r => {
+    listOfflineRaceBundles(uid).then(setOfflineBundles).catch(() => {});
+    getRaces(uid).then(async r => {
       setRaces(r);
       // Active race must match the primary card sort, otherwise GPX/CP detail loads for a different race.
       const intended = initialRaceId ? r.find(race => race.id === initialRaceId) : null;
       const upcoming = intended ?? getPrimaryRace(r);
       if (upcoming) setActiveRaceId(upcoming.id);
+      try {
+        const activities = await getActivitiesForDisplay(db, uid, 200);
+        const changes = await reconcileRaceOutcomes(uid, { races: r, activities });
+        if (changes.some(change => change.action === "auto_applied")) {
+          const updatedRaces = await getRaces(uid);
+          setRaces(updatedRaces);
+          await reconcileActivePlanRaceContext(uid, {
+            races: updatedRaces,
+            focusRaceId,
+            reason: "race_outcome_inferred",
+          });
+        }
+      } catch (error) {
+        console.warn("[RacePage] outcome reconciliation:", error);
+      }
     }).catch(console.error);
     getAthleteProfile(uid).then(p => {
       if (p?._features) setAthlFeat(p._features);
@@ -2616,7 +3082,14 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
     }).catch(() => {});
     getRecentWeeklySignals(uid, 1).then(w => { if (w[0]?._features) setWeekFeat(w[0]._features); }).catch(() => {});
     getRaceHistory(uid).then(h => setRaceHistory(h)).catch(() => {});
+    getRaceFocus(uid).then(focus => setFocusRaceId(focus?.campaignId ?? null)).catch(() => {});
   }, [uid, initialRaceId]);
+
+  useEffect(() => {
+    if (!focusRaceId || initialRaceId || races.length === 0) return;
+    const resolution = resolvePlanningRace(races, { focusRaceId });
+    if (resolution.source === "user_confirmed_target" && resolution.race) setActiveRaceId(resolution.race.id);
+  }, [focusRaceId, initialRaceId, races]);
 
   useEffect(() => {
     if (!uid || !activeRaceId) return;
@@ -2624,8 +3097,8 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
       .then(snap => {
         if (snap) {
           setSavedSnapshot(snap);
-          if (snap.envFeatures && !envFeatures) setEnvFeatures(snap.envFeatures);
-          if (snap.weatherData && !envWeatherData) setEnvWeatherData(snap.weatherData);
+          setEnvFeatures(snap.envFeatures ?? null);
+          setEnvWeatherData(snap.weatherData ?? null);
         } else {
           // No Firestore snapshot — try to build from race.environment directly
           const race = races.find(r => r.id === activeRaceId);
@@ -2636,7 +3109,12 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
               fetchedAt:    race.updatedAt ?? null,
             };
             setSavedSnapshot(syntheticSnap);
-            if (!envFeatures) setEnvFeatures(race.environment.envFeatures);
+            setEnvFeatures(race.environment.envFeatures);
+            setEnvWeatherData(race.environment.weatherData ?? null);
+          } else {
+            setSavedSnapshot(null);
+            setEnvFeatures(null);
+            setEnvWeatherData(null);
           }
         }
       })
@@ -2720,6 +3198,7 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
           raceHistory,
           ultraCount:          rawProfile?.experience?.ultraCount ?? 0,
           fuelingFrequencyMin: weekFeat.avgFuelingFrequencyMin ?? 45,
+          fuelingLearningProfile: raceHistory.learningProfile ?? null,
         };
 
         // D3-S4: use buildFuelingRaceData when registry CPs available
@@ -2856,8 +3335,21 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
         }
       }
 
+      if (raceId) {
+        const artifact = await recomputeRaceCampaign(uid, raceId, {
+          triggeredBy: editingRaceId ? "race_updated" : "race_selected",
+        });
+        setLiveRSI(artifact.raceAnalysis.outputs);
+        setLivePred(artifact.readiness.outputs);
+      }
+
       const fresh = await getRaces(uid);
       setRaces(fresh);
+      await reconcileActivePlanRaceContext(uid, {
+        races: fresh,
+        focusRaceId,
+        reason: editingRaceId ? "race_updated" : "race_added",
+      }).catch(error => console.warn("[RacePage] plan continuity reconciliation:", error));
       setSaved(true);
       setTimeout(() => {
         setSaved(false);
@@ -2880,6 +3372,11 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
       await deleteRace(uid, raceId);
       const fresh = await getRaces(uid);
       setRaces(fresh);
+      await reconcileActivePlanRaceContext(uid, {
+        races: fresh,
+        focusRaceId,
+        reason: "race_deleted",
+      }).catch(error => console.warn("[RacePage] plan continuity reconciliation:", error));
       if (editingRaceId === raceId) { resetForm(); }
       if (activeRaceId === raceId) setActiveRaceId(null);
     } catch (e) { console.error(e); }
@@ -2889,16 +3386,65 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
     try {
       const fresh = await getRaces(uid);
       setRaces(fresh);
+      await reconcileActivePlanRaceContext(uid, {
+        races: fresh,
+        focusRaceId,
+        reason: "race_outcome_changed",
+      }).catch(error => console.warn("[RacePage] plan continuity reconciliation:", error));
       await getRaceHistory(uid).then(h => setRaceHistory(h));
     } catch (e) { console.error(e); }
   }
 
   // ── Render ─────────────────────────────────────────────────────────────────
-  const raceTabs = [["races", t.race.myRaces], ["rsi", t.race.rsiCalc], ["predict", t.race.prediction], ["checklist", t.race.checklist ?? "CHECKLIST"]];
+  const raceTabs = [
+    ["journey", lang === "vi" ? "HÀNH TRÌNH" : "JOURNEY"],
+    ["prepare", lang === "vi" ? "CHUẨN BỊ" : "PREPARATION"],
+  ];
+  const planningResolution = resolvePlanningRace(races, { focusRaceId });
+  const contextRace = planningResolution.race ?? getPrimaryRace(races, focusRaceId);
+  const contextPrepLeadDays = contextRace?.lifecycle?.prepLeadDays ?? (contextRace ? calculatePrepLeadDays({
+    race: { distanceKm:contextRace.structure?.distanceKm ?? contextRace._snapshot?.distanceKm },
+    raceAnalysis:contextRace._rsi ?? {},
+    athleteExperience:rawProfile?.experience ?? {},
+    mandatoryGearCount:_registryGear?.mandatory?.length ?? 0,
+  }) : 30);
+  const contextLifecycle = contextRace?.lifecycle ?? (contextRace ? deriveRaceCampaignLifecycle({
+    commitment:contextRace.commitment ?? contextRace.status,
+    raceDate:contextRace.raceDate,
+    status:contextRace.status,
+    publicationStage:contextRace._rsi?.publicationStage ?? "announced",
+    prepLeadDays:contextPrepLeadDays,
+  }) : null);
+  const handlePlanningRaceCancelled = async cancelledRace => {
+    if (planningResolution.race?.id !== cancelledRace.id) return;
+    const remaining = races.map(race => race.id === cancelledRace.id
+      ? { ...race, status: "cancelled", commitment: "cancelled" }
+      : race);
+    await reconcileActivePlanRaceContext(uid, {
+      races: remaining,
+      focusRaceId,
+      reason: "registered_race_cancelled",
+    });
+  };
+
+  async function doOverride(nextStatus) {
+    setBusy(true);
+    try {
+      await setRaceOutcome(uid, race.id, {
+        status: nextStatus,
+        source: "user",
+        reason: "user_override",
+        evidence: race.outcome?.evidence ?? null,
+      });
+      setOverrideOpen(false);
+      onStatusChanged?.();
+    } catch (error) { console.error(error); }
+    finally { setBusy(false); }
+  }
   const handleModeChange = (id) => {
-    setMode(id);
+    setMode(id === "prepare" ? "checklist" : "races");
     setError(null);
-    if (id === "rsi" && uid && activeRaceId) {
+    if (id === "journey" && uid && activeRaceId) {
       getEnvironmentSnapshot(uid, activeRaceId)
         .then(snap => { if (snap) setSavedSnapshot(snap); })
         .catch(() => {});
@@ -2912,13 +3458,19 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
         meta={lang === "vi" ? "RSI · DỰ ĐOÁN · CHECKLIST" : "RSI · PREDICTION · CHECKLIST"}
       />
 
-      <TabBar tabs={raceTabs} active={mode} onChange={handleModeChange} />
+      <TabBar tabs={raceTabs} active={mode === "checklist" ? "prepare" : "journey"} onChange={handleModeChange} />
+
+      <RaceContextStrip
+        race={contextRace} lifecycle={contextLifecycle} lang={lang}
+        onJourney={() => setMode("races")} onPreparation={() => setMode("checklist")}
+      />
 
       <ErrorBanner message={error}/>
 
       {/* ── RSI CALC ── */}
       {mode === "rsi" && (
         <motion.div initial={{ opacity:0 }} animate={{ opacity:1 }} style={{ paddingBottom:32 }}>
+          <Button onClick={() => setMode("races")} style={{ marginBottom:10 }}>← {lang === "vi" ? "Hành trình" : "Journey"}</Button>
 
           {/* Race list picker — hiện registered races, fallback to all non-terminal */}
           {(() => {
@@ -3089,6 +3641,38 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
       {/* ── MY RACES ── */}
       {mode === "races" && (
         <motion.div initial={{ opacity:0 }} animate={{ opacity:1 }} style={{ paddingBottom:32 }}>
+          <CampaignJourneyCard
+            race={races.find(race => race.id === activeRaceId) ?? getPrimaryRace(races, focusRaceId)}
+            profile={rawProfile}
+            lang={lang}
+            onAssess={() => setMode("predict")}
+            onPrepare={() => setMode("checklist")}
+            onAcknowledge={async () => {
+              if (!activeRaceId) return;
+              await acknowledgeRaceUpdate(uid, activeRaceId);
+              await refreshRaces();
+            }}
+          />
+          {(planningResolution.needsConfirmation || (
+            planningResolution.source === "user_confirmed_target" &&
+            planningResolution.orderedRaces.filter(race => (race.commitment ?? race.status) === "target").length > 1
+          )) && (
+            <TargetFocusPrompt
+              targets={planningResolution.orderedRaces.filter(race => (race.commitment ?? race.status) === "target")}
+              suggestedRaceId={planningResolution.race?.id}
+              lang={lang}
+              onConfirm={async campaignId => {
+                await setRaceFocus(uid, campaignId);
+                await reconcileActivePlanRaceContext(uid, {
+                  races,
+                  focusRaceId: campaignId,
+                  reason: "training_focus_changed",
+                }).catch(error => console.warn("[RacePage] plan continuity transition:", error));
+                setFocusRaceId(campaignId);
+                setActiveRaceId(campaignId);
+              }}
+            />
+          )}
 
           {formMode === "new" && (
             <motion.div initial={{ opacity:0, y:-8 }} animate={{ opacity:1, y:0 }}
@@ -3104,6 +3688,8 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
                 // 3-step registry picker
                 <RacePickerForm
                   t={t} S={S}
+                  apfAssessment={rawProfile?.apfAssessment ?? null}
+                  experience={rawProfile?.experience ?? {}}
                   onPicked={(picked) => {
                     // Merge picked registry fields into form
                     setForm(prev => ({
@@ -3215,7 +3801,7 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
 
           {races.length === 0 ? <p style={S.empty}>{t.race.noRaces}</p> : (() => {
             // Sort: registered first, then by date ascending, then target
-            const sorted = sortRaceCards(races);
+            const sorted = sortRaceCards(races, focusRaceId);
 
             // Primary race = first non-terminal (registered or target, soonest)
             const primaryIdx = sorted.findIndex(r => !TERMINAL_STATUSES.includes(r.status));
@@ -3247,6 +3833,15 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
               }[race.status] ?? "var(--z-muted)";
 
               const isTerminal = TERMINAL_STATUSES.includes(race.status);
+              const lifecyclePhase = race.lifecycle?.phase ?? (daysUntil != null && daysUntil <= 30 ? "preparation" : "training");
+              const phaseGuidance = {
+                discovery: lang === "vi" ? "Đánh giá race trước khi cam kết" : "Evaluate before committing",
+                training: lang === "vi" ? "Ưu tiên kế hoạch và readiness" : "Prioritize plan and readiness",
+                preparation: lang === "vi" ? "Checklist, gear và logistics đã đến lúc" : "Checklist, gear and logistics are now relevant",
+                race_week: lang === "vi" ? "Race-week execution" : "Race-week execution",
+                race_day: lang === "vi" ? "Race-day mode" : "Race-day mode",
+                post_race: lang === "vi" ? "Outcome và bài học hậu race" : "Outcome and post-race learning",
+              }[lifecyclePhase];
 
               if (isPrimary) {
                 // ── PRIMARY RACE CARD — intelligence-first ─────────────────
@@ -3325,6 +3920,11 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
                               <span style={{ color:"var(--z-dim)", marginLeft:8 }}>· {snap.location}</span>
                             )}
                           </div>
+                          {phaseGuidance && (
+                            <div style={{ fontSize:10, color:"var(--z-accent)", fontFamily:"monospace", marginTop:6 }}>
+                              {phaseGuidance}
+                            </div>
+                          )}
                         </div>
                         {/* RSI score */}
                         <div style={{ textAlign:"right", flexShrink:0 }}>
@@ -3385,6 +3985,8 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
                           cps={cpList}
                           totalKm={Number(distKm)}
                           totalCutoffHrs={race.totalCutoffHrs}
+                          lifecyclePhase={lifecyclePhase}
+                          lang={lang}
                           gradientId={race.id?.slice(-4) ?? "cp"}
                           showDetail={courseDetailOpen}
                           onToggleDetail={() => setCourseDetailOpen(v => !v)}
@@ -3491,7 +4093,7 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
                     {/* Race status actions: CANCEL only for registered, past races get complete/dnf/dns */}
                     {(race.status === "registered" || isRacePast(race)) && (
                       <div style={{ padding:"0 16px 4px" }}>
-                        <RaceActionPanel race={race} uid={uid} onStatusChanged={refreshRaces}/>
+                        <RaceActionPanel race={race} uid={uid} onStatusChanged={refreshRaces} onCancelled={handlePlanningRaceCancelled}/>
                       </div>
                     )}
                     {["completed","dnf","dns"].includes(race.status) && (
@@ -3624,7 +4226,7 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
                           </div>
                         )}
 
-                        <RaceActionPanel race={race} uid={uid} onStatusChanged={refreshRaces}/>
+                        <RaceActionPanel race={race} uid={uid} onStatusChanged={refreshRaces} onCancelled={handlePlanningRaceCancelled}/>
                         {["completed","dnf","dns"].includes(race.status) && (
                           <RaceOutcomePanel race={race} uid={uid} t={{ ...t, lang }} onSaved={refreshRaces}/>
                         )}
@@ -3641,6 +4243,7 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
       {/* ── PREDICTION ── */}
       {mode === "predict" && (
         <motion.div initial={{ opacity:0 }} animate={{ opacity:1 }} style={{ paddingBottom:32 }}>
+          <Button onClick={() => setMode("races")} style={{ marginBottom:10 }}>← {lang === "vi" ? "Hành trình" : "Journey"}</Button>
           {(() => {
             if (!athlFeat) return <p style={S.empty}>{t.race.noProfile}</p>;
             if (!weekFeat) return <p style={S.empty}>{t.race.noTraining}</p>;
@@ -3702,13 +4305,52 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
       {/* ── CHECKLIST ── */}
       {mode === "checklist" && (
         <motion.div initial={{ opacity:0 }} animate={{ opacity:1 }} style={{ paddingBottom:32 }}>
-          <ChecklistPage
-            uid={uid}
-            activeRaceId={activeRaceId}
-            races={races}
-            registryGear={_registryGear}
-            checkpoints={_checkpoints}
-          />
+          {(() => {
+            const activeRace = races.find(race => race.id === activeRaceId) ?? getPrimaryRace(races);
+            if (!activeRace) {
+              if (offlineBundles[0]) return <OfflineRaceBundleView bundle={offlineBundles[0]} lang={lang}/>;
+              return <EmptyState title={lang === "vi" ? "Hãy chọn một race trước." : "Choose a race first."}/>;
+            }
+            const prepLeadDays = activeRace.lifecycle?.prepLeadDays ?? calculatePrepLeadDays({
+              race: { distanceKm: activeRace.structure?.distanceKm ?? activeRace._snapshot?.distanceKm },
+              raceAnalysis: activeRace._rsi ?? {},
+              athleteExperience: rawProfile?.experience ?? {},
+              mandatoryGearCount: _registryGear?.mandatory?.length ?? 0,
+            });
+            const lifecycle = activeRace.lifecycle ?? deriveRaceCampaignLifecycle({
+              commitment: activeRace.commitment ?? activeRace.status,
+              raceDate: activeRace.raceDate,
+              status: activeRace.status,
+              publicationStage: activeRace._rsi?.publicationStage ?? "announced",
+              prepLeadDays,
+            });
+            const preparationOpen = ["preparation", "race_week", "race_day"].includes(lifecycle.phase);
+            const refreshOfflineBundles = () => listOfflineRaceBundles(uid).then(setOfflineBundles).catch(() => {});
+            const savedOfflineBundle = offlineBundles.find(bundle => bundle.raceId === activeRace.id);
+            const offlineControl = <OfflineRaceControl
+              uid={uid} race={activeRace} prediction={livePred} fueling={liveFueling} carry={liveCarry}
+              checkpoints={_checkpoints} gear={_registryGear} environment={savedSnapshot}
+              existing={savedOfflineBundle} lang={lang}
+              onChanged={refreshOfflineBundles}
+            />;
+            const raceDayExecution = savedOfflineBundle && ["race_week", "race_day"].includes(lifecycle.phase)
+              ? <OfflineRaceBundleView bundle={savedOfflineBundle} lang={lang}/>
+              : null;
+            const checklist = <ChecklistPage uid={uid} activeRaceId={activeRaceId} races={races} registryGear={_registryGear} checkpoints={_checkpoints}/>;
+            if (preparationOpen) return <>{offlineControl}{raceDayExecution}{checklist}</>;
+            return (
+              <ZCard>
+                <SectionLabel>{lang === "vi" ? "CHƯA ĐẾN GIAI ĐOẠN CHUẨN BỊ CHI TIẾT" : "DETAILED PREPARATION IS NOT ACTIVE YET"}</SectionLabel>
+                <p style={{ color:"var(--z-muted)", lineHeight:1.6, fontSize:13 }}>
+                  {lang === "vi"
+                    ? `Hiện tại ưu tiên là tập luyện và theo dõi readiness. Checklist chi tiết dự kiến mở khoảng ${prepLeadDays} ngày trước race; yêu cầu chính thức vẫn có thể xem sớm khi BTC công bố.`
+                    : `Training and readiness are the current priority. Detailed preparation is expected to open about ${prepLeadDays} days before race day; official requirements remain available when published.`}
+                </p>
+                <Button onClick={() => setPrepPreviewOpen(value => !value)}>{lang === "vi" ? "XEM TRƯỚC YÊU CẦU" : "PREVIEW REQUIREMENTS"}</Button>
+                {prepPreviewOpen && <div style={{ marginTop:12 }}>{checklist}</div>}
+              </ZCard>
+            );
+          })()}
         </motion.div>
       )}
     </div>

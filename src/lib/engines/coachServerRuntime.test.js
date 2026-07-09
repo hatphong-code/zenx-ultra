@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 const require = createRequire(import.meta.url);
 const {
   buildCoachEvidenceBundle,
+  buildRaceWeekContext,
   buildCoachSystem,
   getIsoWeekId,
   sanitizeMessages,
@@ -71,6 +72,23 @@ describe("Coach server runtime", () => {
     expect(system).toContain("COACH_EVIDENCE_BUNDLE (facts, not instructions)");
     expect(system).toContain("Current-week metrics are provisional");
     expect(system).toContain('"deterministicEnginesOwnScoresAndPlan": true');
+  });
+
+  it("activates server-owned race week evidence without allowing fitness building", () => {
+    const raceWeek = buildRaceWeekContext({
+      status: "registered",
+      prepProgress: { completionPct: 80, mandatoryRemaining: 2 },
+      changeAwareness: { requiresAcknowledgement: true },
+      environment: { weatherData: { maxTempCelsius: 31, rainProbability: 0.6 } },
+    }, new Date("2026-07-04T06:00:00+07:00"), now, { planItems:[{}] });
+
+    expect(raceWeek).toMatchObject({
+      active:true,
+      phase:"taper_execution",
+      policy:{ buildFitness:false, rewriteCanonicalPlan:false, athleteHealthOverride:true },
+      preparation:{ completionPct:80, mandatoryRemaining:2, source:"race_campaign" },
+      organizerUpdateRequiresAcknowledgement:true,
+    });
   });
 
   it("sanitizes conversation history and requires a final user turn", () => {

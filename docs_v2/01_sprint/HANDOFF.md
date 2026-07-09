@@ -1,94 +1,61 @@
 # ZenX Ultra Handoff
 
-## Purpose
-This file is the short working-state handoff for switching machines or starting a new chat.
-Use it together with:
-- `docs_v2/00_truth/ZENX_ULTRA_MASTER.md`
-- `docs_v2/00_truth/ZENX_CANONICAL_ARCHITECTURE.md`
-- `docs_v2/00_truth/ZENX_CANONICAL_ROADMAP.md`
-- `docs_v2/00_truth/ZENX_DESIGN_SYSTEM.md`
-- `docs_v2/00_truth/ADMIN_SYSTEM_SPEC.md`
-- `docs_v2/00_truth/ADR/`
-- `docs_v2/01_sprint/CURRENT_SPRINT.md`
-- `docs_v2/01_sprint/PROGRESS_CLAUDE.md`
-- `CLAUDE.md`
-- `ZENX_CONTEXT.md`
+Last updated: 2026-07-09
+Status: current operational handoff
 
-## Last Updated
-2026-06-02
+## Read order
 
-## Current Focus
-Deep admin and race-data workflow hardening:
-- Admin Import Mode 1 / 2 / 3 accuracy.
-- Admin Race Details source audit.
-- User RacePage GPX, checkpoint, COT, cutoff, and service display.
-- Keep sprint/progress docs updated after each completed group.
+1. `docs_v2/00_truth/SOURCE_OF_TRUTH.md`
+2. `docs_v2/01_sprint/CURRENT_SPRINT.md`
+3. The relevant canonical spec in `docs_v2/00_truth/`
+4. `docs_v2/01_sprint/PROGRESS_CLAUDE.md` only when historical implementation context is required
 
-## Latest Completed Work
-- Mode 3 track-only GPX can enrich checkpoint coordinates by order + cumulative distance.
-- Admin Race Details now has GPX Source Audit and Checkpoint Source Audit.
-- User RacePage Course Detail now has compact checkpoint table:
-  - CP
-  - name
-  - km
-  - D+
-  - COT
-  - official cutoff
-  - service
-- Cutoff display is compact:
-  - `2026-08-28T22:00:00` -> `Fri 22:00`
-  - `Fri 02:30 PM` -> `Fri 02:30 PM`
-- Upper Course Detail D+ row uses official Mode 2 `segmentElevGain`, not GPX-derived elevation deltas.
-- My Races primary card now autoloads the correct GPX/CP data on first render.
-- Fixed a bad encoding regression in `RacePage.jsx`.
+## Current state
 
-## Latest Verification
-Most recent code checks after RacePage fixes:
-- `npm.cmd test`: pass, 6 files / 128 tests.
-- `npm.cmd run build`: pass.
+The Race Campaign architecture, D5 intelligence extensions, Race Card logistics, AI Coach v2 Race Week Mode and Athlete Profile v2 engine wiring are complete. No product sprint is currently active.
 
-Docs-only update after that:
-- `CURRENT_SPRINT.md` updated.
-- `PROGRESS_CLAUDE.md` updated.
-- `HANDOFF.md` created.
+Latest shipped group:
 
-## Current Known Risks
-- Some older docs contain mojibake from previous encoding issues. Do not copy corrupted text into code.
-- `RacePage.jsx` uses several Unicode icons and localized labels. If editing this file, ensure it stays UTF-8.
-- Build warnings about Firebase dynamic/static imports and large chunks are known warnings, not current blockers.
-- RacePage checkpoint table depends on Mode 2 + Mode 3 data quality:
-  - Mode 2 provides CP official fields.
-  - Mode 3 provides GPX/elevation/coordinates.
+- RSI, Prediction and Checklist evidence audit.
+- Distance Change lineage and stale-domain refresh.
+- APF, Injury Prevention, Race Entry Intelligence and Gear Rotation/TCO.
+- Private ZenX Score data model.
+- Race-Day offline/check-in hardening.
+- Outcome learning/calibration/fueling loop.
+- Editable private Race Diary with immutable revisions and explicit-consent sharing.
+- Progressive Race Card logistics with direct CP selection, drop-bag/cutoff filters and provenance.
+- AI Coach Race Week Mode with D-7 Registered-race activation, server evidence and taper/execution guardrails.
+- Coach plan generation no longer creates 0.x km micro-run workouts when current-week actuals are locked and remaining volume is low.
+- Explicit Coach review feedback such as "too easy" and "longer long run" now materially adjusts guarded non-injury plans within bounded caps.
+- Coach weekly load baseline is rolling-4-week first; a single low trail week remains a context/risk signal, not the main capacity baseline.
+- Strava WeightTraining/Yoga/Workout with zero distance now sync as valid support activities and can flow into sessionSignals/weekly support metrics. Active sync includes a 14-day support lookback so recently missed zero-distance support sessions can be recovered by Sync Now.
+- Admin Config DataLog tab is unlocked and writes `adminConfig/dataLogConfig` for feature enablement, log-level definitions and overrides.
+- Admin Config Import Profiles now has a structured editor for metadata, match rules and service-count packages, while preserving advanced JSON fallback.
+- AI Admin Import now supports evidence-bound race extraction review and a `SERVICE IMAGE` checkpoint mode that merges non-UTMB service icons into existing checkpoints without replacing distance/cutoff data.
+- Service-image review now shows matched/unmatched rows and blocks commit when no extracted service row matches a checkpoint.
+- AI Admin Import now has tested review summary utilities for Mode 1 evidence, service-image merge health and Gear Matrix apply readiness.
+- Dashboard Missing Data rows include next-action hints such as Import Mode 2, Import Mode 3, Gear Matrix or Race drawer.
+- Athlete Profile v2 is now the canonical Profile tab. It preserves declared pre-ZenX experience, separates learned/effective experience, exposes Profile Completeness Guards and feeds Coach, Prediction, Fueling, Gear and Checklist through normalized features.
+- Legacy inline Profile code was removed from `Dashboard.jsx`; Profile routes to `src/pages/ProfilePage.jsx`.
 
-## Next Suggested Work
-Continue deeper audit in user Race page tabs:
-1. RSI tab audit and fixes.
-2. Prediction tab audit and fixes.
-3. Checklist tab follow-up only if new race-data changes affect checklist behavior.
-4. Continue Admin Import Mode 1/2/3 edge-case testing with real UTMB/non-UTMB sources.
+## Next planned product scope
 
-## How To Resume In A New Chat
-Tell Codex:
+1. Admin Config UI polish and future affiliate/admin surfaces.
+2. Broader AI Admin parser fixtures as more real race-book/service-image documents are collected.
+3. PDF Export is deferred until product reactivation.
+
+Do not restart RSI, Prediction, Checklist or Strava S1?S3 work from old roadmap rows; those items are complete.
+
+## Verification
+
+- 53 test files / 301 tests passed.
+- Production build and encoding checks passed.
+- Firestore Rules deployed.
+- `https://ultra.zenx.asia` served bundle `index-CtDcY6u3.js` with HTTP 200.
+
+## Resume prompt
 
 ```text
-Continue from docs_v2/01_sprint/HANDOFF.md.
-Then read CURRENT_SPRINT.md and PROGRESS_CLAUDE.md.
-Only open docs_v2/00_truth files when the task touches architecture, roadmap, admin spec, or design rules.
-Work sequentially and update docs after each completed group.
-```
-
-Then ask for the next task.
-
-## Local Commands
-Use these before deploy:
-
-```powershell
-npm.cmd test
-npm.cmd run build
-```
-
-For hosting deploy after local pass:
-
-```powershell
-firebase deploy --only hosting
+Read docs_v2/00_truth/SOURCE_OF_TRUTH.md and docs_v2/01_sprint/CURRENT_SPRINT.md.
+Continue only the active or next approved scope; treat old sprint briefs and progress entries as historical.
 ```

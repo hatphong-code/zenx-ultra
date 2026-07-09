@@ -139,6 +139,20 @@ describe("resolveFuelingProfile", () => {
 // ─────────────────────────────────────────────────────────────────────────────
 
 describe("computeFuelingPlan — output shape", () => {
+  it("accepts full athlete profile v2 as fueling input", () => {
+    const plan = computeFuelingPlan({
+      physiology: { weight: 72 },
+      experienceEffective: { level: "advanced", trainingAge: 7, ultraCount: 4 },
+      gutProfile: { gelTolerance: "low", gutIssues: ["nausea"], liquidCarbsOk: true },
+      fuelingFrequencyMin: 40,
+    }, RACE_DATA_V2);
+    const lighterPlan = computeFuelingPlan({ ...ATHLETE_NORMAL, weight: 65 }, RACE_DATA_V2);
+
+    expect(plan.gelRatioPct).toBeLessThan(40);
+    expect(plan.fuelingFrequencyMin).toBe(40);
+    expect(plan.totalEnergyDemand).toBeGreaterThan(lighterPlan.totalEnergyDemand);
+  });
+
   it("returns all required fields", () => {
     const plan = computeFuelingPlan(ATHLETE_NORMAL, RACE_DATA_V2);
 
@@ -156,6 +170,28 @@ describe("computeFuelingPlan — output shape", () => {
   it("uses expectedFinishHrs when provided", () => {
     const plan = computeFuelingPlan(ATHLETE_NORMAL, RACE_DATA_V2);
     expect(plan.estimatedFinishHrs).toBe(22);
+  });
+
+  it("applies post-race fueling learning while preserving the raw baseline", () => {
+    const plan = computeFuelingPlan({
+      ...ATHLETE_NORMAL,
+      fuelingFrequencyMin: 45,
+      fuelingLearningProfile: {
+        version: "fueling_learning_v1",
+        status: "active",
+        sampleCount: 3,
+        targetGelRatioPct: 50,
+        gelRatioAdjustmentPoints: -15,
+        fuelingFrequencyAdjustmentMin: -10,
+      },
+    }, RACE_DATA_V2);
+    expect(plan).toMatchObject({
+      gelRatioPct: 35,
+      fuelingFrequencyMin: 35,
+      fuelingSource: "post_race_learning",
+      fuelingLearning: { status: "applied", sampleCount: 3 },
+      rawFuelingBaseline: { fuelingFrequencyMin: 45 },
+    });
   });
 });
 

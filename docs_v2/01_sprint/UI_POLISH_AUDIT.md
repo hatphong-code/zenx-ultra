@@ -1,4 +1,5 @@
 # UI POLISH — FULL REVIEW
+> **Status: `HISTORICAL` audit from 2026-05-25.** Retained for traceability. Current UI rules live in `../00_truth/ZENX_DESIGN_SYSTEM.md`; current execution status lives in `CURRENT_SPRINT.md`.
 ## ZenX Ultra · Sprint: UI Polish — Full Review
 ## Date: 2026-05-25
 

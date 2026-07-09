@@ -1,0 +1,12 @@
+{
+  "name": "ZenX Ultra",
+  "short_name": "ZenX Ultra",
+  "description": "Race-aware training and race-day intelligence for ultra trail runners.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#080C14",
+  "theme_color": "#080C14",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

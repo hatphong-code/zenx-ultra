@@ -238,7 +238,7 @@ const en = {
     recoveryDefault: "Normal by default: 7h sleep · stress 5/10.",
     recoveryOnlyWhenNeeded: "Only record a day when sleep was insufficient or stress felt unusually high.",
     weekLogRole: "Week Log previews automatic signals from Strava/manual support. No entry is needed when the week sync looks normal.",
-    sessionRole: "Runs come from Strava/Garmin. Use this tab mainly for Strength, Core, Cross-train, or fallback when a device has not synced.",
+    sessionRole: "Runs and some Strength/Core sessions can sync from Strava/Garmin. Use this tab to add focus detail, log Cross-train, or fallback when a device has not synced.",
     historyRole: "Weekly Signals are the engine inputs for Coach; Activity History is the synced activity log plus manual support sessions.",
     poorSleep: "INSUFFICIENT SLEEP",
     highStress: "HIGH STRESS",
@@ -454,7 +454,7 @@ const en = {
     trainingSigs: "TRAINING SIGNALS",
     raceSeverity: "RACE SEVERITY",
     predVersion:  "Prediction Engine v1.0 · Rule-based",
-    markCompleted: "MARK AS COMPLETED",
+    markCompleted: "MARK AS FINISHED",
     // Weather panel
     envIntel:         "ENV INTEL · WEATHER",
     fetchWeather:     "FETCH",
@@ -624,10 +624,15 @@ fueling: {
   notesPlaceholder:"e.g. GU gel every 20km, Taiwin 2 bottles, ate at every CP...",
   saveOutcome:     "SAVE OUTCOME",
   outcomeSaved:    "SAVED ✓",
+  calibrationApplied: "PERSONALIZED",
+  calibrationRaces: "RACES",
+  calibrationBand: "DISTANCE BAND",
+  calibrationGlobal: "GLOBAL HISTORY",
+  calibrationCollecting: "BASE MODEL · CALIBRATION COLLECTING",
   
 
   raceOutcome: {
-    completedTitle: "Race Completed",
+    completedTitle: "Race Finished",
     dnfTitle:       "Did Not Finish",
     dnsTitle:       "Did Not Start",
     savedBadge:     "Outcome Saved",
@@ -700,7 +705,7 @@ fueling: {
     dns_scheduling:  "Scheduling conflict",
     // Field labels used in RaceOutcomePanel
     title:               "RACE OUTCOME",
-    badgeCompleted:      "COMPLETED",
+    badgeCompleted:      "FINISHED",
     badgeDNF:            "DNF",
     badgeDNS:            "DNS",
     edit:                "EDIT",

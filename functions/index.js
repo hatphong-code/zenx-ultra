@@ -3,7 +3,7 @@
 // Added: rebuildRaceHealth (onDocumentWritten trigger for adminSummary)
 
 const { onRequest } = require("firebase-functions/v2/https");
-const { onDocumentWritten } = require("firebase-functions/v2/firestore");
+const { onDocumentCreated, onDocumentWritten } = require("firebase-functions/v2/firestore");
 const { defineSecret } = require("firebase-functions/params");
 const logger = require("firebase-functions/logger");
 const { initializeApp, getApps } = require("firebase-admin/app");
@@ -18,6 +18,12 @@ const {
   parseCoachResponse,
   sanitizeMessages,
 } = require("./coachRuntime");
+const { reconcileActivityRaceOutcomes } = require("./raceOutcomeRuntime");
+const { persistPostRaceLearning } = require("./postRaceLearningRuntime");
+const { migrateOutcomeLearningBaselines } = require("./outcomeLearningBaselineMigrationRuntime");
+const { backfillPredictionCalibrations } = require("./predictionCalibrationBackfillRuntime");
+const { computeApfAssessment } = require("./apfRuntime");
+const { computeZenxScoreModel } = require("./zenxScoreRuntime");
 
 if (!getApps().length) initializeApp();
 
@@ -27,6 +33,177 @@ const stravaSecret    = defineSecret("STRAVA_CLIENT_SECRET");
 
 const COACH_CHAT_MODEL = "claude-sonnet-4-5";
 const COACH_PLAN_MODEL = "claude-haiku-4-5";
+
+exports.reconcileRaceOutcomeOnActivity = onDocumentCreated(
+  { document: "users/{uid}/activities/{activityId}", region: "asia-southeast1" },
+  async event => {
+    const snapshot = event.data;
+    if (!snapshot?.exists) return;
+    try {
+      await reconcileActivityRaceOutcomes({
+        db: getFirestore(),
+        uid: event.params.uid,
+        activity: { id: event.params.activityId, ...snapshot.data() },
+        FieldValue,
+        logger,
+      });
+    } catch (error) {
+      logger.error("reconcileRaceOutcomeOnActivity failed", {
+        uid: event.params.uid,
+        activityId: event.params.activityId,
+        message: error.message,
+      });
+    }
+  }
+);
+
+exports.buildPostRaceLearningOnOutcome = onDocumentWritten(
+  { document: "users/{uid}/races/{raceId}", region: "asia-southeast1" },
+  async event => {
+    const before = event.data?.before?.data() ?? null;
+    const after = event.data?.after?.data() ?? null;
+    const signature = race => race?.outcome
+      ? [
+          race.outcome.status,
+          race.outcome.source,
+          race.outcome.confidence,
+          race.outcome.evidence?.activityId,
+          race.fuelingOutcome?.gelRatioPct,
+          race.fuelingOutcome?.gutIssues,
+          race.fuelingOutcome?.realFoodOk,
+          race.fuelingOutcome?.liquidCarbsUsed,
+        ].join("|")
+      : null;
+    if (!after?.outcome || signature(before) === signature(after)) return;
+    try {
+      await persistPostRaceLearning({
+        db: getFirestore(),
+        uid: event.params.uid,
+        raceId: event.params.raceId,
+        artifactId: event.id,
+        FieldValue,
+        logger,
+      });
+    } catch (error) {
+      logger.error("buildPostRaceLearningOnOutcome failed", {
+        uid: event.params.uid,
+        raceId: event.params.raceId,
+        message: error.message,
+      });
+    }
+  }
+);
+
+exports.refreshPostRaceLearningOnDetails = onDocumentWritten(
+  { document: "users/{uid}/raceOutcomes/{raceId}", region: "asia-southeast1" },
+  async event => {
+    if (!event.data?.after?.exists) return;
+    try {
+      await persistPostRaceLearning({
+        db: getFirestore(),
+        uid: event.params.uid,
+        raceId: event.params.raceId,
+        artifactId: event.id,
+        FieldValue,
+        logger,
+      });
+    } catch (error) {
+      logger.error("refreshPostRaceLearningOnDetails failed", {
+        uid: event.params.uid,
+        raceId: event.params.raceId,
+        message: error.message,
+      });
+    }
+  }
+);
+
+exports.migrateOutcomeLearningBaselinesAdmin = onRequest(
+  { region: "asia-southeast1" },
+  async (req, res) => {
+    setCORS(req, res);
+    if (req.method === "OPTIONS") return res.status(204).send("");
+    if (req.method !== "POST") return res.status(405).json({ error: "Method Not Allowed" });
+    try {
+      const db = getFirestore();
+      await requireAdmin(req, db, "users", "write");
+      const apply = req.body?.apply === true;
+      const report = await migrateOutcomeLearningBaselines(db, FieldValue, {
+        dryRun: !apply,
+        onProgress: message => logger.info("outcome baseline migration", { message }),
+      });
+      return res.status(report.errors.length ? 207 : 200).json(report);
+    } catch (error) {
+      logger.error("migrateOutcomeLearningBaselinesAdmin failed", { message: error.message });
+      return res.status(error.status || 500).json({ error: error.message });
+    }
+  }
+);
+
+exports.backfillPredictionCalibrationsAdmin = onRequest(
+  { region: "asia-southeast1", timeoutSeconds: 540 },
+  async (req, res) => {
+    setCORS(req, res);
+    if (req.method === "OPTIONS") return res.status(204).send("");
+    if (req.method !== "POST") return res.status(405).json({ error: "Method Not Allowed" });
+    try {
+      const db = getFirestore();
+      await requireAdmin(req, db, "users", "write");
+      const apply = req.body?.apply === true;
+      const report = await backfillPredictionCalibrations(db, FieldValue, {
+        dryRun: !apply,
+        onProgress: message => logger.info("prediction calibration backfill", { message }),
+      });
+      return res.status(report.errors.length ? 207 : 200).json(report);
+    } catch (error) {
+      logger.error("backfillPredictionCalibrationsAdmin failed", { message: error.message });
+      return res.status(error.status || 500).json({ error: error.message });
+    }
+  }
+);
+
+exports.refreshApfOnWeeklySignal = onDocumentWritten(
+  { document:"users/{uid}/weeklySignals/{weekId}", region:"asia-southeast1" },
+  async event => {
+    if (!event.data?.after?.exists) return;
+    const db = getFirestore();
+    const uid = event.params.uid;
+    try {
+      const profileRef = db.doc(`users/${uid}/ultraProfile/data`);
+      const [profileSnap, weeksSnap, sessionsSnap, racesSnap] = await Promise.all([
+        profileRef.get(),
+        db.collection(`users/${uid}/weeklySignals`).orderBy("weekId", "desc").limit(8).get(),
+        db.collection(`users/${uid}/sessionSignals`).orderBy("date", "desc").limit(100).get(),
+        db.collection(`users/${uid}/races`).get(),
+      ]);
+      const profile = profileSnap.exists ? profileSnap.data() : {};
+      const assessment = computeApfAssessment({
+        profile,
+        weeklySignals:weeksSnap.docs.map(doc => ({ id:doc.id, ...doc.data() })),
+        sessions:sessionsSnap.docs.map(doc => ({ id:doc.id, ...doc.data() })),
+        races:racesSnap.docs.map(doc => ({ id:doc.id, ...doc.data() })),
+        previous:profile.apfAssessment ?? null,
+      });
+      const zenxScoreModel = computeZenxScoreModel({
+        apf:assessment,
+        weeklySignals:weeksSnap.docs.map(doc => ({ id:doc.id, ...doc.data() })),
+        races:racesSnap.docs.map(doc => ({ id:doc.id, ...doc.data() })),
+        injurySignal:weeksSnap.docs[0]?.data()?.injuryPrevention ?? null,
+        previous:profile.zenxScoreModel ?? null,
+      });
+      await profileRef.set({
+        apfTier:assessment.tier,
+        apfScore:assessment.score,
+        apfSubScores:assessment.subScores,
+        apfAssessment:assessment,
+        apfUpdatedAt:FieldValue.serverTimestamp(),
+        zenxScoreModel,
+        zenxScoreUpdatedAt:FieldValue.serverTimestamp(),
+      }, { merge:true });
+    } catch (error) {
+      logger.error("refreshApfOnWeeklySignal failed", { uid, weekId:event.params.weekId, message:error.message });
+    }
+  }
+);
 
 // ── Strava integration constants ────────────────────────────────────────────
 // Client ID is public per OAuth spec. Secret lives in Secret Manager.
@@ -846,15 +1023,19 @@ exports.extractRaceData = onRequest(
         ? JSON.stringify(countryRegistry)
         : "[]";
 
-      const racePrompt = "You are a race data extraction AI for ZenX Ultra.\n\nExtract race information and return ONLY valid JSON. No preamble, no markdown, no explanation.\n\nSchema: { \"raceEvent\": { \"id\": \"slug\", \"nameShort\": \"VMM\", \"nameLong\": \"Full name\", \"countryCode\": \"" + countryCodeOptions + "\", \"countryName\": \"Vietnam\", \"regionId\": \"tay_bac|bac_trung_bo|dong_bac|tay_nguyen|duyen_hai|other\", \"location\": \"City, Province\", \"organizer\": \"Name\", \"orgCode\": \"slug\", \"website\": null, \"typicalMonth\": null, \"difficultyTier\": \"B|A|S|SS\", \"tags\": [], \"characterNotes\": \"\" }, \"edition\": { \"editionId\": \"vmm_2026\", \"displayName\": \"VMM 2026\", \"announcedDate\": null, \"eventStartDate\": \"YYYY-MM-DD\", \"eventEndDate\": \"YYYY-MM-DD\", \"status\": \"announced\", \"postponedFrom\": null, \"notes\": null, \"raceBookVersion\": \"v1\" }, \"distances\": [{ \"key\": \"100k\", \"distanceKm\": 100, \"elevationGain\": 5000, \"totalCutoffHrs\": 28, \"terrainType\": \"technical\", \"isMultiDay\": false, \"mandatoryGear\": [], \"recommendedGear\": [] }], \"confidence\": { \"overall\": 75, \"notes\": \"\" } }\n\nCountry registry source of truth:\n" + countryRegistryText + "\n\nRules:\n- countryCode MUST be one of the codes in Country registry source of truth, or null if the country cannot be confidently matched.\n- Use country name, English name, aliases, location text, and event title to match against the registry. Do not invent country codes.\n- Never infer a country from a 2-letter substring inside a word. Example: CH is Switzerland only, never China.\n- countryName should be copied from the matched registry entry when countryCode is matched.\n- Always include edition.eventStartDate when a race date is present. Use edition.eventEndDate only when the source has an end date; otherwise repeat eventStartDate.\n\nKnown gear itemIds: " + (knownItemIds || "headlamp, backup_headlamp, emergency_blanket, whistle, first_aid_kit, phone, gps_watch, jacket, hydration_vest, trekking_pole");
+      const racePrompt = "You are a race data extraction AI for ZenX Ultra.\n\nExtract race information and return ONLY valid JSON. No preamble, no markdown, no explanation.\n\nSchema: { \"raceEvent\": { \"id\": \"slug\", \"nameShort\": \"VMM\", \"nameLong\": \"Full name\", \"countryCode\": \"" + countryCodeOptions + "\", \"countryName\": \"Vietnam\", \"regionId\": \"tay_bac|bac_trung_bo|dong_bac|tay_nguyen|duyen_hai|other\", \"location\": \"City, Province\", \"organizer\": \"Name\", \"orgCode\": \"slug\", \"website\": null, \"typicalMonth\": null, \"difficultyTier\": \"B|A|S|SS\", \"tags\": [], \"characterNotes\": \"\" }, \"edition\": { \"editionId\": \"vmm_2026\", \"displayName\": \"VMM 2026\", \"announcedDate\": null, \"eventStartDate\": \"YYYY-MM-DD\", \"eventEndDate\": \"YYYY-MM-DD\", \"status\": \"announced\", \"postponedFrom\": null, \"notes\": null, \"raceBookVersion\": \"v1\" }, \"distances\": [{ \"key\": \"100k\", \"distanceKm\": 100, \"elevationGain\": 5000, \"totalCutoffHrs\": 28, \"terrainType\": \"technical\", \"isMultiDay\": false, \"mandatoryGear\": [], \"recommendedGear\": [] }], \"confidence\": { \"overall\": 75, \"notes\": \"\", \"reviewRequired\": false }, \"evidence\": { \"sourceType\": \"poster|race_book|website_text|unknown\", \"sourceLabel\": \"visible title or document name\", \"fieldEvidence\": [{ \"field\": \"edition.eventStartDate\", \"value\": \"YYYY-MM-DD\", \"sourceText\": \"short copied phrase\", \"confidence\": 0.0, \"reviewRequired\": false }] } }\n\nCountry registry source of truth:\n" + countryRegistryText + "\n\nRules:\n- Evidence is mandatory for dates, distances, elevationGain, totalCutoffHrs, countryCode, organizer and raceBookVersion when present. Keep sourceText short.\n- Mark reviewRequired true for any field inferred from layout, icon, filename, weak OCR or conflicting source text.\n- countryCode MUST be one of the codes in Country registry source of truth, or null if the country cannot be confidently matched.\n- Use country name, English name, aliases, location text, and event title to match against the registry. Do not invent country codes.\n- Never infer a country from a 2-letter substring inside a word. Example: CH is Switzerland only, never China.\n- countryName should be copied from the matched registry entry when countryCode is matched.\n- Always include edition.eventStartDate when a race date is present. Use edition.eventEndDate only when the source has an end date; otherwise repeat eventStartDate.\n- Do not fill checkpoints here. Checkpoints and service icon tables belong to checkpoint/service import modes.\n\nKnown gear itemIds: " + (knownItemIds || "headlamp, backup_headlamp, emergency_blanket, whistle, first_aid_kit, phone, gps_watch, jacket, hydration_vest, trekking_pole");
 
       const gearPrompt = "You are a JSON extraction API for race mandatory/recommended gear matrices. Output ONLY a raw JSON object. No markdown, no explanation.\n\nExtract the official gear list from the provided image/text/PDF-rendered image. Preserve the matrix shape across all race distances.\n\nSchema: { \"sourceLabel\": \"official document label\", \"rows\": [{ \"section\": \"mandatory|recommended|mandatory_hot|mandatory_cold|recommended_hot|recommended_cold\", \"item\": \"source item text in English if present\", \"sourceText\": \"full original row text\", \"penaltyType\": \"dsq|time|warn\", \"conditionTag\": null, \"officialNote\": null, \"officialNoteVi\": null, \"races\": { \"70km\": true, \"50km\": \"1.0L\", \"21km\": true, \"10km\": false } }], \"footnotes\": { \"1\": \"note text\" }, \"confidence\": { \"overall\": 0, \"notes\": \"\" } }\n\nRules:\n- Return one row per gear requirement, not one row per race.\n- `races` keys MUST copy the distance/column labels from the source table, e.g. \"100M\", \"100KM\", \"70km\", \"50km\", \"21km\", \"10km\".\n- Cell values: true for checkmark/required, false for blank/not required, or exact text for quantities/variants such as \"0.5L\", \"1.0L\", \"200 kcal/hour\".\n- section: use recommended for Recommended Kit. Use mandatory_hot / mandatory_cold when the document is explicitly hot/cold/bad-weather kit.\n- penaltyType: DSQ/Huy ket qua/disqualification => \"dsq\". Time penalty => \"time\". Warning => \"warn\". If blank but section is mandatory, use \"dsq\".\n- Do NOT invent product/brand recommendations. This is official requirement extraction only.\n- item text should be normalized enough for Gear Registry matching, but sourceText must preserve the official row wording.\n- Copy footnotes and row notes into officialNote/officialNoteVi when clearly attached to a row. Otherwise keep them in footnotes.\n- Known Gear Registry itemIds for reference only. Prefer source item text over guessing itemId. Known itemIds: " + (knownItemIds || "[]");
+
+      const servicePrompt = "You are a JSON extraction API for trail race checkpoint service images. Output ONLY a raw JSON array. No markdown, no explanation.\n\nExtract service availability from official checkpoint/service images, icons, legends, or aid-station tables. This mode is for non-UTMB races where service details may be shown as icons instead of +2/+5 service counts.\n\nEach object: { \"code\": \"CP1\", \"name\": \"Checkpoint name\", \"order\": null, \"distanceFromStartKm\": null, \"services\": [\"aid_station\"], \"hasServices\": true, \"hasRealFood\": false, \"hasDroppingBag\": false, \"assistanceAllowed\": true, \"serviceRaw\": \"original visible text/icons\", \"evidence\": { \"sourceText\": \"short copied label from image\", \"confidence\": 0.0, \"notes\": \"why this mapping was chosen\" } }\n\nCanonical services:\n- \"aid_station\" - basic aid, snacks, fruit, electrolyte, general refreshment\n- \"aid_station_warm_meal\" - hot/real food, meal, soup, rice, pasta, cháo, cơm, mì\n- \"drop_bag\" - drop bag, baggage, personal bag, bag drop\n- \"rest_area\" - rest/sleep area, cot, tent rest\n- \"medical\" - medical, first aid, doctor, emergency\n- \"naak_products\" - commercial nutrition gels/bars such as Naak\n- \"organisation_bus\" - bus, evacuation, transport out\n- \"wc\" - toilets, restroom, WC\n- \"drink_supply\" - water/drink only, hydration only\n\nRules:\n- Return one row per checkpoint/service station visible in the source.\n- Use source checkpoint code if visible. Otherwise use null for code and preserve name.\n- Do not invent distances or cutoffs. Only fill distanceFromStartKm when visible in the service image/table.\n- Map icons by legend when present. If icon meaning is ambiguous, leave services empty, set hasServices true only if it is clearly a service station, and explain in evidence.notes.\n- hasRealFood is true only for real/hot/substantial food. Water/banana/snack-only is not real food.\n- hasDroppingBag is true only when drop bag/baggage/personal bag is explicitly present.\n- assistanceAllowed should be false only if the source clearly says no assistance/support crew.\n- evidence.confidence is 0..1 and should be lower for inferred icon mappings.\n- CRITICAL: output ONLY the JSON array, nothing else";
 
       const systemPrompt = mode === "checkpoints"
         ? cpPrompt
         : mode === "gear_matrix"
           ? gearPrompt
-          : racePrompt;
+          : mode === "service_image"
+            ? servicePrompt
+            : racePrompt;
 
       function detectMediaType(b64) {
         if (!b64) return "image/jpeg";
@@ -875,8 +1056,8 @@ exports.extractRaceData = onRequest(
         }
       }
       const textContent = text && text.trim()
-        ? (mode === "checkpoints" ? ("Context: " + text) : mode === "gear_matrix" ? ("Extract gear matrix from:\n\n" + text) : ("Extract race data from:\n\n" + text))
-        : (mode === "checkpoints" ? "Extract all checkpoint data from the image(s)." : mode === "gear_matrix" ? "Extract the mandatory/recommended gear matrix from the image(s)." : "Extract all race data from the image(s).");
+        ? (mode === "checkpoints" ? ("Context: " + text) : mode === "gear_matrix" ? ("Extract gear matrix from:\n\n" + text) : mode === "service_image" ? ("Extract checkpoint services from:\n\n" + text) : ("Extract race data from:\n\n" + text))
+        : (mode === "checkpoints" ? "Extract all checkpoint data from the image(s)." : mode === "gear_matrix" ? "Extract the mandatory/recommended gear matrix from the image(s)." : mode === "service_image" ? "Extract all checkpoint service information from the image(s)." : "Extract all race data from the image(s).");
       userContent.push({ type: "text", text: textContent });
 
       const response = await fetch("https://api.anthropic.com/v1/messages", {
@@ -884,7 +1065,7 @@ exports.extractRaceData = onRequest(
         headers: { "Content-Type": "application/json", "x-api-key": anthropicKey.value(), "anthropic-version": "2023-06-01" },
         body: JSON.stringify({
           model: "claude-sonnet-4-5",
-          max_tokens: mode === "checkpoints" ? 8000 : mode === "gear_matrix" ? 6000 : 2000,
+          max_tokens: mode === "checkpoints" ? 8000 : mode === "gear_matrix" ? 6000 : mode === "service_image" ? 6000 : 2500,
           system: systemPrompt,
           messages: [{ role: "user", content: userContent }],
         }),
@@ -926,7 +1107,7 @@ exports.extractRaceData = onRequest(
 
     } catch (err) {
       logger.error("extractRaceData error", err);
-      res.status(500).json({ error: err.message });
+      res.status(err.status || 500).json({ error: err.message });
     }
   }
 );
@@ -1124,6 +1305,7 @@ exports.stravaDisconnect = onRequest(
 const STRAVA_API_BASE   = "https://www.strava.com/api/v3";
 const STRAVA_PAGE_SIZE  = 100;   // Strava max per page
 const STRAVA_MAX_PAGES  = 5;     // max pages per CF call → 500 activities max per trigger
+const STRAVA_SUPPORT_LOOKBACK_DAYS = 14;
 const PROVIDER_RANK     = { garmin: 1, coros: 2, suunto: 3, strava: 4, manual: 9, gpx: 9 };
 
 // ── Strava activity type map ─────────────────────────────────────────────────
@@ -1132,12 +1314,53 @@ const STRAVA_TYPE_MAP = {
   VirtualRun: "VirtualRun", Ride: "Ride", VirtualRide: "VirtualRide",
   Swim: "Swim", WeightTraining: "Strength", Yoga: "Yoga", Workout: "Workout",
 };
+const STRENGTH_FOCUS_KEYWORDS = [
+  ["core", ["core", "abs", "abdominal", "plank", "trunk"]],
+  ["legs", ["leg", "legs", "quad", "quads", "squat", "lunge", "hamstring"]],
+  ["calves", ["calf", "calves", "soleus", "gastrocnemius"]],
+  ["glutes", ["glute", "glutes", "hip thrust", "bridge"]],
+  ["posterior_chain", ["posterior", "deadlift", "hinge", "back extension"]],
+  ["upper", ["upper", "chest", "shoulder", "back", "pull", "push", "bench", "row"]],
+  ["mobility", ["mobility", "stretch", "yoga", "prehab", "rehab", "activation"]],
+  ["full_body", ["full body", "full-body", "total body", "circuit"]],
+];
+function inferStrengthFocusFromText(...parts) {
+  const text = parts.filter(Boolean).join(" ").toLowerCase();
+  if (!text) return [];
+  const focus = [];
+  for (const [key, keywords] of STRENGTH_FOCUS_KEYWORDS) {
+    if (keywords.some(word => text.includes(word))) focus.push(key);
+  }
+  return [...new Set(focus)];
+}
+const STRAVA_NON_DISTANCE_TYPES = new Set(["WeightTraining", "Yoga", "Workout"]);
+function isSupportedStravaActivity(a) {
+  if (!a?.id || !a?.start_date) return false;
+  if ((a.distance ?? 0) > 0) return true;
+  return STRAVA_NON_DISTANCE_TYPES.has(a.type);
+}
+function mergeStravaActivities(target, incoming) {
+  const seen = new Set(target.map((a) => String(a.id)));
+  let added = 0;
+  for (const activity of incoming) {
+    const id = String(activity?.id ?? "");
+    if (!id || seen.has(id)) continue;
+    target.push(activity);
+    seen.add(id);
+    added++;
+  }
+  return added;
+}
 
 // ── Transform one Strava activity → ZenX schema ──────────────────────────────
 function transformStravaActivity(a) {
   const distanceKm     = parseFloat(((a.distance ?? 0) / 1000).toFixed(3));
   const elevationGainM = parseFloat((a.total_elevation_gain ?? 0).toFixed(1));
   const startDate      = a.start_date ?? null;
+  const activityType    = STRAVA_TYPE_MAP[a.type] ?? a.type ?? "Unknown";
+  const inferredStrengthFocus = activityType === "Strength"
+    ? inferStrengthFocusFromText(a.name, a.description)
+    : [];
 
   // dedupeKey: date + time rounded to 5-min + distance bucket 0.1km
   // Absorbs GPS clock skew between devices and minor GPS distance variance.
@@ -1166,10 +1389,13 @@ function transformStravaActivity(a) {
     avgHr:          a.average_heartrate ?? null,
     maxHr:          a.max_heartrate ?? null,
     avgCadence:     a.average_cadence ? Math.round(a.average_cadence * 2) : null, // one-foot → steps/min
+    calories:       a.calories ?? null,
     startDate,
     startDateLocal: a.start_date_local ?? null,
-    activityType:   STRAVA_TYPE_MAP[a.type] ?? a.type ?? "Unknown",
+    activityType,
     name:           a.name ?? "",
+    strengthFocus:  inferredStrengthFocus.length ? inferredStrengthFocus : null,
+    strengthFocusSource: inferredStrengthFocus.length ? "provider_text_inferred" : null,
     dedupeKey,
     duplicateOf:    null,  // resolved below during dedup
   };
@@ -1273,6 +1499,36 @@ exports.stravaSync = onRequest(
         if (page_activities.length < STRAVA_PAGE_SIZE) break; // last page
         if (page === STRAVA_MAX_PAGES) { hasMore = true; break; }
       }
+
+      // Older syncs dropped zero-distance support sessions. A small lookback
+      // lets Sync Now recover recent Strength/Yoga/Workout items after this fix.
+      if (syncCursor != null) {
+        const lookbackAfter = Math.max(
+          0,
+          Math.floor(Date.now() / 1000) - STRAVA_SUPPORT_LOOKBACK_DAYS * 24 * 60 * 60
+        );
+        const params = new URLSearchParams({
+          per_page: STRAVA_PAGE_SIZE,
+          page: 1,
+          after: lookbackAfter,
+        });
+        const supportRes = await fetch(`${STRAVA_API_BASE}/athlete/activities?${params}`, {
+          headers: { Authorization: `Bearer ${tokenDoc.accessToken}` },
+        });
+
+        if (supportRes.status === 429) {
+          logger.warn("stravaSync support lookback rate limited", { uid });
+        } else if (supportRes.ok) {
+          const recentActivities = await supportRes.json();
+          const added = mergeStravaActivities(
+            allRaw,
+            recentActivities.filter((a) => (a.distance ?? 0) <= 0 && STRAVA_NON_DISTANCE_TYPES.has(a.type))
+          );
+          if (added > 0) logger.info("stravaSync support lookback recovered activities", { uid, added });
+        } else {
+          logger.warn("stravaSync support lookback failed", { uid, status: supportRes.status });
+        }
+      }
     } catch (err) {
       logger.error("stravaSync fetch error", { uid, msg: err.message });
       await intRef.update({ lastSyncAt: FieldValue.serverTimestamp(), lastSyncStatus: "error", lastSyncError: err.message, lastSyncCount: 0 });
@@ -1287,7 +1543,7 @@ exports.stravaSync = onRequest(
 
     // ── Transform + dedup-aware batch write ──────────────────────────────────
     const activities = allRaw
-      .filter(a => a.id && a.start_date && (a.distance ?? 0) > 0)
+      .filter(isSupportedStravaActivity)
       .map(transformStravaActivity);
 
     const now = new Date().toISOString();

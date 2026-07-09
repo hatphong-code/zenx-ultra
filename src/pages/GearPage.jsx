@@ -2,7 +2,9 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLang } from "../lib/i18n";
 import { addShoe, getShoes, logShoeKm, addPole, getPoles, logPoleKm } from "../lib/db/gearDb";
-import { computeShoeFeatures, computePoleFeatures, getWarningMessage } from "../lib/engines/gearEngine";
+import { getRaces } from "../lib/db/userRaceDb";
+import { computeShoeFeatures, computePoleFeatures, computeGearRotationAdvisor, getWarningMessage } from "../lib/engines/gearEngine";
+import { resolvePlanningRace } from "../lib/domain/raceCampaign";
 import { toNum } from "../lib/utils";
 import SectionLabel  from "../components/ui/SectionLabel";
 import ScoreBar      from "../components/ui/ScoreBar";
@@ -215,6 +217,7 @@ export default function GearPage({ uid, athleteProfile }) {
   const [subMode,  setSubMode]  = useState("list");
   const [shoes,    setShoes]    = useState([]);
   const [poles,    setPoles]    = useState([]);
+  const [planningRace, setPlanningRace] = useState(null);
   const [selected, setSelected] = useState(null);
   const [saving,   setSaving]   = useState(false);
   const [saved,    setSaved]    = useState(false);
@@ -227,6 +230,7 @@ export default function GearPage({ uid, athleteProfile }) {
     stackHeight:"28", weightGrams:"280", targetLifespanKm:"700",
     terrainRoad:"40", terrainTrailEasy:"70", terrainTrailTechnical:"60",
     terrainMountain:"55", terrainMud:"45", currentKm:"0", currentVertM:"0",
+    purchasePrice:"", currency:"VND",
   });
   // Pole form
   const [poleForm, setPoleForm] = useState({
@@ -234,6 +238,7 @@ export default function GearPage({ uid, athleteProfile }) {
     lengthType:"adjustable", material:"carbon", tipType:"carbide",
     gripType:"cork", hasStrap:"yes", weightGrams:"500",
     targetLifespanKm:"1200", currentKm:"0", currentVertM:"0",
+    purchasePrice:"", currency:"VND",
   });
 
   const sf = (k,v) => setShoeForm(p=>({...p,[k]:v}));
@@ -245,12 +250,14 @@ export default function GearPage({ uid, athleteProfile }) {
   }, [uid]);
 
   async function loadAll() {
-    const [sh, po] = await Promise.all([
+    const [sh, po, races] = await Promise.all([
       getShoes(uid).catch(()=>[]),
       getPoles(uid).catch(()=>[]),
+      getRaces(uid).catch(()=>[]),
     ]);
     setShoes(sh);
     setPoles(po);
+    setPlanningRace(resolvePlanningRace(races).race);
     if (sh.length > 0 && !selected) setSelected({ id: sh[0].id, type:"shoe" });
   }
 
@@ -263,6 +270,7 @@ export default function GearPage({ uid, athleteProfile }) {
         geometry: { drop:toNum(shoeForm.drop), lugDepth:toNum(shoeForm.lugDepth), toebox:shoeForm.toebox, heelStability:shoeForm.heelStability, stackHeight:toNum(shoeForm.stackHeight), weight:toNum(shoeForm.weightGrams) },
         terrainProfile: { road:toNum(shoeForm.terrainRoad), trailEasy:toNum(shoeForm.terrainTrailEasy), trailTechnical:toNum(shoeForm.terrainTrailTechnical), mountain:toNum(shoeForm.terrainMountain), mud:toNum(shoeForm.terrainMud) },
         lifecycle: { totalKm:toNum(shoeForm.currentKm), totalVerticalM:toNum(shoeForm.currentVertM), targetLifespanKm:toNum(shoeForm.targetLifespanKm), isRetired:false },
+        ...(shoeForm.purchasePrice ? { purchase:{ price:toNum(shoeForm.purchasePrice), currency:shoeForm.currency || "VND" } } : {}),
       }, athleteProfile);
       await loadAll();
       setSaved(true); setTimeout(()=>{ setSaved(false); setSubMode("list"); }, 1500);
@@ -278,6 +286,7 @@ export default function GearPage({ uid, athleteProfile }) {
         brand: poleForm.brand, model: poleForm.model, version: poleForm.version,
         specs: { lengthType:poleForm.lengthType, material:poleForm.material, tipType:poleForm.tipType, gripType:poleForm.gripType, hasStrap:poleForm.hasStrap==="yes", weight:toNum(poleForm.weightGrams) },
         lifecycle: { totalKm:toNum(poleForm.currentKm), totalVerticalM:toNum(poleForm.currentVertM), targetLifespanKm:toNum(poleForm.targetLifespanKm), isRetired:false },
+        ...(poleForm.purchasePrice ? { purchase:{ price:toNum(poleForm.purchasePrice), currency:poleForm.currency || "VND" } } : {}),
       }, athleteProfile);
       await loadAll();
       setSaved(true); setTimeout(()=>{ setSaved(false); setSubMode("list"); setTab("poles"); }, 1500);
@@ -303,6 +312,7 @@ export default function GearPage({ uid, athleteProfile }) {
   const selFeatures = selItem
     ? (shoes.some(s=>s.id===selItem.id) ? computeShoeFeatures(selItem, athleteProfile) : computePoleFeatures(selItem, athleteProfile))
     : null;
+  const rotation = computeGearRotationAdvisor({ shoes, poles, race:planningRace, athleteProfile });
 
   return (
     <div style={G.page}>
@@ -335,6 +345,18 @@ export default function GearPage({ uid, athleteProfile }) {
       {/* ── LIST ── */}
       {subMode === "list" && (
         <motion.div initial={{ opacity:0 }} animate={{ opacity:1 }}>
+          {planningRace && (rotation.primaryShoe || rotation.primaryPole || rotation.replacementIntents.length > 0) && (
+            <div style={{ background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:10, padding:"12px 14px", marginBottom:12 }}>
+              <SectionLabel variant="group">{lang === "vi" ? "XOAY VÒNG THEO RACE" : "RACE GEAR ROTATION"}</SectionLabel>
+              <div style={{ fontSize:13, color:"var(--z-t2)", marginBottom:8 }}>{planningRace.name}</div>
+              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8 }}>
+                {rotation.primaryShoe && <div><div style={LBL}>{lang === "vi" ? "GIÀY CHÍNH" : "PRIMARY SHOE"}</div><div style={{fontSize:13,color:"var(--z-accent)"}}>{rotation.primaryShoe.name} · {rotation.primaryShoe.raceFitScore}</div></div>}
+                {rotation.backupShoe && <div><div style={LBL}>{lang === "vi" ? "GIÀY DỰ PHÒNG" : "BACKUP SHOE"}</div><div style={{fontSize:13,color:"var(--z-t2)"}}>{rotation.backupShoe.name} · {rotation.backupShoe.raceFitScore}</div></div>}
+                {rotation.primaryPole && <div><div style={LBL}>{lang === "vi" ? "GẬY ƯU TIÊN" : "PRIMARY POLE"}</div><div style={{fontSize:13,color:"var(--z-t2)"}}>{rotation.primaryPole.name} · {Math.round(rotation.primaryPole.raceFitScore)}</div></div>}
+              </div>
+              {rotation.replacementIntents.length > 0 && <div style={{ marginTop:9, fontSize:12, color:"var(--z-amber)" }}>{lang === "vi" ? "Cần lên kế hoạch thay: " : "Plan replacement: "}{rotation.replacementIntents.map(item=>item.name).join(", ")}</div>}
+            </div>
+          )}
           {currentList.length === 0 ? (
             <EmptyState
               title={t.gear.noGear}
@@ -395,6 +417,8 @@ export default function GearPage({ uid, athleteProfile }) {
             <NI label={t.gear.currentKm}   value={shoeForm.currentKm}        onChange={v=>sf("currentKm",v)}        ph="0"/>
             <NI label={t.gear.currentVert} value={shoeForm.currentVertM}      onChange={v=>sf("currentVertM",v)}     ph="0"/>
             <NI label={t.gear.lifespan}    value={shoeForm.targetLifespanKm}  onChange={v=>sf("targetLifespanKm",v)} ph="700"/>
+            <NI label={lang === "vi" ? "GIÁ MUA (TUỲ CHỌN)" : "PURCHASE PRICE (OPTIONAL)"} value={shoeForm.purchasePrice} onChange={v=>sf("purchasePrice",v)} ph="0"/>
+            <TI label={lang === "vi" ? "TIỀN TỆ" : "CURRENCY"} value={shoeForm.currency} onChange={v=>sf("currency",v)} ph="VND"/>
           </div>
           <SaveButton onClick={doAddShoe} disabled={!shoeForm.brand||!shoeForm.model} saving={saving} saved={saved} label={t.gear.addGear} savedLabel={t.gear.gearSaved}/>
         </motion.div>
@@ -419,6 +443,8 @@ export default function GearPage({ uid, athleteProfile }) {
             <NI label={t.gear.currentKm}   value={poleForm.currentKm}        onChange={v=>pf("currentKm",v)}        ph="0"/>
             <NI label={t.gear.currentVert} value={poleForm.currentVertM}      onChange={v=>pf("currentVertM",v)}     ph="0"/>
             <NI label={t.gear.lifespan}    value={poleForm.targetLifespanKm}  onChange={v=>pf("targetLifespanKm",v)} ph="1200"/>
+            <NI label={lang === "vi" ? "GIÁ MUA (TUỲ CHỌN)" : "PURCHASE PRICE (OPTIONAL)"} value={poleForm.purchasePrice} onChange={v=>pf("purchasePrice",v)} ph="0"/>
+            <TI label={lang === "vi" ? "TIỀN TỆ" : "CURRENCY"} value={poleForm.currency} onChange={v=>pf("currency",v)} ph="VND"/>
           </div>
           <SaveButton onClick={doAddPole} disabled={!poleForm.brand||!poleForm.model} saving={saving} saved={saved} label={t.gear.addGear} savedLabel={t.gear.gearSaved}/>
         </motion.div>

@@ -1,5 +1,32 @@
 # ZENX ULTRA — PROGRESS LOG
-## Maintained by Claude | Updated: 2026-06-19
+## Historical append-only record | Current checkpoint: 2026-07-07
+
+> **Status: `HISTORICAL`.** This file preserves implementation chronology. Older `PLANNED`, `ACTIVE` or unchecked rows describe their state at that time and must not be used as current truth. Use `../00_truth/SOURCE_OF_TRUTH.md` and `CURRENT_SPRINT.md` for current status.
+
+## [Admin Config DataLog Completion] -- DONE 2026-07-07
+- Reopened prior Admin Config carry-over and unlocked the DataLog tab.
+- Added UI for feature enablement, per-level field retention flags and override key management.
+- Saves to `adminConfig/dataLogConfig`, which is already consumed by `appendDataLog()` without changing existing race-write call sites.
+- Verification: production build passed, encoding check passed, targeted regression passed (`raceEngine`, `activityTransform`).
+
+## [Admin Config Import Profile Editor] -- DONE 2026-07-07
+- Replaced the active Import Profiles surface with a structured editor for profile metadata, match rules and service-count package rows.
+- Preserved advanced JSON fallback and kept the existing `adminConfig/importProfiles` schema used by Import Mode 2.
+- Verification: production build passed, encoding check passed, targeted regression passed (`raceEngine`, `activityTransform`).
+
+## [AI Admin Race-book + Service Image Import] -- DONE 2026-07-07
+- Mode 1 race extraction prompt now requires field-level evidence and review flags for dates, distances, elevation, cutoff, country and organizer fields.
+- Added `extractRaceData` mode `service_image` for non-UTMB checkpoint service icon/table extraction.
+- Admin Import Mode 2 now exposes `SERVICE IMAGE`, merges aid/food/drop-bag/support services into existing checkpoints and defaults to non-replace merge to protect distance/cutoff data.
+- Added service-image merge summary and zero-match commit blocking to prevent silent AI service imports when CP codes/names do not align.
+- Verification: `node --check functions/index.js`, production build and targeted regression passed.
+
+## [AI Admin Import Review Hardening] -- DONE 2026-07-07
+- Added `adminImportValidation` utilities and regression tests for Mode 1 evidence summary, service-image merge health and Gear Matrix apply readiness.
+- Mode 1 review now surfaces source/evidence/review/low-confidence counts before the raw JSON.
+- Gear Matrix preview now surfaces affected races, total changes, unmapped rows and apply readiness.
+- Dashboard Missing Data rows now include next-action hints to route admin work toward Race drawer, Gear Matrix, Import Mode 2 or Import Mode 3.
+- Verification: targeted regression passed (3 files / 39 tests), production build and encoding check passed.
 
 ---
 
@@ -51,6 +78,73 @@
 ## [UI Migration — Font Baseline + Primitives + Profile/Gear/Training] — IN PROGRESS 2026-06-10
 ## [D5.2 - Coach Plan Draft/Active Flow + Engine Guardrails] - DONE 2026-06-16
 ## [D5.3 - Deterministic Coach Planning + Core/Cross-train Completion] - DONE 2026-06-19
+
+---
+
+## [Documentation checkpoint — Race Campaign + D5 intelligence completion] — DONE 2026-07-03
+
+- Race Campaign lifecycle, Registered-first planning, contextual outcomes and plan continuity deployed.
+- RSI, Prediction and Checklist evidence audits deployed.
+- Distance Change creates immutable lineage and preserves completed training.
+- Race-Day feed, offline bundle, checkpoint check-ins and append-only corrections deployed.
+- Outcome inference, outcome-learning baseline, calibration backfill and fueling learning deployed.
+- APF v1, Injury Prevention, Race Entry Intelligence, Gear Rotation/TCO and private ZenX Score model deployed.
+- Race Diary supports private editing, immutable revisions and explicit-consent sharing.
+- Strava S1–S3 are complete; device adapter contract is ready, while production Garmin/COROS/Suunto remain provider-gated.
+- Verification: 51 test files / 285 tests passed; build and encoding checks passed; Firestore Rules deployed.
+
+---
+
+## [Race Card checkpoint/drop-bag interaction] — DONE 2026-07-03
+
+- Added normalized `race_logistics_v1` checkpoint projection with explicit provenance.
+- CP dots now open the selected checkpoint directly.
+- Logistics detail supports All, Drop Bag and Cutoff filters plus coverage summary.
+- Selected detail exposes organizer services, drop-bag availability and cutoff without inventing missing fields.
+- Logistics prominence follows Race Campaign lifecycle; early phases remain course/readiness-first.
+- Course detail and checklist preview now own separate UI state.
+- Technical tables are opt-in, empty filters no longer show an unrelated checkpoint, and CP controls use larger touch targets.
+- Verification: 52 test files / 289 tests passed; production build and encoding checks passed.
+
+---
+
+## [AI Coach v2 Race Week Mode] — DONE 2026-07-03
+
+- Activates only for the nearest upcoming Registered race from D-7 through race day.
+- Extends the server-owned Coach evidence bundle with phase, plan availability, preparation completeness, organizer acknowledgement and weather provenance.
+- Locks deterministic taper/execution policy: no missed-volume chase, unplanned intensity or AI rewrite of canonical plans.
+- Adds phase-aware Coach banner and prompts for taper, final checks, race eve and race day.
+- Retains sanitized bounded multi-turn context and authentication boundary.
+- Verification: 53 test files / 293 tests passed; build and encoding checks passed; `askCoach` and hosting deployed.
+- Registered-first follow-up hardening: stale Target focus cannot override Registered; same-day races remain eligible through race day; Finished is terminal; Coach review fallbacks reuse canonical resolution.
+- Follow-up verification: 53 test files / 296 tests passed.
+
+---
+
+## [Coach Plan Micro-Run + Review Feedback Guardrail] — DONE 2026-07-07
+
+- Root cause: when generating/reviewing a current-week plan after actual activities were already locked, the remaining weekly volume could be scaled across too many run days, creating 0.x km workouts.
+- Root cause follow-up: a single low completed week could still dominate weekly blueprint baseline because rolling history was not passed into `planEngine.js`, and the old baseline cap was anchored to last week.
+- `planEngine.js` now uses fewer run days for low active-session plans and consolidates tiny unlocked runs into fewer meaningful sessions.
+- Added regression coverage for a mid-week low-volume case with a locked ~10km run; remaining sessions must not include 0.x km micro-runs.
+- Fixed review calibration so explicit "too easy / longer long run" feedback can move heuristic high-risk, non-injury plans into guarded moderate mode; hard pain/illness and injury-risk guardrails remain non-overridable.
+- Added regression coverage proving the feedback raises both weekly volume and long-run distance without creating micro-runs or uncontrolled jumps.
+- `coachPlanningEngine.js` now passes completed weekly history into the weekly blueprint, and `planEngine.js` uses rolling 4-week history as the primary load baseline.
+- Added regression coverage proving one low week does not collapse load when the completed 4-week history remains stable.
+- Verification: `npm test -- --run src/lib/engines/planEngine.test.js src/lib/engines/coachPlanningEngine.test.js` PASS — 41 tests; `npm test -- --run` PASS — 53 files / 299 tests; production build and encoding checks passed.
+
+---
+
+## [Strava Support Activity Ingestion] — DONE 2026-07-07
+
+- Root cause: Strava sync filtered every activity with `distance === 0`, so WeightTraining/Yoga/Workout were discarded before entering `activities` or `sessionSignals`.
+- Shared activity transform and active `stravaSync` Cloud Function now keep supported non-distance Strava activities.
+- Active `stravaSync` includes a 14-day support lookback so Sync Now can recover recent zero-distance support sessions that older syncs filtered out after the cursor had already advanced.
+- Strava WeightTraining maps to ZenX `Strength`; Yoga and Workout are retained for display and support/cross-train context where applicable.
+- Session signal transform already preserves non-distance support activities; added regression coverage for zero-distance Strava Strength becoming a valid `strava_derived` support signal.
+- Training Session tab copy now reflects that provider-synced Strength/Core may exist, while manual entry remains useful for focus enrichment or fallback.
+- Verification: `npm test -- --run src/lib/integrations/activityTransform.test.js` PASS — 8 tests; `npm test -- --run` PASS — 53 files / 301 tests; `node --check functions/index.js`, production build and encoding checks passed.
+- Deployment: `functions:stravaSync` and hosting deployed; `https://ultra.zenx.asia` served `index-CtDcY6u3.js` with HTTP 200.
 
 ---
 

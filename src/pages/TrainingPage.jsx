@@ -7,6 +7,7 @@ import {
   aggregateWeekFromSessions, aggregateWeekFromSessionSignals,
   writeWeeklySignalsFromSessionSignals, getActivePlan,
   syncWeeklyRecoveryContext, saveRecoveryException, deleteRecoveryException,
+  enrichStrengthActivity,
 } from "../lib/db/trainingDb";
 import { getActivitiesForDisplay, writeSessionSignals, getStravaIntegration, getSessionSignalsRecent } from "../lib/db/integrationDb";
 import { db } from "../firebase";
@@ -411,6 +412,17 @@ const STRENGTH_FOCUS_OPTIONS = [
   ["upper",      "💪", "Upper"],
   ["full_body",  "⚡", "Full Body"],
 ];
+const STRENGTH_ENRICH_OPTIONS = [
+  ["legs", "L", "Legs"],
+  ["core", "C", "Core"],
+  ["calves", "V", "Calves"],
+  ["glutes", "G", "Glutes"],
+  ["posterior_chain", "P", "Posterior"],
+  ["upper", "U", "Upper"],
+  ["mobility", "M", "Mobility"],
+  ["full_body", "F", "Full Body"],
+];
+
 const FUELING_FREQ_OPTIONS = [
   ["30",    "Every 30 min"],
   ["45",    "Every 45 min"],
@@ -1071,6 +1083,8 @@ export default function TrainingPage({ uid, initialTab, initialSessionDraft, onC
   const [stravaConnected,   setStravaConnected]   = useState(false);
   const [activityBackfill,  setActivityBackfill]  = useState(false);
   const [activityFilter,    setActivityFilter]    = useState('7d');
+  const [strengthEnrichDrafts, setStrengthEnrichDrafts] = useState({});
+  const [strengthEnrichSaving, setStrengthEnrichSaving] = useState(null);
   const backfilledRef = useRef(false);
 
   // ── Week Log context fields (only remaining manual inputs) ────────────────
@@ -1357,6 +1371,40 @@ export default function TrainingPage({ uid, initialTab, initialSessionDraft, onC
       console.error(e);
       setError(t.errors.saveFailed + ": " + e.message);
     } finally { setSaving(false); }
+  }
+
+  async function saveStrengthEnrichment(activity) {
+    const selected = strengthEnrichDrafts[activity.id] ?? [];
+    if (!selected.length) return;
+    setStrengthEnrichSaving(activity.id);
+    setError(null);
+    try {
+      await enrichStrengthActivity(uid, activity.id, { strengthFocus: selected });
+      setSyncedActivities(prev => prev.map(act => act.id === activity.id
+        ? {
+            ...act,
+            strengthFocus: selected,
+            strengthFocusSource: "user_enrichment",
+            userEnrichment: {
+              ...(act.userEnrichment ?? {}),
+              strengthFocus: selected,
+              strengthFocusSource: "user_enrichment",
+              updatedAt: new Date().toISOString(),
+            },
+          }
+        : act
+      ));
+      const d = new Date(activity.startDate ?? activity.startDateLocal ?? Date.now());
+      await writeWeeklySignalsFromSessionSignals(uid, getWeekId(d)).catch(() => null);
+      getSessionSignalsRecent(db, uid, 14).then(setSessionSignals).catch(() => {});
+      getRecentWeeklySignals(uid, 12).then(setWeeks).catch(() => {});
+      await refreshPreview();
+    } catch (e) {
+      console.error(e);
+      setError(t.errors.saveFailed + ": " + e.message);
+    } finally {
+      setStrengthEnrichSaving(null);
+    }
   }
 
   async function doDeleteRecoveryIssue(item) {
@@ -2302,6 +2350,10 @@ export default function TrainingPage({ uid, initialTab, initialSessionDraft, onC
                   const durStr  = fmtDuration(act.movingTimeSec ?? 0);
                   const distStr = act.distanceKm ? `${act.distanceKm.toFixed(1)}km` : null;
                   const vertStr = (act.elevationGainM ?? 0) > 0 ? `D+${Math.round(act.elevationGainM)}m` : null;
+                  const isStrengthAct = String(act.activityType ?? "").toLowerCase().includes("strength");
+                  const strengthFocus = Array.isArray(act.strengthFocus) ? act.strengthFocus : [];
+                  const needsStrengthFocus = isStrengthAct && strengthFocus.length === 0;
+                  const draftFocus = strengthEnrichDrafts[act.id] ?? [];
                   const hrStr   = act.avgHr ? `♡ ${Math.round(act.avgHr)}` : null;
 
                   return (
@@ -2325,6 +2377,48 @@ export default function TrainingPage({ uid, initialTab, initialSessionDraft, onC
                           fontFamily: "monospace", overflow: "hidden", textOverflow: "ellipsis",
                           whiteSpace: "nowrap" }}>
                           {localizeActivityName({ type: "synced", data: act }, t)}
+                        </div>
+                      )}
+                      {isStrengthAct && strengthFocus.length > 0 && (
+                        <div style={{ marginTop: 6, display: "flex", gap: 6, flexWrap: "wrap" }}>
+                          {strengthFocus.map(key => (
+                            <span key={key} style={{ fontSize: 10, color: "var(--z-indigo)", fontFamily: "monospace",
+                              border: "1px solid color-mix(in srgb, var(--z-indigo) 35%, transparent)", borderRadius: 5, padding: "2px 6px" }}>
+                              {activityOptionLabel(key, key, t)}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      {needsStrengthFocus && (
+                        <div style={{ marginTop: 8, paddingTop: 8, borderTop: "1px solid var(--z-border-muted)" }}>
+                          <div style={{ fontSize: 10.5, color: "var(--z-muted)", fontFamily: "monospace", marginBottom: 7 }}>
+                            {lang === "vi" ? "Bổ sung nhóm cơ cho buổi Strength này:" : "Add muscle focus for this Strength activity:"}
+                          </div>
+                          <MultiChip
+                            options={STRENGTH_ENRICH_OPTIONS.map(([key, icon, label]) => [key, icon, activityOptionLabel(key, label, t)])}
+                            values={draftFocus}
+                            onChange={v => setStrengthEnrichDrafts(prev => ({ ...prev, [act.id]: v }))}
+                          />
+                          <button
+                            type="button"
+                            disabled={!draftFocus.length || strengthEnrichSaving === act.id}
+                            onClick={() => saveStrengthEnrichment(act)}
+                            style={{
+                              marginTop: 8,
+                              padding: "7px 11px",
+                              borderRadius: 6,
+                              border: "1px solid var(--z-border-muted)",
+                              background: draftFocus.length ? "color-mix(in srgb, var(--z-indigo) 12%, transparent)" : "transparent",
+                              color: draftFocus.length ? "var(--z-indigo)" : "var(--z-dim)",
+                              fontSize: 10.5,
+                              fontFamily: "monospace",
+                              cursor: draftFocus.length ? "pointer" : "not-allowed",
+                            }}
+                          >
+                            {strengthEnrichSaving === act.id
+                              ? (lang === "vi" ? "ĐANG LƯU..." : "SAVING...")
+                              : (lang === "vi" ? "LƯU FOCUS" : "SAVE FOCUS")}
+                          </button>
                         </div>
                       )}
                     </div>

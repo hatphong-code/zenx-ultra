@@ -397,7 +397,10 @@ function macroFocus(phase, race) {
 }
 
 function selectTargetRace(races = []) {
-  return races.find(r => r.status === "target") ?? races.find(r => r.status === "registered") ?? races[0] ?? null;
+  return races.find(r => (r.commitment ?? r.status) === "registered")
+    ?? races.find(r => (r.commitment ?? r.status) === "target")
+    ?? races[0]
+    ?? null;
 }
 
 function normalizeRaceTarget(race) {

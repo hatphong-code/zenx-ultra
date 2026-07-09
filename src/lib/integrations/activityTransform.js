@@ -47,6 +47,27 @@ const STRAVA_TYPE_MAP = {
   Workout: "Workout",
 };
 
+const STRENGTH_FOCUS_KEYWORDS = [
+  ["core", ["core", "abs", "abdominal", "plank", "trunk"]],
+  ["legs", ["leg", "legs", "quad", "quads", "squat", "lunge", "hamstring"]],
+  ["calves", ["calf", "calves", "soleus", "gastrocnemius"]],
+  ["glutes", ["glute", "glutes", "hip thrust", "bridge"]],
+  ["posterior_chain", ["posterior", "deadlift", "hinge", "back extension"]],
+  ["upper", ["upper", "chest", "shoulder", "back", "pull", "push", "bench", "row"]],
+  ["mobility", ["mobility", "stretch", "yoga", "prehab", "rehab", "activation"]],
+  ["full_body", ["full body", "full-body", "total body", "circuit"]],
+];
+
+export function inferStrengthFocusFromText(...parts) {
+  const text = parts.filter(Boolean).join(" ").toLowerCase();
+  if (!text) return [];
+  const focus = [];
+  for (const [key, keywords] of STRENGTH_FOCUS_KEYWORDS) {
+    if (keywords.some(word => text.includes(word))) focus.push(key);
+  }
+  return [...new Set(focus)];
+}
+
 /**
  * Map a Strava API activity object → ZenX activity schema.
  * Does NOT set syncedAt or duplicateOf — those are set at write time.
@@ -66,6 +87,10 @@ export function transformStravaActivity(stravaActivity) {
   const movingTimeSec = stravaActivity.moving_time ?? 0;
   const startDate = stravaActivity.start_date ?? null; // UTC ISO
   const startDateLocal = stravaActivity.start_date_local ?? null;
+  const activityType = STRAVA_TYPE_MAP[stravaActivity.type] ?? stravaActivity.type ?? "Unknown";
+  const inferredStrengthFocus = activityType === "Strength"
+    ? inferStrengthFocusFromText(stravaActivity.name, stravaActivity.description)
+    : [];
 
   return {
     provider: "strava",
@@ -80,10 +105,13 @@ export function transformStravaActivity(stravaActivity) {
     avgCadence: stravaActivity.average_cadence
       ? Math.round(stravaActivity.average_cadence * 2) // Strava cadence = one-foot; multiply for steps/min
       : null,
+    calories: stravaActivity.calories ?? null,
     startDate,
     startDateLocal,
-    activityType: STRAVA_TYPE_MAP[stravaActivity.type] ?? stravaActivity.type ?? "Unknown",
+    activityType,
     name: stravaActivity.name ?? "",
+    strengthFocus: inferredStrengthFocus.length ? inferredStrengthFocus : null,
+    strengthFocusSource: inferredStrengthFocus.length ? "provider_text_inferred" : null,
     dedupeKey: computeDedupeKey(startDate, distanceKm),
     duplicateOf: null,                                  // resolved by dedup at write time
     // syncedAt set by caller
@@ -136,16 +164,25 @@ export function activityDocId(provider, providerId) {
   return `${provider}_${providerId}`;
 }
 
+const STRAVA_NON_DISTANCE_TYPES = new Set(["WeightTraining", "Yoga", "Workout"]);
+
+export function isSupportedStravaActivity(stravaActivity = {}) {
+  if (!stravaActivity.id || !stravaActivity.start_date) return false;
+  if ((stravaActivity.distance ?? 0) > 0) return true;
+  return STRAVA_NON_DISTANCE_TYPES.has(stravaActivity.type);
+}
+
 /**
  * Transform an array of Strava activities.
- * Returns only activities with a valid startDate and distance > 0.
+ * Keeps distance-based activities plus non-distance support activities such as
+ * WeightTraining/Yoga/Workout so Strength work can enter the support pipeline.
  *
  * @param {object[]} stravaActivities
  * @returns {object[]} transformed ZenX activities
  */
 export function transformStravaActivities(stravaActivities) {
   return (stravaActivities ?? [])
-    .filter(a => a.id && a.start_date && (a.distance ?? 0) > 0)
+    .filter(isSupportedStravaActivity)
     .map(transformStravaActivity);
 }
 
@@ -390,6 +427,7 @@ export function activityToSessionSignal(activity) {
     avgHr:     activity.avgHr     ?? null,
     maxHr:     activity.maxHr     ?? null,
     avgCadence: activity.avgCadence ?? null,
+    calories:   activity.calories   ?? null,
 
     // ── Manual-only enrichment fields (null for synced activities) ───────────
     // Preserved from manualActivityToActivity for richer signal aggregation.
@@ -401,7 +439,9 @@ export function activityToSessionSignal(activity) {
     fuelingUsed:      fuelingReported ? activity.fuelingUsed : null,
     gelRatio:         activity.fuelingUsed ? (activity.gelRatio ?? null) : null,
     fuelingFrequency: activity.fuelingUsed ? (activity.fuelingFrequency ?? null) : null,
-    strengthFocus:    activity.strengthFocus    ?? null,
+    strengthFocus:    activity.strengthFocus    ?? activity.userEnrichment?.strengthFocus ?? null,
+    strengthFocusSource: activity.strengthFocusSource ?? activity.userEnrichment?.strengthFocusSource ?? null,
+    userEnrichment:   activity.userEnrichment   ?? null,
 
     // ── AI gate — always true: this is a ZenX-native object ─────────────────
     aiAllowed: true,

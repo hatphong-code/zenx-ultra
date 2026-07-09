@@ -130,7 +130,19 @@ export async function getRaceById(db, eventId, editionId, raceId) {
   const snap = await getDoc(
     doc(db, "raceEvents", eventId, "editions", editionId, "races", raceId)
   );
-  return snap.exists() ? { id: snap.id, ...snap.data() } : null;
+  if (!snap.exists()) return null;
+  const data = snap.data();
+  return {
+    id: snap.id,
+    ...data,
+    ...(data.publishedSnapshot ?? {}),
+    revision: data.publicationRevision ?? data.revision ?? 1,
+    publicationStage: data.publicationStage ?? data.dataPhase ?? "announced",
+    publicationChangedFields: data.publicationChangedFields ?? [],
+    publicationCriticalFields: data.publicationCriticalFields ?? [],
+    publicationRequiresAcknowledgement: data.publicationRequiresAcknowledgement === true,
+    _analysis: data._analysis ?? null,
+  };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -291,7 +303,17 @@ export async function getRaceEditions(eventId) {
 }
 
 export async function getEditionRaces(eventId, editionId) {
-  return getRaces(_staticDb, eventId, editionId);
+  const races = await getRaces(_staticDb, eventId, editionId);
+  return races.map(data => ({
+    ...data,
+    ...(data.publishedSnapshot ?? {}),
+    revision: data.publicationRevision ?? data.revision ?? 1,
+    publicationStage: data.publicationStage ?? data.dataPhase ?? "announced",
+    publicationChangedFields: data.publicationChangedFields ?? [],
+    publicationCriticalFields: data.publicationCriticalFields ?? [],
+    publicationRequiresAcknowledgement: data.publicationRequiresAcknowledgement === true,
+    _analysis: data._analysis ?? null,
+  }));
 }
 
 export async function getRaceEventsPublic() {

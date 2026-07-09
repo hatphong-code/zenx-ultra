@@ -12,12 +12,19 @@ import { detectTrainingBlock } from "../lib/engines/blockEngine";
 import BlockBadge from "../components/ui/BlockBadge";
 import { getSessionSignalsRecent } from "../lib/db/integrationDb";
 import { buildSessionContext } from "../lib/integrations/activityTransform";
-import { getRaces } from "../lib/db/userRaceDb";
+import { getRaceOutcome, getRaces } from "../lib/db/userRaceDb";
+import { getRaceFocus } from "../lib/db/raceFocusDb";
+import { resolvePlanningRace } from "../lib/domain/raceCampaign";
 import { getWeekId } from "../lib/utils";
 import { matchPlanToActuals, isPlanFinalWorkoutCompleted } from "../lib/engines/planEngine";
 import { buildCoachPlanningModule } from "../lib/engines/coachPlanningEngine";
 import { recalibrateMacroPlan } from "../lib/engines/macroPlanEngine";
 import { coachWeekSurfaceState } from "../lib/engines/coachPlanFlow";
+import { buildPlanContinuitySnapshot, planTargetRaceId } from "../lib/engines/planContinuityEngine";
+import { reconcileActivePlanRaceContext } from "../lib/flows/racePlanContinuityFlow";
+import { normalizePlanHistory } from "../lib/engines/planHistoryEngine";
+import { buildPostRaceTransitionAssessment } from "../lib/engines/postRaceTransitionEngine";
+import { buildRaceWeekCoachMode, raceWeekCoachPrompts } from "../lib/engines/raceWeekCoachEngine";
 import {
   applyPlanningContextToAthlete,
   inferPlanningContextFromUserText,
@@ -405,36 +412,6 @@ function SecLabel({ children, why }) {
   );
 }
 
-function planTime(plan) {
-  return plan.activatedAt?.toDate?.()?.getTime?.()
-    ?? plan.generatedAt?.toDate?.()?.getTime?.()
-    ?? 0;
-}
-
-function normalizePlanHistory(plans) {
-  const byWeek = new Map();
-  for (const plan of plans) {
-    if (!plan?.weekId) continue;
-    if (plan.status !== "archived") continue;
-    if (plan.type === "chat_plan" || plan.source === "chat") continue;
-    if (!plan.planItems?.length) continue;
-
-    const prev = byWeek.get(plan.weekId);
-    if (!prev) {
-      byWeek.set(plan.weekId, plan);
-      continue;
-    }
-
-    if (planTime(plan) > planTime(prev)) {
-      byWeek.set(plan.weekId, plan);
-    }
-  }
-
-  return [...byWeek.values()].sort((a, b) =>
-    String(b.weekId).localeCompare(String(a.weekId)) || planTime(b) - planTime(a)
-  );
-}
-
 // ── History plan card (prototype card style) ──────────────────────────────────
 function PlanCard({ plan, t, s, sessionSignals = [], lang = "en" }) {
   const [expanded, setExpanded] = useState(false);
@@ -457,6 +434,16 @@ function PlanCard({ plan, t, s, sessionSignals = [], lang = "en" }) {
               borderRadius: 999, padding: "2px 8px", fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em" }}>
               {plan.source === "chat" ? "CHAT" : "PLAN"}
             </span>
+            <span style={{ fontSize: 9, color: "var(--z-indigo)", background: tint("indigo", 0.08),
+              border: `1px solid ${tint("indigo", 0.2)}`, borderRadius: 999, padding: "2px 8px",
+              fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em" }}>
+              V{Math.max(1, Number(plan.planVersion) || 1)}
+            </span>
+            {plan.supersededByPlanId && (
+              <span style={{ fontSize: 9, color: "var(--z-amber)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.05em" }}>
+                {lang === "vi" ? "ĐÃ KẾ THỪA" : "SUPERSEDED"}
+              </span>
+            )}
             {plan.status === "active" && (
               <span style={{ fontSize: 9, color: "var(--z-accent)", background: tint("accent", 0.12),
                 border: `1px solid ${tint("accent", 0.28)}`, borderRadius: 999, padding: "2px 8px",
@@ -534,7 +521,11 @@ function PlanItemRow({ item, status, actualKm, actual, s, expanded, onToggle, we
   const dayLbl = s.planDays[item.day] ?? item.day.toUpperCase();
   const typLbl = s.planTypes[item.type] ?? item.type;
   const stCol  = status ? cvar(STATUS_TOK[status] ?? "dim") : null;
-  const actualDurationMin = Math.round(Number(actual?.durationSec ?? 0) / 60);
+  const actuals = Array.isArray(item.actuals) ? item.actuals : [];
+  const actualDurationMin = Number(item.actualDurationMin ?? 0) > 0
+    ? Number(item.actualDurationMin)
+    : Math.round(Number(actual?.durationSec ?? 0) / 60);
+  const actualVertM = Number(item.actualVertM ?? actual?.elevationGainM ?? 0);
   const actualLabel = item.targetKm > 0 ? `${actualKm ?? 0}km` : `${actualDurationMin}′`;
 
   const statusLabel = status === "missed"   ? ui.missed
@@ -595,11 +586,28 @@ function PlanItemRow({ item, status, actualKm, actual, s, expanded, onToggle, we
         )}
         {/* actual (when expanded + done) */}
         {expanded && actual && (
-          <div style={{ display: "flex", gap: 12, marginTop: 8, paddingTop: 8, borderTop: "1px solid var(--z-border-muted)", flexWrap: "wrap" }}>
-            <span style={{ fontSize: 10.5, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)" }}>{ui.actual}: {actual.distanceKm}km</span>
-            {actual.movingTimeSec > 0 && <span style={{ fontSize: 10.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)" }}>{Math.round(actual.movingTimeSec / 60)}min</span>}
-            {actual.avgHr > 0 && <span style={{ fontSize: 10.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)" }}>HR {actual.avgHr}</span>}
-            {actual.elevationGainM > 0 && <span style={{ fontSize: 10.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)" }}>D+{actual.elevationGainM}m</span>}
+          <div style={{ marginTop: 8, paddingTop: 8, borderTop: "1px solid var(--z-border-muted)" }}>
+            <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+              <span style={{ fontSize: 10.5, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)" }}>{ui.actual}: {actualKm ?? actual.distanceKm}km</span>
+              {actualDurationMin > 0 && <span style={{ fontSize: 10.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)" }}>{actualDurationMin}min</span>}
+              {actual.avgHr > 0 && actuals.length <= 1 && <span style={{ fontSize: 10.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)" }}>HR {actual.avgHr}</span>}
+              {actualVertM > 0 && <span style={{ fontSize: 10.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)" }}>D+{actualVertM}m</span>}
+              {actuals.length > 1 && <span style={{ fontSize: 10.5, color: "var(--z-indigo)", fontFamily: "var(--z-font-mono)" }}>{actuals.length} activities</span>}
+            </div>
+            {actuals.length > 1 && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 7 }}>
+                {actuals.map((act, idx) => (
+                  <div key={act.derivedFromId ?? act.activityId ?? act.providerActivityId ?? idx}
+                    style={{ display: "flex", gap: 8, flexWrap: "wrap", fontSize: 10, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)" }}>
+                    <span>#{idx + 1}</span>
+                    <span>{act.activityType ?? "Activity"}</span>
+                    <span>{Number(act.distanceKm ?? 0)}km</span>
+                    {Number(act.elevationGainM ?? 0) > 0 && <span>D+{Math.round(Number(act.elevationGainM ?? 0))}m</span>}
+                    {Number(act.durationSec ?? 0) > 0 && <span>{Math.round(Number(act.durationSec ?? 0) / 60)}min</span>}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -702,7 +710,8 @@ function PlanIntelligencePanel({ plan, blueprint, compact = false, lang = "en" }
       }
     : inputs.executionAssessment;
   const vertical = inputs.verticalModel;
-  const hasAny = macro || level || execution || vertical;
+  const profileCompleteness = inputs.profileCompleteness;
+  const hasAny = macro || level || execution || vertical || profileCompleteness;
   if (!hasAny) return null;
 
   const isVi = lang === "vi";
@@ -730,6 +739,14 @@ function PlanIntelligencePanel({ plan, blueprint, compact = false, lang = "en" }
       label: "D+",
       value: `${numFmt(vertical.raceVertPerKm)}m/km race`,
       detail: `week target D+${numFmt(bp.weekTargets?.totalVertM)}m`,
+    },
+    profileCompleteness && {
+      key: "profile",
+      label: "PROFILE",
+      value: `${profileCompleteness.score ?? "?"}/100`,
+      detail: profileCompleteness.missing?.length
+        ? `missing ${profileCompleteness.missing.slice(0, 3).join(", ")}`
+        : "profile guard clear",
     },
   ].filter(Boolean);
 
@@ -915,6 +932,26 @@ function RaceRoadmapPanel({ planningModule, compact = false, lang = "en" }) {
           </span>
         ))}
       </div>
+      {planningModule.planningCalendar?.secondaryRegistered?.length > 0 && (() => {
+        const calendar = planningModule.planningCalendar;
+        const nextRace = calendar.secondaryRegistered[0];
+        const bridge = calendar.nextConstraint;
+        return (
+          <div style={{ marginTop: 10, padding: "9px 10px", borderRadius: 8, background: tint("indigo", 0.06), border: `1px solid ${tint("indigo", 0.18)}` }}>
+            <div style={{ fontSize: 9, color: "var(--z-indigo)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em", marginBottom: 4 }}>
+              {isVi ? "REGISTERED RACE TIẾP THEO · RÀNG BUỘC" : "NEXT REGISTERED RACE · CONSTRAINT"}
+            </div>
+            <div style={{ fontSize: 11, color: "var(--z-t1)", fontFamily: "var(--z-font-mono)" }}>
+              {nextRace.name} · {numFmt(nextRace.distanceKm)}km
+            </div>
+            {bridge && (
+              <div style={{ fontSize: 10, color: bridge.risk === "high" ? "var(--z-amber)" : "var(--z-muted)", marginTop: 3 }}>
+                {bridge.gapDays} {isVi ? "ngày sau primary" : "days after primary"} · {bridge.mode.replaceAll("_", " ")}
+              </div>
+            )}
+          </div>
+        );
+      })()}
     </section>
   );
 }
@@ -1285,6 +1322,29 @@ function BasisStat({ label, value, unit }) {
   );
 }
 
+function RaceWeekModeBanner({ mode, lang }) {
+  if (!mode?.active) return null;
+  const phaseLabel = {
+    taper_execution: lang === "vi" ? "THỰC THI TAPER" : "TAPER EXECUTION",
+    final_checks: lang === "vi" ? "KIỂM TRA CUỐI" : "FINAL CHECKS",
+    race_eve: lang === "vi" ? "TRƯỚC RACE" : "RACE EVE",
+    race_day: "RACE DAY",
+  }[mode.phase] ?? mode.phase;
+  return (
+    <div style={{ margin:"10px 14px 0", padding:"10px 12px", borderRadius:9, background:tint("purple", 0.07), border:`1px solid ${tint("purple", 0.25)}` }}>
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:8 }}>
+        <span style={{ color:"var(--z-purple)", fontFamily:"var(--z-font-mono)", fontSize:9, letterSpacing:"0.09em" }}>RACE WEEK MODE · {phaseLabel}</span>
+        <span style={{ color:"var(--z-t1)", fontFamily:"var(--z-font-mono)", fontSize:10 }}>D-{mode.daysUntil}</span>
+      </div>
+      <div style={{ marginTop:4, color:"var(--z-muted)", fontSize:11, lineHeight:1.45 }}>
+        {mode.raceName} · {lang === "vi"
+          ? "Coach bảo vệ taper và hỗ trợ thực thi; không bù volume, thêm intensity hoặc tự sửa plan canonical."
+          : "Coach protects taper and execution; it will not chase volume, add intensity, or rewrite the canonical plan."}
+      </div>
+    </div>
+  );
+}
+
 // ── Main page ─────────────────────────────────────────────────────────────────
 export default function CoachPage({ uid, initialTab, initialPrompt }) {
   const { t, lang } = useLang();
@@ -1342,12 +1402,14 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
     (async () => {
       try {
         const currentWeekId = getWeekId();
-        const [athlete, weeklies, races, sessionSignals] = await Promise.all([
+        const [athlete, weeklies, races, sessionSignals, raceFocus] = await Promise.all([
           getAthleteProfile(uid).catch(() => null),
           getRecentWeeklySignals(uid, 6).catch(() => []),
           getRaces(uid).catch(() => []),
           getSessionSignalsRecent(db, uid, 28).catch(() => []),
+          getRaceFocus(uid).catch(() => null),
         ]);
+        const raceResolution = resolvePlanningRace(races, { focusRaceId: raceFocus?.campaignId ?? null });
         const currentWeekly = weeklies.find(w => w.weekId === currentWeekId) ?? null;
         const completedWeekly = weeklies.find(w => w.weekId && w.weekId !== currentWeekId) ?? weeklies[0] ?? null;
         setCtx({
@@ -1356,7 +1418,10 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
           weeklySignals:  weeklies,
           currentWeekly,
           currentWeekId,
-          races:          races.filter(r => r.status === "target" || r.status === "registered"),
+          races:          raceResolution.orderedRaces,
+          allRaces:       races,
+          raceResolution,
+          focusRaceId:    raceFocus?.campaignId ?? null,
           sessionSignals,
           lang,
         });
@@ -1387,13 +1452,17 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
 
   // ── Load active plan ─────────────────────────────────────────────────────────
   useEffect(() => {
-    if (!uid) return;
+    if (!uid || !ctxReady) return;
     setWeekLoading(true);
-    getActivePlan(uid)
-      .then(plan => setActivePlan(plan))
-      .catch(() => setActivePlan(null))
+    reconcileActivePlanRaceContext(uid, {
+      races: ctx.races ?? [],
+      focusRaceId: ctx.focusRaceId ?? null,
+      reason: "coach_context_loaded",
+    })
+      .then(result => setActivePlan(result.activePlan))
+      .catch(() => getActivePlan(uid).then(setActivePlan).catch(() => setActivePlan(null)))
       .finally(() => setWeekLoading(false));
-  }, [uid]);
+  }, [uid, ctxReady, ctx.races, ctx.focusRaceId]);
 
   useEffect(() => {
     if (!uid) return;
@@ -1418,7 +1487,7 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
   useEffect(() => {
     if (activeTab !== "history" || !uid) return;
     setHistLoading(true);
-    const q = query(plansCol(uid), orderBy("generatedAt", "desc"), limit(20));
+    const q = query(plansCol(uid), orderBy("generatedAt", "desc"), limit(100));
     getDocs(q)
       .then(snap => setPlans(normalizePlanHistory(snap.docs.map(d => ({ id: d.id, ...d.data() })))))
       .catch(() => {})
@@ -1535,13 +1604,47 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
         setPlanError(eligibility.message);
         return;
       }
+      if (ctx.raceResolution?.needsConfirmation) {
+        setPlanError(lang === "vi"
+          ? "Hãy vào Race → Hành trình và xác nhận Training Focus trước khi tạo kế hoạch."
+          : "Open Race → Journey and confirm your Training Focus before creating a plan.");
+        return;
+      }
       const weekId = eligibility.targetWeekId;
       setPlanTargetWeekId(weekId);
       const storedPreferences = options.coachPreferences ?? await getCoachPlanPreferences(uid).catch(() => coachPreferences);
       const preferences = mergePlanningContextIntoPreferences(storedPreferences, chatPlanningContext);
       setCoachPreferences(preferences ?? null);
       const planningAthlete = applyPlanningContextToAthlete(ctx.athlete, chatPlanningContext);
-      const targetRace = ctx.races?.find(r => r.status === "target") ?? ctx.races?.find(r => r.status === "registered") ?? ctx.races?.[0] ?? null;
+      const targetRace = ctx.raceResolution?.race ?? ctx.races?.[0] ?? null;
+      const raceContextChanged = ["needs_rebase", "suspended"].includes(activePlan?.contextState?.status);
+      const continuity = mode === "replacement" && activePlan?.id
+        ? buildPlanContinuitySnapshot({
+            activePlan,
+            sessionSignals: ctx.sessionSignals ?? [],
+            transition: activePlan.contextState ?? null,
+          })
+        : null;
+      let postRaceTransition = null;
+      const storedTransition = activePlan?.postRaceTransitionAssessment ?? activePlan?.planningModule?.postRaceTransition ?? null;
+      if (activePlan?.id && targetRace?.id && (raceContextChanged || storedTransition?.toRaceId === targetRace.id)) {
+        const previousRaceId = raceContextChanged ? planTargetRaceId(activePlan) : storedTransition.fromRaceId;
+        const previousRace = (ctx.allRaces ?? []).find(race => race.id === previousRaceId);
+        if (previousRace?.outcome || ["completed", "dnf", "dns"].includes(previousRace?.status)) {
+          const outcomeDetails = await getRaceOutcome(uid, previousRaceId).catch(() => null);
+          const seasonBridge = continuity?.seasonBridge
+            ?? storedTransition?.evidence?.seasonBridge
+            ?? activePlan.planningModule?.planningCalendar?.bridges?.find(bridge => bridge.toRaceId === targetRace.id)
+            ?? null;
+          postRaceTransition = buildPostRaceTransitionAssessment({
+            fromRace: previousRace,
+            toRace: targetRace,
+            outcome: previousRace.outcome ?? null,
+            outcomeDetails: outcomeDetails ?? {},
+            seasonBridge,
+          });
+        }
+      }
       const weeklyHistory = (ctx.weeklySignals ?? []).filter(w => w.weekId && w.weekId !== ctx.currentWeekId);
       const planningModule = buildCoachPlanningModule({
         athlete: planningAthlete,
@@ -1555,7 +1658,8 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
         coachPreferences: preferences,
         planningContext: chatPlanningContext,
         activePlan: activePlan?.planItems?.length ? activePlan : null,
-        macroPlanOverride: activePlan?.planningModule?.macroPlan ?? null,
+        macroPlanOverride: raceContextChanged ? null : (activePlan?.planningModule?.macroPlan ?? null),
+        postRaceTransition,
         maxWeeks: 16,
       });
       const levelAssessment = planningModule.levelAssessment;
@@ -1593,11 +1697,16 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
       const finalWeekTargets = engineBlueprint.weekTargets;
       setPlanItems(finalPlanItems);
       setWeekTargets(finalWeekTargets);
-      setPlanInsights({ engineBlueprint, macroWeek, levelAssessment, executionAssessment, planningModule });
+      setPlanInsights({ engineBlueprint, macroWeek, levelAssessment, executionAssessment, planningModule, continuity, postRaceTransition });
       const docRef = await addDoc(plansCol(uid), {
         weekId, generatedAt: serverTimestamp(), prompt: promptText, response: reply,
         type: "structured_plan", source: mode === "replacement" ? "replacement_draft" : "plan_tab", status: "draft",
         replacesPlanId: eligibility.replacingPlanId ?? null,
+        targetRaceId: targetRace?.id ?? null,
+        lineageId: continuity?.lineageId ?? null,
+        parentPlanId: continuity?.parentPlanId ?? null,
+        planVersion: continuity?.nextVersion ?? 1,
+        continuity,
         macroPlanId: savedMacroPlan.id ?? null,
         planningModuleId: savedPlanningModule.id ?? null,
         macroWeekId: macroWeek?.weekId ?? null,
@@ -1608,6 +1717,8 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
           version: planningModule.version,
           targetWeekId: planningModule.targetWeekId,
           targetRace: planningModule.targetRace,
+          planningCalendar: planningModule.planningCalendar,
+          postRaceTransition: planningModule.postRaceTransition,
           relationship: planningModule.relationship,
           timeline: planningModule.timeline,
           roadmap: planningModule.macroPlan?.weeks ?? [],
@@ -1617,6 +1728,7 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
         },
         levelAssessment,
         executionAssessment,
+        postRaceTransitionAssessment: postRaceTransition,
         reviewAdjustment: options.feedbackReason ? { reason: options.feedbackReason, note: options.feedbackNote ?? "" } : null,
         contextSnapshot: {
           athleteFeatures: planningAthlete?._features ?? null,
@@ -1626,7 +1738,10 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
           macroPlanId:     savedMacroPlan.id ?? null,
           executionRecommendation: executionAssessment?.summary?.recommendation ?? null,
           chatPlanningContext: chatPlanningContext ?? null,
+          planningCalendarVersion: planningModule.planningCalendar?.version ?? null,
+          postRaceTransitionPhase: postRaceTransition?.phase ?? null,
         },
+        planningCalendarSnapshot: planningModule.planningCalendar ?? null,
         llmModel: COACH_PLAN_MODEL,
       });
       setPlanDocId(docRef.id);
@@ -1644,11 +1759,17 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
   async function activatePlan() {
     if (!planDocId || planActivated) return;
     try {
-      await saveActivePlan(uid, planDocId);
+      await saveActivePlan(uid, planDocId, planInsights?.continuity ?? null);
       setPlanActivated(true);
       setActivePlan({
         id: planDocId, planItems, weekTargets, weekId: planTargetWeekId ?? getWeekId(),
         status: "active", generatedAt: { toDate: () => new Date() }, source: planMode === "replacement" ? "replacement_draft" : "plan_tab",
+        targetRaceId: ctx.raceResolution?.race?.id ?? null,
+        lineageId: planInsights?.continuity?.lineageId ?? planDocId,
+        parentPlanId: planInsights?.continuity?.parentPlanId ?? null,
+        planVersion: planInsights?.continuity?.nextVersion ?? 1,
+        continuity: planInsights?.continuity ?? null,
+        contextState: { status: "active" },
         ...(planInsights ?? {}),
       });
       setPlanMode("new");
@@ -1766,7 +1887,7 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
         signals: fullPlanReviewSignals,
         note: fullPlanReviewNote,
       });
-      const targetRace = ctx.races?.find(r => r.status === "target") ?? ctx.races?.find(r => r.status === "registered") ?? ctx.races?.[0] ?? null;
+      const targetRace = ctx.raceResolution?.race ?? ctx.races?.[0] ?? null;
       const revisedModule = buildCoachPlanningModule({
         athlete: ctx.athlete,
         weekly: ctx.weekly,
@@ -1817,9 +1938,12 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
 
   const hasCtx    = Boolean(ctx.athlete);
   const suggested = t.coach.suggested;
-  const chatSuggestions = messages.length <= 1 ? suggested : buildSmartSuggestions(messages, lang, suggested);
   const onlineLabel = lang === "vi" ? "TRỰC TUYẾN" : "ONLINE";
   const currentWeekId = getWeekId();
+  const raceWeekMode = buildRaceWeekCoachMode({ races:ctx.races ?? [], activePlan, now:new Date() });
+  const contextualRaceWeekPrompts = raceWeekCoachPrompts(raceWeekMode, lang);
+  const baseChatSuggestions = messages.length <= 1 ? suggested : buildSmartSuggestions(messages, lang, suggested);
+  const chatSuggestions = [...new Set([...contextualRaceWeekPrompts, ...baseChatSuggestions])];
   const hasDraftPlan = Boolean(planText || planDocId || planItems?.length);
   const weekSurface = coachWeekSurfaceState({
     activePlan,
@@ -1829,6 +1953,12 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
   });
   const hasCurrentActivePlan = weekSurface.hasCurrentActivePlan;
   const isCurrentActivePlan = hasCurrentActivePlan;
+  const contextTransition = ["needs_rebase", "suspended"].includes(activePlan?.contextState?.status)
+    ? activePlan.contextState
+    : null;
+  const activePostRaceTransition = activePlan?.postRaceTransitionAssessment
+    ?? activePlan?.planningModule?.postRaceTransition
+    ?? null;
   const planTabTitle = `${ui.racePlan} · ${ctx.races?.[0]?.name ?? currentWeekId}`;
   const planTabSubtitle = lang === "vi"
     ? "Kiến trúc huấn luyện từ tuần hiện tại tới race day."
@@ -1839,7 +1969,7 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
     if (saved?.macroPlan?.weeks?.length || saved?.roadmap?.length) return saved;
     if (!ctx.athlete || !ctx.weekly) return saved;
     try {
-      const targetRace = ctx.races?.find(r => r.status === "target") ?? ctx.races?.find(r => r.status === "registered") ?? ctx.races?.[0] ?? null;
+      const targetRace = ctx.raceResolution?.race ?? ctx.races?.[0] ?? null;
       const weeklyHistory = (ctx.weeklySignals ?? []).filter(w => w.weekId && w.weekId !== ctx.currentWeekId);
       return buildCoachPlanningModule({
         athlete: ctx.athlete,
@@ -1900,10 +2030,50 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
         })}
       </div>
 
+      <RaceWeekModeBanner mode={raceWeekMode} lang={lang} />
+
       {/* ── THIS WEEK ── */}
       {activeTab === "week" && (
         <div style={C.scroll}>
           {blockResult && <div style={{ marginBottom: 2 }}><BlockBadge blockResult={blockResult} t={t} /></div>}
+
+          {!weekLoading && contextTransition && (
+            <div style={{ padding: "14px", marginBottom: 12, background: tint("amber", 0.08), border: `1px solid ${tint("amber", 0.28)}`, borderRadius: 10 }}>
+              <div style={{ fontSize: 11, color: "var(--z-amber)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em", marginBottom: 6 }}>
+                {lang === "vi" ? "BỐI CẢNH RACE ĐÃ THAY ĐỔI" : "RACE CONTEXT CHANGED"}
+              </div>
+              <div style={{ fontSize: 12, color: "var(--z-muted)", lineHeight: 1.55, marginBottom: 10 }}>
+                {lang === "vi"
+                  ? "Các buổi đã tập và bằng chứng năng lực vẫn được giữ nguyên. Coach chỉ tái căn chỉnh phần chỉ định còn lại theo race mới."
+                  : "Completed training and capacity evidence are preserved. Coach will only rebase the remaining prescription for the new race."}
+              </div>
+              <button
+                type="button"
+                style={{ ...C.primaryBtn, opacity: ctx.raceResolution?.needsConfirmation || !ctx.raceResolution?.race ? 0.55 : 1 }}
+                disabled={ctx.raceResolution?.needsConfirmation || !ctx.raceResolution?.race || !isCurrentActivePlan}
+                onClick={startReplacementDraft}
+              >
+                {ctx.raceResolution?.needsConfirmation
+                  ? (lang === "vi" ? "XÁC NHẬN TRAINING FOCUS TRƯỚC" : "CONFIRM TRAINING FOCUS FIRST")
+                  : (lang === "vi" ? "TÁI CĂN CHỈNH KẾ HOẠCH →" : "REBASE PLAN →")}
+              </button>
+            </div>
+          )}
+
+          {!weekLoading && activePostRaceTransition && activePostRaceTransition.phase !== "normal_build" && (
+            <div style={{ padding: "12px 14px", marginBottom: 12, background: tint("indigo", 0.07), border: `1px solid ${tint("indigo", 0.22)}`, borderRadius: 10 }}>
+              <div style={{ fontSize: 10, color: "var(--z-indigo)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em", marginBottom: 5 }}>
+                {lang === "vi" ? "CHUYỂN TIẾP SAU RACE" : "POST-RACE TRANSITION"} · {activePostRaceTransition.phase.replaceAll("_", " ").toUpperCase()}
+              </div>
+              <div style={{ fontSize: 11, color: "var(--z-muted)", lineHeight: 1.5 }}>
+                {activePostRaceTransition.remainingRecoveryDays > 0
+                  ? (lang === "vi"
+                    ? `Còn ${activePostRaceTransition.remainingRecoveryDays} ngày recovery. Tải tương lai được giới hạn ở ${Math.round(activePostRaceTransition.maxLoadFactor * 100)}%; actual đã hoàn thành được giữ nguyên.`
+                    : `${activePostRaceTransition.remainingRecoveryDays} recovery days remain. Future load is capped at ${Math.round(activePostRaceTransition.maxLoadFactor * 100)}%; completed actuals are preserved.`)
+                  : (lang === "vi" ? "Đang ở bridge build tới Registered race tiếp theo; không tạo peak độc lập." : "Bridge build toward the next Registered race; no independent peak is created.")}
+              </div>
+            </div>
+          )}
 
           {weekLoading && (
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>

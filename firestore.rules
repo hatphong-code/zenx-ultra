@@ -86,6 +86,12 @@ service cloud.firestore {
             // No update/delete — append-only audit trail
             allow update, delete: if false;
           }
+
+          match /publicationHistory/{revisionId} {
+            allow read: if true;
+            allow create: if hasPermission("races", "write");
+            allow update, delete: if false;
+          }
         }
       }
     }
@@ -126,6 +132,49 @@ service cloud.firestore {
 
       match /races/{docId} {
         allow read, write: if isOwner(uid);
+
+        match /assessments/{assessmentId} {
+          allow read, create: if isOwner(uid);
+          allow update, delete: if false;
+        }
+
+        match /prepBundles/{bundleId} {
+          allow read, write: if isOwner(uid);
+        }
+
+        match /outcomeHistory/{eventId} {
+          allow read, create: if isOwner(uid);
+          allow update, delete: if false;
+        }
+
+        match /learningArtifacts/{artifactId} {
+          allow read: if isOwner(uid);
+          allow write: if false;
+        }
+
+        match /distanceChangeHistory/{eventId} {
+          allow read, create: if isOwner(uid);
+          allow update, delete: if false;
+        }
+
+        match /raceDayCheckins/{checkinId} {
+          allow read: if isOwner(uid);
+          allow create: if isOwner(uid)
+            && request.resource.data.uid == uid
+            && request.resource.data.raceId == docId;
+          allow update: if isOwner(uid) && request.resource.data == resource.data;
+          allow delete: if false;
+        }
+
+        match /raceDayCheckinCorrections/{correctionId} {
+          allow read: if isOwner(uid);
+          allow create: if isOwner(uid)
+            && request.resource.data.uid == uid
+            && request.resource.data.raceId == docId
+            && request.resource.data.originalCheckinId is string;
+          allow update: if isOwner(uid) && request.resource.data == resource.data;
+          allow delete: if false;
+        }
       }
 
       match /predictions/{docId} {
@@ -156,6 +205,11 @@ service cloud.firestore {
         allow read, write: if isOwner(uid);
       }
 
+      match /predictionCalibration/{docId} {
+        allow read: if isOwner(uid);
+        allow write: if false;
+      }
+
       match /macroPlans/{docId} {
         allow read, write: if isOwner(uid);
       }
@@ -174,6 +228,32 @@ service cloud.firestore {
 
       match /raceOutcomes/{docId} {
         allow read, write: if isOwner(uid);
+      }
+
+      match /raceDiaries/{raceId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.raceId == raceId
+          && request.resource.data.visibility == "private";
+        allow delete: if isOwner(uid);
+
+        match /revisions/{revisionId} {
+          allow read: if isOwner(uid);
+          allow create: if isOwner(uid)
+            && request.resource.data.raceId == raceId
+            && request.resource.data.visibility == "private"
+            && request.resource.data.immutable == true;
+          allow update, delete: if false;
+        }
+
+        match /shareEvents/{eventId} {
+          allow read: if isOwner(uid);
+          allow create: if isOwner(uid)
+            && request.resource.data.raceId == raceId
+            && request.resource.data.consent == "explicit_user_action"
+            && request.resource.data.immutable == true;
+          allow update, delete: if false;
+        }
       }
 
       // Integration status (D4-INT). Tokens live elsewhere (CF-only).

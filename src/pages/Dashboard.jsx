@@ -3,14 +3,13 @@ import { motion, AnimatePresence } from "framer-motion";
 import { GoogleAuthProvider, signInWithPopup } from "firebase/auth";
 import { auth } from "../firebase";
 import { useLang } from "../lib/i18n";
-import { getAthleteProfile, saveAthleteProfile } from "../lib/db/profileDb";
+import { getAthleteProfile } from "../lib/db/profileDb";
 import { ensureUserDoc } from "../lib/db/userDb";
 import { getRaces } from "../lib/db/userRaceDb";
 import { getRecentWeeklySignals, aggregateWeekFromSessionSignals, getActivePlan, getWeeklySignalsRecent } from "../lib/db/trainingDb";
 import { detectTrainingBlock } from "../lib/engines/blockEngine";
 import BlockBadge from "../components/ui/BlockBadge";
-import { computeAthleteFeatures } from "../lib/engines/athleteEngine";
-import { computeWeeklyFeatures } from "../lib/engines/signalEngine";
+import { computeInjuryPreventionSignal, computeWeeklyFeatures } from "../lib/engines/signalEngine";
 import { buildHomeLoadInsight, buildHomeWeekSeries, selectHomeOverviewContext } from "../lib/engines/homeOverviewEngine";
 import { buildHomeActions } from "../lib/engines/homeActionEngine";
 import { matchPlanToActuals } from "../lib/engines/planEngine";
@@ -21,18 +20,19 @@ import { doc, getDoc } from "firebase/firestore";
 import { db } from "../firebase";
 import LangToggle    from "../components/ui/LangToggle";
 import SectionLabel  from "../components/ui/SectionLabel";
-import { MetricCard, SettingRow } from "../components/ui";
 import TrainingPage  from "./TrainingPage";
 import RacePage      from "./RacePage";
 import GearPage      from "./GearPage";
 import CoachPage from "./CoachPage";
+import AthleteProfilePage from "./ProfilePage";
 import { localizePlanNote } from "../lib/i18n/planNotes";
-import StravaConnect from "../components/StravaConnect";
 import { theme } from "../lib/theme/tokens";
 import { applyThemeVars } from "../lib/theme/applyThemeVars";
 import { useTheme } from "../lib/theme/ThemeProvider";
+import { resolvePrimaryRace } from "../lib/domain/raceCampaign";
+import { buildRaceDayIntelFeed } from "../lib/engines/raceDayIntelEngine";
 
-// ── Icons ─────────────────────────────────────────────────────────────────────
+// â”€â”€ Icons â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const Ic = {
   Activity: () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>,
   Mountain: () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M8 3L2 21h20L14 3z"/></svg>,
@@ -54,7 +54,7 @@ const Ic = {
   Gauge:    () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>,
   Bolt:     () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>,
   Heart:    () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M19 14c1.5-1.5 3-3.3 3-5.5A4.5 4.5 0 0 0 12 6 4.5 4.5 0 0 0 2 8.5c0 2.2 1.5 4 3 5.5l7 7z"/></svg>,
-  // Sync icon — used in header sync pill
+  // Sync icon ? used in header sync pill
   Sync:     () => <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>,
 };
 
@@ -65,16 +65,16 @@ function fmtSyncAge(ts, lang = "en") {
   if (!ts) return null;
   const d = ts instanceof Date ? ts : (ts.toDate ? ts.toDate() : new Date(ts));
   const m = Math.floor((Date.now() - d.getTime()) / 60000);
-  if (m < 1) return lang === "vi" ? "vừa xong" : "just now";
-  if (m < 60) return lang === "vi" ? `${m} phút trước` : `${m}m ago`;
+  if (m < 1) return lang === "vi" ? "vá»«a xong" : "just now";
+  if (m < 60) return lang === "vi" ? `${m} phÃºt trÆ°á»›c` : `${m}m ago`;
   const h = Math.floor(m / 60);
-  if (h < 24) return lang === "vi" ? `${h} giờ trước` : `${h}h ago`;
+  if (h < 24) return lang === "vi" ? `${h} giá» trÆ°á»›c` : `${h}h ago`;
   return d.toLocaleDateString();
 }
 
 function formatDashboardDate(date = new Date(), lang = "en") {
   if (lang === "vi") {
-    const weekdays = ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
+    const weekdays = ["Chá»§ nháº­t", "Thá»© 2", "Thá»© 3", "Thá»© 4", "Thá»© 5", "Thá»© 6", "Thá»© 7"];
     const day = String(date.getDate()).padStart(2, "0");
     const month = String(date.getMonth() + 1).padStart(2, "0");
     return `${weekdays[date.getDay()]}, ${day}/${month}`;
@@ -98,17 +98,7 @@ function raceDisplayName(race) {
 }
 
 function selectTargetRace(races = [], now = new Date()) {
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const candidates = races
-    .filter(race => {
-      const date = timestampToDate(race?.raceDate);
-      return date && date >= today && ["target", "registered", "planned"].includes(race?.status ?? "target");
-    })
-    .sort((a, b) => timestampToDate(a.raceDate) - timestampToDate(b.raceDate));
-  return candidates.find(race => race.status === "target")
-    ?? candidates.find(race => race.status === "registered")
-    ?? candidates[0]
-    ?? null;
+  return resolvePrimaryRace(races, now);
 }
 
 function buildHomeRacePlanContext({ activePlan, races, currentWeekId }) {
@@ -173,7 +163,7 @@ const HOME_SUMMARY_FALLBACK = {
   acwr: 1.18,
 };
 
-// ── Provider Sync Pill ────────────────────────────────────────────────────────
+// â”€â”€ Provider Sync Pill â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // Shows provider logo in header with spinning green ring when syncing.
 // Forward-compatible: add Garmin/COROS logo when those providers go live.
 
@@ -237,7 +227,7 @@ function ProviderSyncPill({ syncStatus, onClick }) {
         }}>
           {logo.svg}
         </div>
-        {/* Spinning green ring — only when syncing */}
+        {/* Spinning green ring ? only when syncing */}
         {isSyncing && (
           <motion.div
             style={{
@@ -252,7 +242,7 @@ function ProviderSyncPill({ syncStatus, onClick }) {
             transition={{ repeat: Infinity, duration: 0.8, ease: "linear" }}
           />
         )}
-        {/* Done pulse ring — brief flash after sync */}
+        {/* Done pulse ring ? brief flash after sync */}
         {syncStatus.status === "done" && (
           <motion.div
             style={{
@@ -271,7 +261,7 @@ function ProviderSyncPill({ syncStatus, onClick }) {
       {/* Text */}
       <span style={{ fontSize: 10, color: pillColor, fontFamily: "monospace", letterSpacing: "0.04em" }}>
         {isSyncing
-          ? t.integrations?.syncing ?? "Syncing…"
+          ? t.integrations?.syncing ?? "Syncing?"
           : isError
           ? t.integrations?.syncError ?? "Sync failed"
           : syncStatus.lastAt
@@ -282,7 +272,7 @@ function ProviderSyncPill({ syncStatus, onClick }) {
   );
 }
 
-// ── Root Dashboard ─────────────────────────────────────────────────────────────
+// â”€â”€ Root Dashboard â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export default function Dashboard({ user, onSignOut }) {
   const { t, lang } = useLang();
   const [tab,          setTab]          = useState("overview");
@@ -312,7 +302,7 @@ export default function Dashboard({ user, onSignOut }) {
         await ensureUserDoc(user.uid, user.email, user.displayName, user.photoURL);
         const p = await getAthleteProfile(user.uid);
         setProfile(p);
-        // Fetch role — only used to show/hide Admin link
+        // Fetch role ? only used to show/hide Admin link
         const snap = await getDoc(doc(db, "users", user.uid));
         if (snap.exists()) setUserRole(snap.data().role ?? null);
       } catch (e) {
@@ -323,7 +313,7 @@ export default function Dashboard({ user, onSignOut }) {
     })();
   }, [user?.uid]);
 
-  // ── Auto-sync on app open ─────────────────────────────────────────────────
+  // â”€â”€ Auto-sync on app open â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   // Trigger stravaSync CF automatically when:
   //   connected + syncEnabled + lastSyncAt > 15 min ago (or never synced)
   // Guard: runs once per session mount (autoSyncedRef)
@@ -442,8 +432,8 @@ export default function Dashboard({ user, onSignOut }) {
           <button
             style={{ ...S.themeBtn, color: z.label, borderColor: z.border }}
             onClick={toggleThemeMode}
-            title={themeMode === "dark" ? "Giao diện sáng" : "Giao diện tối"}
-            aria-label={themeMode === "dark" ? "Chuyển giao diện sáng" : "Chuyển giao diện tối"}
+            title={themeMode === "dark" ? "Giao diá»‡n sÃ¡ng" : "Giao diá»‡n tá»‘i"}
+            aria-label={themeMode === "dark" ? "Chuyá»ƒn giao diá»‡n sÃ¡ng" : "Chuyá»ƒn giao diá»‡n tá»‘i"}
           >
             {themeMode === "dark" ? <Ic.Sun /> : <Ic.Moon />}
           </button>
@@ -513,7 +503,7 @@ export default function Dashboard({ user, onSignOut }) {
             {tab === "profile"  && (
               <>
                 {ready ? (
-                  <ProfilePage
+                  <AthleteProfilePage
                     uid={user?.uid}
                     user={user}
                     existing={profile}
@@ -547,7 +537,7 @@ export default function Dashboard({ user, onSignOut }) {
   );
 }
 
-// ── Score card status helpers ─────────────────────────────────────────────────
+// â”€â”€ Score card status helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function scoreStatus(val, invert = false, t = null) {
   const bands = t?.common?.scoreBands ?? {};
   const high = invert ? val <= 30 : val >= 75;
@@ -597,7 +587,7 @@ function InfoSectionLabel({ children, hint }) {
   );
 }
 
-// ── Overview ──────────────────────────────────────────────────────────────────
+// â”€â”€ Overview â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function TrainingPlanBadge({ context, t }) {
   const label = t.overview.racePlanBadge({
     raceName: context?.raceName,
@@ -609,6 +599,19 @@ function TrainingPlanBadge({ context, t }) {
     <div style={P.trainingPlanBadge}>
       <span style={P.trainingPlanDot} />
       <span style={P.trainingPlanBadgeText}>{label}</span>
+    </div>
+  );
+}
+
+function ApfBadge({ assessment, lang }) {
+  if (!assessment) return null;
+  const active = assessment.status === "active";
+  const color = active ? "var(--z-accent)" : "var(--z-dim)";
+  return (
+    <div style={{ display:"inline-flex", alignItems:"center", gap:7, marginTop:7, padding:"4px 8px", borderRadius:5, border:`1px solid color-mix(in srgb, ${color} 25%, transparent)`, background:`color-mix(in srgb, ${color} 6%, transparent)` }}>
+      <span style={{ color, fontSize:9, fontFamily:"monospace", letterSpacing:"0.1em" }}>APF ? {String(assessment.tier).toUpperCase()}</span>
+      <span style={{ color:"var(--z-t1)", fontSize:12, fontFamily:"var(--z-font-serif)" }}>{assessment.score}</span>
+      <span style={{ color:"var(--z-dim)", fontSize:8, fontFamily:"monospace" }}>{active ? assessment.dataFreshness?.confidence?.toUpperCase() : (lang === "vi" ? "ÄANG THU THáº¬P" : "COLLECTING")}</span>
     </div>
   );
 }
@@ -656,7 +659,7 @@ function OverviewPage({ user, profile, ready, goTo }) {
         if (rows.length) setLastWeek(rows[0]);
       })
       .catch(() => {});
-    // Live aggregate for current week — always up-to-date regardless of saved signal
+    // Live aggregate for current week ? always up-to-date regardless of saved signal
     aggregateWeekFromSessionSignals(user.uid, getWeekId())
       .then(agg => { if (agg) setLiveWeekAgg(agg); })
       .catch(() => {});
@@ -707,7 +710,7 @@ function OverviewPage({ user, profile, ready, goTo }) {
   const savedCurrentWeek = recentWeeks.find(week => week.weekId === currentWeekId) ?? null;
   const effectiveWeek   = (() => {
     if (!liveWeekAgg) return savedCurrentWeek ?? lastWeek;
-    // Merge: live activity metrics + saved context (sleep/stress) → recompute features
+    // Merge: live activity metrics + saved context (sleep/stress) ? recompute features
     const merged = {
       ...(savedCurrentWeek ?? {}),
       ...liveWeekAgg,
@@ -747,6 +750,7 @@ function OverviewPage({ user, profile, ready, goTo }) {
         : { label: t.overview.atRiskBand, color: "var(--z-red)" };
   const weekSeries = buildHomeWeekSeries(overviewWeeks, currentWeekId, 12);
   const loadInsight = buildHomeLoadInsight(weekSeries, currentWeekId);
+  const injuryPrevention = computeInjuryPreventionSignal(overviewWeeks, f ?? {});
   const contextualActions = buildHomeActions({
     adherence: homeAdherence,
     races: upcomingRaces,
@@ -755,6 +759,11 @@ function OverviewPage({ user, profile, ready, goTo }) {
     homeReadiness,
   });
   const racePlanContext = buildHomeRacePlanContext({ activePlan, races: upcomingRaces, currentWeekId });
+  const raceDayIntel = buildRaceDayIntelFeed({
+    races: upcomingRaces,
+    weeklyFeatures: effectiveWeek?._features ?? {},
+    now: new Date(),
+  });
   const hasRacePlanContext = Boolean(racePlanContext.raceName || racePlanContext.weekIndex);
   const isRecoveryBlock = String(blockResult?.currentBlock ?? "").toLowerCase() === "recovery";
   const focusDirective = hasRacePlanContext
@@ -772,7 +781,7 @@ function OverviewPage({ user, profile, ready, goTo }) {
         currentWeekId,
         currentWeekIndex: racePlanContext.weekIndex,
         totalWeeks: racePlanContext.totalWeeks,
-        completedWeekId: focusWeek?.weekId ?? "—",
+        completedWeekId: focusWeek?.weekId ?? "?",
         completedKm: Number(focusWeek?.totalDistance ?? 0).toLocaleString(),
         completedVert: Number(focusWeek?.totalVertical ?? 0).toLocaleString(),
         readiness: homeReadiness,
@@ -783,7 +792,7 @@ function OverviewPage({ user, profile, ready, goTo }) {
         homeReadiness,
         Number(focusWeek?.totalDistance ?? 0).toLocaleString(),
         Number(focusWeek?.totalVertical ?? 0).toLocaleString(),
-        focusWeek?.weekId ?? "—",
+        focusWeek?.weekId ?? "?",
       );
   const focusContextLabel = hasRacePlanContext
     ? t.overview.racePlanContext({
@@ -817,6 +826,18 @@ function OverviewPage({ user, profile, ready, goTo }) {
     const copy = actionCopy(action);
     goTo("coach", { subTab: "chat", initialPrompt: copy.prompt });
   };
+  const openRaceDayIntel = signal => {
+    if (signal.action === "view_coach") {
+      goTo("coach", { subTab: "chat" });
+      return;
+    }
+    const subTab = signal.action === "view_prediction"
+      ? "predict"
+      : signal.action === "review_update"
+        ? "journey"
+        : "prepare";
+    goTo("race", { subTab, raceId: raceDayIntel.raceId });
+  };
 
   return (
     <div style={P.page}>
@@ -835,6 +856,7 @@ function OverviewPage({ user, profile, ready, goTo }) {
               <BlockBadge blockResult={blockResult} t={t} />
             </motion.div>
           )}
+          <ApfBadge assessment={profile?.apfAssessment} lang={lang} />
         </div>
         <div style={P.dateStack}>
           <div style={P.dateText}>{dashboardDateLabel}</div>
@@ -856,7 +878,7 @@ function OverviewPage({ user, profile, ready, goTo }) {
         </motion.div>
       )}
 
-      {/* Monday banner — new week plan prompt */}
+      {/* Monday banner ? new week plan prompt */}
       <AnimatePresence>
         {showBanner && (
           <motion.div
@@ -884,7 +906,7 @@ function OverviewPage({ user, profile, ready, goTo }) {
               <button
                 style={{ background:"none", border:"none", color:"var(--z-dim)", cursor:"pointer", fontSize:16, padding:0, lineHeight:1, flexShrink:0 }}
                 onClick={() => setShowBanner(false)}
-              >✕</button>
+              >âœ•</button>
             </div>
           </motion.div>
         )}
@@ -913,6 +935,10 @@ function OverviewPage({ user, profile, ready, goTo }) {
               <SignalMini icon={<Ic.Heart />} label={t.overview.recoveryIssues} value={homeContext.recoveryIssueDays} color="var(--z-purple)" hint={t.overview.hintRecoveryIssues} hintAlign="right" />
             </div>
           </motion.section>
+
+          {raceDayIntel.active && (
+            <RaceDayIntelFeed feed={raceDayIntel} lang={lang} onAction={openRaceDayIntel} />
+          )}
 
 
 
@@ -959,7 +985,7 @@ function OverviewPage({ user, profile, ready, goTo }) {
           </div>
 
           <section style={P.loadSection}>
-            <SectionLabel>{(t.overview.trainingLoad8 || "TRAINING LOAD · 8 WEEKS").replace(/\b8\b/, "12")}</SectionLabel>
+            <SectionLabel>{(t.overview.trainingLoad8 || "TRAINING LOAD ? 8 WEEKS").replace(/\b8\b/, "12")}</SectionLabel>
             <motion.div
               style={P.loadCard}
               initial={{ opacity: 0, y: 6 }}
@@ -984,6 +1010,11 @@ function OverviewPage({ user, profile, ready, goTo }) {
                 />
               </div>
               <p style={P.loadNote}>{t.overview.loadInsight(loadInsight)}</p>
+              {injuryPrevention.status !== "insufficient_data" && (
+                <div style={{ marginTop:10, padding:"8px 10px", borderRadius:6, border:`1px solid ${injuryPrevention.status === "high" ? "rgba(var(--z-red-rgb), 0.28)" : injuryPrevention.status === "caution" ? "rgba(var(--z-amber-rgb), 0.28)" : "rgba(var(--z-accent-rgb), 0.22)"}`, color:injuryPrevention.status === "high" ? "var(--z-red)" : injuryPrevention.status === "caution" ? "var(--z-amber)" : "var(--z-accent)", fontSize:10, fontFamily:"monospace", lineHeight:1.5 }}>
+                  LOAD BALANCE {injuryPrevention.loadBalanceScore}/100 ? ACWR {injuryPrevention.acwr} ? {injuryPrevention.recommendation.replace(/_/g, " ").toUpperCase()}
+                </div>
+              )}
             </motion.div>
           </section>
 
@@ -1019,6 +1050,48 @@ function OverviewPage({ user, profile, ready, goTo }) {
 
       <p style={P.motto}>{t.overview.motto}</p>
     </div>
+  );
+}
+
+function RaceDayIntelFeed({ feed, lang, onAction }) {
+  const isVi = lang === "vi";
+  const copy = {
+    race_update: [isVi ? "RACE Vá»ªA Cáº¬P NHáº¬T" : "RACE UPDATE", isVi ? "ThÃ´ng tin quan trá»ng Ä‘Ã£ thay Ä‘á»•i. Xem vÃ  xÃ¡c nháº­n trÆ°á»›c khi khÃ³a chiáº¿n lÆ°á»£c." : "Critical race information changed. Review it before locking strategy."],
+    readiness_risk: [isVi ? "READINESS Cáº¦N CHÃš Ã" : "READINESS NEEDS ATTENTION", isVi ? `XÃ¡c suáº¥t hoÃ n thÃ nh hiá»‡n táº¡i ${feed.signals.find(s => s.id === "readiness_risk")?.value}%. Æ¯u tiÃªn quyáº¿t Ä‘á»‹nh an toÃ n.` : `Current finish probability is ${feed.signals.find(s => s.id === "readiness_risk")?.value}%. Prioritize a safe decision.`],
+    cutoff_risk: [isVi ? "CUTOFF ÄANG SÃT" : "TIGHT CUTOFF", isVi ? "BiÃªn cutoff dÆ°á»›i má»™t giá». Cáº§n khÃ³a pacing theo checkpoint." : "Cutoff margin is under one hour. Lock checkpoint pacing."],
+    protect_recovery: [isVi ? "Báº¢O Vá»† Há»’I PHá»¤C" : "PROTECT RECOVERY", isVi ? "Má»‡t má»i Ä‘ang cao. KhÃ´ng cá»‘ nhá»“i thÃªm thá»ƒ lá»±c sÃ¡t race." : "Fatigue is elevated. Do not chase extra fitness this close to race day."],
+    gear_incomplete: [isVi ? "GEAR CHÆ¯A HOÃ€N Táº¤T" : "GEAR INCOMPLETE", isVi ? `CÃ²n ${feed.signals.find(s => s.id === "gear_incomplete")?.value} má»¥c báº¯t buá»™c chÆ°a xÃ¡c nháº­n.` : `${feed.signals.find(s => s.id === "gear_incomplete")?.value} mandatory item(s) remain unchecked.`],
+    weather_stale: [isVi ? "Cáº¦N Cáº¬P NHáº¬T THá»œI TIáº¾T" : "REFRESH WEATHER", isVi ? "Snapshot thá»i tiáº¿t chÆ°a cÃ³ hoáº·c Ä‘Ã£ quÃ¡ 24 giá»." : "Weather snapshot is missing or more than 24 hours old."],
+    weather_risk: [isVi ? "Rá»¦I RO THá»œI TIáº¾T" : "WEATHER RISK", isVi ? "Nhiá»‡t Ä‘á»™ hoáº·c kháº£ nÄƒng mÆ°a cáº§n Ä‘iá»u chá»‰nh gear vÃ  hydration." : "Heat or rain probability requires gear and hydration adjustment."],
+    readiness_snapshot: [isVi ? "CHá»T READINESS" : "READINESS SNAPSHOT", isVi ? "Kiá»ƒm tra dá»± bÃ¡o hiá»‡n táº¡i vÃ  xÃ¡c Ä‘á»‹nh cÃ¡c khoáº£ng trá»‘ng cÃ²n xá»­ lÃ½ Ä‘Æ°á»£c." : "Review the current prediction and close only the gaps that remain actionable."],
+    strategy_lock: [isVi ? "KHÃ“A CHIáº¾N LÆ¯á»¢C" : "LOCK STRATEGY", isVi ? "KhÃ³a pacing, cutoff vÃ  fueling. Tá»« Ä‘Ã¢y Æ°u tiÃªn á»•n Ä‘á»‹nh hÆ¡n thá»­ nghiá»‡m." : "Lock pacing, cutoff and fueling. Stability now matters more than experimentation."],
+    final_checks: [isVi ? "KIá»‚M TRA CUá»I" : "FINAL CHECKS", isVi ? "Chuyá»ƒn sang checklist, gear, thá»i tiáº¿t vÃ  logistics thiáº¿t yáº¿u." : "Move to essential checklist, gear, weather and logistics."],
+    race_eve: [isVi ? "RACE EVE" : "RACE EVE", isVi ? "KhÃ´ng thÃªm viá»‡c má»›i. XÃ¡c nháº­n gear, fueling vÃ  giá» xuáº¥t phÃ¡t rá»“i nghá»‰." : "Add nothing new. Confirm gear, fueling and start time, then rest."],
+    race_day: [isVi ? "RACE DAY" : "RACE DAY", isVi ? "Thá»±c thi káº¿ hoáº¡ch Ä‘Ã£ khÃ³a. Theo checkpoint vÃ  Ä‘iá»u chá»‰nh báº±ng báº±ng chá»©ng thá»±c táº¿." : "Execute the locked plan. Follow checkpoints and adjust from real evidence."],
+  };
+  return (
+    <motion.section style={{ ...P.card, border:"1px solid color-mix(in srgb, var(--z-indigo) 28%, var(--z-border-muted))" }} initial={{ opacity:0, y:8 }} animate={{ opacity:1, y:0 }}>
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"baseline", marginBottom:10 }}>
+        <p style={{ ...P.focusKicker, margin:0, color:"var(--z-indigo)" }}>{isVi ? "RACE-DAY INTELLIGENCE" : "RACE-DAY INTELLIGENCE"}</p>
+        <span style={{ color:"var(--z-t1)", fontFamily:"var(--z-font-serif)", fontSize:18 }}>{feed.daysToRace === 0 ? "RACE DAY" : `D-${feed.daysToRace}`}</span>
+      </div>
+      <div style={{ color:"var(--z-muted)", fontSize:11, fontFamily:"var(--z-font-mono)", marginBottom:10 }}>{feed.raceName}</div>
+      <div style={{ display:"grid", gap:7 }}>
+        {feed.signals.map(signal => {
+          const [title, description] = copy[signal.id] ?? [signal.id, ""];
+          const color = signal.severity === "critical" ? "var(--z-red)" : signal.severity === "warning" ? "var(--z-amber)" : "var(--z-indigo)";
+          return (
+            <button key={signal.id} type="button" onClick={() => onAction(signal)} style={{
+              width:"100%", textAlign:"left", padding:"9px 10px", borderRadius:7, cursor:"pointer",
+              border:`1px solid color-mix(in srgb, ${color} 24%, var(--z-border-muted))`, background:`color-mix(in srgb, ${color} 5%, transparent)`,
+            }}>
+              <div style={{ color, fontSize:10, fontFamily:"var(--z-font-mono)", letterSpacing:"0.09em", marginBottom:3 }}>{title}</div>
+              <div style={{ color:"var(--z-muted)", fontSize:11, lineHeight:1.5 }}>{description}</div>
+            </button>
+          );
+        })}
+      </div>
+    </motion.section>
   );
 }
 
@@ -1071,12 +1144,12 @@ function getTodayPlanStatusMeta(item, lang = "en") {
   const isVi = lang === "vi";
   const status = item?.status ?? "";
   const actualLabel = getActualPlanLabel(item, isVi);
-  const suffix = actualLabel ? ` · ${actualLabel}` : "";
-  if (status === "today") return { label: isVi ? "HÔM NAY" : "TODAY", color:"var(--z-accent)" };
-  if (status === "done" || status === "completed_as_planned") return { label:`${isVi ? "HOÀN TẤT" : "DONE"}${suffix}`, color:"var(--z-accent)" };
-  if (status === "over" || status === "over_completed") return { label:`${isVi ? "VƯỢT" : "OVER"}${suffix}`, color:"var(--z-amber)" };
-  if (status === "short") return { label:`${isVi ? "THIẾU" : "SHORT"}${suffix}`, color:"var(--z-yellow)" };
-  if (status === "missed") return { label:isVi ? "BỎ LỠ" : "MISSED", color:"var(--z-red)" };
+  const suffix = actualLabel ? ` ? ${actualLabel}` : "";
+  if (status === "today") return { label: isVi ? "HÃ”M NAY" : "TODAY", color:"var(--z-accent)" };
+  if (status === "done" || status === "completed_as_planned") return { label:`${isVi ? "HOÃ€N Táº¤T" : "DONE"}${suffix}`, color:"var(--z-accent)" };
+  if (status === "over" || status === "over_completed") return { label:`${isVi ? "VÆ¯á»¢T" : "OVER"}${suffix}`, color:"var(--z-amber)" };
+  if (status === "short") return { label:`${isVi ? "THIáº¾U" : "SHORT"}${suffix}`, color:"var(--z-yellow)" };
+  if (status === "missed") return { label:isVi ? "Bá»Ž Lá» " : "MISSED", color:"var(--z-red)" };
   return null;
 }
 
@@ -1128,7 +1201,7 @@ function SCard({ label, val, col, status, hint }) {
   );
 }
 
-// ── Gate ──────────────────────────────────────────────────────────────────────
+// â”€â”€ Gate â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function Gate({ label, goTo }) {
   const { t } = useLang();
   return (
@@ -1160,11 +1233,11 @@ const gateBtn = {
   width:"100%", maxWidth:280,
 };
 
-// ── Race Qualifications Panel ─────────────────────────────────────────────────
+// â”€â”€ Race Qualifications Panel â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 /**
  * Athlete's qualification overview across all completed races.
  * Shows: UTMB Running Stones total, ITRA max points, WTM finishes, TOR points, ATM points.
- * Analogous to the UTMB "My Achievements" page — runner sees journey + vision.
+ * Analogous to the UTMB "My Achievements" page ? runner sees journey + vision.
  *
  * Part C of D3-S2 scope.
  */
@@ -1209,14 +1282,14 @@ function RaceQualificationsPanel({ uid, t }) {
   if (quals.utmb.stonesTotal > 0) {
     cards.push({
       system: "UTMB",
-      icon:   "◈",
+      icon:   "â—ˆ",
       color:  "#00AEEF",
       main:   quals.utmb.stonesTotal,
       unit:   "Running Stones",
       sub:    `${quals.utmb.races.length} race${quals.utmb.races.length > 1 ? "s" : ""}`,
       races:  quals.utmb.races.map(r => ({
         label: r.name,
-        detail: `${r.category ?? ""} ◈${r.stones}`,
+        detail: `${r.category ?? ""} â—ˆ${r.stones}`,
         year:  r.year,
         color: UTMB_CAT_COLOR[r.category] ?? "#00AEEF",
       })),
@@ -1226,14 +1299,14 @@ function RaceQualificationsPanel({ uid, t }) {
   if (quals.itra.pointsMax > 0) {
     cards.push({
       system: "ITRA",
-      icon:   "★",
+      icon:   "â˜…",
       color:  "#E94B35",
       main:   quals.itra.pointsMax,
       unit:   "ITRA Points (best)",
       sub:    `${quals.itra.races.length} qualified race${quals.itra.races.length > 1 ? "s" : ""}`,
       races:  quals.itra.races.map(r => ({
         label:  r.name,
-        detail: `${r.points}pts ${r.rating ? `★${r.rating}` : ""}`,
+        detail: `${r.points}pts ${r.rating ? `â˜…${r.rating}` : ""}`,
         year:   r.year,
         color:  "#E94B35",
       })),
@@ -1243,14 +1316,14 @@ function RaceQualificationsPanel({ uid, t }) {
   if (quals.atm.pointsTotal > 0) {
     cards.push({
       system: "ATM",
-      icon:   "▲",
+      icon:   "â–²",
       color:  "var(--z-amber)",
       main:   quals.atm.pointsTotal,
       unit:   "Asia Trail Master pts",
       sub:    `${quals.atm.races.length} race${quals.atm.races.length > 1 ? "s" : ""}`,
       races:  quals.atm.races.map(r => ({
         label:  r.name,
-        detail: `${r.points}pts${r.tier ? ` · ${r.tier}` : ""}`,
+        detail: `${r.points}pts${r.tier ? ` ? ${r.tier}` : ""}`,
         year:   r.year,
         color:  "var(--z-amber)",
       })),
@@ -1260,14 +1333,14 @@ function RaceQualificationsPanel({ uid, t }) {
   if (quals.tor.pointsTotal > 0) {
     cards.push({
       system: "TOR",
-      icon:   "◉",
+      icon:   "â—‰",
       color:  "var(--z-purple)",
       main:   quals.tor.pointsTotal,
-      unit:   "Tor des Géants pts",
+      unit:   "Tor des GÃ©ants pts",
       sub:    `${quals.tor.races.length} qualifier${quals.tor.races.length > 1 ? "s" : ""}`,
       races:  quals.tor.races.map(r => ({
         label:  r.name,
-        detail: `${r.series ?? "TOR"} · ${r.points}pts`,
+        detail: `${r.series ?? "TOR"} ? ${r.points}pts`,
         year:   r.year,
         color:  "var(--z-purple)",
       })),
@@ -1277,7 +1350,7 @@ function RaceQualificationsPanel({ uid, t }) {
   if (quals.wtm.count > 0) {
     cards.push({
       system: "WTM",
-      icon:   "⛰",
+      icon:   "â›°",
       color:  "#1DB954",
       main:   quals.wtm.count,
       unit:   "World Trail Major finish",
@@ -1295,7 +1368,7 @@ function RaceQualificationsPanel({ uid, t }) {
 
   return (
     <div style={{ marginBottom:20 }}>
-      <p style={SUM.sectionLabel}>{t.profile.qualifications ?? "RACE QUALIFICATIONS"}</p>
+      <p style={{ fontSize:11, letterSpacing:"0.16em", color:"var(--z-dim)", fontFamily:"monospace", marginBottom:8, fontWeight:700 }}>{t.profile.qualifications ?? "RACE QUALIFICATIONS"}</p>
 
       {cards.map(card => (
         <QualCard key={card.system} card={card}/>
@@ -1350,7 +1423,7 @@ function QualCard({ card }) {
           {card.system}
           {card.races.length > 0 && (
             <span style={{ fontSize:9, color:"var(--z-dim)", marginLeft:4 }}>
-              {expanded ? "▲" : "▼"}
+              {expanded ? "â–²" : "â–¼"}
             </span>
           )}
         </div>
@@ -1391,616 +1464,7 @@ function QualCard({ card }) {
   );
 }
 
-// ── Profile Summary (read mode) ───────────────────────────────────────────────
-function ProfileSummary({ profile: p, uid, user, onEdit, t, lang }) {
-  const [races, setRaces] = useState([]);
-  const [detail, setDetail] = useState(null);
-
-  useEffect(() => {
-    if (!uid) return;
-    getRaces(uid).then(setRaces).catch(() => setRaces([]));
-  }, [uid]);
-
-  const displayName = user?.displayName?.split(" ")?.slice(-1)?.[0] || user?.displayName || "Phong";
-  const initial = (displayName || "P").trim().charAt(0).toUpperCase();
-  const levelKey = p.experience?.level || "advanced";
-  const levelLabel = t.profile.levels?.[levelKey] ?? levelKey;
-  const trainingAge = Number(p.experience?.trainingAge ?? 0);
-  const ultraCount = Number(p.experience?.ultraCount ?? 0);
-  const longestRace = Number(p.experience?.longestRace ?? 0);
-  const completedRaces = races.filter(r => r.status === "completed");
-  const hundredMilers = completedRaces.filter(r => Number(r.structure?.distanceKm ?? r.distanceKm ?? 0) >= 160).length
-    || (longestRace >= 160 ? 1 : 0);
-  const terminalStatuses = ["completed", "cancelled", "dnf", "dns"];
-  const raceDateMs = (race) => {
-    try {
-      const d = race.raceDate?.toDate ? race.raceDate.toDate() : new Date(race.raceDate ?? 0);
-      const ms = d.getTime();
-      return Number.isFinite(ms) ? ms : 0;
-    } catch {
-      return 0;
-    }
-  };
-  const activeRaces = [...races]
-    .filter(r => !terminalStatuses.includes(r.status))
-    .sort((a, b) => raceDateMs(a) - raceDateMs(b));
-  const nextRace = activeRaces[0] ?? null;
-  const nextRaceKm = nextRace ? Number(nextRace.structure?.distanceKm ?? nextRace.distanceKm ?? nextRace._snapshot?.distanceKm ?? 0) : 0;
-  const nextRaceDate = nextRace?.raceDate?.toDate ? nextRace.raceDate.toDate() : nextRace?.raceDate ? new Date(nextRace.raceDate) : null;
-  const daysToRace = nextRaceDate && Number.isFinite(nextRaceDate.getTime())
-    ? Math.max(0, Math.ceil((nextRaceDate.getTime() - Date.now()) / 86400000))
-    : null;
-  const nextRaceTag = nextRace?._snapshot?.seriesId || nextRace?._snapshot?.raceCategory || nextRace?.status || "ULTRA";
-  const stats = [
-    [trainingAge || "-", lang === "vi" ? "Năm chạy" : "Years running"],
-    [ultraCount || completedRaces.length || "-", lang === "vi" ? "Cuộc đua" : "Races"],
-    [hundredMilers || "-", "100 milers"],
-  ];
-  const settingsRows = [
-    ["athlete", lang === "vi" ? "Hồ sơ vận động viên" : "Athlete profile"],
-    ["devices", lang === "vi" ? "Thiết bị & đồng bộ" : "Devices & sync"],
-    ["goals", lang === "vi" ? "Mục tiêu mùa giải" : "Season goals"],
-    ["units", lang === "vi" ? "Đơn vị & ngôn ngữ" : "Units & language"],
-    ["privacy", lang === "vi" ? "Quyền riêng tư dữ liệu" : "Data privacy"],
-  ];
-  const profileDetailRows = [
-    [t.profile.height, `${p.physiology?.height ?? "-"} cm`],
-    [t.profile.weight, `${p.physiology?.weight ?? "-"} kg`],
-    [t.profile.age, p.physiology?.age ? `${p.physiology.age}` : "-"],
-    [t.profile.sex, p.physiology?.sex ?? "-"],
-    [t.profile.level, levelLabel],
-    [t.profile.ultraCount, `${ultraCount || 0}`],
-    [t.profile.longestRace, `${longestRace || 0} km`],
-    [t.profile.trainingAge, `${trainingAge || 0}`],
-    [lang === "vi" ? "Ngay long run" : "Long run day", formatLongRunDay(p.trainingPreferences?.preferredLongRunDay, lang)],
-    [t.profile.footWidth, p.footMorphology?.footWidth ?? "-"],
-    [t.profile.archType, p.footMorphology?.archType ?? "-"],
-    [t.profile.pronation, p.footMorphology?.pronation ?? "-"],
-    [t.profile.avgSleep, `${p.sleepBaseline?.avgHours ?? "-"}h`],
-    [t.profile.recoveryQuality, `${p.sleepBaseline?.recoveryQuality ?? "-"}/10`],
-  ];
-  const plannedProviders = [
-    {
-      id: "garmin",
-      name: "Garmin",
-      logo: "G",
-      color: "#0A78FF",
-      subtitle: lang === "vi" ? "Thiết bị, hoạt động và nhịp tim" : "Device, activity, and heart-rate data",
-    },
-    {
-      id: "coros",
-      name: "COROS",
-      logo: "C",
-      color: "#B8F12D",
-      darkText: true,
-      subtitle: lang === "vi" ? "Đồng hồ GPS và tải tập luyện" : "GPS watch and training-load data",
-    },
-    {
-      id: "suunto",
-      name: "Suunto",
-      logo: "S",
-      color: "#3A8DFF",
-      subtitle: lang === "vi" ? "Hoạt động trail và dữ liệu thiết bị" : "Trail activity and device data",
-    },
-    {
-      id: "apple",
-      name: "Apple Health",
-      logo: "A",
-      color: "var(--z-t1)",
-      darkText: true,
-      subtitle: lang === "vi" ? "Sức khỏe, giấc ngủ và hoạt động" : "Health, sleep, and activity data",
-    },
-  ];
-
-  if (detail) {
-    return (
-      <div style={PR.page}>
-        <div style={SUM.detailHead}>
-          <button style={SUM.backLink} onClick={() => setDetail(null)}>← {lang === "vi" ? "Hồ sơ" : "Profile"}</button>
-          <button style={SUM.iconEditBtn} onClick={onEdit} title={t.profile.editBtn}>
-            <Ic.Edit />
-          </button>
-        </div>
-
-        {detail === "athlete" && (
-          <>
-            <h2 style={SUM.detailTitle}>{lang === "vi" ? "Hồ sơ vận động viên" : "Athlete profile"}</h2>
-            <div style={SUM.detailGrid}>
-              {profileDetailRows.map(([label, value]) => (
-                <div key={label} style={SUM.detailCell}>
-                  <span style={SUM.detailLabel}>{label}</span>
-                  <span style={SUM.detailValue}>{value}</span>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-
-        {detail === "devices" && (
-          <>
-            <h2 style={SUM.detailTitle}>{lang === "vi" ? "Thiết bị & đồng bộ" : "Devices & sync"}</h2>
-            <p style={SUM.detailSub}>
-              {lang === "vi"
-                ? "Quản lý nguồn dữ liệu hoạt động. Strava đã sẵn sàng; Garmin, Coros, Suunto và Apple sẽ được bổ sung sau."
-                : "Manage activity data sources. Strava is available now; Garmin, Coros, Suunto, and Apple are planned next."}
-            </p>
-            <div style={SUM.providerStack}>
-              <StravaConnect uid={uid} />
-              {plannedProviders.map(provider => (
-                <div key={provider.id} style={SUM.providerCard} aria-disabled="true">
-                  <div style={SUM.providerMain}>
-                    <div
-                      style={{
-                        ...SUM.providerLogo,
-                        background: provider.color,
-                        color: provider.darkText ? "#071018" : "#fff",
-                      }}
-                    >
-                      {provider.logo}
-                    </div>
-                    <div>
-                      <p style={SUM.providerName}>{provider.name}</p>
-                      <p style={SUM.providerSub}>{provider.subtitle}</p>
-                    </div>
-                  </div>
-                  <span style={SUM.providerBadge}>{lang === "vi" ? "SẮP CÓ" : "PLANNED"}</span>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-
-        {detail !== "athlete" && detail !== "devices" && (
-          <>
-            <h2 style={SUM.detailTitle}>{settingsRows.find(([id]) => id === detail)?.[1]}</h2>
-            <div style={SUM.placeholderCard}>
-              {lang === "vi" ? "Mục này sẽ được cập nhật trong phiên bản tiếp theo." : "This section will be expanded in a later pass."}
-            </div>
-          </>
-        )}
-      </div>
-    );
-  }
-
-  return (
-    <div style={PR.page}>
-      <motion.section style={SUM.hero} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
-        <div style={SUM.avatar}>{initial}</div>
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <h2 style={SUM.name}>{displayName}</h2>
-          <p style={SUM.runnerMeta}>
-            {lang === "vi" ? "Vận động viên Ultra" : "Ultra runner"} · {lang === "vi" ? "Cấp" : "Level"} {levelLabel}
-          </p>
-        </div>
-        <button style={SUM.iconEditBtn} onClick={onEdit} title={t.profile.editBtn}>
-          <Ic.Edit />
-        </button>
-      </motion.section>
-
-      <div style={SUM.statGrid}>
-        {stats.map(([value, label]) => (
-          <MetricCard key={label} value={value} label={label} />
-        ))}
-      </div>
-
-      <SectionLabel>{lang === "vi" ? "CUỘC ĐUA TỚI" : "NEXT RACE"}</SectionLabel>
-      <motion.section style={SUM.raceCard} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}>
-        {nextRace ? (
-          <>
-            <div style={{ minWidth: 0 }}>
-              <h3 style={SUM.raceName}>{nextRace.name}</h3>
-              <div style={SUM.raceMeta}>
-                <span style={SUM.raceTag}>{String(nextRaceTag).toUpperCase()}</span>
-                <span>{nextRaceKm ? `${Math.round(nextRaceKm)} km` : "Ultra"}</span>
-              </div>
-            </div>
-            <div style={SUM.raceCountdown}>
-              <span style={SUM.raceDays}>{daysToRace ?? "-"}</span>
-              <span style={SUM.raceDaysUnit}>{lang === "vi" ? "ngày" : "days"}</span>
-            </div>
-          </>
-        ) : (
-          <div>
-            <h3 style={SUM.raceName}>{lang === "vi" ? "Chưa có cuộc đua sắp tới" : "No upcoming race"}</h3>
-            <div style={SUM.raceMeta}>{lang === "vi" ? "Thêm race target ở tab Đua" : "Add a target race in the Race tab"}</div>
-          </div>
-        )}
-      </motion.section>
-
-      <section style={SUM.settingsList}>
-        {settingsRows.map(([id, label], i) => (
-          <SettingRow
-            key={id}
-            label={label}
-            action={<Ic.Chevron />}
-            onClick={() => setDetail(id)}
-            style={{ borderBottom: i === settingsRows.length - 1 ? "none" : "1px solid var(--z-border-muted)", padding: "15px 14px" }}
-          />
-        ))}
-      </section>
-
-      <RaceQualificationsPanel uid={uid} t={t}/>
-
-      <p style={SUM.motto}>MEASURE · MODEL · PREDICT · ADAPT</p>
-    </div>
-  );
-}
-
-function formatLongRunDay(day, lang) {
-  const labels = {
-    mon: lang === "vi" ? "Thu 2" : "Monday",
-    tue: lang === "vi" ? "Thu 3" : "Tuesday",
-    wed: lang === "vi" ? "Thu 4" : "Wednesday",
-    thu: lang === "vi" ? "Thu 5" : "Thursday",
-    fri: lang === "vi" ? "Thu 6" : "Friday",
-    sat: lang === "vi" ? "Thu 7" : "Saturday",
-    sun: lang === "vi" ? "Chu nhat" : "Sunday",
-  };
-  return labels[day] ?? labels.sat;
-}
-
-function LegacyProfileSummary({ profile: p, uid, onEdit, t }) {
-  const rows = [
-    { section: t.profile.physiology, items: [
-      { label: t.profile.height,  val: `${p.physiology?.height} cm` },
-      { label: t.profile.weight,  val: `${p.physiology?.weight} kg` },
-      { label: t.profile.age,     val: `${p.physiology?.age} y.o.` },
-      { label: t.profile.sex,     val: p.physiology?.sex },
-    ]},
-    { section: t.profile.experience, items: [
-      { label: t.profile.level,       val: p.experience?.level },
-      { label: t.profile.ultraCount,  val: `${p.experience?.ultraCount} races` },
-      { label: t.profile.longestRace, val: `${p.experience?.longestRace} km` },
-      { label: t.profile.trainingAge, val: `${p.experience?.trainingAge} yrs` },
-    ]},
-    { section: t.profile.morphology, items: [
-      { label: t.profile.footWidth, val: p.footMorphology?.footWidth },
-      { label: t.profile.archType,  val: p.footMorphology?.archType },
-      { label: t.profile.pronation, val: p.footMorphology?.pronation },
-    ]},
-    { section: t.profile.recovery, items: [
-      { label: t.profile.avgSleep,        val: `${p.sleepBaseline?.avgHours}h` },
-      { label: t.profile.recoveryQuality, val: `${p.sleepBaseline?.recoveryQuality}/10` },
-    ]},
-  ];
-
-  return (
-    <div style={PR.page}>
-      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:20 }}>
-        <h2 style={{ ...PR.title, marginBottom:0 }}>{t.profile.title}</h2>
-        <motion.button
-          style={SUM.editBtn}
-          onClick={onEdit}
-          whileTap={{ scale: 0.96 }}
-        >
-          <Ic.Edit /><span>{t.profile.editBtn}</span>
-        </motion.button>
-      </div>
-
-      {rows.map(({ section, items }) => (
-        <div key={section} style={SUM.block}>
-          <p style={SUM.sectionLabel}>{section}</p>
-          <div style={SUM.grid}>
-            {items.map(({ label, val }) => (
-              <div key={label} style={SUM.cell}>
-                <span style={SUM.cellLabel}>{label}</span>
-                <span style={SUM.cellVal}>{val ?? "—"}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      ))}
-
-      {p._features && (
-        <div style={{ marginTop:8, marginBottom:16 }}>
-          <p style={SUM.sectionLabel}>{t.profile.engineScores}</p>
-          <div style={SUM.grid}>
-            <div style={SUM.cell}>
-              <span style={SUM.cellLabel}>{t.profile.adaptation}</span>
-              <span style={{ ...SUM.cellVal, color:"var(--z-accent)" }}>{p._features.adaptationCapacityScore}</span>
-            </div>
-            <div style={SUM.cell}>
-              <span style={SUM.cellLabel}>{t.profile.fatigueTol}</span>
-              <span style={{ ...SUM.cellVal, color:"var(--z-indigo)" }}>{p._features.fatigueTolerance}</span>
-            </div>
-            <div style={SUM.cell}>
-              <span style={SUM.cellLabel}>{t.profile.expFactor}</span>
-              <span style={{ ...SUM.cellVal, color:"var(--z-purple)" }}>{Math.round(p._features.experienceWeightFactor * 100)}</span>
-            </div>
-            <div style={SUM.cell}>
-              <span style={SUM.cellLabel}>{t.profile.injRisk}</span>
-              <span style={{ ...SUM.cellVal, color: p._features.injuryRiskSensitivity > 50 ? "var(--z-red)" : "var(--z-amber)" }}>
-                {p._features.injuryRiskSensitivity}
-              </span>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Race Qualifications Overview — Part C D3-S2 */}
-      <RaceQualificationsPanel uid={uid} t={t}/>
-    </div>
-  );
-}
-
-const SUM = {
-  hero:         { display:"flex", alignItems:"center", gap:14, background:"var(--z-card)", border:"1px solid var(--z-border)", borderRadius:10, padding:"18px 16px", position:"relative" },
-  avatar:       { width:56, height:56, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, background:"rgba(var(--z-accent-rgb), 0.18)", border:"1px solid rgba(var(--z-accent-rgb), 0.32)", color:"var(--z-t1)", fontFamily:"var(--z-font-serif)", fontSize:25, fontWeight:800 },
-  name:         { margin:0, color:"var(--z-t1)", fontFamily:"var(--z-font-serif)", fontSize:24, fontWeight:800, lineHeight:1.05 },
-  runnerMeta:   { margin:"6px 0 0", color:"var(--z-muted)", fontSize:12, fontFamily:"var(--z-font-mono)", letterSpacing:"0.05em" },
-  iconEditBtn:  { width:32, height:32, borderRadius:8, border:"1px solid var(--z-border-muted)", background:"transparent", color:"var(--z-muted)", display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer", flexShrink:0 },
-  statGrid:     { display:"grid", gridTemplateColumns:"repeat(3, 1fr)", gap:8, margin:"16px 0" },
-  raceCard:     { display:"flex", justifyContent:"space-between", alignItems:"center", gap:14, background:"var(--z-card)", border:"1px solid var(--z-border)", borderRadius:9, padding:"16px 14px", marginBottom:16 },
-  raceName:     { margin:0, color:"var(--z-t1)", fontSize:14, fontWeight:700, lineHeight:1.25 },
-  raceMeta:     { display:"flex", alignItems:"center", gap:8, marginTop:8, color:"var(--z-muted)", fontSize:11, fontFamily:"var(--z-font-mono)", letterSpacing:"0.04em" },
-  raceTag:      { color:"var(--z-accent)", background:"rgba(var(--z-accent-rgb), 0.12)", border:"1px solid rgba(var(--z-accent-rgb), 0.25)", borderRadius:4, padding:"2px 6px", fontSize:9, fontWeight:700 },
-  raceCountdown:{ display:"flex", alignItems:"baseline", gap:3, flexShrink:0 },
-  raceDays:     { color:"var(--z-t1)", fontFamily:"var(--z-font-serif)", fontSize:28, fontWeight:800, lineHeight:1 },
-  raceDaysUnit: { color:"var(--z-muted)", fontSize:11, fontFamily:"var(--z-font-mono)" },
-  settingsList: { background:"var(--z-card)", border:"1px solid var(--z-border)", borderRadius:10, overflow:"hidden", marginTop:8, marginBottom:18 },
-  detailHead:    { display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:16 },
-  backLink:      { background:"transparent", border:"none", color:"var(--z-muted)", fontSize:11, fontFamily:"var(--z-font-mono)", letterSpacing:"0.1em", cursor:"pointer", textTransform:"uppercase" },
-  detailTitle:   { margin:"0 0 14px", color:"var(--z-t1)", fontFamily:"var(--z-font-serif)", fontSize:25, fontWeight:800, lineHeight:1.05 },
-  detailSub:     { margin:"-4px 0 14px", color:"var(--z-muted)", fontSize:12, lineHeight:1.55 },
-  detailGrid:    { display:"grid", gridTemplateColumns:"1fr 1fr", gap:8 },
-  detailCell:    { background:"var(--z-card)", border:"1px solid var(--z-border)", borderRadius:8, padding:"12px 11px" },
-  detailLabel:   { display:"block", color:"var(--z-dim)", fontSize:10, fontFamily:"var(--z-font-mono)", letterSpacing:"0.09em", textTransform:"uppercase", marginBottom:6 },
-  detailValue:   { display:"block", color:"var(--z-t1)", fontSize:13, fontWeight:700, textTransform:"capitalize" },
-  placeholderCard:{ background:"var(--z-card)", border:"1px dashed var(--z-border-muted)", borderRadius:10, padding:"18px 14px", color:"var(--z-muted)", fontSize:12, lineHeight:1.5 },
-  providerStack: { display:"flex", flexDirection:"column", gap:10 },
-  providerCard:  { display:"flex", alignItems:"center", justifyContent:"space-between", gap:12, background:"var(--z-card)", border:"1px solid var(--z-border)", borderRadius:9, padding:"14px 16px", opacity:0.82 },
-  providerMain:  { display:"flex", alignItems:"center", gap:10, minWidth:0 },
-  providerLogo:  { width:32, height:32, borderRadius:8, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, fontSize:14, fontWeight:800, fontFamily:"var(--z-font-mono)" },
-  providerName:  { margin:0, color:"var(--z-t1)", fontSize:14, fontWeight:700, lineHeight:1.15 },
-  providerSub:   { margin:"4px 0 0", color:"var(--z-muted)", fontSize:11, lineHeight:1.35 },
-  providerBadge: { flexShrink:0, border:"1px solid var(--z-border-muted)", borderRadius:4, padding:"3px 7px", color:"var(--z-muted)", fontFamily:"var(--z-font-mono)", fontSize:9, fontWeight:700, letterSpacing:"0.1em" },
-  motto:        { textAlign:"center", fontSize:10, color:"var(--z-dim)", letterSpacing:"0.12em", fontFamily:"var(--z-font-mono)", padding:"18px 0 4px" },
-  block:        { marginBottom:20 },
-  sectionLabel: { fontSize:11, letterSpacing:"0.16em", color:"var(--z-dim)", fontFamily:"monospace", marginBottom:8, fontWeight:700 },
-  grid:         { display:"grid", gridTemplateColumns:"1fr 1fr", gap:6 },
-  cell:         { background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:7, padding:"10px 12px" },
-  cellLabel:    { display:"block", fontSize:11, letterSpacing:"0.1em", color:"var(--z-dim)", fontFamily:"monospace", marginBottom:4 },
-  cellVal:      { display:"block", fontSize:14, color:"var(--z-t1)", fontFamily:"monospace", fontWeight:600, textTransform:"capitalize" },
-  editBtn:      { display:"flex", alignItems:"center", gap:5, padding:"7px 12px", background:"rgba(var(--z-accent-rgb), 0.06)", border:"1px solid rgba(var(--z-accent-rgb), 0.2)", borderRadius:6, color:"var(--z-accent)", fontSize:11, letterSpacing:"0.12em", fontFamily:"monospace", fontWeight:700, cursor:"pointer" },
-};
-
-// ── Profile Page ──────────────────────────────────────────────────────────────
-function ProfilePage({ uid, user, existing, onSaved }) {
-  const { t, lang } = useLang();
-  // If profile exists → show summary; only enter wizard on explicit edit
-  const [editMode, setEditMode] = useState(!existing);
-  const profileHydratedRef = useRef(!!existing);
-  const [step,     setStep]     = useState(0);
-  const [saving,   setSaving]   = useState(false);
-  const [error,    setError]    = useState(null);
-  const [form,     setForm]     = useState({
-    height: existing?.physiology?.height ?? "",
-    weight: existing?.physiology?.weight ?? "",
-    sex:    existing?.physiology?.sex    ?? "",
-    age:    existing?.physiology?.age    ?? "",
-    level:       existing?.experience?.level       ?? "",
-    ultraCount:  existing?.experience?.ultraCount  ?? "0",
-    longestRace: existing?.experience?.longestRace ?? "0",
-    trainingAge: existing?.experience?.trainingAge ?? "1",
-    preferredLongRunDay: existing?.trainingPreferences?.preferredLongRunDay ?? "sat",
-    footWidth:  existing?.footMorphology?.footWidth ?? "",
-    archType:   existing?.footMorphology?.archType  ?? "",
-    pronation:  existing?.footMorphology?.pronation ?? "",
-    avgSleep:        existing?.sleepBaseline?.avgHours        ?? "7",
-    recoveryQuality: existing?.sleepBaseline?.recoveryQuality ?? "7",
-  });
-
-  useEffect(() => {
-    if (!existing) return;
-    if (!profileHydratedRef.current) {
-      setEditMode(false);
-      profileHydratedRef.current = true;
-    }
-    setForm({
-      height: existing?.physiology?.height ?? "",
-      weight: existing?.physiology?.weight ?? "",
-      sex:    existing?.physiology?.sex    ?? "",
-      age:    existing?.physiology?.age    ?? "",
-      level:       existing?.experience?.level       ?? "",
-      ultraCount:  existing?.experience?.ultraCount  ?? "0",
-      longestRace: existing?.experience?.longestRace ?? "0",
-      trainingAge: existing?.experience?.trainingAge ?? "1",
-      preferredLongRunDay: existing?.trainingPreferences?.preferredLongRunDay ?? "sat",
-      footWidth:  existing?.footMorphology?.footWidth ?? "",
-      archType:   existing?.footMorphology?.archType  ?? "",
-      pronation:  existing?.footMorphology?.pronation ?? "",
-      avgSleep:        existing?.sleepBaseline?.avgHours        ?? "7",
-      recoveryQuality: existing?.sleepBaseline?.recoveryQuality ?? "7",
-    });
-  }, [existing]);
-
-  const u = (k, v) => setForm(p => ({ ...p, [k]: v }));
-
-  // Show summary if profile exists and not in edit mode
-  if (existing && !editMode) {
-    return (
-      <ProfileSummary
-        profile={existing}
-        uid={uid}
-        user={user}
-        onEdit={() => { setStep(0); setEditMode(true); }}
-        t={t}
-        lang={lang}
-      />
-    );
-  }
-
-  async function finish() {
-    if (!uid) return;
-    setSaving(true); setError(null);
-    try {
-      const data = {
-        physiology:    { height: toNum(form.height), weight: toNum(form.weight), sex: form.sex, age: toNum(form.age) },
-        experience:    { level: form.level, ultraCount: toNum(form.ultraCount), longestRace: toNum(form.longestRace), trainingAge: toNum(form.trainingAge) },
-        injuries:      existing?.injuries ?? [],
-        footMorphology:{ footWidth: form.footWidth, archType: form.archType, pronation: form.pronation },
-        sleepBaseline: { avgHours: toNum(form.avgSleep), recoveryQuality: toNum(form.recoveryQuality) },
-        trainingPreferences: { preferredLongRunDay: form.preferredLongRunDay || "sat" },
-      };
-      await saveAthleteProfile(uid, data);
-      onSaved({ ...data, _features: computeAthleteFeatures(data) });
-    } catch (e) {
-      console.error("saveProfile error:", e);
-      setError(t.errors.saveFailed + ": " + e.message);
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  const STEPS = [t.profile.physiology, t.profile.experience, t.profile.morphology, t.profile.recovery];
-
-  return (
-    <div style={PR.page}>
-      {/* Edit mode header — show cancel if editing existing */}
-      {existing && editMode && (
-        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:16 }}>
-          <span style={{ fontSize:11, letterSpacing:"0.14em", color:"var(--z-amber)", fontFamily:"monospace", fontWeight:700 }}>{t.profile.editingProfile}</span>
-          <button
-            style={{ background:"none", border:"1px solid var(--z-border-muted)", borderRadius:6, color:"var(--z-muted)", fontSize:11, letterSpacing:"0.1em", fontFamily:"monospace", padding:"5px 10px", cursor:"pointer" }}
-            onClick={() => setEditMode(false)}
-          >
-            {t.profile.cancelEdit}
-          </button>
-        </div>
-      )}
-
-      {/* Steps */}
-      <div style={PR.steps}>
-        {STEPS.map((label, i) => (
-          <div key={i} style={PR.stepItem}>
-            <div style={{ ...PR.dot, background: i < step ? "var(--z-accent)" : "transparent", borderColor: i <= step ? "var(--z-accent)" : "var(--z-border-muted)" }}>
-              {i < step
-                ? <span style={{ color:"var(--z-bg)", fontSize:11, fontWeight:700 }}>✓</span>
-                : <span style={{ fontSize:11, color: i === step ? "var(--z-accent)" : "var(--z-dim)", fontFamily:"monospace" }}>{String(i+1).padStart(2,"0")}</span>
-              }
-            </div>
-            <span style={{ fontSize:12, fontFamily:"monospace", letterSpacing:"0.08em", color: i===step?"var(--z-t1)":i<step?"var(--z-accent)":"var(--z-dim)" }}>{label}</span>
-          </div>
-        ))}
-      </div>
-
-      {error && <div style={{ background:"rgba(var(--z-red-rgb), 0.12)", border:"1px solid rgba(var(--z-red-rgb), 0.3)", borderRadius:7, padding:"10px 14px", marginBottom:12, fontSize:13, color:"var(--z-red)", fontFamily:"monospace" }}>{error}</div>}
-
-      <AnimatePresence mode="wait">
-        {step === 0 && (
-          <Slide key="s0">
-            <StepHead title={t.profile.physiology} sub={t.profile.physiologySub}/>
-            <Grid2>
-              <NI label={t.profile.height} val={form.height} set={v=>u("height",v)} ph="170"/>
-              <NI label={t.profile.weight} val={form.weight} set={v=>u("weight",v)} ph="65"/>
-              <NI label={t.profile.age}    val={form.age}    set={v=>u("age",v)}    ph="32"/>
-            </Grid2>
-            <SI label={t.profile.sex} val={form.sex} set={v=>u("sex",v)}
-              opts={[["","—"],["male",t.profile.male],["female",t.profile.female],["other",t.profile.other]]}/>
-            <PNav onNext={()=>setStep(1)} ok={form.height&&form.weight&&form.age&&form.sex} t={t}/>
-          </Slide>
-        )}
-        {step === 1 && (
-          <Slide key="s1">
-            <StepHead title={t.profile.experience} sub={t.profile.experienceSub}/>
-            <OG label={t.profile.level} val={form.level} set={v=>u("level",v)}
-              opts={["beginner","intermediate","advanced","elite"]}
-              labels={Object.values(t.profile.levels)}/>
-            <Grid2>
-              <NI label={t.profile.ultraCount}  val={form.ultraCount}  set={v=>u("ultraCount",v)}  ph="0"/>
-              <NI label={t.profile.longestRace} val={form.longestRace} set={v=>u("longestRace",v)} ph="50"/>
-              <NI label={t.profile.trainingAge} val={form.trainingAge} set={v=>u("trainingAge",v)} ph="2"/>
-            </Grid2>
-            <SI label={lang === "vi" ? "Ngay long run" : "Long run day"} val={form.preferredLongRunDay} set={v=>u("preferredLongRunDay",v)}
-              opts={[["sat", lang === "vi" ? "Thu 7" : "Saturday"], ["sun", lang === "vi" ? "Chu nhat" : "Sunday"], ["fri", "Friday"], ["thu", "Thursday"]]}/>
-            <PNav onBack={()=>setStep(0)} onNext={()=>setStep(2)} ok={form.level} t={t}/>
-          </Slide>
-        )}
-        {step === 2 && (
-          <Slide key="s2">
-            <StepHead title={t.profile.morphology} sub={t.profile.morphologySub}/>
-            <OG label={t.profile.footWidth} val={form.footWidth} set={v=>u("footWidth",v)}
-              opts={["narrow","standard","wide","extra-wide"]}
-              labels={["Narrow","Standard","Wide","Extra Wide"]} sm/>
-            <OG label={t.profile.archType} val={form.archType} set={v=>u("archType",v)}
-              opts={["flat","neutral","high"]} labels={["Flat","Neutral","High"]}/>
-            <OG label={t.profile.pronation} val={form.pronation} set={v=>u("pronation",v)}
-              opts={["supination","neutral","overpronation"]} labels={["Supination","Neutral","Overpronation"]} sm/>
-            <PNav onBack={()=>setStep(1)} onNext={()=>setStep(3)} ok={form.footWidth&&form.archType&&form.pronation} t={t}/>
-          </Slide>
-        )}
-        {step === 3 && (
-          <Slide key="s3">
-            <StepHead title={t.profile.recovery} sub={t.profile.recoverySub}/>
-            <SLR label={t.profile.avgSleep} min={4} max={10} step={0.5} val={form.avgSleep} set={v=>u("avgSleep",v)} display={`${form.avgSleep}h`}/>
-            <SLR label={t.profile.recoveryQuality} min={1} max={10} val={form.recoveryQuality} set={v=>u("recoveryQuality",v)} display={`${form.recoveryQuality}/10`}/>
-            <PNav onBack={()=>setStep(2)} onNext={finish} ok={true} t={t}
-              label={saving ? t.profile.saving : existing ? t.profile.saveChanges : t.profile.initEngines}/>
-          </Slide>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-}
-
-// ── Profile micro-components ──────────────────────────────────────────────────
-const Slide = ({children}) => (
-  <motion.div initial={{opacity:0,x:10}} animate={{opacity:1,x:0}} exit={{opacity:0,x:-10}} transition={{duration:0.18}} style={{paddingBottom:32}}>
-    {children}
-  </motion.div>
-);
-const StepHead = ({title,sub}) => (
-  <>
-    <h2 style={PR.title}>{title}</h2>
-    <p style={PR.sub}>{sub}</p>
-  </>
-);
-const Grid2 = ({children}) => <div style={PR.g2}>{children}</div>;
-const NI = ({label,val,set,ph}) => (
-  <div>
-    <label style={PR.lbl}>{label}</label>
-    <input style={{...PR.inp,marginTop:5}} type="number" inputMode="decimal" value={val} onChange={e=>set(e.target.value)} placeholder={ph}/>
-  </div>
-);
-const SI = ({label,val,set,opts}) => (
-  <div style={{marginBottom:14}}>
-    <label style={PR.lbl}>{label}</label>
-    <select style={{...PR.inp,marginTop:5}} value={val} onChange={e=>set(e.target.value)}>
-      {opts.map(([v,l])=><option key={v} value={v}>{l}</option>)}
-    </select>
-  </div>
-);
-const OG = ({label,val,set,opts,labels,sm}) => (
-  <div style={{marginBottom:14}}>
-    <label style={PR.lbl}>{label}</label>
-    <div style={{display:"grid",gridTemplateColumns:`repeat(${opts.length<=3?opts.length:2},1fr)`,gap:6,marginTop:6}}>
-      {opts.map((o,i)=>(
-        <button key={o} style={{...PR.optBtn,fontSize:sm?12:13,borderColor:val===o?"rgba(var(--z-accent-rgb), 0.3)":"var(--z-border-muted)",color:val===o?"var(--z-accent)":"var(--z-label)",background:val===o?"rgba(var(--z-accent-rgb), 0.06)":"transparent"}} onClick={()=>set(o)}>
-          {labels?.[i]??(o.charAt(0).toUpperCase()+o.slice(1))}
-        </button>
-      ))}
-    </div>
-  </div>
-);
-const SLR = ({label,min,max,step=1,val,set,display}) => (
-  <div style={{marginBottom:16}}>
-    <div style={{display:"flex",justifyContent:"space-between",marginBottom:5}}>
-      <label style={PR.lbl}>{label}</label>
-      <span style={{fontSize:13,color:"var(--z-accent)",fontFamily:"monospace"}}>{display}</span>
-    </div>
-    <input type="range" min={min} max={max} step={step} value={val} onChange={e=>set(e.target.value)} style={{width:"100%",accentColor:"var(--z-accent)"}}/>
-  </div>
-);
-const PNav = ({onBack,onNext,ok,t,label}) => (
-  <div style={PR.nav}>
-    {onBack && <button style={PR.backBtn} onClick={onBack}>← {t.common.back}</button>}
-    <button style={{...PR.nextBtn,opacity:ok?1:0.35,cursor:ok?"pointer":"not-allowed"}} onClick={ok?onNext:undefined} disabled={!ok}>
-      {label??`${t.common.next} →`}
-    </button>
-  </div>
-);
-
-// ── ZenX Logo mark ────────────────────────────────────────────────────────────
+// â”€â”€ ZenX Logo mark â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function ZMark({ color = "var(--z-accent)" }) {
   return (
     <svg width="26" height="26" viewBox="0 0 28 28" fill="none">
@@ -2166,7 +1630,7 @@ function ZLoadChart({ weeks }) {
   );
 }
 
-// ── Styles ────────────────────────────────────────────────────────────────────
+// â”€â”€ Styles â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const S = {
   root:        { height:"100vh",display:"flex",flexDirection:"column",background:"var(--z-bg)",color:"var(--z-t1)",fontFamily:"'Hanken Grotesk', system-ui, sans-serif",maxWidth:480,margin:"0 auto",boxShadow:"0 18px 70px rgba(0,0,0,0.28)" },
   header:      { display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 16px 10px",borderBottom:"1px solid var(--z-border)",background:"rgba(var(--z-bg-rgb), 0.96)",backdropFilter:"blur(10px)",position:"sticky",top:0,zIndex:50,flexShrink:0 },
@@ -2275,18 +1739,4 @@ const P = {
   mondayBanner:{ background:"rgba(var(--z-purple-rgb), 0.06)",border:"1px solid rgba(var(--z-purple-rgb), 0.2)",borderRadius:10,padding:"12px 14px",marginBottom:16 },
 };
 
-const PR = {
-  page:    { padding:"16px 16px 0" },
-  steps:   { display:"flex",marginBottom:24 },
-  stepItem:{ flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:5 },
-  dot:     { width:24,height:24,borderRadius:"50%",border:"1px solid",display:"flex",alignItems:"center",justifyContent:"center",transition:"all 0.3s" },
-  title:   { fontSize:22,fontFamily:"var(--z-font-serif)",fontWeight:400,color:"var(--z-t1)",marginBottom:6 },
-  sub:     { fontSize:13,color:"var(--z-muted)",lineHeight:1.6,fontFamily:"monospace",marginBottom:20 },
-  lbl:     { fontSize:12,letterSpacing:"0.12em",color:"var(--z-label)",fontFamily:"monospace",fontWeight:600 },
-  g2:      { display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:14 },
-  inp:     { width:"100%",background:"var(--z-panel)",border:"1px solid var(--z-border-muted)",borderRadius:7,color:"var(--z-t1)",fontSize:14,padding:"10px 12px",outline:"none",fontFamily:"monospace",boxSizing:"border-box" },
-  optBtn:  { padding:"10px 8px",background:"transparent",border:"1px solid",borderRadius:7,cursor:"pointer",letterSpacing:"0.04em",fontFamily:"monospace",transition:"all 0.15s",textAlign:"center" },
-  nav:     { display:"flex",gap:8,marginTop:24,paddingTop:16,borderTop:"1px solid var(--z-border)" },
-  backBtn: { padding:"11px 16px",background:"transparent",border:"1px solid var(--z-border-muted)",borderRadius:7,color:"var(--z-muted)",fontSize:13,letterSpacing:"0.1em",cursor:"pointer",fontFamily:"monospace" },
-  nextBtn: { flex:1,padding:"11px",background:"rgba(var(--z-accent-rgb), 0.08)",border:"1px solid rgba(var(--z-accent-rgb), 0.25)",borderRadius:7,color:"var(--z-accent)",fontSize:13,letterSpacing:"0.1em",fontFamily:"monospace",fontWeight:700,transition:"opacity 0.2s" },
-};
+

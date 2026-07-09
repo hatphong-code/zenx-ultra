@@ -6,6 +6,7 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { getUsers, setUserRole } from "../../lib/db/adminDb";
+import { runAdminLearningMigration } from "../../lib/api/adminMigrationApi";
 import {
   ADMIN_COLORS,
   ADMIN_S,
@@ -158,6 +159,8 @@ export default function AdminUsersTab({ db, can = () => true }) {
       </div>
 
       {/* ─── BODY ─── */}
+      <LearningMigrationPanel canWrite={can("users", "write")} />
+
       {loading ? (
         <SkeletonRows />
       ) : error ? (
@@ -238,6 +241,95 @@ export default function AdminUsersTab({ db, can = () => true }) {
 // ─────────────────────────────────────────────────────────────
 // Sub-components
 // ─────────────────────────────────────────────────────────────
+
+function LearningMigrationPanel({ canWrite }) {
+  const [operations, setOperations] = useState({});
+  const definitions = [
+    {
+      id: "outcomeBaseline",
+      title: "Outcome learning baseline",
+      description: "Preserves declared pre-ZenX experience before activating learned race counters.",
+    },
+    {
+      id: "predictionCalibration",
+      title: "Prediction calibration backfill",
+      description: "Builds missing historical learning summaries and athlete calibration profiles.",
+    },
+  ];
+
+  async function execute(definition, apply) {
+    const current = operations[definition.id] || {};
+    if (apply) {
+      if (!current.dryRunReady) return;
+      const accepted = window.confirm(`Apply ${definition.title} to production? The latest dry run reported no errors.`);
+      if (!accepted) return;
+    }
+    setOperations(prev => ({ ...prev, [definition.id]: { ...prev[definition.id], running: apply ? "apply" : "dry", error: null } }));
+    try {
+      const report = await runAdminLearningMigration(definition.id, { apply });
+      const errors = Array.isArray(report.errors) ? report.errors : [];
+      setOperations(prev => ({
+        ...prev,
+        [definition.id]: {
+          running: null,
+          report,
+          error: errors.length ? `${errors.length} record(s) failed; inspect report before retrying.` : null,
+          dryRunReady: !apply && errors.length === 0,
+          applied: apply && errors.length === 0,
+        },
+      }));
+    } catch (error) {
+      setOperations(prev => ({ ...prev, [definition.id]: { ...prev[definition.id], running: null, error: error.message, dryRunReady: false } }));
+    }
+  }
+
+  return (
+    <section style={{ marginBottom:20, padding:14, border:`1px solid ${ADMIN_COLORS.surfaceBorder}`, borderRadius:8, background:ADMIN_COLORS.surfaceSunken }}>
+      <div style={{ ...ADMIN_TYPE.caption, color:ADMIN_COLORS.textSubtle, marginBottom:10, letterSpacing:"0.16em" }}>LEARNING DATA OPERATIONS</div>
+      <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(300px, 1fr))", gap:10 }}>
+        {definitions.map(definition => {
+          const state = operations[definition.id] || {};
+          return (
+            <div key={definition.id} style={{ padding:12, border:`1px solid ${ADMIN_COLORS.surfaceBorder}`, borderRadius:7, background:ADMIN_COLORS.surfaceBase }}>
+              <div style={{ color:ADMIN_COLORS.textPrimary, fontWeight:650, fontSize:13 }}>{definition.title}</div>
+              <div style={{ color:ADMIN_COLORS.textMuted, fontSize:11, lineHeight:1.5, margin:"5px 0 10px" }}>{definition.description}</div>
+              {state.report && <MigrationReport report={state.report} />}
+              {state.error && <div style={{ color:ADMIN_COLORS.accentRed, fontSize:11, marginBottom:8 }}>{state.error}</div>}
+              {state.applied && <div style={{ color:ADMIN_COLORS.accentGreen, fontSize:11, marginBottom:8 }}>Production apply completed.</div>}
+              <div style={{ display:"flex", gap:8 }}>
+                <MigrationButton label={state.running === "dry" ? "Running dry run..." : "Dry run"} disabled={!canWrite || Boolean(state.running)} onClick={() => execute(definition, false)} />
+                <MigrationButton label={state.running === "apply" ? "Applying..." : "Apply"} danger disabled={!canWrite || Boolean(state.running) || !state.dryRunReady} onClick={() => execute(definition, true)} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {!canWrite && <div style={{ color:ADMIN_COLORS.textSubtle, fontSize:10, marginTop:8 }}>Users write permission is required.</div>}
+    </section>
+  );
+}
+
+function MigrationReport({ report }) {
+  const fields = ["users", "eligibleUsers", "migrated", "skipped", "learningBackfilled", "profilesWritten", "activeProfiles", "collectingProfiles"];
+  const entries = fields.filter(key => report[key] != null).map(key => [key, report[key]]);
+  return (
+    <div style={{ display:"flex", flexWrap:"wrap", gap:6, marginBottom:9 }}>
+      <span style={{ color:report.dryRun ? ADMIN_COLORS.accentAmber : ADMIN_COLORS.accentGreen, fontSize:10, fontFamily:ADMIN_TYPE.fontMono }}>{report.dryRun ? "DRY RUN" : "APPLIED"}</span>
+      {entries.map(([key, value]) => <span key={key} style={{ color:ADMIN_COLORS.textMuted, fontSize:10, fontFamily:ADMIN_TYPE.fontMono }}>{key}: {value}</span>)}
+    </div>
+  );
+}
+
+function MigrationButton({ label, disabled, danger = false, onClick }) {
+  const color = danger ? ADMIN_COLORS.accentRed : ADMIN_COLORS.accentGreen;
+  return (
+    <button onClick={onClick} disabled={disabled} style={{
+      ...ADMIN_S.btn, padding:"5px 10px", fontSize:10, fontFamily:ADMIN_TYPE.fontMono,
+      color, background:"transparent", border:`1px solid ${danger ? ADMIN_COLORS.accentRedBorder : ADMIN_COLORS.accentGreenBorder}`,
+      opacity:disabled ? 0.4 : 1, cursor:disabled ? "not-allowed" : "pointer",
+    }}>{label}</button>
+  );
+}
 
 function Stat({ label, value, color }) {
   return (

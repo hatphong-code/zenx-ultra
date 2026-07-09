@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { GoogleAuthProvider, signInWithPopup } from "firebase/auth";
 import { auth } from "../firebase";
@@ -20,17 +20,18 @@ import { doc, getDoc } from "firebase/firestore";
 import { db } from "../firebase";
 import LangToggle    from "../components/ui/LangToggle";
 import SectionLabel  from "../components/ui/SectionLabel";
-import TrainingPage  from "./TrainingPage";
-import RacePage      from "./RacePage";
-import GearPage      from "./GearPage";
-import CoachPage from "./CoachPage";
-import AthleteProfilePage from "./ProfilePage";
 import { localizePlanNote } from "../lib/i18n/planNotes";
 import { theme } from "../lib/theme/tokens";
 import { applyThemeVars } from "../lib/theme/applyThemeVars";
 import { useTheme } from "../lib/theme/ThemeProvider";
 import { resolvePrimaryRace } from "../lib/domain/raceCampaign";
 import { buildRaceDayIntelFeed } from "../lib/engines/raceDayIntelEngine";
+
+const TrainingPage = lazy(() => import("./TrainingPage"));
+const RacePage = lazy(() => import("./RacePage"));
+const GearPage = lazy(() => import("./GearPage"));
+const CoachPage = lazy(() => import("./CoachPage"));
+const AthleteProfilePage = lazy(() => import("./ProfilePage"));
 
 // â”€â”€ Icons â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const Ic = {
@@ -65,16 +66,16 @@ function fmtSyncAge(ts, lang = "en") {
   if (!ts) return null;
   const d = ts instanceof Date ? ts : (ts.toDate ? ts.toDate() : new Date(ts));
   const m = Math.floor((Date.now() - d.getTime()) / 60000);
-  if (m < 1) return lang === "vi" ? "vá»«a xong" : "just now";
-  if (m < 60) return lang === "vi" ? `${m} phÃºt trÆ°á»›c` : `${m}m ago`;
+  if (m < 1) return lang === "vi" ? "vừa xong" : "just now";
+  if (m < 60) return lang === "vi" ? `${m} phút trước` : `${m}m ago`;
   const h = Math.floor(m / 60);
-  if (h < 24) return lang === "vi" ? `${h} giá» trÆ°á»›c` : `${h}h ago`;
-  return d.toLocaleDateString();
+  if (h < 24) return lang === "vi" ? `${h} giờ trước` : `${h}h ago`;
+  return d.toLocaleDateString(lang === "vi" ? "vi-VN" : "en-US");
 }
 
 function formatDashboardDate(date = new Date(), lang = "en") {
   if (lang === "vi") {
-    const weekdays = ["Chá»§ nháº­t", "Thá»© 2", "Thá»© 3", "Thá»© 4", "Thá»© 5", "Thá»© 6", "Thá»© 7"];
+    const weekdays = ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
     const day = String(date.getDate()).padStart(2, "0");
     const month = String(date.getMonth() + 1).padStart(2, "0");
     return `${weekdays[date.getDay()]}, ${day}/${month}`;
@@ -227,7 +228,7 @@ function ProviderSyncPill({ syncStatus, onClick }) {
         }}>
           {logo.svg}
         </div>
-        {/* Spinning green ring ? only when syncing */}
+        {/* Spinning green ring only when syncing */}
         {isSyncing && (
           <motion.div
             style={{
@@ -242,7 +243,7 @@ function ProviderSyncPill({ syncStatus, onClick }) {
             transition={{ repeat: Infinity, duration: 0.8, ease: "linear" }}
           />
         )}
-        {/* Done pulse ring ? brief flash after sync */}
+        {/* Done pulse ring after sync */}
         {syncStatus.status === "done" && (
           <motion.div
             style={{
@@ -261,7 +262,7 @@ function ProviderSyncPill({ syncStatus, onClick }) {
       {/* Text */}
       <span style={{ fontSize: 10, color: pillColor, fontFamily: "monospace", letterSpacing: "0.04em" }}>
         {isSyncing
-          ? t.integrations?.syncing ?? "Syncing?"
+          ? t.integrations?.syncing ?? "Syncing…"
           : isError
           ? t.integrations?.syncError ?? "Sync failed"
           : syncStatus.lastAt
@@ -432,8 +433,8 @@ export default function Dashboard({ user, onSignOut }) {
           <button
             style={{ ...S.themeBtn, color: z.label, borderColor: z.border }}
             onClick={toggleThemeMode}
-            title={themeMode === "dark" ? "Giao diá»‡n sÃ¡ng" : "Giao diá»‡n tá»‘i"}
-            aria-label={themeMode === "dark" ? "Chuyá»ƒn giao diá»‡n sÃ¡ng" : "Chuyá»ƒn giao diá»‡n tá»‘i"}
+            title={themeMode === "dark" ? "Giao diện sáng" : "Giao diện tối"}
+            aria-label={themeMode === "dark" ? "Chuyển giao diện sáng" : "Chuyển giao diện tối"}
           >
             {themeMode === "dark" ? <Ic.Sun /> : <Ic.Moon />}
           </button>
@@ -495,25 +496,27 @@ export default function Dashboard({ user, onSignOut }) {
             initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -3 }} transition={{ duration: 0.16 }}
             style={{ minHeight: "100%" }}>
-            {tab === "overview" && <OverviewPage user={user} profile={profile} ready={ready} goTo={goToTab}/>}
-            {tab === "training" && (hasProfile ? <TrainingPage uid={user?.uid} initialTab={navigationIntent?.subTab} initialSessionDraft={navigationIntent?.sessionDraft} onCoachTrigger={() => goToTab("coach", { subTab:"plan" })}/> : <Gate label="Signal Engine" goTo={goToTab}/>)}
-            {tab === "race"     && (hasProfile ? <RacePage     uid={user?.uid} initialTab={navigationIntent?.subTab} initialRaceId={navigationIntent?.raceId}/> : <Gate label="Race Intelligence" goTo={goToTab}/>)}
-            {tab === "coach"    && (hasProfile ? <CoachPage    uid={user?.uid} initialTab={navigationIntent?.subTab ?? "week"} initialPrompt={navigationIntent?.initialPrompt}/> : <Gate label="AI Coach" goTo={goToTab}/>)}
-            {tab === "gear"     && (hasProfile ? <GearPage     uid={user?.uid} athleteProfile={profile}/> : <Gate label="Gear Engine" goTo={goToTab}/>)}
-            {tab === "profile"  && (
-              <>
-                {ready ? (
-                  <AthleteProfilePage
-                    uid={user?.uid}
-                    user={user}
-                    existing={profile}
-                    onSaved={p => { setProfile(p); setTab("overview"); }}
-                  />
-                ) : (
-                  <SplashPanel />
-                )}
-              </>
-            )}
+            <Suspense fallback={<SplashPanel />}>
+              {tab === "overview" && <OverviewPage user={user} profile={profile} ready={ready} goTo={goToTab}/>}
+              {tab === "training" && (hasProfile ? <TrainingPage uid={user?.uid} initialTab={navigationIntent?.subTab} initialSessionDraft={navigationIntent?.sessionDraft} onCoachTrigger={() => goToTab("coach", { subTab:"plan" })}/> : <Gate label="Signal Engine" goTo={goToTab}/>)}
+              {tab === "race"     && (hasProfile ? <RacePage     uid={user?.uid} initialTab={navigationIntent?.subTab} initialRaceId={navigationIntent?.raceId}/> : <Gate label="Race Intelligence" goTo={goToTab}/>)}
+              {tab === "coach"    && (hasProfile ? <CoachPage    uid={user?.uid} initialTab={navigationIntent?.subTab ?? "week"} initialPrompt={navigationIntent?.initialPrompt}/> : <Gate label="AI Coach" goTo={goToTab}/>)}
+              {tab === "gear"     && (hasProfile ? <GearPage     uid={user?.uid} athleteProfile={profile}/> : <Gate label="Gear Engine" goTo={goToTab}/>)}
+              {tab === "profile"  && (
+                <>
+                  {ready ? (
+                    <AthleteProfilePage
+                      uid={user?.uid}
+                      user={user}
+                      existing={profile}
+                      onSaved={p => setProfile(p)}
+                    />
+                  ) : (
+                    <SplashPanel />
+                  )}
+                </>
+              )}
+            </Suspense>
           </motion.div>
         </AnimatePresence>
       </main>
@@ -611,7 +614,7 @@ function ApfBadge({ assessment, lang }) {
     <div style={{ display:"inline-flex", alignItems:"center", gap:7, marginTop:7, padding:"4px 8px", borderRadius:5, border:`1px solid color-mix(in srgb, ${color} 25%, transparent)`, background:`color-mix(in srgb, ${color} 6%, transparent)` }}>
       <span style={{ color, fontSize:9, fontFamily:"monospace", letterSpacing:"0.1em" }}>APF ? {String(assessment.tier).toUpperCase()}</span>
       <span style={{ color:"var(--z-t1)", fontSize:12, fontFamily:"var(--z-font-serif)" }}>{assessment.score}</span>
-      <span style={{ color:"var(--z-dim)", fontSize:8, fontFamily:"monospace" }}>{active ? assessment.dataFreshness?.confidence?.toUpperCase() : (lang === "vi" ? "ÄANG THU THáº¬P" : "COLLECTING")}</span>
+      <span style={{ color:"var(--z-dim)", fontSize:8, fontFamily:"monospace" }}>{active ? assessment.dataFreshness?.confidence?.toUpperCase() : (lang === "vi" ? "ĐANG THU THẬP" : "COLLECTING")}</span>
     </div>
   );
 }
@@ -906,7 +909,7 @@ function OverviewPage({ user, profile, ready, goTo }) {
               <button
                 style={{ background:"none", border:"none", color:"var(--z-dim)", cursor:"pointer", fontSize:16, padding:0, lineHeight:1, flexShrink:0 }}
                 onClick={() => setShowBanner(false)}
-              >âœ•</button>
+              >×</button>
             </div>
           </motion.div>
         )}
@@ -1056,18 +1059,18 @@ function OverviewPage({ user, profile, ready, goTo }) {
 function RaceDayIntelFeed({ feed, lang, onAction }) {
   const isVi = lang === "vi";
   const copy = {
-    race_update: [isVi ? "RACE Vá»ªA Cáº¬P NHáº¬T" : "RACE UPDATE", isVi ? "ThÃ´ng tin quan trá»ng Ä‘Ã£ thay Ä‘á»•i. Xem vÃ  xÃ¡c nháº­n trÆ°á»›c khi khÃ³a chiáº¿n lÆ°á»£c." : "Critical race information changed. Review it before locking strategy."],
-    readiness_risk: [isVi ? "READINESS Cáº¦N CHÃš Ã" : "READINESS NEEDS ATTENTION", isVi ? `XÃ¡c suáº¥t hoÃ n thÃ nh hiá»‡n táº¡i ${feed.signals.find(s => s.id === "readiness_risk")?.value}%. Æ¯u tiÃªn quyáº¿t Ä‘á»‹nh an toÃ n.` : `Current finish probability is ${feed.signals.find(s => s.id === "readiness_risk")?.value}%. Prioritize a safe decision.`],
-    cutoff_risk: [isVi ? "CUTOFF ÄANG SÃT" : "TIGHT CUTOFF", isVi ? "BiÃªn cutoff dÆ°á»›i má»™t giá». Cáº§n khÃ³a pacing theo checkpoint." : "Cutoff margin is under one hour. Lock checkpoint pacing."],
-    protect_recovery: [isVi ? "Báº¢O Vá»† Há»’I PHá»¤C" : "PROTECT RECOVERY", isVi ? "Má»‡t má»i Ä‘ang cao. KhÃ´ng cá»‘ nhá»“i thÃªm thá»ƒ lá»±c sÃ¡t race." : "Fatigue is elevated. Do not chase extra fitness this close to race day."],
-    gear_incomplete: [isVi ? "GEAR CHÆ¯A HOÃ€N Táº¤T" : "GEAR INCOMPLETE", isVi ? `CÃ²n ${feed.signals.find(s => s.id === "gear_incomplete")?.value} má»¥c báº¯t buá»™c chÆ°a xÃ¡c nháº­n.` : `${feed.signals.find(s => s.id === "gear_incomplete")?.value} mandatory item(s) remain unchecked.`],
-    weather_stale: [isVi ? "Cáº¦N Cáº¬P NHáº¬T THá»œI TIáº¾T" : "REFRESH WEATHER", isVi ? "Snapshot thá»i tiáº¿t chÆ°a cÃ³ hoáº·c Ä‘Ã£ quÃ¡ 24 giá»." : "Weather snapshot is missing or more than 24 hours old."],
-    weather_risk: [isVi ? "Rá»¦I RO THá»œI TIáº¾T" : "WEATHER RISK", isVi ? "Nhiá»‡t Ä‘á»™ hoáº·c kháº£ nÄƒng mÆ°a cáº§n Ä‘iá»u chá»‰nh gear vÃ  hydration." : "Heat or rain probability requires gear and hydration adjustment."],
-    readiness_snapshot: [isVi ? "CHá»T READINESS" : "READINESS SNAPSHOT", isVi ? "Kiá»ƒm tra dá»± bÃ¡o hiá»‡n táº¡i vÃ  xÃ¡c Ä‘á»‹nh cÃ¡c khoáº£ng trá»‘ng cÃ²n xá»­ lÃ½ Ä‘Æ°á»£c." : "Review the current prediction and close only the gaps that remain actionable."],
-    strategy_lock: [isVi ? "KHÃ“A CHIáº¾N LÆ¯á»¢C" : "LOCK STRATEGY", isVi ? "KhÃ³a pacing, cutoff vÃ  fueling. Tá»« Ä‘Ã¢y Æ°u tiÃªn á»•n Ä‘á»‹nh hÆ¡n thá»­ nghiá»‡m." : "Lock pacing, cutoff and fueling. Stability now matters more than experimentation."],
-    final_checks: [isVi ? "KIá»‚M TRA CUá»I" : "FINAL CHECKS", isVi ? "Chuyá»ƒn sang checklist, gear, thá»i tiáº¿t vÃ  logistics thiáº¿t yáº¿u." : "Move to essential checklist, gear, weather and logistics."],
-    race_eve: [isVi ? "RACE EVE" : "RACE EVE", isVi ? "KhÃ´ng thÃªm viá»‡c má»›i. XÃ¡c nháº­n gear, fueling vÃ  giá» xuáº¥t phÃ¡t rá»“i nghá»‰." : "Add nothing new. Confirm gear, fueling and start time, then rest."],
-    race_day: [isVi ? "RACE DAY" : "RACE DAY", isVi ? "Thá»±c thi káº¿ hoáº¡ch Ä‘Ã£ khÃ³a. Theo checkpoint vÃ  Ä‘iá»u chá»‰nh báº±ng báº±ng chá»©ng thá»±c táº¿." : "Execute the locked plan. Follow checkpoints and adjust from real evidence."],
+    race_update: [isVi ? "RACE VỪA CẬP NHẬT" : "RACE UPDATE", isVi ? "Thông tin quan trọng đã thay đổi. Xem và xác nhận trước khi khóa chiến lược." : "Critical race information changed. Review it before locking strategy."],
+    readiness_risk: [isVi ? "READINESS CẦN CHÚ Ý" : "READINESS NEEDS ATTENTION", isVi ? `Xác suất hoàn thành hiện tại ${feed.signals.find(s => s.id === "readiness_risk")?.value}%. Ưu tiên quyết định an toàn.` : `Current finish probability is ${feed.signals.find(s => s.id === "readiness_risk")?.value}%. Prioritize a safe decision.`],
+    cutoff_risk: [isVi ? "CUTOFF ĐANG SÁT" : "TIGHT CUTOFF", isVi ? "Biên cutoff dưới một giờ. Cần khóa pacing theo checkpoint." : "Cutoff margin is under one hour. Lock checkpoint pacing."],
+    protect_recovery: [isVi ? "BẢO VỆ HỒI PHỤC" : "PROTECT RECOVERY", isVi ? "Mệt mỏi đang cao. Không cố nhồi thêm thể lực sát race." : "Fatigue is elevated. Do not chase extra fitness this close to race day."],
+    gear_incomplete: [isVi ? "GEAR CHƯA HOÀN TẤT" : "GEAR INCOMPLETE", isVi ? `Còn ${feed.signals.find(s => s.id === "gear_incomplete")?.value} mục bắt buộc chưa xác nhận.` : `${feed.signals.find(s => s.id === "gear_incomplete")?.value} mandatory item(s) remain unchecked.`],
+    weather_stale: [isVi ? "CẦN CẬP NHẬT THỜI TIẾT" : "REFRESH WEATHER", isVi ? "Snapshot thời tiết chưa có hoặc đã quá 24 giờ." : "Weather snapshot is missing or more than 24 hours old."],
+    weather_risk: [isVi ? "RỦI RO THỜI TIẾT" : "WEATHER RISK", isVi ? "Nhiệt độ hoặc khả năng mưa cần điều chỉnh gear và hydration." : "Heat or rain probability requires gear and hydration adjustment."],
+    readiness_snapshot: [isVi ? "CHỐT READINESS" : "READINESS SNAPSHOT", isVi ? "Kiểm tra dự báo hiện tại và xác định các khoảng trống còn xử lý được." : "Review the current prediction and close only the gaps that remain actionable."],
+    strategy_lock: [isVi ? "KHÓA CHIẾN LƯỢC" : "LOCK STRATEGY", isVi ? "Khóa pacing, cutoff và fueling. Từ đây ưu tiên ổn định hơn thử nghiệm." : "Lock pacing, cutoff and fueling. Stability now matters more than experimentation."],
+    final_checks: [isVi ? "KIỂM TRA CUỐI" : "FINAL CHECKS", isVi ? "Chuyển sang checklist, gear, thời tiết và logistics thiết yếu." : "Move to essential checklist, gear, weather and logistics."],
+    race_eve: [isVi ? "RACE EVE" : "RACE EVE", isVi ? "Không thêm việc mới. Xác nhận gear, fueling và giờ xuất phát rồi nghỉ." : "Add nothing new. Confirm gear, fueling and start time, then rest."],
+    race_day: [isVi ? "RACE DAY" : "RACE DAY", isVi ? "Thực thi kế hoạch đã khóa. Theo checkpoint và điều chỉnh bằng bằng chứng thực tế." : "Execute the locked plan. Follow checkpoints and adjust from real evidence."],
   };
   return (
     <motion.section style={{ ...P.card, border:"1px solid color-mix(in srgb, var(--z-indigo) 28%, var(--z-border-muted))" }} initial={{ opacity:0, y:8 }} animate={{ opacity:1, y:0 }}>
@@ -1145,11 +1148,11 @@ function getTodayPlanStatusMeta(item, lang = "en") {
   const status = item?.status ?? "";
   const actualLabel = getActualPlanLabel(item, isVi);
   const suffix = actualLabel ? ` ? ${actualLabel}` : "";
-  if (status === "today") return { label: isVi ? "HÃ”M NAY" : "TODAY", color:"var(--z-accent)" };
-  if (status === "done" || status === "completed_as_planned") return { label:`${isVi ? "HOÃ€N Táº¤T" : "DONE"}${suffix}`, color:"var(--z-accent)" };
-  if (status === "over" || status === "over_completed") return { label:`${isVi ? "VÆ¯á»¢T" : "OVER"}${suffix}`, color:"var(--z-amber)" };
-  if (status === "short") return { label:`${isVi ? "THIáº¾U" : "SHORT"}${suffix}`, color:"var(--z-yellow)" };
-  if (status === "missed") return { label:isVi ? "Bá»Ž Lá» " : "MISSED", color:"var(--z-red)" };
+  if (status === "today") return { label: isVi ? "HÔM NAY" : "TODAY", color:"var(--z-accent)" };
+  if (status === "done" || status === "completed_as_planned") return { label:`${isVi ? "HOÀN TẤT" : "DONE"}${suffix}`, color:"var(--z-accent)" };
+  if (status === "over" || status === "over_completed") return { label:`${isVi ? "VƯỢT" : "OVER"}${suffix}`, color:"var(--z-amber)" };
+  if (status === "short") return { label:`${isVi ? "THIẾU" : "SHORT"}${suffix}`, color:"var(--z-yellow)" };
+  if (status === "missed") return { label:isVi ? "BỎ LỠ" : "MISSED", color:"var(--z-red)" };
   return null;
 }
 
@@ -1282,14 +1285,14 @@ function RaceQualificationsPanel({ uid, t }) {
   if (quals.utmb.stonesTotal > 0) {
     cards.push({
       system: "UTMB",
-      icon:   "â—ˆ",
+      icon:   "◆",
       color:  "#00AEEF",
       main:   quals.utmb.stonesTotal,
       unit:   "Running Stones",
       sub:    `${quals.utmb.races.length} race${quals.utmb.races.length > 1 ? "s" : ""}`,
       races:  quals.utmb.races.map(r => ({
         label: r.name,
-        detail: `${r.category ?? ""} â—ˆ${r.stones}`,
+        detail: `${r.category ?? ""} ◆${r.stones}`,
         year:  r.year,
         color: UTMB_CAT_COLOR[r.category] ?? "#00AEEF",
       })),
@@ -1299,14 +1302,14 @@ function RaceQualificationsPanel({ uid, t }) {
   if (quals.itra.pointsMax > 0) {
     cards.push({
       system: "ITRA",
-      icon:   "â˜…",
+      icon:   "★",
       color:  "#E94B35",
       main:   quals.itra.pointsMax,
       unit:   "ITRA Points (best)",
       sub:    `${quals.itra.races.length} qualified race${quals.itra.races.length > 1 ? "s" : ""}`,
       races:  quals.itra.races.map(r => ({
         label:  r.name,
-        detail: `${r.points}pts ${r.rating ? `â˜…${r.rating}` : ""}`,
+        detail: `${r.points}pts ${r.rating ? `★${r.rating}` : ""}`,
         year:   r.year,
         color:  "#E94B35",
       })),
@@ -1316,7 +1319,7 @@ function RaceQualificationsPanel({ uid, t }) {
   if (quals.atm.pointsTotal > 0) {
     cards.push({
       system: "ATM",
-      icon:   "â–²",
+      icon:   "▲",
       color:  "var(--z-amber)",
       main:   quals.atm.pointsTotal,
       unit:   "Asia Trail Master pts",
@@ -1333,10 +1336,10 @@ function RaceQualificationsPanel({ uid, t }) {
   if (quals.tor.pointsTotal > 0) {
     cards.push({
       system: "TOR",
-      icon:   "â—‰",
+      icon:   "◎",
       color:  "var(--z-purple)",
       main:   quals.tor.pointsTotal,
-      unit:   "Tor des GÃ©ants pts",
+      unit:   "Tor des Géants pts",
       sub:    `${quals.tor.races.length} qualifier${quals.tor.races.length > 1 ? "s" : ""}`,
       races:  quals.tor.races.map(r => ({
         label:  r.name,
@@ -1350,7 +1353,7 @@ function RaceQualificationsPanel({ uid, t }) {
   if (quals.wtm.count > 0) {
     cards.push({
       system: "WTM",
-      icon:   "â›°",
+      icon:   "⛰",
       color:  "#1DB954",
       main:   quals.wtm.count,
       unit:   "World Trail Major finish",
@@ -1423,7 +1426,7 @@ function QualCard({ card }) {
           {card.system}
           {card.races.length > 0 && (
             <span style={{ fontSize:9, color:"var(--z-dim)", marginLeft:4 }}>
-              {expanded ? "â–²" : "â–¼"}
+              {expanded ? "▲" : "▼"}
             </span>
           )}
         </div>

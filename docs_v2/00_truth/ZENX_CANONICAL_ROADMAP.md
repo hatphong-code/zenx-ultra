@@ -41,6 +41,7 @@ This ledger is the current delivery truth. Later phase tables retain decompositi
 | Device adapter production rollout | `BLOCKED_EXTERNAL` | Contract ready; provider approval and credentials required. |
 | Behavior / Season / Prediction ML | `BLOCKED_DATA` | Requires representative longitudinal data. |
 | Race Card drop-bag/checkpoint UX | `DONE` 2026-07-09 | Progressive filters, direct CP selection, cutoff/service/drop-bag detail and provenance. |
+| App shell performance and Profile v2 polish | `DONE` 2026-07-09 | Route-level lazy loading, vendor manual chunks, Profile v2 UX/i18n polish and Dashboard Vietnamese encoding cleanup deployed. |
 | PDF Export | `DEFERRED` | Deferred by product decision on 2026-07-09. |
 | AI Coach v2 Race Week Mode | `DONE` 2026-07-09 | D-7 Registered-race activation, server evidence policy, contextual prompts and deterministic guardrails. |
 | Subscription / affiliate platform | `PLANNED` | Requires payment, attribution and legal decisions. |

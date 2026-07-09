@@ -27,6 +27,8 @@ Deliver a deterministic D-7 Race Week Coach mode that protects taper and executi
 | Race Card logistics | `DONE` | Direct CP selection, All/Drop Bag/Cutoff filters, lifecycle prominence and provenance. |
 | AI Coach v2 Race Week Mode | `DONE` | Nearest Registered race at D-7; bounded multi-turn evidence, contextual prompts and non-overridable plan guardrails. |
 | Strava integration | `DONE` | OAuth, sync, normalized activities, dedup and session/weekly signal pipeline. |
+| App shell performance | `DONE` | Dashboard/Admin/Profile routes lazy-load through split chunks; production build no longer emits the >500KB chunk warning. |
+| Profile v2 polish | `DONE` | Profile Center, module detail grids, declared/learned/effective layers, status pills and i18n/encoding cleanup are deployed. |
 | Garmin/COROS/Suunto adapters | `BLOCKED_EXTERNAL` | Normalization contract exists; production OAuth/webhooks require approvals and credentials. |
 
 ## Completed sprint tasks
@@ -50,6 +52,9 @@ Deliver a deterministic D-7 Race Week Coach mode that protects taper and executi
 - Wired Profile v2 into deterministic engines through normalized features: Coach Planning, Prediction confidence, Fueling, Gear and Checklist.
 - Added Profile Completeness Guard UI in Profile, Coach Engine Context and Race Prediction confidence display.
 - Removed legacy inline Profile implementation from `Dashboard.jsx`; Profile now routes to `src/pages/ProfilePage.jsx`.
+- Polished Profile v2 UI/UX: saving a module returns to Profile context, engine score cards use a 2x2 layout, module detail grids separate label/value clearly, and Profile i18n localizes enum/status values.
+- Cleaned Dashboard Vietnamese display for header date, Strava sync age, Today Plan status chips, theme toggle and Race-Day Intelligence copy.
+- Split production bundles by lazy-loading app shell routes, Dashboard tabs and Admin tabs, with manual vendor chunks for Firebase, React and motion.
 
 ## Next approved product sequence
 
@@ -75,12 +80,11 @@ The next items remain `PLANNED` until explicitly activated.
 ## Verification baseline
 
 - Tests: 53 files, 301 passed.
-- Build: production build passed; latest local/production bundle `index-CtDcY6u3.js`.
+- Build: production build passed; latest deployment split routes into lazy chunks and no longer emits the Vite >500KB chunk warning.
 - Encoding check: passed.
 - Firestore Rules: compiled and deployed.
-- Production: `https://ultra.zenx.asia`, HTTP 200, bundle `index-CtDcY6u3.js`.
+- Production: `https://ultra.zenx.asia`, latest hosting deploy completed on 2026-07-09.
 
 Known non-blocking technical debt:
 
-- Production bundle is larger than the Vite warning threshold; code splitting remains a performance task.
 - `firebase-functions` dependency upgrade is deferred because the latest version may include breaking changes.

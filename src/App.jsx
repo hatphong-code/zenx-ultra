@@ -1,14 +1,14 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, lazy, Suspense } from "react";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { auth } from "./firebase";
 import Login        from "./components/Login";
 import AthleteHero  from "./components/AthleteHero";
-import Dashboard from "./pages/Dashboard";
-import AdminApp  from "./pages/admin/AdminApp";
 import { LangProvider } from "./lib/i18n/index.jsx";
 import { ThemeProvider } from "./lib/theme/ThemeProvider";
 
 const IS_ADMIN_ROUTE = window.location.pathname.startsWith("/admin");
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const AdminApp = lazy(() => import("./pages/admin/AdminApp"));
 
 export default function App() {
   const [user,    setUser]    = useState(undefined);
@@ -55,7 +55,9 @@ export default function App() {
   if (IS_ADMIN_ROUTE) {
     return (
       <LangProvider uid={uid}>
-        <AdminApp user={user} onSignOut={handleSignOut} />
+        <Suspense fallback={<Splash />}>
+          <AdminApp user={user} onSignOut={handleSignOut} />
+        </Suspense>
       </LangProvider>
     );
   }
@@ -63,7 +65,9 @@ export default function App() {
   return (
     <LangProvider uid={uid}>
       <ThemeProvider>
-        <Dashboard user={user} onSignOut={handleSignOut} />
+        <Suspense fallback={<Splash />}>
+          <Dashboard user={user} onSignOut={handleSignOut} />
+        </Suspense>
       </ThemeProvider>
     </LangProvider>
   );

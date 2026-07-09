@@ -6,17 +6,18 @@
  * Logic unchanged from PR 1.
  */
 
-import { useState } from "react";
+import { useState, lazy, Suspense } from "react";
 import { signOut } from "firebase/auth";
 import { auth } from "../../firebase";
 import { useAdminGuard } from "../../hooks/useAdminGuard";
 import { db } from "../../firebase";
-import AdminRacesTab  from "./AdminRacesTab";
-import AdminGearTab   from "./AdminGearTab";
-import AdminUsersTab  from "./AdminUsersTab";
-import AdminImportTab from "./AdminImportTab";
-import AdminDashboardTab from "./AdminDashboardTab";
-import AdminConfigTab   from "./AdminConfigTab";
+
+const AdminRacesTab = lazy(() => import("./AdminRacesTab"));
+const AdminGearTab = lazy(() => import("./AdminGearTab"));
+const AdminUsersTab = lazy(() => import("./AdminUsersTab"));
+const AdminImportTab = lazy(() => import("./AdminImportTab"));
+const AdminDashboardTab = lazy(() => import("./AdminDashboardTab"));
+const AdminConfigTab = lazy(() => import("./AdminConfigTab"));
 
 // ─── TOPO ATLAS TOKENS ────────────────────────────────────────────────────────
 const T = {
@@ -168,6 +169,24 @@ function getInitials(email = "") {
 }
 
 // ─── MAIN ─────────────────────────────────────────────────────────────────────
+function AdminPaneFallback() {
+  return (
+    <div style={{
+      height: "100%",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      color: T.inkSubtle,
+      fontFamily: T.fontMono,
+      fontSize: 11,
+      letterSpacing: "0.08em",
+      textTransform: "uppercase",
+    }}>
+      Loading admin module…
+    </div>
+  );
+}
+
 export default function AdminApp({ user }) {
   const { isAdmin, loading, denied, role, can } = useAdminGuard(user);
   const [activeTab,  setActiveTab]  = useState("dashboard");
@@ -333,6 +352,7 @@ export default function AdminApp({ user }) {
 
       {/* ── CONTENT ─────────────────────────────────────────────────────────── */}
       <div style={{ flex: 1, minHeight: 0, position: "relative", overflow: "hidden" }}>
+        <Suspense fallback={<AdminPaneFallback />}>
         {/* Full-bleed tabs: no padding */}
         {/* AdminRacesTab always mounted — display:none when inactive to preserve state + jumpToRace flow */}
         <div style={{ display: activeTab === "races" ? "contents" : "none" }}>
@@ -374,6 +394,7 @@ export default function AdminApp({ user }) {
             {activeTab === "import" && can("import", "read") && <AdminImportTab db={db} can={can} />}
           </div>
         )}
+        </Suspense>
       </div>
     </div>
   );

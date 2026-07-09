@@ -37,6 +37,9 @@ Latest shipped group:
 - Dashboard Missing Data rows include next-action hints such as Import Mode 2, Import Mode 3, Gear Matrix or Race drawer.
 - Athlete Profile v2 is now the canonical Profile tab. It preserves declared pre-ZenX experience, separates learned/effective experience, exposes Profile Completeness Guards and feeds Coach, Prediction, Fueling, Gear and Checklist through normalized features.
 - Legacy inline Profile code was removed from `Dashboard.jsx`; Profile routes to `src/pages/ProfilePage.jsx`.
+- Profile v2 UI/UX polish is deployed: module save returns to Profile context, engine score cards use a compact 2x2 layout, detail metric grids separate label/value, and enum/status labels are localized.
+- Dashboard Vietnamese encoding cleanup is deployed for header date, Strava sync age, Today Plan status chips, theme toggle and Race-Day Intelligence copy.
+- App shell bundle optimization is deployed: `App`, Dashboard tabs and Admin tabs lazy-load, with manual vendor chunks for Firebase, React and motion. The production build no longer emits the >500KB chunk warning.
 
 ## Next planned product scope
 
@@ -49,9 +52,9 @@ Do not restart RSI, Prediction, Checklist or Strava S1?S3 work from old roadmap 
 ## Verification
 
 - 53 test files / 301 tests passed.
-- Production build and encoding checks passed.
+- Production build and encoding checks passed; latest build uses route-level lazy chunks and vendor manual chunks.
 - Firestore Rules deployed.
-- `https://ultra.zenx.asia` served bundle `index-CtDcY6u3.js` with HTTP 200.
+- Latest hosting deploy completed on 2026-07-09 for `https://ultra.zenx.asia`.
 
 ## Resume prompt
 

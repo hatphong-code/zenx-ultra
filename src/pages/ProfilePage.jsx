@@ -18,6 +18,93 @@ const PRONATION_TYPES = ["supination", "neutral", "overpronation"];
 const STRENGTH_FOCUS = ["core", "legs", "calves", "glutes", "posterior_chain", "upper", "mobility", "full_body"];
 const INJURY_AREAS = ["knee", "ankle", "achilles", "itb", "plantar", "hip", "back", "calf", "hamstring", "other"];
 const GUT_ISSUES = ["nausea", "diarrhea", "bloating", "cramps", "vomiting", "none"];
+const tr = (lang, vi, en) => (lang === "vi" ? vi : en);
+const VALUE_LABELS = {
+  sex: {
+    male: ["Nam", "Male"],
+    female: ["Nữ", "Female"],
+    other: ["Khác", "Other"],
+  },
+  planningStyle: {
+    conservative: ["Thận trọng", "Conservative"],
+    balanced: ["Cân bằng", "Balanced"],
+    progressive: ["Tăng tiến", "Progressive"],
+  },
+  healthStatus: {
+    healthy: ["Khoẻ mạnh", "Healthy"],
+    minor_issue: ["Có vấn đề nhẹ", "Minor issue"],
+    injured: ["Đang chấn thương", "Injured"],
+    ill: ["Đang bệnh", "Ill"],
+  },
+  sensitivity: {
+    low: ["Thấp", "Low"],
+    normal: ["Bình thường", "Normal"],
+    high: ["Cao", "High"],
+  },
+  gelTolerance: {
+    none: ["Không dùng", "None"],
+    low: ["Thấp", "Low"],
+    moderate: ["Vừa", "Moderate"],
+    high: ["Cao", "High"],
+  },
+  fuelType: {
+    mixed: ["Kết hợp", "Mixed"],
+    gel: ["Gel", "Gel"],
+    real_food: ["Đồ ăn thật", "Real food"],
+    liquid: ["Carb dạng nước", "Liquid carbs"],
+  },
+  footWidth: {
+    narrow: ["Hẹp", "Narrow"],
+    standard: ["Tiêu chuẩn", "Standard"],
+    wide: ["Rộng", "Wide"],
+    "extra-wide": ["Rất rộng", "Extra wide"],
+  },
+  archType: {
+    flat: ["Vòm thấp", "Flat"],
+    neutral: ["Trung tính", "Neutral"],
+    high: ["Vòm cao", "High"],
+  },
+  pronation: {
+    supination: ["Lật ngoài", "Supination"],
+    neutral: ["Trung tính", "Neutral"],
+    overpronation: ["Lật trong", "Overpronation"],
+  },
+  strengthAccess: {
+    home: ["Tại nhà", "Home"],
+    gym: ["Phòng gym", "Gym"],
+    none: ["Không có", "None"],
+  },
+  strengthFocus: {
+    core: ["Core", "Core"],
+    legs: ["Chân", "Legs"],
+    calves: ["Bắp chân", "Calves"],
+    glutes: ["Mông", "Glutes"],
+    posterior_chain: ["Chuỗi sau", "Posterior chain"],
+    upper: ["Thân trên", "Upper body"],
+    mobility: ["Mobility", "Mobility"],
+    full_body: ["Toàn thân", "Full body"],
+  },
+  injuryArea: {
+    knee: ["Gối", "Knee"],
+    ankle: ["Cổ chân", "Ankle"],
+    achilles: ["Gân Achilles", "Achilles"],
+    itb: ["ITB", "ITB"],
+    plantar: ["Gan bàn chân", "Plantar"],
+    hip: ["Hông", "Hip"],
+    back: ["Lưng", "Back"],
+    calf: ["Bắp chân", "Calf"],
+    hamstring: ["Gân kheo", "Hamstring"],
+    other: ["Khác", "Other"],
+  },
+  gutIssue: {
+    nausea: ["Buồn nôn", "Nausea"],
+    diarrhea: ["Tiêu chảy", "Diarrhea"],
+    bloating: ["Đầy bụng", "Bloating"],
+    cramps: ["Đau quặn", "Cramps"],
+    vomiting: ["Nôn", "Vomiting"],
+    none: ["Không có", "None"],
+  },
+};
 const PROFILE_GUARD_META = {
   physiology: { moduleId: "athlete", engine: "Prediction", color: "var(--z-amber)" },
   experience: { moduleId: "athlete", engine: "Coach", color: "var(--z-amber)" },
@@ -165,16 +252,18 @@ function ProfileCenter({ uid, user, profile, learned, races, completeness, t, la
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={ST.kicker}>{lang === "vi" ? "HỒ SƠ VẬN ĐỘNG VIÊN" : "ATHLETE INTELLIGENCE PROFILE"}</div>
           <h2 style={ST.name}>{displayName}</h2>
-          <p style={ST.meta}>{levelLabel} · {profile.experienceEffective?.trainingAge ?? profile.experience?.trainingAge ?? 0} {lang === "vi" ? "năm chạy" : "years running"}</p>
+          <p style={ST.meta}>
+            {levelLabel} · {profile.experienceEffective?.trainingAge ?? profile.experience?.trainingAge ?? 0} {tr(lang, "năm chạy", "years running")} · {tr(lang, "Hồ sơ", "Profile")} {completeness.score}/100
+          </p>
         </div>
-        <button style={ST.iconBtn} onClick={onEdit}>EDIT</button>
+        <button style={ST.iconBtn} onClick={onEdit}>{t.profile?.editBtn ?? tr(lang, "CHỈNH SỬA", "EDIT")}</button>
       </section>
 
       <section style={ST.completenessCard}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
           <div>
             <div style={ST.sectionTitle}>{lang === "vi" ? "ĐỘ ĐẦY ĐỦ DỮ LIỆU" : "PROFILE COMPLETENESS"}</div>
-            <p style={ST.muted}>{completeness.missing.length ? completeness.missing.slice(0, 2).join(" · ") : (lang === "vi" ? "Nền dữ liệu đủ tốt để coach." : "Enough baseline for coaching.")}</p>
+            <p style={ST.muted}>{completeness.missing.length ? buildProfileGuardItems(completeness.missing.slice(0, 2), lang).map(item => item.title).join(" · ") : tr(lang, "Nền dữ liệu đủ tốt để coach.", "Enough baseline for coaching.")}</p>
           </div>
           <strong style={ST.bigScore}>{completeness.score}</strong>
         </div>
@@ -184,11 +273,13 @@ function ProfileCenter({ uid, user, profile, learned, races, completeness, t, la
       <ProfileGuardPanel items={guardItems} lang={lang} onOpen={onOpen} />
 
       <div style={ST.scoreGrid}>
-        <MiniScore label={t.profile?.adaptation ?? "Adaptation" } value={f.adaptationCapacityScore ?? "-"} color="var(--z-accent)" />
-        <MiniScore label={t.profile?.fatigueTol ?? "Fatigue" } value={f.fatigueTolerance ?? "-"} color="var(--z-indigo)" />
-        <MiniScore label={t.profile?.injRisk ?? "Injury" } value={f.injuryRiskSensitivity ?? "-"} color={(f.injuryRiskSensitivity ?? 0) > 50 ? "var(--z-red)" : "var(--z-amber)"} />
-        <MiniScore label={t.profile?.expFactor ?? "Experience" } value={Math.round((f.experienceWeightFactor ?? 0) * 100)} color="var(--z-purple)" />
+        <MiniScore label={t.profile?.adaptation ?? tr(lang, "Thích nghi", "Adaptation")} value={f.adaptationCapacityScore ?? "-"} color="var(--z-accent)" />
+        <MiniScore label={t.profile?.fatigueTol ?? tr(lang, "Sức chịu mệt", "Fatigue")} value={f.fatigueTolerance ?? "-"} color="var(--z-indigo)" />
+        <MiniScore label={t.profile?.injRisk ?? tr(lang, "Nguy cơ", "Injury")} value={f.injuryRiskSensitivity ?? "-"} color={(f.injuryRiskSensitivity ?? 0) > 50 ? "var(--z-red)" : "var(--z-amber)"} />
+        <MiniScore label={t.profile?.expFactor ?? tr(lang, "Kinh nghiệm", "Experience")} value={Math.round((f.experienceWeightFactor ?? 0) * 100)} color="var(--z-purple)" />
       </div>
+
+      <ExperienceLayersPanel profile={profile} learned={learned} lang={lang} />
 
       <SectionHeader>{lang === "vi" ? "MODULE HỒ SƠ" : "PROFILE MODULES"}</SectionHeader>
       <div style={ST.moduleList}>
@@ -201,7 +292,15 @@ function ProfileCenter({ uid, user, profile, learned, races, completeness, t, la
               </div>
               <p style={ST.moduleText}>{module.summary}</p>
             </div>
-            <span style={ST.chev}>›</span>
+            <span style={ST.moduleRight}>
+              <span style={{
+                ...ST.moduleStatus,
+                ...(module.complete === false ? ST.moduleStatusMiss : ST.moduleStatusOk),
+              }}>
+                {module.statusLabel}
+              </span>
+              <span style={ST.chev}>›</span>
+            </span>
           </button>
         ))}
       </div>
@@ -214,6 +313,8 @@ function ProfileCenter({ uid, user, profile, learned, races, completeness, t, la
 
 function ProfileGuardPanel({ items, lang, onOpen }) {
   if (!items.length) return null;
+  const visible = items.slice(0, 3);
+  const hiddenCount = Math.max(0, items.length - visible.length);
   return (
     <section style={ST.guardCard}>
       <div style={ST.guardHead}>
@@ -226,7 +327,7 @@ function ProfileGuardPanel({ items, lang, onOpen }) {
           : "Engines still run, but confidence is reduced until these profile signals are completed."}
       </p>
       <div style={ST.guardList}>
-        {items.slice(0, 4).map(item => (
+        {visible.map(item => (
           <button key={item.id} type="button" style={ST.guardRow} onClick={() => onOpen(item.moduleId)}>
             <span style={{ ...ST.moduleDot, background: item.color }} />
             <span style={{ flex: 1, minWidth: 0 }}>
@@ -235,6 +336,62 @@ function ProfileGuardPanel({ items, lang, onOpen }) {
             </span>
             <span style={ST.guardCta}>{item.cta}</span>
           </button>
+        ))}
+        {hiddenCount > 0 && (
+          <div style={ST.guardMore}>
+            +{hiddenCount} {lang === "vi" ? "mục khác sẽ được xử lý trong từng module" : "more signals are handled inside modules"}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function ExperienceLayersPanel({ profile, learned, lang }) {
+  const declared = profile.experienceDeclared ?? profile.experience ?? {};
+  const effective = profile.experienceEffective ?? declared;
+  const layerRows = [
+    {
+      key: "declared",
+      label: lang === "vi" ? "Khai báo" : "Declared",
+      value: `${toNum(declared.ultraCount)} races · ${toNum(declared.longestRace)}km`,
+      meta: lang === "vi" ? "Kinh nghiệm trước ZenX, luôn được bảo toàn." : "Pre-ZenX experience, preserved as baseline.",
+    },
+    {
+      key: "learned",
+      label: lang === "vi" ? "Học được" : "Learned",
+      value: `${toNum(learned.completedTrailRaces)} races · ${toNum(learned.longestCompletedKm)}km`,
+      meta: lang === "vi" ? "Từ outcome, Strava và hoạt động đã đồng bộ." : "From outcomes, Strava, and synced activities.",
+    },
+    {
+      key: "effective",
+      label: lang === "vi" ? "Engine dùng" : "Effective",
+      value: `${toNum(effective.ultraCount)} races · ${toNum(effective.longestRace)}km`,
+      meta: lang === "vi" ? "Lớp tổng hợp dùng cho Coach, Prediction, Gear." : "Merged layer used by Coach, Prediction, Gear.",
+      featured: true,
+    },
+  ];
+
+  return (
+    <section style={ST.layerPanel}>
+      <div style={ST.layerHead}>
+        <div>
+          <div style={ST.sectionTitle}>{lang === "vi" ? "LỚP DỮ LIỆU VẬN ĐỘNG VIÊN" : "ATHLETE DATA LAYERS"}</div>
+          <p style={ST.muted}>
+            {lang === "vi"
+              ? "Profile v2 tách rõ dữ liệu bạn khai báo, dữ liệu app học được, và lớp engine thực sự sử dụng."
+              : "Profile v2 separates what you declared, what ZenX learned, and what engines actually use."}
+          </p>
+        </div>
+        <span style={ST.engineBadge}>{lang === "vi" ? "V2" : "V2"}</span>
+      </div>
+      <div style={ST.layerGrid}>
+        {layerRows.map(row => (
+          <div key={row.key} style={{ ...ST.layerCard, ...(row.featured ? ST.layerCardFeatured : null) }}>
+            <span style={ST.layerKicker}>{row.label}</span>
+            <strong style={ST.layerValue}>{row.value}</strong>
+            <small style={ST.layerMeta}>{row.meta}</small>
+          </div>
         ))}
       </div>
     </section>
@@ -256,7 +413,7 @@ function ProfileModuleDetail({ uid, moduleId, profile, learned, races, signals, 
     <div style={ST.page}>
       <div style={ST.detailHead}>
         <button style={ST.backBtn} onClick={onBack}>← {lang === "vi" ? "Hồ sơ" : "Profile"}</button>
-        {moduleId === "athlete" && <button style={ST.ghostBtn} onClick={onEditOnboarding}>{lang === "vi" ? "Wizard" : "Wizard"}</button>}
+        {moduleId === "athlete" && <button style={ST.ghostBtn} onClick={onEditOnboarding}>{tr(lang, "Thiết lập nhanh", "Wizard")}</button>}
       </div>
       <h2 style={ST.detailTitle}>{module?.title}</h2>
       <p style={ST.detailSub}>{module?.summary}</p>
@@ -274,7 +431,7 @@ function ProfileModuleDetail({ uid, moduleId, profile, learned, races, signals, 
 
       {!["athlete", "devices", "learned"].includes(moduleId) && (
         <button type="button" style={{ ...ST.primaryBtn, opacity: saving ? 0.65 : 1 }} disabled={saving} onClick={save}>
-          {saving ? (lang === "vi" ? "ĐANG LƯU..." : "SAVING...") : (lang === "vi" ? "LƯU MODULE" : "SAVE MODULE")}
+          {saving ? tr(lang, "ĐANG LƯU...", "SAVING...") : tr(lang, "LƯU MODULE", "SAVE MODULE")}
         </button>
       )}
     </div>
@@ -323,16 +480,16 @@ function OnboardingProfile({ t, lang, form, setForm, step, setStep, saving, erro
               <Field label={t.profile?.longestRace} value={form.longestRace} onChange={v => set("longestRace", v)} type="number" />
               <Field label={t.profile?.trainingAge} value={form.trainingAge} onChange={v => set("trainingAge", v)} type="number" />
             </Grid2>
-            <Select label={lang === "vi" ? "Ngày long run" : "Long run day"} value={form.preferredLongRunDay} onChange={v => set("preferredLongRunDay", v)} options={DAY_OPTIONS.map(day => [day, dayLabel(day, lang)])} />
+            <Select label={tr(lang, "Ngày chạy dài", "Long run day")} value={form.preferredLongRunDay} onChange={v => set("preferredLongRunDay", v)} options={DAY_OPTIONS.map(day => [day, dayLabel(day, lang)])} />
             <Nav onBack={() => setStep(0)} onNext={() => setStep(2)} ok={form.level} lang={lang} />
           </Slide>
         )}
         {step === 2 && (
           <Slide key="foot">
             <StepHead title={t.profile?.morphology} sub={t.profile?.morphologySub} />
-            <OptionGroup label={t.profile?.footWidth} value={form.footWidth} onChange={v => set("footWidth", v)} options={FOOT_WIDTHS.map(v => [v, title(v)])} />
-            <OptionGroup label={t.profile?.archType} value={form.archType} onChange={v => set("archType", v)} options={ARCH_TYPES.map(v => [v, title(v)])} />
-            <OptionGroup label={t.profile?.pronation} value={form.pronation} onChange={v => set("pronation", v)} options={PRONATION_TYPES.map(v => [v, title(v)])} />
+            <OptionGroup label={t.profile?.footWidth} value={form.footWidth} onChange={v => set("footWidth", v)} options={FOOT_WIDTHS.map(v => [v, valueLabel("footWidth", v, lang)])} />
+            <OptionGroup label={t.profile?.archType} value={form.archType} onChange={v => set("archType", v)} options={ARCH_TYPES.map(v => [v, valueLabel("archType", v, lang)])} />
+            <OptionGroup label={t.profile?.pronation} value={form.pronation} onChange={v => set("pronation", v)} options={PRONATION_TYPES.map(v => [v, valueLabel("pronation", v, lang)])} />
             <Nav onBack={() => setStep(1)} onNext={() => setStep(3)} ok={form.footWidth && form.archType && form.pronation} lang={lang} />
           </Slide>
         )}
@@ -354,13 +511,13 @@ function AthleteModule({ profile, learned, t, lang }) {
     [t.profile?.height, `${profile.physiology?.height ?? "-"} cm`],
     [t.profile?.weight, `${profile.physiology?.weight ?? "-"} kg`],
     [t.profile?.age, profile.physiology?.age ?? "-"],
-    [t.profile?.sex, profile.physiology?.sex ?? "-"],
+    [t.profile?.sex, valueLabel("sex", profile.physiology?.sex, lang)],
     [t.profile?.level, t.profile?.levels?.[profile.experience?.level] ?? profile.experience?.level ?? "-"],
-    [lang === "vi" ? "Level hiệu lực" : "Effective level", t.profile?.levels?.[profile.experienceEffective?.level] ?? profile.experienceEffective?.level ?? "-"],
+    [tr(lang, "Cấp độ hiệu lực", "Effective level"), t.profile?.levels?.[profile.experienceEffective?.level] ?? profile.experienceEffective?.level ?? "-"],
     [t.profile?.ultraCount, profile.experience?.ultraCount ?? 0],
     [t.profile?.longestRace, `${profile.experience?.longestRace ?? 0} km`],
-    [lang === "vi" ? "Race hoàn tất đã học" : "Learned finishes", learned.completedTrailRaces],
-    [lang === "vi" ? "Cự ly dài nhất đã học" : "Learned longest", `${learned.longestCompletedKm} km`],
+    [tr(lang, "Race hoàn tất đã học", "Learned finishes"), learned.completedTrailRaces],
+    [tr(lang, "Cự ly dài nhất đã học", "Learned longest"), `${learned.longestCompletedKm} km`],
   ];
   return <DetailGrid rows={rows} />;
 }
@@ -368,12 +525,12 @@ function AthleteModule({ profile, learned, t, lang }) {
 function TrainingPrefsForm({ draft, set, lang }) {
   return (
     <FormStack>
-      <Select label={lang === "vi" ? "Ngày long run ưu tiên" : "Preferred long-run day"} value={draft.preferredLongRunDay} onChange={v => set("preferredLongRunDay", v)} options={DAY_OPTIONS.map(day => [day, dayLabel(day, lang)])} />
-      <Field label={lang === "vi" ? "Số buổi tối đa / tuần" : "Max sessions / week"} value={draft.maxSessionsPerWeek} onChange={v => set("maxSessionsPerWeek", v)} type="number" />
-      <Field label={lang === "vi" ? "Thời lượng ngày thường tối đa (phút)" : "Max weekday duration (min)"} value={draft.maxWeekdayDurationMin} onChange={v => set("maxWeekdayDurationMin", v)} type="number" />
-      <Field label={lang === "vi" ? "Thời lượng cuối tuần tối đa (phút)" : "Max weekend duration (min)"} value={draft.maxWeekendDurationMin} onChange={v => set("maxWeekendDurationMin", v)} type="number" />
-      <OptionGroup label={lang === "vi" ? "Ngày không tập được" : "Unavailable days"} multi value={draft.unavailableDays} onChange={v => set("unavailableDays", v)} options={DAY_OPTIONS.map(day => [day, dayLabel(day, lang)])} />
-      <Select label={lang === "vi" ? "Phong cách plan" : "Planning style"} value={draft.planningStyle} onChange={v => set("planningStyle", v)} options={[["conservative", "Conservative"], ["balanced", "Balanced"], ["progressive", "Progressive"]]} />
+      <Select label={tr(lang, "Ngày chạy dài ưu tiên", "Preferred long-run day")} value={draft.preferredLongRunDay} onChange={v => set("preferredLongRunDay", v)} options={DAY_OPTIONS.map(day => [day, dayLabel(day, lang)])} />
+      <Field label={tr(lang, "Số buổi tối đa / tuần", "Max sessions / week")} value={draft.maxSessionsPerWeek} onChange={v => set("maxSessionsPerWeek", v)} type="number" />
+      <Field label={tr(lang, "Thời lượng ngày thường tối đa (phút)", "Max weekday duration (min)")} value={draft.maxWeekdayDurationMin} onChange={v => set("maxWeekdayDurationMin", v)} type="number" />
+      <Field label={tr(lang, "Thời lượng cuối tuần tối đa (phút)", "Max weekend duration (min)")} value={draft.maxWeekendDurationMin} onChange={v => set("maxWeekendDurationMin", v)} type="number" />
+      <OptionGroup label={tr(lang, "Ngày không tập được", "Unavailable days")} multi value={draft.unavailableDays} onChange={v => set("unavailableDays", v)} options={DAY_OPTIONS.map(day => [day, dayLabel(day, lang)])} />
+      <Select label={tr(lang, "Phong cách lập kế hoạch", "Planning style")} value={draft.planningStyle} onChange={v => set("planningStyle", v)} options={["conservative", "balanced", "progressive"].map(v => [v, valueLabel("planningStyle", v, lang)])} />
     </FormStack>
   );
 }
@@ -381,10 +538,10 @@ function TrainingPrefsForm({ draft, set, lang }) {
 function InjuryForm({ draft, set, lang }) {
   return (
     <FormStack>
-      <Select label={lang === "vi" ? "Tình trạng hiện tại" : "Current health state"} value={draft.currentStatus} onChange={v => set("currentStatus", v)} options={[["healthy", "Healthy"], ["minor_issue", "Minor issue"], ["injured", "Injured"], ["ill", "Ill"]]} />
-      <OptionGroup label={lang === "vi" ? "Vùng cần chú ý" : "Areas to watch"} multi value={draft.watchAreas} onChange={v => set("watchAreas", v)} options={INJURY_AREAS.map(area => [area, title(area)])} />
-      <Select label={lang === "vi" ? "Độ nhạy chấn thương" : "Injury sensitivity"} value={draft.sensitivity} onChange={v => set("sensitivity", v)} options={[["low", "Low"], ["normal", "Normal"], ["high", "High"]]} />
-      <TextArea label={lang === "vi" ? "Ghi chú" : "Notes"} value={draft.notes} onChange={v => set("notes", v)} />
+      <Select label={tr(lang, "Tình trạng hiện tại", "Current health state")} value={draft.currentStatus} onChange={v => set("currentStatus", v)} options={["healthy", "minor_issue", "injured", "ill"].map(v => [v, valueLabel("healthStatus", v, lang)])} />
+      <OptionGroup label={tr(lang, "Vùng cần chú ý", "Areas to watch")} multi value={draft.watchAreas} onChange={v => set("watchAreas", v)} options={INJURY_AREAS.map(area => [area, valueLabel("injuryArea", area, lang)])} />
+      <Select label={tr(lang, "Độ nhạy chấn thương", "Injury sensitivity")} value={draft.sensitivity} onChange={v => set("sensitivity", v)} options={["low", "normal", "high"].map(v => [v, valueLabel("sensitivity", v, lang)])} />
+      <TextArea label={tr(lang, "Ghi chú", "Notes")} value={draft.notes} onChange={v => set("notes", v)} />
     </FormStack>
   );
 }
@@ -392,12 +549,12 @@ function InjuryForm({ draft, set, lang }) {
 function FuelingForm({ draft, set, lang }) {
   return (
     <FormStack>
-      <Select label={lang === "vi" ? "Dung nạp gel" : "Gel tolerance"} value={draft.gelTolerance} onChange={v => set("gelTolerance", v)} options={[["none", "None"], ["low", "Low"], ["moderate", "Moderate"], ["high", "High"]]} />
-      <Select label={lang === "vi" ? "Nguồn năng lượng chính" : "Primary fuel type"} value={draft.primaryFuelType} onChange={v => set("primaryFuelType", v)} options={[["mixed", "Mixed"], ["gel", "Gel"], ["real_food", "Real food"], ["liquid", "Liquid carbs"]]} />
-      <Range label={lang === "vi" ? "Tỉ lệ gel mong muốn" : "Preferred gel split"} value={draft.preferredSplit} onChange={v => set("preferredSplit", v)} min={0} max={100} step={5} suffix="%" />
-      <OptionGroup label={lang === "vi" ? "Vấn đề tiêu hóa thường gặp" : "Common gut issues"} multi value={draft.gutIssues} onChange={v => set("gutIssues", v)} options={GUT_ISSUES.map(issue => [issue, title(issue)])} />
-      <Check label={lang === "vi" ? "Ăn đồ thật ổn trong race" : "Real food works in races"} checked={draft.realFoodRaceOk} onChange={v => set("realFoodRaceOk", v)} />
-      <Check label={lang === "vi" ? "Dùng carb dạng nước ổn" : "Liquid carbs are OK"} checked={draft.liquidCarbsOk} onChange={v => set("liquidCarbsOk", v)} />
+      <Select label={tr(lang, "Dung nạp gel", "Gel tolerance")} value={draft.gelTolerance} onChange={v => set("gelTolerance", v)} options={["none", "low", "moderate", "high"].map(v => [v, valueLabel("gelTolerance", v, lang)])} />
+      <Select label={tr(lang, "Nguồn năng lượng chính", "Primary fuel type")} value={draft.primaryFuelType} onChange={v => set("primaryFuelType", v)} options={["mixed", "gel", "real_food", "liquid"].map(v => [v, valueLabel("fuelType", v, lang)])} />
+      <Range label={tr(lang, "Tỉ lệ gel mong muốn", "Preferred gel split")} value={draft.preferredSplit} onChange={v => set("preferredSplit", v)} min={0} max={100} step={5} suffix="%" />
+      <OptionGroup label={tr(lang, "Vấn đề tiêu hóa thường gặp", "Common gut issues")} multi value={draft.gutIssues} onChange={v => set("gutIssues", v)} options={GUT_ISSUES.map(issue => [issue, valueLabel("gutIssue", issue, lang)])} />
+      <Check label={tr(lang, "Ăn đồ thật ổn trong race", "Real food works in races")} checked={draft.realFoodRaceOk} onChange={v => set("realFoodRaceOk", v)} lang={lang} />
+      <Check label={tr(lang, "Dùng carb dạng nước ổn", "Liquid carbs are OK")} checked={draft.liquidCarbsOk} onChange={v => set("liquidCarbsOk", v)} lang={lang} />
     </FormStack>
   );
 }
@@ -405,11 +562,11 @@ function FuelingForm({ draft, set, lang }) {
 function FootGearForm({ draft, set, lang }) {
   return (
     <FormStack>
-      <OptionGroup label={lang === "vi" ? "Bề ngang bàn chân" : "Foot width"} value={draft.footWidth} onChange={v => set("footWidth", v)} options={FOOT_WIDTHS.map(v => [v, title(v)])} />
-      <OptionGroup label={lang === "vi" ? "Vòm chân" : "Arch type"} value={draft.archType} onChange={v => set("archType", v)} options={ARCH_TYPES.map(v => [v, title(v)])} />
-      <OptionGroup label={lang === "vi" ? "Pronation" : "Pronation"} value={draft.pronation} onChange={v => set("pronation", v)} options={PRONATION_TYPES.map(v => [v, title(v)])} />
-      <Select label={lang === "vi" ? "Dễ phồng rộp" : "Blister tendency"} value={draft.blisterTendency} onChange={v => set("blisterTendency", v)} options={[["low", "Low"], ["normal", "Normal"], ["high", "High"]]} />
-      <Field label={lang === "vi" ? "Cỡ giày" : "Shoe size"} value={draft.shoeSize} onChange={v => set("shoeSize", v)} />
+      <OptionGroup label={tr(lang, "Bề ngang bàn chân", "Foot width")} value={draft.footWidth} onChange={v => set("footWidth", v)} options={FOOT_WIDTHS.map(v => [v, valueLabel("footWidth", v, lang)])} />
+      <OptionGroup label={tr(lang, "Vòm chân", "Arch type")} value={draft.archType} onChange={v => set("archType", v)} options={ARCH_TYPES.map(v => [v, valueLabel("archType", v, lang)])} />
+      <OptionGroup label={tr(lang, "Độ lật bàn chân", "Pronation")} value={draft.pronation} onChange={v => set("pronation", v)} options={PRONATION_TYPES.map(v => [v, valueLabel("pronation", v, lang)])} />
+      <Select label={tr(lang, "Mức dễ phồng rộp", "Blister tendency")} value={draft.blisterTendency} onChange={v => set("blisterTendency", v)} options={["low", "normal", "high"].map(v => [v, valueLabel("sensitivity", v, lang)])} />
+      <Field label={tr(lang, "Cỡ giày", "Shoe size")} value={draft.shoeSize} onChange={v => set("shoeSize", v)} />
     </FormStack>
   );
 }
@@ -421,12 +578,12 @@ function StrengthModule({ draft, set, signals, lang }) {
   return (
     <FormStack>
       <DetailGrid rows={[
-        [lang === "vi" ? "Strength 90 ngày" : "Strength sessions 90d", recentStrength.length],
-        [lang === "vi" ? "Focus đã ghi nhận" : "Recorded focus", Object.keys(focusCounts).length ? Object.entries(focusCounts).map(([k, v]) => `${title(k)}:${v}`).join(" · ") : "—"],
+        [tr(lang, "Strength 90 ngày", "Strength sessions 90d"), recentStrength.length],
+        [tr(lang, "Focus đã ghi nhận", "Recorded focus"), Object.keys(focusCounts).length ? Object.entries(focusCounts).map(([k, v]) => `${valueLabel("strengthFocus", k, lang)}:${v}`).join(" · ") : "—"],
       ]} />
-      <Select label={lang === "vi" ? "Điều kiện tập strength" : "Strength access"} value={draft.strengthAccess} onChange={v => set("strengthAccess", v)} options={[["home", "Home"], ["gym", "Gym"], ["none", "None"]]} />
-      <OptionGroup label={lang === "vi" ? "Nhóm ưu tiên" : "Priority focus"} multi value={draft.priorityFocus} onChange={v => set("priorityFocus", v)} options={STRENGTH_FOCUS.map(key => [key, title(key)])} />
-      <Field label={lang === "vi" ? "Số buổi strength mục tiêu / tuần" : "Target strength sessions / week"} value={draft.targetSessionsPerWeek} onChange={v => set("targetSessionsPerWeek", v)} type="number" />
+      <Select label={tr(lang, "Điều kiện tập strength", "Strength access")} value={draft.strengthAccess} onChange={v => set("strengthAccess", v)} options={["home", "gym", "none"].map(v => [v, valueLabel("strengthAccess", v, lang)])} />
+      <OptionGroup label={tr(lang, "Nhóm ưu tiên", "Priority focus")} multi value={draft.priorityFocus} onChange={v => set("priorityFocus", v)} options={STRENGTH_FOCUS.map(key => [key, valueLabel("strengthFocus", key, lang)])} />
+      <Field label={tr(lang, "Số buổi strength mục tiêu / tuần", "Target strength sessions / week")} value={draft.targetSessionsPerWeek} onChange={v => set("targetSessionsPerWeek", v)} type="number" />
     </FormStack>
   );
 }
@@ -439,7 +596,7 @@ function DevicesModule({ uid, lang }) {
       {planned.map(name => (
         <div key={name} style={ST.providerCard}>
           <strong>{name}</strong>
-          <span>{lang === "vi" ? "SẮP CÓ" : "PLANNED"}</span>
+          <span>{tr(lang, "SẮP CÓ", "PLANNED")}</span>
         </div>
       ))}
     </FormStack>
@@ -449,10 +606,10 @@ function DevicesModule({ uid, lang }) {
 function PrivacyForm({ draft, set, lang }) {
   return (
     <FormStack>
-      <Check label={lang === "vi" ? "Cho phép dùng dữ liệu ZenX-native cho AI Coach" : "Allow ZenX-native data for AI Coach"} checked={draft.aiCoachAllowed} onChange={v => set("aiCoachAllowed", v)} />
-      <Check label={lang === "vi" ? "Hiển thị dữ liệu provider trong app" : "Show provider data in app"} checked={draft.providerDisplayAllowed} onChange={v => set("providerDisplayAllowed", v)} />
-      <Check label={lang === "vi" ? "Cho phép học từ race outcome" : "Allow learning from race outcomes"} checked={draft.outcomeLearningAllowed} onChange={v => set("outcomeLearningAllowed", v)} />
-      <p style={ST.notice}>{lang === "vi" ? "Strava data được xử lý theo chính sách provider; app ưu tiên dùng tín hiệu ZenX-native đã chuyển hóa cho engine." : "Provider data is handled under provider policy; engines prefer transformed ZenX-native signals."}</p>
+      <Check label={tr(lang, "Cho phép dùng dữ liệu ZenX-native cho AI Coach", "Allow ZenX-native data for AI Coach")} checked={draft.aiCoachAllowed} onChange={v => set("aiCoachAllowed", v)} lang={lang} />
+      <Check label={tr(lang, "Hiển thị dữ liệu provider trong app", "Show provider data in app")} checked={draft.providerDisplayAllowed} onChange={v => set("providerDisplayAllowed", v)} lang={lang} />
+      <Check label={tr(lang, "Cho phép học từ race outcome", "Allow learning from race outcomes")} checked={draft.outcomeLearningAllowed} onChange={v => set("outcomeLearningAllowed", v)} lang={lang} />
+      <p style={ST.notice}>{tr(lang, "Dữ liệu Strava được xử lý theo chính sách provider; app ưu tiên dùng tín hiệu ZenX-native đã chuyển hóa cho engine.", "Provider data is handled under provider policy; engines prefer transformed ZenX-native signals.")}</p>
       <div style={ST.legalLinks}>
         <a href="https://ultra.zenx.asia/privacy" target="_blank" rel="noopener noreferrer" style={ST.legalLink}>
           Privacy Policy
@@ -469,12 +626,12 @@ function LearnedModule({ learned, races, lang }) {
   return (
     <FormStack>
       <DetailGrid rows={[
-        [lang === "vi" ? "Race hoàn tất" : "Completed races", learned.completedTrailRaces],
-        [lang === "vi" ? "Cự ly dài nhất" : "Longest completed", `${learned.longestCompletedKm} km`],
-        [lang === "vi" ? "D+ dài nhất" : "Largest completed D+", `${learned.longestCompletedVertM} m`],
-        [lang === "vi" ? "Sample outcome" : "Outcome samples", races.filter(r => r.outcome || ["completed", "finished", "dnf", "dns"].includes(String(r.status).toLowerCase())).length],
+        [tr(lang, "Race hoàn tất", "Completed races"), learned.completedTrailRaces],
+        [tr(lang, "Cự ly dài nhất", "Longest completed"), `${learned.longestCompletedKm} km`],
+        [tr(lang, "D+ dài nhất", "Largest completed D+"), `${learned.longestCompletedVertM} m`],
+        [tr(lang, "Mẫu outcome", "Outcome samples"), races.filter(r => r.outcome || ["completed", "finished", "dnf", "dns"].includes(String(r.status).toLowerCase())).length],
       ]} />
-      <p style={ST.notice}>{lang === "vi" ? "Phần này chỉ hiển thị dữ liệu học được; không ghi đè kinh nghiệm bạn khai báo ban đầu." : "This shows learned evidence only; it does not overwrite your declared pre-ZenX experience."}</p>
+      <p style={ST.notice}>{tr(lang, "Phần này chỉ hiển thị dữ liệu học được; không ghi đè kinh nghiệm bạn khai báo ban đầu.", "This shows learned evidence only; it does not overwrite your declared pre-ZenX experience.")}</p>
     </FormStack>
   );
 }
@@ -491,7 +648,7 @@ function RaceQualificationsPanel({ races, lang }) {
   if (!cards.length) return null;
   return (
     <>
-      <SectionHeader>{lang === "vi" ? "QUALIFICATION" : "RACE QUALIFICATIONS"}</SectionHeader>
+      <SectionHeader>{tr(lang, "ĐIỀU KIỆN QUALIFICATION", "RACE QUALIFICATIONS")}</SectionHeader>
       <div style={ST.qualGrid}>
         {cards.map(([system, value, label, color]) => (
           <div key={system} style={{ ...ST.qualCard, borderColor: `color-mix(in srgb, ${color} 22%, transparent)` }}>
@@ -506,60 +663,87 @@ function RaceQualificationsPanel({ races, lang }) {
 }
 
 function buildProfileModules(profile, learned, completeness, lang) {
+  const missing = new Set(completeness?.missing ?? []);
+  const statusFor = (key, fallback = null) => {
+    if (!key) return fallback ?? tr(lang, "Đang chạy", "Live");
+    const isMissing = missing.has(key);
+    return isMissing ? tr(lang, "Thiếu", "Missing") : tr(lang, "Đủ", "Ready");
+  };
+  const completeFor = key => key ? !missing.has(key) : true;
+  const raceWord = tr(lang, "race", "races");
+  const sessionsPerWeek = tr(lang, "buổi/tuần", "sessions/wk");
   return [
     {
       id: "athlete",
       color: "var(--z-accent)",
-      title: lang === "vi" ? "Tổng quan vận động viên" : "Athlete Overview",
-      summary: `${profile.experienceEffective?.trainingAge ?? profile.experience?.trainingAge ?? 0}y · ${learned.completedTrailRaces || profile.experience?.ultraCount || 0} races · ${learned.longestCompletedKm || profile.experience?.longestRace || 0}km`,
+      title: tr(lang, "Tổng quan vận động viên", "Athlete Overview"),
+      summary: `${profile.experienceEffective?.trainingAge ?? profile.experience?.trainingAge ?? 0}y · ${learned.completedTrailRaces || profile.experience?.ultraCount || 0} ${raceWord} · ${learned.longestCompletedKm || profile.experience?.longestRace || 0}km`,
+      complete: completeFor("experience") && completeFor("physiology"),
+      statusLabel: completeFor("experience") && completeFor("physiology") ? statusFor("experience") : tr(lang, "Thiếu", "Missing"),
     },
     {
       id: "training",
       color: "var(--z-indigo)",
-      title: lang === "vi" ? "Training Preferences" : "Training Preferences",
-      summary: `${dayLabel(profile.trainingPreferences?.preferredLongRunDay ?? "sat", lang)} · ${profile.availability?.maxSessionsPerWeek ?? "—"} sessions/wk`,
+      title: tr(lang, "Thói quen tập luyện", "Training Preferences"),
+      summary: `${dayLabel(profile.trainingPreferences?.preferredLongRunDay ?? "sat", lang)} · ${profile.availability?.maxSessionsPerWeek ?? "—"} ${sessionsPerWeek}`,
+      complete: completeFor("training preferences") && completeFor("availability"),
+      statusLabel: completeFor("training preferences") && completeFor("availability") ? statusFor("training preferences") : tr(lang, "Thiếu", "Missing"),
     },
     {
       id: "injury",
       color: "var(--z-red)",
-      title: lang === "vi" ? "Chấn thương & sức khỏe" : "Injury & Health",
-      summary: profile.injuryProfile?.currentStatus ?? (lang === "vi" ? "Chưa khai báo ràng buộc sức khỏe" : "No active health constraint declared"),
+      title: tr(lang, "Chấn thương & sức khỏe", "Injury & Health"),
+      summary: profile.injuryProfile?.currentStatus ? valueLabel("healthStatus", profile.injuryProfile.currentStatus, lang) : tr(lang, "Chưa khai báo ràng buộc sức khỏe", "No active health constraint declared"),
+      complete: completeFor("injury/health"),
+      statusLabel: statusFor("injury/health"),
     },
     {
       id: "fueling",
       color: "var(--z-amber)",
-      title: lang === "vi" ? "Fueling & Gut" : "Fueling & Gut",
-      summary: `${profile.gutProfile?.primaryFuelType ?? "mixed"} · gel ${profile.gutProfile?.gelTolerance ?? "—"}`,
+      title: tr(lang, "Fueling & dạ dày", "Fueling & Gut"),
+      summary: `${valueLabel("fuelType", profile.gutProfile?.primaryFuelType ?? "mixed", lang)} · gel ${valueLabel("gelTolerance", profile.gutProfile?.gelTolerance, lang)}`,
+      complete: completeFor("fueling/gut"),
+      statusLabel: statusFor("fueling/gut"),
     },
     {
       id: "foot",
       color: "var(--z-purple)",
-      title: lang === "vi" ? "Foot & Gear Fit" : "Foot & Gear Fit",
-      summary: `${profile.footMorphology?.footWidth ?? "—"} · ${profile.footMorphology?.archType ?? "—"} · ${profile.footMorphology?.pronation ?? "—"}`,
+      title: tr(lang, "Bàn chân & gear fit", "Foot & Gear Fit"),
+      summary: `${valueLabel("footWidth", profile.footMorphology?.footWidth, lang)} · ${valueLabel("archType", profile.footMorphology?.archType, lang)} · ${valueLabel("pronation", profile.footMorphology?.pronation, lang)}`,
+      complete: completeFor("foot/gear"),
+      statusLabel: statusFor("foot/gear"),
     },
     {
       id: "strength",
       color: "var(--z-indigo)",
-      title: lang === "vi" ? "Strength Profile" : "Strength Profile",
-      summary: `${profile.strengthProfile?.strengthAccess ?? "home"} · ${(profile.strengthProfile?.priorityFocus ?? []).join("+") || "focus collecting"}`,
+      title: tr(lang, "Strength profile", "Strength Profile"),
+      summary: `${valueLabel("strengthAccess", profile.strengthProfile?.strengthAccess ?? "home", lang)} · ${(profile.strengthProfile?.priorityFocus ?? []).map(key => valueLabel("strengthFocus", key, lang)).join("+") || tr(lang, "đang học focus", "focus collecting")}`,
+      complete: completeFor("strength"),
+      statusLabel: statusFor("strength"),
     },
     {
       id: "devices",
       color: "var(--z-accent)",
-      title: lang === "vi" ? "Thiết bị & đồng bộ" : "Devices & Sync",
-      summary: lang === "vi" ? "Strava hiện có; Garmin/COROS/Suunto sắp mở." : "Strava now; Garmin/COROS/Suunto planned.",
+      title: tr(lang, "Thiết bị & đồng bộ", "Devices & Sync"),
+      summary: tr(lang, "Strava hiện có; Garmin/COROS/Suunto sắp mở.", "Strava now; Garmin/COROS/Suunto planned."),
+      complete: true,
+      statusLabel: tr(lang, "Đang chạy", "Live"),
     },
     {
       id: "privacy",
       color: "var(--z-dim)",
-      title: lang === "vi" ? "Quyền riêng tư dữ liệu" : "Privacy & Data",
-      summary: profile.privacy?.aiCoachAllowed === false ? "AI Coach limited" : "AI Coach enabled for ZenX-native data",
+      title: tr(lang, "Quyền riêng tư dữ liệu", "Privacy & Data"),
+      summary: profile.privacy?.aiCoachAllowed === false ? tr(lang, "AI Coach bị giới hạn", "AI Coach limited") : tr(lang, "AI Coach được phép dùng dữ liệu ZenX-native", "AI Coach enabled for ZenX-native data"),
+      complete: completeFor("privacy"),
+      statusLabel: statusFor("privacy"),
     },
     {
       id: "learned",
       color: "var(--z-amber)",
-      title: lang === "vi" ? "Dữ liệu học được" : "Learned Intelligence",
-      summary: `${completeness.score}/100 · ${learned.status}`,
+      title: tr(lang, "Dữ liệu học được", "Learned Intelligence"),
+      summary: `${completeness.score}/100 · ${learned.status === "active" ? tr(lang, "đang học", "active") : tr(lang, "đang thu thập", "collecting")}`,
+      complete: true,
+      statusLabel: learned.status === "active" ? tr(lang, "Đang học", "Active") : tr(lang, "Đang thu thập", "Collecting"),
     },
   ];
 }
@@ -573,7 +757,7 @@ function buildProfileGuardItems(missing = [], lang = "en") {
     "injury/health": lang === "vi" ? "Sức khỏe/chấn thương" : "Health & injury",
     "fueling/gut": lang === "vi" ? "Dạ dày & fueling" : "Gut & fueling",
     "foot/gear": lang === "vi" ? "Bàn chân & gear fit" : "Foot & gear fit",
-    strength: lang === "vi" ? "Strength profile" : "Strength profile",
+    strength: lang === "vi" ? "Hồ sơ strength" : "Strength profile",
     privacy: lang === "vi" ? "Quyền dữ liệu" : "Data privacy",
   };
   const impacts = {
@@ -581,9 +765,9 @@ function buildProfileGuardItems(missing = [], lang = "en") {
     experience: lang === "vi" ? "Coach chưa đủ chắc về cấp độ lập kế hoạch." : "Coach has lower confidence in planning level.",
     "training preferences": lang === "vi" ? "Lịch tuần có thể chưa khớp thói quen tập." : "Weekly plan may not match training habits.",
     availability: lang === "vi" ? "Coach khó tránh ngày bận và giới hạn thời gian." : "Coach cannot fully respect schedule limits.",
-    "injury/health": lang === "vi" ? "Safety guardrail dùng mặc định, dễ quá nhẹ hoặc quá mạnh." : "Safety guardrails use defaults and may be too loose/tight.",
-    "fueling/gut": lang === "vi" ? "Fueling plan chưa cá nhân hóa theo khả năng hấp thu." : "Fueling is not personalized to gut tolerance.",
-    "foot/gear": lang === "vi" ? "Gear recommendation thiếu fit theo bàn chân." : "Gear recommendations lack foot-fit context.",
+    "injury/health": lang === "vi" ? "Guardrail an toàn dùng mặc định, dễ quá nhẹ hoặc quá mạnh." : "Safety guardrails use defaults and may be too loose/tight.",
+    "fueling/gut": lang === "vi" ? "Kế hoạch fueling chưa cá nhân hóa theo khả năng hấp thu." : "Fueling is not personalized to gut tolerance.",
+    "foot/gear": lang === "vi" ? "Gợi ý gear thiếu fit theo bàn chân." : "Gear recommendations lack foot-fit context.",
     strength: lang === "vi" ? "Coach support/strength chỉ dùng baseline chung." : "Coach strength support uses generic defaults.",
     privacy: lang === "vi" ? "Engine cần biết phạm vi dữ liệu được phép dùng." : "Engines need explicit data-use scope.",
   };
@@ -813,8 +997,8 @@ function modulePatch(moduleId, draft, profile) {
 function MiniScore({ label, value, color }) {
   return (
     <div style={ST.scoreCard}>
-      <strong style={{ color }}>{value}</strong>
-      <span>{label}</span>
+      <strong style={{ ...ST.scoreValue, color }}>{value}</strong>
+      <span style={ST.scoreLabel}>{label}</span>
     </div>
   );
 }
@@ -824,8 +1008,8 @@ function DetailGrid({ rows }) {
     <div style={ST.detailGrid}>
       {rows.map(([label, value]) => (
         <div key={label} style={ST.detailCell}>
-          <span>{label}</span>
-          <strong>{value ?? "—"}</strong>
+          <span style={ST.detailCellLabel}>{label}</span>
+          <strong style={ST.detailCellValue}>{value ?? "—"}</strong>
         </div>
       ))}
     </div>
@@ -869,11 +1053,11 @@ function Select({ label, value, onChange, options }) {
   );
 }
 
-function Check({ label, checked, onChange }) {
+function Check({ label, checked, onChange, lang = "en" }) {
   return (
     <button type="button" style={ST.checkRow} onClick={() => onChange(!checked)}>
       <span>{label}</span>
-      <strong>{checked ? "ON" : "OFF"}</strong>
+      <strong>{checked ? tr(lang, "BẬT", "ON") : tr(lang, "TẮT", "OFF")}</strong>
     </button>
   );
 }
@@ -946,6 +1130,13 @@ function dayLabel(day, lang) {
   return (lang === "vi" ? vi : en)[day] ?? day;
 }
 
+function valueLabel(group, value, lang = "en") {
+  if (value == null || value === "") return "—";
+  const label = VALUE_LABELS[group]?.[value];
+  if (label) return label[lang === "vi" ? 0 : 1];
+  return title(value);
+}
+
 function title(value) {
   return String(value ?? "").replaceAll("_", " ").replaceAll("-", " ").replace(/\b\w/g, c => c.toUpperCase());
 }
@@ -969,19 +1160,35 @@ const ST = {
   guardTitle: { display: "block", color: "var(--z-t1)", fontSize: 12, marginBottom: 3 },
   guardImpact: { display: "block", color: "var(--z-muted)", fontSize: 10.5, lineHeight: 1.35 },
   guardCta: { color: "var(--z-accent)", fontSize: 10, fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em" },
+  guardMore: { color: "var(--z-dim)", fontSize: 10.5, fontFamily: "var(--z-font-mono)", padding: "3px 2px 0" },
   sectionTitle: { fontSize: 10, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.14em", fontWeight: 800, margin: "16px 0 8px" },
   muted: { margin: "5px 0 0", color: "var(--z-muted)", fontSize: 11, lineHeight: 1.45 },
   bigScore: { color: "var(--z-accent)", fontSize: 30, fontFamily: "var(--z-font-serif)" },
   track: { height: 5, background: "var(--z-border-muted)", borderRadius: 9, overflow: "hidden", marginTop: 10 },
   fill: { height: "100%", background: "var(--z-accent)" },
-  scoreGrid: { display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 7, marginTop: 12 },
-  scoreCard: { background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: 9, padding: "10px 8px", textAlign: "center" },
+  scoreGrid: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, marginTop: 12 },
+  scoreCard: { background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: 10, padding: "11px 12px", minHeight: 42, display: "flex", alignItems: "center", justifyContent: "center", gap: 7, textAlign: "left" },
+  scoreValue: { flexShrink: 0, fontSize: 17, lineHeight: 1, fontFamily: "var(--z-font-serif)", fontWeight: 900 },
+  scoreLabel: { color: "var(--z-t1)", fontSize: 11, lineHeight: 1.15, fontWeight: 800, textTransform: "uppercase", wordBreak: "normal", overflowWrap: "break-word" },
+  layerPanel: { background: "var(--z-panel)", border: "1px solid var(--z-border)", borderRadius: 11, padding: 13, marginTop: 12 },
+  layerHead: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 },
+  engineBadge: { border: "1px solid rgba(var(--z-accent-rgb), 0.25)", background: "rgba(var(--z-accent-rgb), 0.08)", color: "var(--z-accent)", borderRadius: 999, padding: "5px 8px", fontSize: 10, fontFamily: "var(--z-font-mono)", fontWeight: 800 },
+  layerGrid: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, marginTop: 11 },
+  layerCard: { background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: 9, padding: "10px 9px", minWidth: 0 },
+  layerCardFeatured: { borderColor: "rgba(var(--z-accent-rgb), 0.32)", background: "rgba(var(--z-accent-rgb), 0.06)" },
+  layerKicker: { display: "block", color: "var(--z-dim)", fontSize: 9, fontFamily: "var(--z-font-mono)", letterSpacing: "0.1em", marginBottom: 5 },
+  layerValue: { display: "block", color: "var(--z-t1)", fontSize: 12, lineHeight: 1.2 },
+  layerMeta: { display: "block", color: "var(--z-muted)", fontSize: 10, lineHeight: 1.35, marginTop: 5 },
   moduleList: { display: "flex", flexDirection: "column", gap: 8 },
   moduleCard: { width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, textAlign: "left", background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: 10, padding: "13px 14px", cursor: "pointer" },
   moduleTop: { display: "flex", alignItems: "center", gap: 8 },
   moduleDot: { width: 7, height: 7, borderRadius: "50%", flexShrink: 0 },
   moduleTitle: { color: "var(--z-t1)", fontSize: 13, fontWeight: 700 },
   moduleText: { margin: "5px 0 0", color: "var(--z-muted)", fontSize: 11, lineHeight: 1.45 },
+  moduleRight: { display: "flex", alignItems: "center", gap: 7, flexShrink: 0 },
+  moduleStatus: { border: "1px solid", borderRadius: 999, padding: "3px 7px", fontSize: 9, fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em", whiteSpace: "nowrap" },
+  moduleStatusOk: { borderColor: "rgba(var(--z-accent-rgb), 0.22)", color: "var(--z-accent)", background: "rgba(var(--z-accent-rgb), 0.06)" },
+  moduleStatusMiss: { borderColor: "rgba(var(--z-amber-rgb), 0.28)", color: "var(--z-amber)", background: "rgba(var(--z-amber-rgb), 0.08)" },
   chev: { color: "var(--z-dim)", fontSize: 22 },
   motto: { textAlign: "center", fontSize: 10, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.1em", marginTop: 18 },
   detailHead: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 },
@@ -997,8 +1204,10 @@ const ST = {
   optionBtn: { border: "1px solid", background: "transparent", borderRadius: 8, padding: "9px 8px", fontSize: 11, fontFamily: "var(--z-font-mono)", cursor: "pointer" },
   checkRow: { display: "flex", justifyContent: "space-between", alignItems: "center", border: "1px solid var(--z-border)", background: "var(--z-card)", color: "var(--z-t1)", borderRadius: 9, padding: "12px 13px", cursor: "pointer" },
   primaryBtn: { width: "100%", border: "1px solid rgba(var(--z-accent-rgb), 0.28)", background: "rgba(var(--z-accent-rgb), 0.08)", color: "var(--z-accent)", borderRadius: 9, padding: "12px", marginTop: 18, fontFamily: "var(--z-font-mono)", fontWeight: 800, cursor: "pointer" },
-  detailGrid: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 },
-  detailCell: { background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: 9, padding: "12px 11px" },
+  detailGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(172px, 1fr))", gap: 8 },
+  detailCell: { background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: 10, padding: "12px 12px 11px", minHeight: 54, display: "flex", flexDirection: "column", justifyContent: "center", gap: 6, overflow: "hidden" },
+  detailCellLabel: { color: "var(--z-muted)", fontSize: 10, lineHeight: 1.2, fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em", textTransform: "uppercase", overflowWrap: "anywhere" },
+  detailCellValue: { color: "var(--z-t1)", fontSize: 16, lineHeight: 1.2, fontWeight: 800, overflowWrap: "anywhere" },
   notice: { color: "var(--z-muted)", fontSize: 12, lineHeight: 1.55, margin: 0 },
   legalLinks: { display: "flex", gap: 8, flexWrap: "wrap" },
   legalLink: { border: "1px solid var(--z-border-muted)", borderRadius: 8, padding: "9px 10px", color: "var(--z-accent)", textDecoration: "none", fontSize: 11, fontFamily: "var(--z-font-mono)" },

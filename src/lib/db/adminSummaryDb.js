@@ -330,6 +330,19 @@ export async function seedAdminConfig() {
     seededAt: new Date().toISOString(),
   };
 
+  const defaultAffiliate = {
+    status: "planned",
+    trackingMode: "server_proxy",
+    legalApproved: false,
+    partnerProgramEnabled: false,
+    dashboardWidgetEnabled: false,
+    attributionWindowDays: 30,
+    defaultCommissionPct: 0,
+    allowedPartnerDomains: [],
+    notes: "Server-side affiliate tracking proxy is required before production activation.",
+    seededAt: new Date().toISOString(),
+  };
+
   const defaultPermissions = {
     roles: {
       admin: {
@@ -380,13 +393,15 @@ export async function seedAdminConfig() {
   const permissionsRef = doc(db, "adminConfig", "permissions");
   const dataLogConfigRef = doc(db, "adminConfig", "dataLogConfig");
   const importProfilesRef = doc(db, "adminConfig", "importProfiles");
-  const [systemSnap, milestonesSnap, dashboardWidgetsSnap, permissionsSnap, dataLogConfigSnap, importProfilesSnap] = await Promise.all([
+  const affiliateRef = doc(db, "adminConfig", "affiliate");
+  const [systemSnap, milestonesSnap, dashboardWidgetsSnap, permissionsSnap, dataLogConfigSnap, importProfilesSnap, affiliateSnap] = await Promise.all([
     getDoc(systemRef),
     getDoc(milestonesRef),
     getDoc(dashboardWidgetsRef),
     getDoc(permissionsRef),
     getDoc(dataLogConfigRef),
     getDoc(importProfilesRef),
+    getDoc(affiliateRef),
   ]);
 
   if (!systemSnap.exists()) await setDoc(systemRef, defaultSystem);
@@ -395,6 +410,7 @@ export async function seedAdminConfig() {
   if (!permissionsSnap.exists()) await setDoc(permissionsRef, defaultPermissions);
   if (!dataLogConfigSnap.exists()) await setDoc(dataLogConfigRef, defaultDataLogConfig);
   if (!importProfilesSnap.exists()) await setDoc(importProfilesRef, DEFAULT_IMPORT_PROFILES);
+  if (!affiliateSnap.exists()) await setDoc(affiliateRef, defaultAffiliate);
 
   const dashboardWidgets = dashboardWidgetsSnap.exists()
     ? dashboardWidgetsSnap.data()
@@ -411,6 +427,7 @@ export async function seedAdminConfig() {
     permissions: permissionsSnap.exists() ? permissionsSnap.data() : defaultPermissions,
     dataLogConfig: dataLogConfigSnap.exists() ? dataLogConfigSnap.data() : defaultDataLogConfig,
     importProfiles: importProfilesSnap.exists() ? importProfilesSnap.data() : DEFAULT_IMPORT_PROFILES,
+    affiliate: affiliateSnap.exists() ? affiliateSnap.data() : defaultAffiliate,
   };
 }
 
@@ -420,7 +437,7 @@ export async function seedAdminConfig() {
  * Missing docs return null (not yet seeded)
  */
 export async function loadAllAdminConfig() {
-  const docIds = ["system", "permissions", "dataLogConfig", "milestones", "dashboardWidgets", "importProfiles"];
+  const docIds = ["system", "permissions", "dataLogConfig", "milestones", "dashboardWidgets", "importProfiles", "affiliate"];
   try {
     const snaps = await Promise.all(
       docIds.map(id => getDoc(doc(db, "adminConfig", id)))
@@ -432,7 +449,7 @@ export async function loadAllAdminConfig() {
     return result;
   } catch (e) {
     console.error("[adminSummaryDb] loadAllAdminConfig error:", e);
-    return { system: null, permissions: null, dataLogConfig: null, milestones: null, importProfiles: null };
+    return { system: null, permissions: null, dataLogConfig: null, milestones: null, importProfiles: null, affiliate: null };
   }
 }
 

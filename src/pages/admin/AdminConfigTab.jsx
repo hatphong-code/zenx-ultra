@@ -31,7 +31,7 @@ import {
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
-const PERMISSION_AREAS = ["dashboard", "races", "gear", "users", "import", "seed", "config", "activity"];
+const PERMISSION_AREAS = ["dashboard", "races", "gear", "users", "import", "seed", "config", "activity", "affiliates"];
 const PERMISSION_LEVELS = ["none", "read", "write"];
 const DEFAULT_PERMISSIONS_CONFIG = {
   roles: {
@@ -53,7 +53,7 @@ const DEFAULT_PERMISSIONS_CONFIG = {
       description: "Manage gear and affiliate surfaces",
       permissions: {
         dashboard: "read", races: "read", gear: "write", users: "read",
-        import: "none", seed: "none", config: "read", activity: "read",
+        import: "none", seed: "none", config: "read", activity: "read", affiliates: "write",
       },
     },
     partner_rel: {
@@ -61,7 +61,7 @@ const DEFAULT_PERMISSIONS_CONFIG = {
       description: "Read registry and add partner notes",
       permissions: {
         dashboard: "read", races: "read", gear: "read", users: "none",
-        import: "none", seed: "none", config: "read", activity: "read",
+        import: "none", seed: "none", config: "read", activity: "read", affiliates: "read",
       },
     },
     viewer: {
@@ -69,7 +69,7 @@ const DEFAULT_PERMISSIONS_CONFIG = {
       description: "Read-only admin access",
       permissions: {
         dashboard: "read", races: "read", gear: "read", users: "none",
-        import: "none", seed: "none", config: "read", activity: "read",
+        import: "none", seed: "none", config: "read", activity: "read", affiliates: "none",
       },
     },
   },
@@ -93,6 +93,18 @@ const DEFAULT_DATA_LOG_CONFIG = {
     minimal: { logFrom: false, logTo: false, logNote: false, logBy: true },
   },
   overrides: {},
+};
+
+const DEFAULT_AFFILIATE_CONFIG = {
+  status: "planned",
+  trackingMode: "server_proxy",
+  legalApproved: false,
+  partnerProgramEnabled: false,
+  dashboardWidgetEnabled: false,
+  attributionWindowDays: 30,
+  defaultCommissionPct: 0,
+  allowedPartnerDomains: [],
+  notes: "Server-side affiliate tracking proxy is required before production activation.",
 };
 
 function normalizePermissionsConfig(config = {}) {
@@ -895,6 +907,141 @@ function DashboardWidgetsTab({ config, onSave, onDirtyChange }) {
         dirty={dirty}
         error={error}
         disabled={false}
+      />
+    </div>
+  );
+}
+
+function normalizeAffiliateConfig(config = {}) {
+  const next = {
+    ...DEFAULT_AFFILIATE_CONFIG,
+    ...(config ?? {}),
+    allowedPartnerDomains: Array.isArray(config?.allowedPartnerDomains)
+      ? config.allowedPartnerDomains
+      : String(config?.allowedPartnerDomains ?? "")
+        .split("\n")
+        .map(item => item.trim())
+        .filter(Boolean),
+  };
+  next.attributionWindowDays = Number(next.attributionWindowDays || 0);
+  next.defaultCommissionPct = Number(next.defaultCommissionPct || 0);
+  next.status = next.partnerProgramEnabled && next.legalApproved ? "ready" : "planned";
+  return next;
+}
+
+function AffiliateTab({ config, onSave, canWrite, onDirtyChange }) {
+  const [form, setForm] = useState(() => normalizeAffiliateConfig(config));
+  const [base, setBase] = useState(() => normalizeAffiliateConfig(config));
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    const next = normalizeAffiliateConfig(config);
+    setForm(next);
+    setBase(next);
+    setSaved(false);
+    setError(null);
+  }, [config]);
+
+  const dirty = JSON.stringify(form) !== JSON.stringify(base);
+  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
+
+  const set = (key, value) => {
+    setForm(prev => normalizeAffiliateConfig({ ...prev, [key]: value }));
+    setSaved(false);
+  };
+
+  async function handleSave() {
+    if (!canWrite) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const payload = normalizeAffiliateConfig(form);
+      await onSave("affiliate", payload, false);
+      setBase(payload);
+      setForm(payload);
+      setSaved(true);
+      onDirtyChange?.(false);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const canActivate = form.legalApproved && form.partnerProgramEnabled && form.trackingMode === "server_proxy";
+
+  return (
+    <div>
+      <h2 style={{ ...ADMIN_TYPE.h2, marginBottom: 6 }}>Affiliate & Partner Config</h2>
+      <p style={{ ...ADMIN_TYPE.base, color: ADMIN_COLORS.textMuted, marginBottom: 18, lineHeight: 1.65 }}>
+        Foundation surface for future gear partner and affiliate tracking. Production activation remains blocked until legal approval and server-side tracking proxy are ready.
+      </p>
+
+      <div style={{
+        ...ADMIN_S.card,
+        marginBottom: 16,
+        borderColor: canActivate ? ADMIN_COLORS.accentBlueBorder : ADMIN_COLORS.accentAmberBorder,
+        background: canActivate ? ADMIN_COLORS.accentBlueBg : ADMIN_COLORS.accentAmberBg,
+      }}>
+        <div style={{ ...ADMIN_S.rowBetween, alignItems: "flex-start", gap: 14 }}>
+          <div>
+            <div style={{ ...ADMIN_TYPE.label, color: canActivate ? ADMIN_COLORS.accentBlue : ADMIN_COLORS.accentAmber }}>
+              {canActivate ? "READY FOR PROXY IMPLEMENTATION" : "PLANNED / NOT ACTIVE"}
+            </div>
+            <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.textMuted, marginTop: 4, lineHeight: 1.55 }}>
+              Tracking mode: {form.trackingMode}. Dashboard affiliate widget remains data-blocked until click/conversion events exist.
+            </div>
+          </div>
+          <span style={{
+            ...ADMIN_TYPE.xs,
+            color: canActivate ? ADMIN_COLORS.accentBlue : ADMIN_COLORS.accentAmber,
+            border: `1px solid ${canActivate ? ADMIN_COLORS.accentBlueBorder : ADMIN_COLORS.accentAmberBorder}`,
+            borderRadius: ADMIN_RADIUS.pill,
+            padding: "4px 8px",
+            fontFamily: ADMIN_TYPE.fontMono,
+          }}>
+            {form.status.toUpperCase()}
+          </span>
+        </div>
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 14 }}>
+        <div style={ADMIN_S.card}>
+          <FieldLabel>Activation gates</FieldLabel>
+          <ConfigToggle label="Legal approved" value={!!form.legalApproved} onChange={v => set("legalApproved", v)} hint="Must be approved before any public affiliate tracking." />
+          <ConfigToggle label="Partner program enabled" value={!!form.partnerProgramEnabled} onChange={v => set("partnerProgramEnabled", v)} hint="Internal commercial switch; does not create tracking by itself." />
+          <ConfigToggle label="Dashboard widget enabled" value={!!form.dashboardWidgetEnabled} onChange={v => set("dashboardWidgetEnabled", v)} hint="Only useful after affiliateStats data is available." />
+        </div>
+
+        <div style={ADMIN_S.card}>
+          <FieldLabel>Tracking policy</FieldLabel>
+          <ConfigInput label="Tracking mode" value={form.trackingMode} onChange={v => set("trackingMode", v)} hint="Canonical value is server_proxy. Client-only tracking must not be revived." disabled={!canWrite} />
+          <ConfigInput label="Attribution window (days)" type="number" value={form.attributionWindowDays} onChange={v => set("attributionWindowDays", v)} disabled={!canWrite} />
+          <ConfigInput label="Default commission (%)" type="number" value={form.defaultCommissionPct} onChange={v => set("defaultCommissionPct", v)} disabled={!canWrite} />
+        </div>
+      </div>
+
+      <div style={{ ...ADMIN_S.card, marginTop: 14 }}>
+        <ConfigInput label="Allowed partner domains" value={(form.allowedPartnerDomains ?? []).join("\n")} onChange={v => set("allowedPartnerDomains", v)} hint="One domain per line, e.g. partner.vn. Used later by the proxy allowlist." disabled={!canWrite} />
+        <ConfigInput label="Notes" value={form.notes} onChange={v => set("notes", v)} disabled={!canWrite} />
+      </div>
+
+      {!canWrite && (
+        <div style={{ ...ADMIN_TYPE.base, fontSize: 11, color: ADMIN_COLORS.textSubtle, marginTop: 8 }}>
+          Read-only - config write access required to modify Affiliate policy.
+        </div>
+      )}
+
+      <SaveBar
+        onSave={handleSave}
+        onReset={() => { setForm(base); setError(null); setSaved(false); }}
+        saving={saving}
+        saved={saved}
+        dirty={dirty}
+        error={error}
+        disabled={!canWrite}
       />
     </div>
   );
@@ -2861,6 +3008,7 @@ const CONFIG_TABS = [
   { id: "registry",   label: "Registry",         phase: null },
   { id: "seed",       label: "Data Utilities",   phase: null },
   { id: "import",     label: "Import Profiles",  phase: null },
+  { id: "affiliate",  label: "Affiliate",        phase: null },
 ];
 
 export default function AdminConfigTab({ can = () => true, initialTab = "general", registryMode = "country" }) {
@@ -2942,7 +3090,7 @@ export default function AdminConfigTab({ can = () => true, initialTab = "general
     );
   }
 
-  const noConfig = !config.system || !config.milestones || !config.dashboardWidgets || !config.permissions || !config.dataLogConfig || !config.importProfiles;
+  const noConfig = !config.system || !config.milestones || !config.dashboardWidgets || !config.permissions || !config.dataLogConfig || !config.importProfiles || !config.affiliate;
 
   return (
     <div style={{ display: "flex", height: "100%", fontFamily: ADMIN_TYPE.fontFamily, color: ADMIN_COLORS.textPrimary }}>
@@ -3074,6 +3222,14 @@ export default function AdminConfigTab({ can = () => true, initialTab = "general
             onSave={handleSave}
             canWrite={can("config", "write")}
             onDirtyChange={dirty => setTabDirty("import", dirty)}
+          />
+        )}
+        {active === "affiliate"   && (
+          <AffiliateTab
+            config={config.affiliate}
+            onSave={handleSave}
+            canWrite={can("config", "write")}
+            onDirtyChange={dirty => setTabDirty("affiliate", dirty)}
           />
         )}
       </div>

@@ -40,10 +40,11 @@ Latest shipped group:
 - Profile v2 UI/UX polish is deployed: module save returns to Profile context, engine score cards use a compact 2x2 layout, detail metric grids separate label/value, and enum/status labels are localized.
 - Dashboard Vietnamese encoding cleanup is deployed for header date, Strava sync age, Today Plan status chips, theme toggle and Race-Day Intelligence copy.
 - App shell bundle optimization is deployed: `App`, Dashboard tabs and Admin tabs lazy-load, with manual vendor chunks for Firebase, React and motion. The production build no longer emits the >500KB chunk warning.
+- Admin Config now includes an Affiliate foundation tab backed by `adminConfig/affiliate`: legal gate, partner-program gate, server-proxy tracking mode, attribution window, commission default and partner-domain allowlist. This is a config surface only; production affiliate tracking remains future work.
 
 ## Next planned product scope
 
-1. Admin Config UI polish and future affiliate/admin surfaces.
+1. Continue Admin Config UI polish and future affiliate/admin surfaces.
 2. Broader AI Admin parser fixtures as more real race-book/service-image documents are collected.
 3. PDF Export is deferred until product reactivation.
 

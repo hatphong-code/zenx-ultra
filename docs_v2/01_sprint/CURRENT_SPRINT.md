@@ -55,12 +55,13 @@ Deliver a deterministic D-7 Race Week Coach mode that protects taper and executi
 - Polished Profile v2 UI/UX: saving a module returns to Profile context, engine score cards use a 2x2 layout, module detail grids separate label/value clearly, and Profile i18n localizes enum/status values.
 - Cleaned Dashboard Vietnamese display for header date, Strava sync age, Today Plan status chips, theme toggle and Race-Day Intelligence copy.
 - Split production bundles by lazy-loading app shell routes, Dashboard tabs and Admin tabs, with manual vendor chunks for Firebase, React and motion.
+- Added Admin Config Affiliate foundation surface with activation gates, server-proxy tracking policy, attribution defaults and partner-domain allowlist; production tracking remains gated by legal approval and proxy implementation.
 
 ## Next approved product sequence
 
 The next items remain `PLANNED` until explicitly activated.
 
-1. Admin Config UI polish and future affiliate/admin surfaces.
+1. Continue Admin Config UI polish and future affiliate/admin surfaces.
 2. Broader AI Admin parser fixtures with more real race-book/service-image documents as they are collected.
 3. PDF Export remains `DEFERRED` until reactivated by product decision.
 

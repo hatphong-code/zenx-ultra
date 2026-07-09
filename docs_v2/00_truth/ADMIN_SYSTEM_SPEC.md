@@ -374,5 +374,7 @@ Config System tabs:
 ## 8. CURRENT RECONCILIATION -- 2026-07-07
 
 Functional Admin Config baseline is implemented for General, Milestones, Dashboard,
-Integrations, Permissions, DataLog, Registry and structured Import Profiles.
-Remaining Admin Config work is broader UI polish and future affiliate/admin surfaces.
+Integrations, Permissions, DataLog, Registry, structured Import Profiles and the
+Affiliate foundation surface. Affiliate tracking itself remains future work and must
+use a server-side proxy after legal/partner approval.
+Remaining Admin Config work is broader UI polish and production affiliate/admin surfaces.

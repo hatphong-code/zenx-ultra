@@ -42,9 +42,10 @@ This ledger is the current delivery truth. Later phase tables retain decompositi
 | Behavior / Season / Prediction ML | `BLOCKED_DATA` | Requires representative longitudinal data. |
 | Race Card drop-bag/checkpoint UX | `DONE` 2026-07-09 | Progressive filters, direct CP selection, cutoff/service/drop-bag detail and provenance. |
 | App shell performance and Profile v2 polish | `DONE` 2026-07-09 | Route-level lazy loading, vendor manual chunks, Profile v2 UX/i18n polish and Dashboard Vietnamese encoding cleanup deployed. |
+| Admin Config Affiliate foundation | `DONE` 2026-07-09 | `adminConfig/affiliate` readiness surface added for legal gates, server-proxy policy and partner attribution defaults; tracking proxy remains planned. |
 | PDF Export | `DEFERRED` | Deferred by product decision on 2026-07-09. |
 | AI Coach v2 Race Week Mode | `DONE` 2026-07-09 | D-7 Registered-race activation, server evidence policy, contextual prompts and deterministic guardrails. |
-| Subscription / affiliate platform | `PLANNED` | Requires payment, attribution and legal decisions. |
+| Subscription / affiliate platform | `PLANNED` | Affiliate config foundation exists; production proxy, payment, attribution and legal decisions remain. |
 | D6 community/public score features | `DEFERRED` | Requires consent governance and sufficient user base. |
 
 Status vocabulary is defined in `SOURCE_OF_TRUTH.md`.

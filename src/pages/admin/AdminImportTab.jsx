@@ -164,6 +164,32 @@ function Badge({ label, color = "#3C4853" }) {
   return <span style={{ ...S.badge, background: `${color}22`, color, border: `1px solid ${color}44` }}>{label}</span>;
 }
 
+function GatePill({ label, ok }) {
+  const color = ok ? T.glacier : T.summit;
+  return (
+    <span style={{
+      display:"inline-flex",
+      alignItems:"center",
+      justifyContent:"space-between",
+      gap:10,
+      width:"100%",
+      padding:"7px 9px",
+      borderRadius:7,
+      background:`${color}12`,
+      border:`1px solid ${color}35`,
+      color,
+      fontFamily:T.fontMono,
+      fontSize:10,
+      letterSpacing:"0.08em",
+      textTransform:"uppercase",
+      boxSizing:"border-box",
+    }}>
+      <span>{label}</span>
+      <strong style={{ color }}>{ok ? "READY" : "BLOCKED"}</strong>
+    </span>
+  );
+}
+
 function slugPart(value, fallback = "race") {
   return String(value || fallback)
     .trim()
@@ -2944,9 +2970,13 @@ export default function AdminImportTab({ db, can = () => false }) {
               lineHeight: 1.7,
             }}>
               <div style={{ fontFamily:T.fontMono, fontSize:9, letterSpacing:"0.14em", textTransform:"uppercase", color:T.inkFaint, marginBottom:8 }}>Operational checks</div>
-              <div>AI extraction: requires import:write.</div>
-              <div>Commit to race registry: requires import:write + races:write.</div>
-              <div>Review imported data before committing.</div>
+              <div style={{ display:"grid", gap:7 }}>
+                <GatePill label="AI extraction" ok={canExtract} />
+                <GatePill label="Registry commit" ok={canCommit} />
+                <div style={{ color:T.inkMuted, fontSize:11, lineHeight:1.55, marginTop:2 }}>
+                  Flow: extract or parse source data, review evidence and warnings, then commit only after the preview is clean.
+                </div>
+              </div>
             </div>
           </div>
 

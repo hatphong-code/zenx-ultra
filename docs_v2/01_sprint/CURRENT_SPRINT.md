@@ -56,6 +56,7 @@ Deliver a deterministic D-7 Race Week Coach mode that protects taper and executi
 - Cleaned Dashboard Vietnamese display for header date, Strava sync age, Today Plan status chips, theme toggle and Race-Day Intelligence copy.
 - Split production bundles by lazy-loading app shell routes, Dashboard tabs and Admin tabs, with manual vendor chunks for Firebase, React and motion.
 - Added Admin Config Affiliate foundation surface with activation gates, server-proxy tracking policy, attribution defaults and partner-domain allowlist; production tracking remains gated by legal approval and proxy implementation.
+- Polished Admin Config navigation with tab-level Live/Ops/Planned badges, active-tab summary and config health counters.
 
 ## Next approved product sequence
 

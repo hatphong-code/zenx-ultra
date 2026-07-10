@@ -2999,17 +2999,51 @@ function IntegrationsTab({ canWrite = false }) {
 }
 
 const CONFIG_TABS = [
-  { id: "general",    label: "General",         phase: null },
-  { id: "milestones", label: "Milestones",       phase: null },
-  { id: "dashboard",  label: "Dashboard",        phase: null },
-  { id: "permissions",label: "Permissions",      phase: null },
-  { id: "integrations", label: "Integrations",    phase: null },
-  { id: "datalog",    label: "DataLog",          phase: null },
-  { id: "registry",   label: "Registry",         phase: null },
-  { id: "seed",       label: "Data Utilities",   phase: null },
-  { id: "import",     label: "Import Profiles",  phase: null },
-  { id: "affiliate",  label: "Affiliate",        phase: null },
+  { id: "general",      label: "General",         status: "live",    desc: "System defaults, thresholds and maintenance switches" },
+  { id: "milestones",   label: "Milestones",      status: "live",    desc: "Race data deadline templates by series" },
+  { id: "dashboard",    label: "Dashboard",       status: "live",    desc: "Admin dashboard widget visibility and aggregate rebuild" },
+  { id: "permissions",  label: "Permissions",     status: "live",    desc: "Role matrix and staff assignment" },
+  { id: "integrations", label: "Integrations",    status: "live",    desc: "Provider policy and sync readiness controls" },
+  { id: "datalog",      label: "DataLog",         status: "live",    desc: "Audit granularity for race data writes" },
+  { id: "registry",     label: "Registry",        status: "live",    desc: "Continents, countries and series registry" },
+  { id: "seed",         label: "Data Utilities",  status: "ops",     desc: "Safe admin backfills, dry-runs and seed utilities" },
+  { id: "import",       label: "Import Profiles", status: "live",    desc: "AI import matching profiles and service count packages" },
+  { id: "affiliate",    label: "Affiliate",       status: "planned", desc: "Partner readiness gates and future server-proxy tracking" },
 ];
+
+const CONFIG_STATUS_META = {
+  live:    { label: "LIVE",    color: ADMIN_COLORS.accentBlue,  bg: ADMIN_COLORS.accentBlueBg,  border: ADMIN_COLORS.accentBlueBorder },
+  ops:     { label: "OPS",     color: ADMIN_COLORS.accentPurple, bg: ADMIN_COLORS.accentPurpleBg, border: "rgba(167,139,201,0.30)" },
+  planned: { label: "PLANNED", color: ADMIN_COLORS.accentAmber, bg: ADMIN_COLORS.accentAmberBg, border: ADMIN_COLORS.accentAmberBorder },
+  blocked: { label: "BLOCKED", color: ADMIN_COLORS.accentRed,   bg: ADMIN_COLORS.accentRedBg,   border: ADMIN_COLORS.accentRedBorder },
+};
+
+function ConfigHealthStat({ label, value, color }) {
+  return (
+    <div style={{
+      background: ADMIN_COLORS.surfaceSunken,
+      border: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
+      borderRadius: ADMIN_RADIUS.md,
+      padding: "9px 10px",
+      minWidth: 0,
+    }}>
+      <div style={{ color, fontSize: 18, lineHeight: 1, fontWeight: 700, fontFamily: ADMIN_TYPE.fontMono }}>
+        {value}
+      </div>
+      <div style={{
+        ...ADMIN_TYPE.xs,
+        color: ADMIN_COLORS.textSubtle,
+        marginTop: 5,
+        fontFamily: ADMIN_TYPE.fontMono,
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+        whiteSpace: "nowrap",
+      }}>
+        {label}
+      </div>
+    </div>
+  );
+}
 
 export default function AdminConfigTab({ can = () => true, initialTab = "general", registryMode = "country" }) {
   const [active,  setActive]  = useState(initialTab || "general");
@@ -3091,6 +3125,23 @@ export default function AdminConfigTab({ can = () => true, initialTab = "general
   }
 
   const noConfig = !config.system || !config.milestones || !config.dashboardWidgets || !config.permissions || !config.dataLogConfig || !config.importProfiles || !config.affiliate;
+  const activeTab = CONFIG_TABS.find(tab => tab.id === active) ?? CONFIG_TABS[0];
+  const activeStatus = CONFIG_STATUS_META[activeTab.status] ?? CONFIG_STATUS_META.live;
+  const configHealth = {
+    total: CONFIG_TABS.length,
+    live: CONFIG_TABS.filter(tab => tab.status === "live").length,
+    ops: CONFIG_TABS.filter(tab => tab.status === "ops").length,
+    planned: CONFIG_TABS.filter(tab => tab.status === "planned").length,
+    missingDocs: [
+      ["system", config.system],
+      ["milestones", config.milestones],
+      ["dashboardWidgets", config.dashboardWidgets],
+      ["permissions", config.permissions],
+      ["dataLogConfig", config.dataLogConfig],
+      ["importProfiles", config.importProfiles],
+      ["affiliate", config.affiliate],
+    ].filter(([, value]) => !value).map(([key]) => key),
+  };
 
   return (
     <div style={{ display: "flex", height: "100%", fontFamily: ADMIN_TYPE.fontFamily, color: ADMIN_COLORS.textPrimary }}>
@@ -3104,6 +3155,7 @@ export default function AdminConfigTab({ can = () => true, initialTab = "general
       }}>
         {CONFIG_TABS.map(tab => {
           const isActive = active === tab.id;
+          const statusMeta = CONFIG_STATUS_META[tab.status] ?? CONFIG_STATUS_META.live;
           return (
             <button
               key={tab.id}
@@ -3126,7 +3178,7 @@ export default function AdminConfigTab({ can = () => true, initialTab = "general
               }}
             >
               <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{tab.label}{dirtyByTab[tab.id] ? " *" : ""}</span>
-              {tab.locked && (
+              {tab.locked ? (
                 <span style={{
                   ...ADMIN_TYPE.xs,
                   color: ADMIN_COLORS.textSubtle,
@@ -3136,6 +3188,21 @@ export default function AdminConfigTab({ can = () => true, initialTab = "general
                   fontFamily: ADMIN_TYPE.fontMono,
                 }}>
                   {tab.phase}
+                </span>
+              ) : (
+                <span style={{
+                  ...ADMIN_TYPE.xs,
+                  color: statusMeta.color,
+                  background: statusMeta.bg,
+                  border: `1px solid ${statusMeta.border}`,
+                  padding: viewportWidth < 980 ? "1px 4px" : "1px 5px",
+                  borderRadius: ADMIN_RADIUS.sm,
+                  fontFamily: ADMIN_TYPE.fontMono,
+                  fontSize: viewportWidth < 980 ? 8 : 9,
+                  marginLeft: 8,
+                  flexShrink: 0,
+                }}>
+                  {statusMeta.label}
                 </span>
               )}
             </button>
@@ -3152,6 +3219,58 @@ export default function AdminConfigTab({ can = () => true, initialTab = "general
         overflowX: "hidden",
         background: ADMIN_COLORS.pageBg,
       }}>
+
+        <div style={{
+          ...ADMIN_S.card,
+          marginBottom: 18,
+          display: "grid",
+          gridTemplateColumns: viewportWidth < 1100 ? "1fr" : "1.5fr 1fr",
+          gap: 14,
+          alignItems: "center",
+        }}>
+          <div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6, flexWrap: "wrap" }}>
+              <h2 style={{ ...ADMIN_TYPE.h2, margin: 0 }}>Admin Config</h2>
+              <span style={{
+                ...ADMIN_TYPE.xs,
+                color: activeStatus.color,
+                background: activeStatus.bg,
+                border: `1px solid ${activeStatus.border}`,
+                borderRadius: ADMIN_RADIUS.pill,
+                padding: "3px 8px",
+                fontFamily: ADMIN_TYPE.fontMono,
+              }}>
+                {activeStatus.label}
+              </span>
+              {hasUnsavedChanges && (
+                <span style={{
+                  ...ADMIN_TYPE.xs,
+                  color: ADMIN_COLORS.accentAmber,
+                  background: ADMIN_COLORS.accentAmberBg,
+                  border: `1px solid ${ADMIN_COLORS.accentAmberBorder}`,
+                  borderRadius: ADMIN_RADIUS.pill,
+                  padding: "3px 8px",
+                  fontFamily: ADMIN_TYPE.fontMono,
+                }}>
+                  UNSAVED
+                </span>
+              )}
+            </div>
+            <div style={{ ...ADMIN_TYPE.base, color: ADMIN_COLORS.textMuted, lineHeight: 1.6 }}>
+              {activeTab.desc}
+            </div>
+          </div>
+          <div style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+            gap: 8,
+          }}>
+            <ConfigHealthStat label="Live" value={configHealth.live} color={ADMIN_COLORS.accentBlue} />
+            <ConfigHealthStat label="Ops" value={configHealth.ops} color={ADMIN_COLORS.accentPurple} />
+            <ConfigHealthStat label="Planned" value={configHealth.planned} color={ADMIN_COLORS.accentAmber} />
+            <ConfigHealthStat label="Missing" value={configHealth.missingDocs.length} color={configHealth.missingDocs.length ? ADMIN_COLORS.accentRed : ADMIN_COLORS.accentBlue} />
+          </div>
+        </div>
 
         {/* Seed prompt */}
         {noConfig && (

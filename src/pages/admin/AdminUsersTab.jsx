@@ -284,15 +284,45 @@ function LearningMigrationPanel({ canWrite }) {
   }
 
   return (
-    <section style={{ marginBottom:20, padding:14, border:`1px solid ${ADMIN_COLORS.surfaceBorder}`, borderRadius:8, background:ADMIN_COLORS.surfaceSunken }}>
-      <div style={{ ...ADMIN_TYPE.caption, color:ADMIN_COLORS.textSubtle, marginBottom:10, letterSpacing:"0.16em" }}>LEARNING DATA OPERATIONS</div>
-      <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(300px, 1fr))", gap:10 }}>
+    <section style={{ marginBottom:20, padding:16, border:`1px solid ${ADMIN_COLORS.accentAmberBorder}`, borderRadius:10, background:ADMIN_COLORS.surfaceSunken, boxShadow:ADMIN_SHADOW.sm }}>
+      <div style={{ display:"flex", justifyContent:"space-between", gap:14, alignItems:"flex-start", flexWrap:"wrap", marginBottom:12 }}>
+        <div>
+          <div style={{ ...ADMIN_TYPE.caption, color:ADMIN_COLORS.accentAmber, marginBottom:6, letterSpacing:"0.16em" }}>PRODUCTION DATA UTILITIES</div>
+          <div style={{ color:ADMIN_COLORS.textPrimary, fontFamily:ADMIN_TYPE.fontDisplay, fontSize:18, fontWeight:700 }}>Learning operations</div>
+          <div style={{ color:ADMIN_COLORS.textMuted, fontSize:12, lineHeight:1.55, marginTop:4, maxWidth:620 }}>
+            These jobs update athlete learning state. Always run Dry run first; Apply is enabled only after a clean dry run.
+          </div>
+        </div>
+        <span style={{
+          color:ADMIN_COLORS.accentAmber,
+          background:ADMIN_COLORS.accentAmberBg,
+          border:`1px solid ${ADMIN_COLORS.accentAmberBorder}`,
+          borderRadius:999,
+          padding:"4px 8px",
+          fontSize:10,
+          fontFamily:ADMIN_TYPE.fontMono,
+          whiteSpace:"nowrap",
+        }}>
+          DRY-RUN REQUIRED
+        </span>
+      </div>
+      <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(320px, 1fr))", gap:12 }}>
         {definitions.map(definition => {
           const state = operations[definition.id] || {};
           return (
-            <div key={definition.id} style={{ padding:12, border:`1px solid ${ADMIN_COLORS.surfaceBorder}`, borderRadius:7, background:ADMIN_COLORS.surfaceBase }}>
-              <div style={{ color:ADMIN_COLORS.textPrimary, fontWeight:650, fontSize:13 }}>{definition.title}</div>
+            <div key={definition.id} style={{ padding:14, border:`1px solid ${state.applied ? ADMIN_COLORS.accentGreenBorder : state.dryRunReady ? ADMIN_COLORS.accentAmberBorder : ADMIN_COLORS.surfaceBorder}`, borderRadius:9, background:ADMIN_COLORS.surfaceBase }}>
+              <div style={{ display:"flex", alignItems:"flex-start", justifyContent:"space-between", gap:10, marginBottom:6 }}>
+                <div style={{ color:ADMIN_COLORS.textPrimary, fontWeight:700, fontSize:13 }}>{definition.title}</div>
+                <span style={{ color:state.applied ? ADMIN_COLORS.accentGreen : state.dryRunReady ? ADMIN_COLORS.accentAmber : ADMIN_COLORS.textSubtle, fontSize:9, fontFamily:ADMIN_TYPE.fontMono, letterSpacing:"0.12em", textTransform:"uppercase" }}>
+                  {state.applied ? "Applied" : state.dryRunReady ? "Ready" : "Dry run first"}
+                </span>
+              </div>
               <div style={{ color:ADMIN_COLORS.textMuted, fontSize:11, lineHeight:1.5, margin:"5px 0 10px" }}>{definition.description}</div>
+              <div style={{ display:"flex", gap:6, flexWrap:"wrap", marginBottom:10 }}>
+                <span style={STYLES.stepPill}>1. Dry run</span>
+                <span style={STYLES.stepPill}>2. Review report</span>
+                <span style={STYLES.stepPill}>3. Apply</span>
+              </div>
               {state.report && <MigrationReport report={state.report} />}
               {state.error && <div style={{ color:ADMIN_COLORS.accentRed, fontSize:11, marginBottom:8 }}>{state.error}</div>}
               {state.applied && <div style={{ color:ADMIN_COLORS.accentGreen, fontSize:11, marginBottom:8 }}>Production apply completed.</div>}
@@ -743,5 +773,15 @@ const STYLES = {
     backgroundSize: "200% 100%",
     borderRadius: 3,
     animation: "adminUsersSkel 1.4s ease-in-out infinite",
+  },
+  stepPill: {
+    color: ADMIN_COLORS.textSubtle,
+    background: ADMIN_COLORS.surfaceSunken,
+    border: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
+    borderRadius: 999,
+    padding: "3px 7px",
+    fontSize: 9,
+    fontFamily: ADMIN_TYPE.fontMono,
+    letterSpacing: "0.04em",
   },
 };

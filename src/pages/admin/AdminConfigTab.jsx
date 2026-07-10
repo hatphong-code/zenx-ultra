@@ -222,6 +222,60 @@ function SaveBar({ onSave, onReset, saving, saved, dirty, error, disabled }) {
 }
 
 // ── General tab ───────────────────────────────────────────────────────────────
+function ConfigTabIntro({ eyebrow, title, description, status = "live", metrics = [] }) {
+  const meta = CONFIG_STATUS_META[status] ?? CONFIG_STATUS_META.live;
+  const visibleMetrics = metrics.filter(Boolean);
+
+  return (
+    <div style={{ ...ADMIN_S.card, marginBottom: 18 }}>
+      <div style={{ ...ADMIN_S.rowBetween, alignItems: "flex-start", gap: 14, flexWrap: "wrap" }}>
+        <div style={{ minWidth: 0, flex: "1 1 280px" }}>
+          <div style={{ ...ADMIN_TYPE.label, color: meta.color, marginBottom: 6 }}>
+            {eyebrow}
+          </div>
+          <h2 style={{ ...ADMIN_TYPE.h2, margin: "0 0 6px" }}>{title}</h2>
+          <p style={{ ...ADMIN_TYPE.base, color: ADMIN_COLORS.textMuted, lineHeight: 1.6, margin: 0, maxWidth: 760 }}>
+            {description}
+          </p>
+        </div>
+        <span style={{
+          ...ADMIN_TYPE.xs,
+          color: meta.color,
+          background: meta.bg,
+          border: `1px solid ${meta.border}`,
+          borderRadius: ADMIN_RADIUS.pill,
+          padding: "4px 8px",
+          fontFamily: ADMIN_TYPE.fontMono,
+          whiteSpace: "nowrap",
+        }}>
+          {meta.label}
+        </span>
+      </div>
+
+      {visibleMetrics.length > 0 && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 14 }}>
+          {visibleMetrics.map(item => (
+            <span
+              key={item.label}
+              style={{
+                ...ADMIN_TYPE.xs,
+                color: item.color || ADMIN_COLORS.textSecondary,
+                background: ADMIN_COLORS.surfaceSunken,
+                border: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
+                borderRadius: ADMIN_RADIUS.pill,
+                padding: "5px 8px",
+                fontFamily: ADMIN_TYPE.fontMono,
+              }}
+            >
+              {item.label}: {item.value}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 const DEFAULT_SYSTEM_CONFIG = {
   defaultLanguage: "vi",
   conflictThresholds: {
@@ -320,7 +374,18 @@ function GeneralTab({ config, onSave, onDirtyChange }) {
   if (!form) return <div style={{ ...ADMIN_TYPE.base, color: ADMIN_COLORS.textSubtle, padding: 20 }}>Loading config…</div>;
 
   return (
-    <div style={{ maxWidth: 520 }}>
+    <div style={{ maxWidth: 760 }}>
+      <ConfigTabIntro
+        eyebrow="System Config"
+        title="General Settings"
+        description="Platform defaults, conflict thresholds and global maintenance switches used across admin and athlete-facing surfaces."
+        status="live"
+        metrics={[
+          { label: "language", value: form.defaultLanguage.toUpperCase() },
+          { label: "distance threshold", value: `${((form.conflictThresholds?.distanceKm ?? 0.02) * 100).toFixed(1)}%` },
+          { label: "elevation threshold", value: `${((form.conflictThresholds?.elevationGain ?? 0.05) * 100).toFixed(1)}%` },
+        ]}
+      />
 
       {/* Language */}
       <div style={{ marginBottom: 20 }}>
@@ -641,12 +706,17 @@ function MilestonesTab({ config, onSave, onDirtyChange }) {
   const seriesOrder = Object.keys(templates).filter(k => k !== "default").concat("default").filter(k => templates[k]);
 
   return (
-    <div style={{ maxWidth: 560 }}>
-      <div style={{ ...ADMIN_TYPE.base, color: ADMIN_COLORS.textMuted, marginBottom: 18, lineHeight: 1.6 }}>
-        Configure milestone deadlines per race series. Dashboard uses these to compute{" "}
-        <span style={{ color: ADMIN_COLORS.accentAmber }}>upcoming alerts</span> and{" "}
-        <span style={{ color: ADMIN_COLORS.textSecondary }}>next milestone</span> per race.
-      </div>
+    <div style={{ maxWidth: 860 }}>
+      <ConfigTabIntro
+        eyebrow="Race Data Operations"
+        title="Milestone Templates"
+        description="Configure deadline templates per race series. Dashboard uses these rules to compute upcoming alerts and the next required race-data milestone."
+        status="live"
+        metrics={[
+          { label: "series", value: seriesOrder.length },
+          { label: "default template", value: templates.default?.length || 0 },
+        ]}
+      />
       {validation.length > 0 && (
         <div style={{
           ...ADMIN_TYPE.sm,
@@ -805,12 +875,18 @@ function DashboardWidgetsTab({ config, onSave, onDirtyChange }) {
   };
 
   return (
-    <div style={{ maxWidth: 560 }}>
-      <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.textSubtle, marginBottom: 20, lineHeight: 1.6 }}>
-        Toggle widgets on or off depending on data availability.
-        Widgets marked <span style={{ color: ADMIN_COLORS.textSubtle, fontFamily: ADMIN_TYPE.fontMono }}>NOT READY</span> will
-        be hidden in the dashboard until enabled.
-      </div>
+    <div style={{ maxWidth: 860 }}>
+      <ConfigTabIntro
+        eyebrow="Admin Dashboard"
+        title="Dashboard Widgets"
+        description="Control which operational widgets appear on the Admin dashboard. Widgets without ready data stay hidden until the underlying aggregate is available."
+        status="live"
+        metrics={[
+          { label: "enabled", value: Object.values(form).filter(Boolean).length },
+          { label: "available", value: ready.length },
+          { label: "planned", value: planned.length },
+        ]}
+      />
 
       <div style={{ ...ADMIN_S.cardInset, marginBottom: 20 }}>
         <div style={{ ...ADMIN_TYPE.md, color: ADMIN_COLORS.textSecondary, marginBottom: 4 }}>Aggregate Data</div>
@@ -1149,9 +1225,17 @@ function DataLogTab({ config, onSave, canWrite, onDirtyChange }) {
 
   return (
     <div style={{ maxWidth: 980 }}>
-      <div style={{ ...ADMIN_TYPE.base, color: ADMIN_COLORS.textMuted, marginBottom: 18, lineHeight: 1.6 }}>
-        Configure audit granularity for Admin race writes. Existing appendDataLog call sites read this policy automatically.
-      </div>
+      <ConfigTabIntro
+        eyebrow="Audit Policy"
+        title="DataLog Configuration"
+        description="Configure audit granularity for Admin race writes. Existing appendDataLog call sites read this policy automatically."
+        status="live"
+        metrics={[
+          { label: "features", value: featureRows.length },
+          { label: "levels", value: levelIds.length },
+          { label: "overrides", value: overrideRows.length },
+        ]}
+      />
 
       <div style={{ ...ADMIN_S.cardInset, marginBottom: 18, overflowX: "auto" }}>
         <div style={{ ...ADMIN_S.rowBetween, marginBottom: 12, gap: 12, alignItems: "flex-start" }}>
@@ -1416,10 +1500,18 @@ function PermissionsTab({ config, onSave, onDirtyChange }) {
   };
 
   return (
-    <div style={{ maxWidth: 900 }}>
-      <div style={{ ...ADMIN_TYPE.base, color: ADMIN_COLORS.textMuted, marginBottom: 18, lineHeight: 1.6 }}>
-        Configure role permissions and assign staff roles. Admin remains the only superuser role.
-      </div>
+    <div style={{ maxWidth: 980 }}>
+      <ConfigTabIntro
+        eyebrow="Access Control"
+        title="Permissions Matrix"
+        description="Configure role permissions and assign staff roles. Admin remains the only superuser role."
+        status="live"
+        metrics={[
+          { label: "roles", value: roleIds.length },
+          { label: "areas", value: PERMISSION_AREAS.length },
+          { label: "staff", value: staffUsers.length },
+        ]}
+      />
 
       <FieldLabel>Role Schema</FieldLabel>
       <div style={{ ...ADMIN_S.cardInset, marginBottom: 20, overflowX: "auto" }}>
@@ -2421,15 +2513,17 @@ function ImportProfilesStructuredTab({ config, onSave, canWrite, onDirtyChange }
 
   return (
     <div style={{ maxWidth: 1100 }}>
-      <div style={{ marginBottom: 18 }}>
-        <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.accentAmber, letterSpacing: "0.16em", textTransform: "uppercase", marginBottom: 4 }}>
-          Import Profiles
-        </div>
-        <h2 style={{ ...ADMIN_TYPE.lg, margin: 0, color: ADMIN_COLORS.textPrimary }}>Service Mapping Profiles</h2>
-        <p style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.textMuted, margin: "4px 0 0", maxWidth: 680 }}>
-          Structured editor for checkpoint service vocabularies. Import Mode 2 reads this same Firestore document.
-        </p>
-      </div>
+      <ConfigTabIntro
+        eyebrow="AI Admin Import"
+        title="Service Mapping Profiles"
+        description="Structured editor for checkpoint service vocabularies. Import Mode 2 reads this same Firestore document for service-count package decoding."
+        status="live"
+        metrics={[
+          { label: "profiles", value: profileIds.length },
+          { label: "selected", value: selectedProfile?.label || selectedId || "none" },
+          { label: "packages", value: Object.keys(selectedProfile?.serviceCounts || {}).length },
+        ]}
+      />
 
       <div style={{ display: "grid", gridTemplateColumns: "minmax(220px, 280px) minmax(0, 1fr)", gap: 14, alignItems: "start" }}>
         <div style={{ ...ADMIN_S.cardInset }}>
@@ -2944,21 +3038,18 @@ function IntegrationsTab({ canWrite = false }) {
   );
 
   return (
-    <div style={{ padding: "24px 28px", maxWidth: 680 }}>
-      {/* Header */}
-      <div style={{ marginBottom: 6 }}>
-        <div style={{ ...ADMIN_TYPE.heading, fontSize: 16, marginBottom: 6 }}>
-          Provider Integrations
-        </div>
-        <div style={{ ...ADMIN_TYPE.base, fontSize: 12, color: ADMIN_COLORS.textSubtle, lineHeight: 1.6 }}>
-          Configure which device providers are active on the platform.
-          When API credentials are ready, check "Credentials configured" → toggle "Platform enabled".
-          AI/ML eligibility is enforced by{" "}
-          <code style={{ fontFamily: "monospace", color: ADMIN_COLORS.textSubtle }}>providerPolicy.js</code>
-          {" "}and cannot be overridden here.
-        </div>
-      </div>
-
+    <div style={{ maxWidth: 900 }}>
+      <ConfigTabIntro
+        eyebrow="Device Providers"
+        title="Provider Integrations"
+        description="Configure which device providers are active on the platform. Credentials are checked before enabling platform access; AI/ML eligibility remains governed by providerPolicy.js."
+        status="live"
+        metrics={[
+          { label: "providers", value: INTEGRATION_PROVIDERS.length },
+          { label: "ai allowed", value: INTEGRATION_PROVIDERS.filter(provider => provider.aiAllowed).length },
+          { label: "enabled", value: form ? Object.values(form).filter(item => item?.platformEnabled).length : 0 },
+        ]}
+      />
       {/* AI firewall note */}
       <div style={{
         background: "#FF6B6B0D", border: "1px solid #FF6B6B30",

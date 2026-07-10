@@ -1,6 +1,6 @@
 # ZenX Ultra ? Current Sprint
 
-Last updated: 2026-07-09
+Last updated: 2026-07-10
 Status: `DONE` — Athlete Profile v2 engine wiring and legacy Profile cleanup
 Canonical precedence: `../00_truth/SOURCE_OF_TRUTH.md`
 
@@ -29,6 +29,7 @@ Deliver a deterministic D-7 Race Week Coach mode that protects taper and executi
 | Strava integration | `DONE` | OAuth, sync, normalized activities, dedup and session/weekly signal pipeline. |
 | App shell performance | `DONE` | Dashboard/Admin/Profile routes lazy-load through split chunks; production build no longer emits the >500KB chunk warning. |
 | Profile v2 polish | `DONE` | Profile Center, module detail grids, declared/learned/effective layers, status pills and i18n/encoding cleanup are deployed. |
+| Admin Config UI polish | `DONE` | Config navigation plus General, Milestones, Dashboard, Permissions, Integrations, DataLog, Import Profiles and Affiliate surfaces share the same status/header/card rhythm. |
 | Garmin/COROS/Suunto adapters | `BLOCKED_EXTERNAL` | Normalization contract exists; production OAuth/webhooks require approvals and credentials. |
 
 ## Completed sprint tasks
@@ -57,12 +58,13 @@ Deliver a deterministic D-7 Race Week Coach mode that protects taper and executi
 - Split production bundles by lazy-loading app shell routes, Dashboard tabs and Admin tabs, with manual vendor chunks for Firebase, React and motion.
 - Added Admin Config Affiliate foundation surface with activation gates, server-proxy tracking policy, attribution defaults and partner-domain allowlist; production tracking remains gated by legal approval and proxy implementation.
 - Polished Admin Config navigation with tab-level Live/Ops/Planned badges, active-tab summary and config health counters.
+- Standardized Admin Config subpage layout against the Registry/Data Utilities/Affiliate baseline: shared intro cards, status pills, compact metrics, wider content rails and consistent spacing for General, Milestones, Dashboard, Permissions, Integrations, DataLog and Import Profiles.
 
 ## Next approved product sequence
 
 The next items remain `PLANNED` until explicitly activated.
 
-1. Continue Admin Config UI polish and future affiliate/admin surfaces.
+1. Continue future affiliate/admin surfaces after product/legal decisions.
 2. Broader AI Admin parser fixtures with more real race-book/service-image documents as they are collected.
 3. PDF Export remains `DEFERRED` until reactivated by product decision.
 

@@ -21,7 +21,6 @@ import RaceOutcomePanel from "../components/RaceOutcomePanel";
 import ChecklistPage    from "./ChecklistPage";
 import { recomputeRaceCampaign } from "../lib/flows/raceCampaignFlow";
 import { calculatePrepLeadDays, deriveRaceCampaignLifecycle, getRacePlanningStatus, orderPreRaceCampaigns, resolvePlanningRace, resolvePrimaryRace } from "../lib/domain/raceCampaign";
-import { acknowledgeRaceUpdate } from "../lib/db/raceCampaignDb";
 import { getRaceFocus, setRaceFocus } from "../lib/db/raceFocusDb";
 import { reconcileActivePlanRaceContext } from "../lib/flows/racePlanContinuityFlow";
 import { reconcileRaceOutcomes } from "../lib/flows/raceOutcomeFlow";
@@ -2347,77 +2346,6 @@ function RaceForm({ form, f, t, S, liveRSI, envFeatures, handleEnvFeatures, save
   );
 }
 
-function CampaignJourneyCard({ race, profile, lang, onAssess, onPrepare, onAcknowledge }) {
-  if (!race) return null;
-  const distanceKm = race.structure?.distanceKm ?? race._snapshot?.distanceKm ?? 0;
-  const prepLeadDays = race.lifecycle?.prepLeadDays ?? calculatePrepLeadDays({
-    race: { distanceKm },
-    raceAnalysis: race._rsi ?? {},
-    athleteExperience: profile?.experience ?? {},
-  });
-  const lifecycle = race.lifecycle ?? deriveRaceCampaignLifecycle({
-    commitment: getRacePlanningStatus(race),
-    raceDate: race.raceDate,
-    status: race.status,
-    publicationStage: race._rsi?.publicationStage ?? "announced",
-    prepLeadDays,
-  });
-  const rsi = race.intelligenceSummary?.rsi ?? race._rsi?.raceSeverityIndex ?? null;
-  const probability = race.intelligenceSummary?.finishProbability ?? race._prediction?.finishProbabilityScore ?? null;
-  const confidence = race.intelligenceSummary?.rsiConfidence ?? race._rsi?.confidence ?? null;
-  const phaseLabel = {
-    discovery: lang === "vi" ? "ĐANG CÂN NHẮC" : "CONSIDERING",
-    training: lang === "vi" ? "TẬP LUYỆN" : "TRAINING",
-    preparation: lang === "vi" ? "CHUẨN BỊ RACE" : "RACE PREPARATION",
-    race_week: lang === "vi" ? "RACE WEEK" : "RACE WEEK",
-    race_day: lang === "vi" ? "RACE DAY" : "RACE DAY",
-    post_race: lang === "vi" ? "SAU RACE" : "POST RACE",
-  }[lifecycle.phase] ?? lifecycle.phase;
-  const preparationPhase = ["preparation", "race_week", "race_day"].includes(lifecycle.phase);
-
-  return (
-    <ZCard style={{ marginBottom:14, borderColor:"rgba(var(--z-indigo-rgb), 0.28)" }}>
-      <div style={{ display:"flex", justifyContent:"space-between", gap:12, alignItems:"flex-start" }}>
-        <div>
-          <div style={{ fontSize:10, color:"var(--z-indigo)", fontFamily:"monospace", letterSpacing:"0.12em", marginBottom:5 }}>{phaseLabel}</div>
-          <div style={{ fontSize:18, color:"var(--z-t1)", fontWeight:800 }}>{race._snapshot?.name ?? race.name}</div>
-          <div style={{ fontSize:11, color:"var(--z-muted)", fontFamily:"monospace", marginTop:4 }}>
-            {lifecycle.daysToRace != null && lifecycle.daysToRace >= 0
-              ? `${lifecycle.daysToRace} ${lang === "vi" ? "ngày tới race" : "days to race"}`
-              : (lang === "vi" ? "Chưa xác định ngày race" : "Race date not confirmed")}
-          </div>
-        </div>
-        <div style={{ textAlign:"right" }}>
-          <div style={{ fontSize:30, color:"var(--z-red)", fontFamily:"var(--z-font-serif)", lineHeight:1 }}>{rsi ?? "—"}</div>
-          <div style={{ fontSize:9, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.1em" }}>
-            RSI{confidence != null ? ` · ${confidence}% CONF` : ""}
-          </div>
-        </div>
-      </div>
-      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8, marginTop:12 }}>
-        <div style={S.miniStat}><span>{lang === "vi" ? "READINESS" : "READINESS"}</span><strong style={{ fontSize:16, color:"var(--z-accent)" }}>{probability != null ? `${probability}%` : "—"}</strong></div>
-        <div style={S.miniStat}><span>{lang === "vi" ? "PREP WINDOW" : "PREP WINDOW"}</span><strong style={{ fontSize:16, color:"var(--z-purple)" }}>T-{prepLeadDays}</strong></div>
-      </div>
-      {race.pendingRaceUpdate && (
-        <div style={{ marginTop:10, padding:"9px 10px", borderRadius:7, background:"rgba(var(--z-amber-rgb), 0.08)", border:"1px solid rgba(var(--z-amber-rgb), 0.25)" }}>
-          <div style={{ color:"var(--z-amber)", fontSize:11, fontFamily:"monospace", marginBottom:4 }}>
-            {lang === "vi" ? "BTC ĐÃ CẬP NHẬT THÔNG TIN CHÍNH THỨC" : "OFFICIAL RACE INFORMATION UPDATED"}
-          </div>
-          <div style={{ color:"var(--z-muted)", fontSize:11, lineHeight:1.5 }}>
-            {(race.pendingRaceUpdate.criticalFields ?? []).join(" · ") || (lang === "vi" ? "Race analysis đã được cập nhật." : "Race analysis has been refreshed.")}
-          </div>
-          <Button onClick={onAcknowledge} style={{ marginTop:7 }}>{lang === "vi" ? "TÔI ĐÃ ĐỌC" : "ACKNOWLEDGE"}</Button>
-        </div>
-      )}
-      <Button variant="primary" onClick={preparationPhase ? onPrepare : onAssess} style={{ width:"100%", marginTop:12 }}>
-        {preparationPhase
-          ? (lang === "vi" ? "TIẾP TỤC CHUẨN BỊ" : "CONTINUE PREPARATION")
-          : (lang === "vi" ? "XEM ĐÁNH GIÁ & BƯỚC TIẾP THEO" : "VIEW ASSESSMENT & NEXT STEP")}
-      </Button>
-    </ZCard>
-  );
-}
-
 function TargetFocusPrompt({ targets, suggestedRaceId, lang, onConfirm }) {
   const [selectedId, setSelectedId] = useState(suggestedRaceId ?? targets[0]?.id ?? "");
   if (!targets.length) return null;
@@ -3525,10 +3453,12 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
 
       <TabBar tabs={raceTabs} active={mode === "checklist" ? "prepare" : "journey"} onChange={handleModeChange} />
 
-      <RaceContextStrip
-        race={contextRace} lifecycle={contextLifecycle} lang={lang}
-        onJourney={() => setMode("races")} onPreparation={() => setMode("checklist")}
-      />
+      {mode !== "races" && (
+        <RaceContextStrip
+          race={contextRace} lifecycle={contextLifecycle} lang={lang}
+          onJourney={() => setMode("races")} onPreparation={() => setMode("checklist")}
+        />
+      )}
 
       <ErrorBanner message={error}/>
 
@@ -3706,18 +3636,6 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
       {/* ── MY RACES ── */}
       {mode === "races" && (
         <motion.div initial={{ opacity:0 }} animate={{ opacity:1 }} style={{ paddingBottom:32 }}>
-          <CampaignJourneyCard
-            race={contextRace}
-            profile={rawProfile}
-            lang={lang}
-            onAssess={() => setMode("predict")}
-            onPrepare={() => setMode("checklist")}
-            onAcknowledge={async () => {
-              if (!contextRace?.id) return;
-              await acknowledgeRaceUpdate(uid, contextRace.id);
-              await refreshRaces();
-            }}
-          />
           {planningResolution.needsConfirmation && (
             <TargetFocusPrompt
               targets={planningResolution.orderedRaces.filter(race => getRacePlanningStatus(race) === "target")}

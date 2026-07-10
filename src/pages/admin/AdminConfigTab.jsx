@@ -327,7 +327,7 @@ function validateSystemConfig(form) {
   return errors;
 }
 
-function GeneralTab({ config, onSave, onDirtyChange }) {
+function GeneralTab({ config, onSave, onDirtyChange, viewportWidth = 1024 }) {
   const [form,   setForm]   = useState(null);
   const [base,   setBase]   = useState(null);
   const [saving, setSaving] = useState(false);
@@ -3440,7 +3440,7 @@ export default function AdminConfigTab({ can = () => true, initialTab = "general
           </div>
         )}
 
-        {active === "general"     && <GeneralTab          config={config.system}           onSave={handleSave} onDirtyChange={dirty => setTabDirty("general", dirty)} />}
+        {active === "general"     && <GeneralTab          config={config.system}           onSave={handleSave} onDirtyChange={dirty => setTabDirty("general", dirty)} viewportWidth={viewportWidth} />}
         {active === "milestones"  && <MilestonesTab       config={config.milestones}       onSave={handleSave} onDirtyChange={dirty => setTabDirty("milestones", dirty)} />}
         {active === "dashboard"   && <DashboardWidgetsTab config={config.dashboardWidgets} onSave={handleSave} onDirtyChange={dirty => setTabDirty("dashboard", dirty)} />}
         {active === "permissions" && (

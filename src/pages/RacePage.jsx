@@ -116,6 +116,71 @@ function getPrimaryRace(races, focusRaceId = null) {
   return resolvePrimaryRace(races, new Date(), focusRaceId) ?? sortRaceCards(races, focusRaceId).find(r => !TERMINAL_STATUSES.includes(r.status));
 }
 
+function getRacePriorityMeta({ race, isPlanningRace = false, isFocusRace = false, planningSource = "none", lang = "en" } = {}) {
+  const commitment = race?.commitment ?? race?.status;
+  const isTerminal = TERMINAL_STATUSES.includes(race?.status);
+  if (!race || isTerminal) {
+    return {
+      label: lang === "vi" ? "HẬU RACE" : "POST RACE",
+      detail: lang === "vi" ? "Không còn dùng để kéo Coach hiện tại" : "No longer drives current Coach planning",
+      color: "var(--z-dim)",
+    };
+  }
+  if (commitment === "registered") {
+    return isPlanningRace
+      ? {
+        label: lang === "vi" ? "ƯU TIÊN TẬP LUYỆN" : "TRAINING PRIORITY",
+        detail: lang === "vi"
+          ? "Registered race gần nhất — Coach và Training Plan dùng race này"
+          : "Nearest registered race — Coach and Training Plan use this race",
+        color: "var(--z-accent)",
+      }
+      : {
+        label: lang === "vi" ? "ĐÃ ĐĂNG KÝ" : "REGISTERED NEXT",
+        detail: lang === "vi"
+          ? "Đã đăng ký, được xếp trước các Target race"
+          : "Registered race, ranked before Target races",
+        color: "var(--z-accent)",
+      };
+  }
+  if (commitment === "target") {
+    if (isFocusRace || planningSource === "user_confirmed_target") {
+      return {
+        label: lang === "vi" ? "TARGET ĐÃ CHỌN" : "CONFIRMED TARGET",
+        detail: lang === "vi"
+          ? "User đã chọn làm focus tạm thời cho Coach"
+          : "User-confirmed temporary Coach focus",
+        color: "var(--z-indigo)",
+      };
+    }
+    return isPlanningRace
+      ? {
+        label: lang === "vi" ? "TARGET GỢI Ý" : "SUGGESTED TARGET",
+        detail: lang === "vi"
+          ? "Chưa có Registered race — cần xác nhận nếu dùng để lên plan"
+          : "No Registered race yet — confirm before using it for planning",
+        color: "var(--z-amber)",
+      }
+      : {
+        label: "TARGET",
+        detail: lang === "vi" ? "Ý định tham gia, chưa đăng ký" : "Intent only, not registered",
+        color: "var(--z-indigo)",
+      };
+  }
+  if (commitment === "cancelled") {
+    return {
+      label: lang === "vi" ? "ĐÃ HỦY" : "CANCELLED",
+      detail: lang === "vi" ? "Không dùng để lên plan mới" : "Not used for new planning",
+      color: "var(--z-red)",
+    };
+  }
+  return {
+    label: String(commitment ?? race?.status ?? "race").toUpperCase(),
+    detail: "",
+    color: "var(--z-muted)",
+  };
+}
+
 // ── RSI Gauge ──────────────────────────────────────────────────────────────────
 function RSIGauge({ rsi }) {
   const score = rsi?.raceSeverityIndex ?? 0;
@@ -3833,6 +3898,15 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
               }[race.status] ?? "var(--z-muted)";
 
               const isTerminal = TERMINAL_STATUSES.includes(race.status);
+              const isPlanningRace = planningResolution.race?.id === race.id;
+              const isFocusRace = focusRaceId === race.id;
+              const priorityMeta = getRacePriorityMeta({
+                race,
+                isPlanningRace,
+                isFocusRace,
+                planningSource: planningResolution.source,
+                lang,
+              });
               const lifecyclePhase = race.lifecycle?.phase ?? (daysUntil != null && daysUntil <= 30 ? "preparation" : "training");
               const phaseGuidance = {
                 discovery: lang === "vi" ? "Đánh giá race trước khi cam kết" : "Evaluate before committing",
@@ -3888,7 +3962,7 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
                       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start" }}>
                         <div style={{ flex:1, marginRight:12 }}>
                           {/* Status + countdown */}
-                          <div style={{ display:"flex", alignItems:"center", gap:6, marginBottom:5 }}>
+                          <div style={{ display:"flex", alignItems:"center", gap:6, marginBottom:5, flexWrap:"wrap" }}>
                             <span style={{ fontSize:9, fontWeight:700, letterSpacing:"0.14em",
                               color: isTerminal ? "var(--z-dim)" : "var(--z-accent)",
                               background: isTerminal ? "rgba(var(--z-dim-rgb), 0.1)" : "rgba(var(--z-accent-rgb), 0.1)",
@@ -3900,6 +3974,11 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
                               background:`color-mix(in srgb, ${statusCol} 6%, transparent)`, border:`1px solid color-mix(in srgb, ${statusCol} 19%, transparent)`,
                               borderRadius:3, padding:"1px 6px", letterSpacing:"0.06em" }}>
                               {race.status.toUpperCase()}
+                            </span>
+                            <span style={{ fontSize:10, color:priorityMeta.color, fontFamily:"monospace",
+                              background:`color-mix(in srgb, ${priorityMeta.color} 8%, transparent)`, border:`1px solid color-mix(in srgb, ${priorityMeta.color} 24%, transparent)`,
+                              borderRadius:3, padding:"1px 6px", letterSpacing:"0.06em" }}>
+                              {priorityMeta.label}
                             </span>
                             {daysUntil != null && daysUntil > 0 && (
                               <span style={{ fontSize:11, color:"var(--z-t1)", fontFamily:"var(--z-font-serif)",
@@ -3923,6 +4002,11 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
                           {phaseGuidance && (
                             <div style={{ fontSize:10, color:"var(--z-accent)", fontFamily:"monospace", marginTop:6 }}>
                               {phaseGuidance}
+                            </div>
+                          )}
+                          {priorityMeta.detail && (
+                            <div style={{ fontSize:10, color:"var(--z-muted)", fontFamily:"monospace", marginTop:4, lineHeight:1.45 }}>
+                              {priorityMeta.detail}
                             </div>
                           )}
                         </div>
@@ -4132,6 +4216,12 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
                     </div>
                     {/* RSI + chevron */}
                     <div style={{ display:"flex", alignItems:"center", gap:8, flexShrink:0 }}>
+                      <span style={{ fontSize:9, color:priorityMeta.color, fontFamily:"monospace",
+                        background:`color-mix(in srgb, ${priorityMeta.color} 8%, transparent)`,
+                        border:`1px solid color-mix(in srgb, ${priorityMeta.color} 22%, transparent)`,
+                        padding:"2px 6px", borderRadius:3, letterSpacing:"0.06em" }}>
+                        {priorityMeta.label}
+                      </span>
                       {rsi > 0 && (
                         <span style={{ fontSize:14, fontFamily:"var(--z-font-serif)", color:col }}>{rsi}</span>
                       )}
@@ -4178,6 +4268,12 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
                               fontFamily:"monospace" }}>MULTI-NIGHT</span>
                           )}
                         </div>
+
+                        {priorityMeta.detail && (
+                          <div style={{ fontSize:10, color:"var(--z-muted)", fontFamily:"monospace", lineHeight:1.45, marginBottom:10 }}>
+                            {priorityMeta.detail}
+                          </div>
+                        )}
 
                         <QualificationBadges qualifications={race._snapshot?.qualifications ?? race.qualifications}/>
                         <StaleFlagsBanner race={race} uid={uid} onRecomputed={refreshRaces}/>

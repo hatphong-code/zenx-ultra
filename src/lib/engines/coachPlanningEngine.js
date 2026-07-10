@@ -4,6 +4,7 @@ import { buildWeeklyPlanBlueprint } from "./planEngine";
 import { buildRacePlanningCalendar } from "./multiRacePlanningEngine";
 import { applyPostRaceTransitionToMacroPlan, applyPostRaceTransitionToWeeklyBlueprint } from "./postRaceTransitionEngine";
 import { normalizeAthleteProfileV2 } from "./profileFeatureAdapter";
+import { getRacePlanningStatus } from "../domain/raceCampaign";
 
 export function buildCoachPlanningModule({
   athlete = null,
@@ -238,8 +239,8 @@ function describeWeeklyRole(macroWeek, weeklyBlueprint) {
 }
 
 function selectTargetRace(races = []) {
-  return races.find(r => (r.commitment ?? r.status) === "registered")
-    ?? races.find(r => (r.commitment ?? r.status) === "target")
+  return races.find(r => getRacePlanningStatus(r) === "registered")
+    ?? races.find(r => getRacePlanningStatus(r) === "target")
     ?? races[0]
     ?? null;
 }

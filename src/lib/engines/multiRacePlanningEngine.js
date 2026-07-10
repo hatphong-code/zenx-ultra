@@ -1,3 +1,5 @@
+import { getRacePlanningStatus } from "../domain/raceCampaign";
+
 function toDate(value) {
   if (!value) return null;
   const date = value?.toDate ? value.toDate() : new Date(value);
@@ -21,7 +23,7 @@ function compactRace(race, role, trainingAuthority) {
     name: raceName(race),
     raceDate: date,
     distanceKm: distanceKm(race),
-    status: race.commitment ?? race.status ?? null,
+    status: getRacePlanningStatus(race),
     role,
     trainingAuthority,
   };
@@ -79,10 +81,10 @@ export function buildRacePlanningCalendar({ races = [], primaryRace = null, now 
   const primary = primarySource ? compactRace(primarySource, "primary", "prescription") : null;
 
   const registered = upcoming
-    .filter(item => (item.race.commitment ?? item.race.status) === "registered" && item.race.id !== primaryId)
+    .filter(item => getRacePlanningStatus(item.race) === "registered" && item.race.id !== primaryId)
     .map(item => compactRace(item.race, "secondary_registered", "constraint"));
   const targets = upcoming
-    .filter(item => (item.race.commitment ?? item.race.status) === "target" && item.race.id !== primaryId)
+    .filter(item => getRacePlanningStatus(item.race) === "target" && item.race.id !== primaryId)
     .map(item => compactRace(item.race, "advisory_target", "none"));
   const registeredSequence = [primary, ...registered]
     .filter(race => race?.status === "registered")

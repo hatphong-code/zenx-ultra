@@ -4,6 +4,7 @@ import {
   computeExperienceGap,
   deriveRaceCampaignLifecycle,
   deriveTrailExperience,
+  getRacePlanningStatus,
   resolvePrimaryRace,
   resolvePlanningRace,
   orderPreRaceCampaigns,
@@ -76,6 +77,16 @@ describe("race campaign domain", () => {
     ];
     expect(resolvePlanningRace(races, { now:new Date("2026-07-03T15:00:00+07:00"), focusRaceId:"old-focus" }))
       .toMatchObject({ race:{ id:"registered" }, source:"registered_priority", needsConfirmation:false });
+  });
+
+  it("treats current status as authoritative over legacy commitment", () => {
+    const races = [
+      { id:"legacy-registered", status:"registered", commitment:"target", raceDate:"2026-09-01" },
+      { id:"confirmed-target", status:"target", commitment:"target", raceDate:"2026-08-01" },
+    ];
+    expect(getRacePlanningStatus(races[0])).toBe("registered");
+    expect(resolvePlanningRace(races, { now:new Date("2026-07-01"), focusRaceId:"confirmed-target" }))
+      .toMatchObject({ race:{ id:"legacy-registered" }, source:"registered_priority", needsConfirmation:false });
   });
 
   it("keeps a registered race eligible throughout race day", () => {

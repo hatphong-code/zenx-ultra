@@ -20,7 +20,7 @@ import { Button, EmptyState, PageHeader, TabBar, ZCard } from "../components/ui"
 import RaceOutcomePanel from "../components/RaceOutcomePanel";
 import ChecklistPage    from "./ChecklistPage";
 import { recomputeRaceCampaign } from "../lib/flows/raceCampaignFlow";
-import { calculatePrepLeadDays, deriveRaceCampaignLifecycle, orderPreRaceCampaigns, resolvePlanningRace, resolvePrimaryRace } from "../lib/domain/raceCampaign";
+import { calculatePrepLeadDays, deriveRaceCampaignLifecycle, getRacePlanningStatus, orderPreRaceCampaigns, resolvePlanningRace, resolvePrimaryRace } from "../lib/domain/raceCampaign";
 import { acknowledgeRaceUpdate } from "../lib/db/raceCampaignDb";
 import { getRaceFocus, setRaceFocus } from "../lib/db/raceFocusDb";
 import { reconcileActivePlanRaceContext } from "../lib/flows/racePlanContinuityFlow";
@@ -117,7 +117,7 @@ function getPrimaryRace(races, focusRaceId = null) {
 }
 
 function getRacePriorityMeta({ race, isPlanningRace = false, isFocusRace = false, planningSource = "none", lang = "en" } = {}) {
-  const commitment = race?.commitment ?? race?.status;
+  const commitment = getRacePlanningStatus(race);
   const isTerminal = TERMINAL_STATUSES.includes(race?.status);
   if (!race || isTerminal) {
     return {
@@ -175,7 +175,7 @@ function getRacePriorityMeta({ race, isPlanningRace = false, isFocusRace = false
     };
   }
   return {
-    label: String(commitment ?? race?.status ?? "race").toUpperCase(),
+    label: String(commitment ?? "race").toUpperCase(),
     detail: "",
     color: "var(--z-muted)",
   };
@@ -1448,7 +1448,7 @@ function OfflineRaceControl({ uid, race, prediction, fueling, carry, checkpoints
 
 function RaceContextStrip({ race, lifecycle, lang, onJourney, onPreparation }) {
   if (!race) return null;
-  const commitment = race.commitment ?? race.status ?? "target";
+  const commitment = getRacePlanningStatus(race);
   const days = lifecycle?.daysToRace;
   const phase = lifecycle?.phase ?? "training";
   const preparationOpen = ["preparation", "race_week", "race_day"].includes(phase);
@@ -2356,7 +2356,7 @@ function CampaignJourneyCard({ race, profile, lang, onAssess, onPrepare, onAckno
     athleteExperience: profile?.experience ?? {},
   });
   const lifecycle = race.lifecycle ?? deriveRaceCampaignLifecycle({
-    commitment: race.commitment ?? race.status,
+    commitment: getRacePlanningStatus(race),
     raceDate: race.raceDate,
     status: race.status,
     publicationStage: race._rsi?.publicationStage ?? "announced",
@@ -3474,7 +3474,7 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
     mandatoryGearCount:_registryGear?.mandatory?.length ?? 0,
   }) : 30);
   const contextLifecycle = contextRace?.lifecycle ?? (contextRace ? deriveRaceCampaignLifecycle({
-    commitment:contextRace.commitment ?? contextRace.status,
+    commitment:getRacePlanningStatus(contextRace),
     raceDate:contextRace.raceDate,
     status:contextRace.status,
     publicationStage:contextRace._rsi?.publicationStage ?? "announced",
@@ -3707,23 +3707,20 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
       {mode === "races" && (
         <motion.div initial={{ opacity:0 }} animate={{ opacity:1 }} style={{ paddingBottom:32 }}>
           <CampaignJourneyCard
-            race={races.find(race => race.id === activeRaceId) ?? getPrimaryRace(races, focusRaceId)}
+            race={contextRace}
             profile={rawProfile}
             lang={lang}
             onAssess={() => setMode("predict")}
             onPrepare={() => setMode("checklist")}
             onAcknowledge={async () => {
-              if (!activeRaceId) return;
-              await acknowledgeRaceUpdate(uid, activeRaceId);
+              if (!contextRace?.id) return;
+              await acknowledgeRaceUpdate(uid, contextRace.id);
               await refreshRaces();
             }}
           />
-          {(planningResolution.needsConfirmation || (
-            planningResolution.source === "user_confirmed_target" &&
-            planningResolution.orderedRaces.filter(race => (race.commitment ?? race.status) === "target").length > 1
-          )) && (
+          {planningResolution.needsConfirmation && (
             <TargetFocusPrompt
-              targets={planningResolution.orderedRaces.filter(race => (race.commitment ?? race.status) === "target")}
+              targets={planningResolution.orderedRaces.filter(race => getRacePlanningStatus(race) === "target")}
               suggestedRaceId={planningResolution.race?.id}
               lang={lang}
               onConfirm={async campaignId => {
@@ -4414,7 +4411,7 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
               mandatoryGearCount: _registryGear?.mandatory?.length ?? 0,
             });
             const lifecycle = activeRace.lifecycle ?? deriveRaceCampaignLifecycle({
-              commitment: activeRace.commitment ?? activeRace.status,
+              commitment: getRacePlanningStatus(activeRace),
               raceDate: activeRace.raceDate,
               status: activeRace.status,
               publicationStage: activeRace._rsi?.publicationStage ?? "announced",

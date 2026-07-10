@@ -2,6 +2,8 @@
 // Pure deterministic layer for athlete level assessment and race-oriented
 // multi-week training trajectories. No Firestore or UI imports.
 
+import { getRacePlanningStatus } from "../domain/raceCampaign";
+
 const LEVELS = ["beginner", "intermediate", "advanced", "elite"];
 
 export function assessAthleteLevel({
@@ -397,8 +399,8 @@ function macroFocus(phase, race) {
 }
 
 function selectTargetRace(races = []) {
-  return races.find(r => (r.commitment ?? r.status) === "registered")
-    ?? races.find(r => (r.commitment ?? r.status) === "target")
+  return races.find(r => getRacePlanningStatus(r) === "registered")
+    ?? races.find(r => getRacePlanningStatus(r) === "target")
     ?? races[0]
     ?? null;
 }

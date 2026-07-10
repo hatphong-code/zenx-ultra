@@ -1,3 +1,5 @@
+import { getRacePlanningStatus } from "../domain/raceCampaign";
+
 function toDate(value) {
   if (!value) return null;
   const date = value?.toDate ? value.toDate() : new Date(value);
@@ -9,7 +11,7 @@ function raceDate(race = {}) {
 }
 
 function commitment(race = {}) {
-  return race.commitment ?? race.status ?? "target";
+  return getRacePlanningStatus(race);
 }
 
 function isOutcomeRace(race = {}) {

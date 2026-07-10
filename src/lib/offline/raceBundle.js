@@ -1,3 +1,5 @@
+import { getRacePlanningStatus } from "../domain/raceCampaign";
+
 function jsonSafe(value) {
   return JSON.parse(JSON.stringify(value ?? null, (_key, item) => {
     if (item?.toDate instanceof Function) return item.toDate().toISOString();
@@ -26,7 +28,7 @@ export function buildOfflineRaceBundle({ uid, race, prediction, fueling, carry, 
       elevationGainM: structure.verticalGainM ?? snapshot.elevationGain ?? race.elevationGain ?? null,
       totalCutoffHrs: race.totalCutoffHrs ?? snapshot.totalCutoffHrs ?? null,
       startLocation: snapshot.startLocation ?? race.startLocation ?? null,
-      commitment: race.commitment ?? race.status ?? null,
+      commitment: getRacePlanningStatus(race),
     },
     prediction: prediction ? {
       finishProbabilityScore: prediction.finishProbabilityScore ?? null,

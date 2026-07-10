@@ -1,10 +1,7 @@
-import { calculatePrepLeadDays, deriveRaceCampaignLifecycle } from "./raceCampaign";
+import { calculatePrepLeadDays, deriveRaceCampaignLifecycle, getRacePlanningStatus } from "./raceCampaign";
 
 export function buildRaceCampaignBackfillPatch(race = {}, profile = {}, now = new Date()) {
-  const commitment = race.commitment ?? (
-    race.status === "registered" ? "registered" :
-    race.status === "target" ? "target" : "considering"
-  );
+  const commitment = getRacePlanningStatus(race);
   const raceShape = {
     distanceKm: race.structure?.distanceKm ?? race._snapshot?.distanceKm ?? null,
   };
@@ -45,4 +42,3 @@ export function buildRaceCampaignBackfillPatch(race = {}, profile = {}, now = ne
     },
   };
 }
-

@@ -1,6 +1,7 @@
 import { isPublicationStageAtLeast } from "./racePublication";
 
 const TERMINAL_STATUSES = new Set(["finished", "completed", "dnf", "dns", "cancelled", "archived"]);
+const PRE_RACE_STATUSES = new Set(["registered", "target", "cancelled"]);
 
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
@@ -10,6 +11,13 @@ function dateValue(value) {
   if (!value) return null;
   const date = value?.toDate ? value.toDate() : new Date(value);
   return Number.isFinite(date.getTime()) ? date : null;
+}
+
+export function getRacePlanningStatus(race = {}) {
+  if (TERMINAL_STATUSES.has(race.status)) return race.status;
+  if (PRE_RACE_STATUSES.has(race.status)) return race.status;
+  if (PRE_RACE_STATUSES.has(race.commitment)) return race.commitment;
+  return race.status ?? race.commitment ?? "target";
 }
 
 export function deriveTrailExperience(profile = {}) {
@@ -102,10 +110,10 @@ export function orderPreRaceCampaigns(races = [], { now = new Date(), focusRaceI
     })
     .filter(item => item.date && item.date >= nowDate);
   const registered = candidates
-    .filter(item => (item.race.commitment ?? item.race.status) === "registered")
+    .filter(item => getRacePlanningStatus(item.race) === "registered")
     .sort((a, b) => a.date - b.date);
   const targets = candidates
-    .filter(item => (item.race.commitment ?? item.race.status) === "target")
+    .filter(item => getRacePlanningStatus(item.race) === "target")
     .sort((a, b) => {
       const focusDelta = Number(b.race.id === focusRaceId) - Number(a.race.id === focusRaceId);
       return focusDelta || a.date - b.date;
@@ -115,8 +123,8 @@ export function orderPreRaceCampaigns(races = [], { now = new Date(), focusRaceI
 
 export function resolvePlanningRace(races = [], { now = new Date(), focusRaceId = null } = {}) {
   const orderedRaces = orderPreRaceCampaigns(races, { now, focusRaceId });
-  const registered = orderedRaces.filter(race => (race.commitment ?? race.status) === "registered");
-  const targets = orderedRaces.filter(race => (race.commitment ?? race.status) === "target");
+  const registered = orderedRaces.filter(race => getRacePlanningStatus(race) === "registered");
+  const targets = orderedRaces.filter(race => getRacePlanningStatus(race) === "target");
   if (registered.length) {
     return { race: registered[0], orderedRaces, source: "registered_priority", needsConfirmation: false };
   }

@@ -10,6 +10,7 @@ import {
   calculatePrepLeadDays,
   deriveRaceCampaignLifecycle,
   deriveTrailExperience,
+  getRacePlanningStatus,
 } from "../domain/raceCampaign";
 
 function dateOnly(value) {
@@ -77,7 +78,7 @@ export function buildCampaignIntelligence({
     athleteExperience: experience,
     mandatoryGearCount: race.mandatoryGear?.length ?? 0,
   });
-  const commitment = userRace.commitment ?? userRace.status ?? "considering";
+  const commitment = getRacePlanningStatus(userRace);
   const lifecycle = {
     ...deriveRaceCampaignLifecycle({
       commitment,

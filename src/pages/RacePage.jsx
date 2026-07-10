@@ -3851,24 +3851,28 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
             </motion.div>
           )}
 
-          {!formMode && (
-            <Button
-              variant="primary"
-              onClick={() => { resetForm(); setFormMode("new"); setPickerMode("picker"); }}
-              style={{ width:"100%", marginBottom:14, minHeight:42, borderStyle:"dashed" }}
-            >
-              + {t.race.newRace}
-            </Button>
-          )}
-
-          {races.length === 0 ? <p style={S.empty}>{t.race.noRaces}</p> : (() => {
+          {races.length === 0 ? (
+            <>
+              <p style={S.empty}>{t.race.noRaces}</p>
+              {!formMode && (
+                <Button
+                  variant="primary"
+                  onClick={() => { resetForm(); setFormMode("new"); setPickerMode("picker"); }}
+                  style={{ width:"100%", marginBottom:14, minHeight:42, borderStyle:"dashed" }}
+                >
+                  + {t.race.newRace}
+                </Button>
+              )}
+            </>
+          ) : (() => {
             // Sort: registered first, then by date ascending, then target
             const sorted = sortRaceCards(races, focusRaceId);
 
             // Primary race = first non-terminal (registered or target, soonest)
             const primaryIdx = sorted.findIndex(r => !TERMINAL_STATUSES.includes(r.status));
 
-            return sorted.map((race, i) => {
+            return <>
+              {sorted.map((race, i) => {
               const isPrimary = i === primaryIdx;
               const isExpanded = expandedRaceId === race.id;
               const rsi = race._rsi?.raceSeverityIndex ?? 0;
@@ -4328,7 +4332,17 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
                   </AnimatePresence>
                 </motion.div>
               );
-            });
+              })}
+              {!formMode && (
+                <Button
+                  variant="primary"
+                  onClick={() => { resetForm(); setFormMode("new"); setPickerMode("picker"); }}
+                  style={{ width:"100%", marginTop:8, marginBottom:14, minHeight:42, borderStyle:"dashed" }}
+                >
+                  + {t.race.newRace}
+                </Button>
+              )}
+            </>;
           })()}
         </motion.div>
       )}

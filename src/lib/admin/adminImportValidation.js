@@ -28,9 +28,10 @@ export function summarizeMode1Evidence(result = {}) {
 }
 
 export function summarizeServiceMerge(summary = {}) {
-  const extracted = Number(summary.extracted || 0);
-  const matched = Number(summary.matchedCount || 0);
-  const unmatchedRows = Array.isArray(summary.unmatchedRows) ? summary.unmatchedRows : [];
+  const safeSummary = summary && typeof summary === "object" ? summary : {};
+  const extracted = Number(safeSummary.extracted || 0);
+  const matched = Number(safeSummary.matchedCount || 0);
+  const unmatchedRows = Array.isArray(safeSummary.unmatchedRows) ? safeSummary.unmatchedRows : [];
   const matchRatio = extracted > 0 ? matched / extracted : 0;
   return {
     extracted,

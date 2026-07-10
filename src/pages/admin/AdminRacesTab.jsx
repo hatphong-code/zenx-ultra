@@ -257,6 +257,29 @@ function Pill({ children, color, outlined }) {
 }
 
 // ─── INLINE FORM COMPONENTS ───────────────────────────────────────────────────
+function RaceHeaderStat({ label, value, color }) {
+  return (
+    <span style={{
+      display: "inline-flex",
+      alignItems: "center",
+      gap: 5,
+      padding: "3px 7px",
+      borderRadius: 999,
+      background: `${color}14`,
+      border: `1px solid ${color}35`,
+      color,
+      fontFamily: T.fontMono,
+      fontSize: 9,
+      letterSpacing: "0.08em",
+      textTransform: "uppercase",
+      whiteSpace: "nowrap",
+    }}>
+      <strong style={{ fontSize: 11, color: T.ink }}>{value}</strong>
+      {label}
+    </span>
+  );
+}
+
 function fmtAuditNum(value, unit = "", digits = 0) {
   const n = Number(value);
   if (!Number.isFinite(n)) return "-";
@@ -1444,6 +1467,11 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled, can = () 
       ? { gridColumn: "2", gridRow: "2" }
       : {};
   const formGridColumns = isMobilePortrait || isPhoneLandscape ? "1fr" : "1fr 1fr";
+  const editionRaceStats = selectedEdition ? {
+    races: races.length,
+    distanceKm: races.reduce((sum, race) => sum + Number(race.distanceKm || 0), 0),
+    published: races.filter(race => race.publicationStage === "published" || race.isPublished).length,
+  } : null;
 
   if (editingRace && selectedEvent && selectedEdition) {
     return (
@@ -1916,10 +1944,15 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled, can = () 
             {selectedEdition ? `${selectedEdition.displayName} · Races` : "Races"}
           </span>
           {selectedEdition && (
-            <Btn variant="primary" size="sm"
-              onClick={() => { setAddingRace(true); setEditingRace(null); }}>
-              + Race
-            </Btn>
+            <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap", justifyContent:"flex-end" }}>
+              <RaceHeaderStat label="races" value={editionRaceStats.races} color={T.glacier} />
+              <RaceHeaderStat label="km" value={Math.round(editionRaceStats.distanceKm)} color={T.sky} />
+              <RaceHeaderStat label="published" value={editionRaceStats.published} color={T.summit} />
+              <Btn variant="primary" size="sm"
+                onClick={() => { setAddingRace(true); setEditingRace(null); }}>
+                + Race
+              </Btn>
+            </div>
           )}
         </div>
 

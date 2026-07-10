@@ -1,4 +1,4 @@
-const CACHE = "zenx-ultra-shell-v1";
+const CACHE = "zenx-ultra-shell-v2";
 const CORE = ["/", "/index.html", "/favicon.svg", "/manifest.webmanifest"];
 
 self.addEventListener("install", event => {
@@ -8,7 +8,11 @@ self.addEventListener("install", event => {
 self.addEventListener("activate", event => {
   event.waitUntil(caches.keys()
     .then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key))))
-    .then(() => self.clients.claim()));
+    .then(() => self.clients.claim())
+    .then(() => self.clients.matchAll({ type: "window", includeUncontrolled: true }))
+    .then(clients => {
+      clients.forEach(client => client.postMessage({ type: "ZENX_SW_ACTIVATED", version: CACHE }));
+    }));
 });
 
 self.addEventListener("fetch", event => {

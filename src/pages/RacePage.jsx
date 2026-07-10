@@ -1221,10 +1221,10 @@ function RaceActionPanel({ race, uid, onStatusChanged, onCancelled }) {
       <div style={{ marginTop:10 }}>
         <button onClick={() => { setCancelOpen(p => !p); setDnfOpen(false); setDnsOpen(false); }}
           style={{
-            width:"100%", padding:"7px 0",
-            background: cancelOpen ? "rgba(var(--z-red-rgb), 0.1)" : "rgba(var(--z-red-rgb), 0.04)",
-            border: `1px solid rgba(224,85,85,${cancelOpen ? "0.4" : "0.2"})`,
-            borderRadius:7, color:"var(--z-red)", fontSize:11, fontFamily:"monospace",
+            width:"100%", padding:"6px 0",
+            background: cancelOpen ? "rgba(var(--z-red-rgb), 0.1)" : "transparent",
+            border: `1px solid rgba(224,85,85,${cancelOpen ? "0.4" : "0.14"})`,
+            borderRadius:7, color:cancelOpen ? "var(--z-red)" : "var(--z-dim)", fontSize:10, fontFamily:"monospace",
             letterSpacing:"0.1em", cursor:"pointer", transition:"all 0.15s",
           }}>
           {cancelOpen ? `▲ ${t.race.cancelRace ?? "CANCEL RACE"}` : `✕ ${t.race.cancelRace ?? "CANCEL RACE"}`}
@@ -4060,28 +4060,30 @@ export default function RacePage({ uid, initialTab, initialRaceId }) {
                     <StaleFlagsBanner race={race} uid={uid} onRecomputed={refreshRaces}/>
 
                     {/* ── ACTION BAR — compact, tucked at bottom ── */}
-                    <div style={{ padding:"10px 16px", display:"flex", gap:6 }}>
+                    <div style={{ padding:"10px 16px", display:"flex", flexDirection:"column", gap:6 }}>
                       {!isTerminal ? (<>
-                        <Button
-                          onClick={() => { loadRaceToForm(race); setFormMode(null); setMode("rsi"); }}
-                          style={{ flex:1, color:"var(--z-indigo)", borderColor:"rgba(var(--z-indigo-rgb), 0.25)", background:"rgba(var(--z-indigo-rgb), 0.08)" }}
-                        >
-                          RSI
-                        </Button>
                         <Button
                           variant="primary"
                           onClick={() => { loadRaceToForm(race); setFormMode(null); setTimeout(() => setMode("predict"), 80); }}
-                          style={{ flex:2 }}
+                          style={{ width:"100%", minHeight:38 }}
                         >
                           {t.race.prediction}
+                        </Button>
+                        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr auto", gap:6 }}>
+                        <Button
+                          onClick={() => { loadRaceToForm(race); setFormMode(null); setMode("rsi"); }}
+                          style={{ color:"var(--z-indigo)", borderColor:"rgba(var(--z-indigo-rgb), 0.2)", background:"rgba(var(--z-indigo-rgb), 0.05)" }}
+                        >
+                          RSI
                         </Button>
                         <Button onClick={() => { loadRaceToForm(race); setFormMode("edit"); }}>
                           {t.race.editBtn ?? "EDIT"}
                         </Button>
-                        <Button variant="danger" onClick={e => { e.stopPropagation();
+                        <Button variant="danger" style={{ background:"transparent", color:"var(--z-red)", borderColor:"rgba(var(--z-red-rgb), 0.22)" }} onClick={e => { e.stopPropagation();
                           if (window.confirm(t.race?.deleteConfirm ?? `Xóa "${race.name}"?`)) doDeleteRace(race.id); }}>
                           {t.race.deleteBtn ?? "DELETE"}
                         </Button>
+                        </div>
                       </>) : (<>
                         <Button style={{ flex:1 }} onClick={() => { loadRaceToForm(race); setFormMode("edit"); }}>
                           {t.race.editBtn ?? "EDIT"}

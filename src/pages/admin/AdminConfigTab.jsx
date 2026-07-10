@@ -3269,6 +3269,12 @@ export default function AdminConfigTab({ can = () => true, initialTab = "general
         borderRight: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
         background: ADMIN_COLORS.sidebarBg,
         padding: "16px 0",
+        maxHeight: "100%",
+        overflowY: "auto",
+        overflowX: "hidden",
+        WebkitOverflowScrolling: "touch",
+        overscrollBehavior: "contain",
+        scrollbarGutter: "stable",
       }}>
         {CONFIG_TABS.map(tab => {
           const isActive = active === tab.id;

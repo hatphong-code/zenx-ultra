@@ -401,9 +401,16 @@ function GeneralTab({ config, onSave, onDirtyChange }) {
         ]}
       />
 
-      <ConfigCardGrid>
+      <div style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
+        gridTemplateAreas: viewportWidth < 760 ? `"language" "thresholds" "features"` : `"language thresholds" "features thresholds"`,
+        gap: 14,
+        alignItems: "start",
+        marginBottom: 18,
+      }}>
       {/* Language */}
-      <div style={{ marginBottom: 0 }}>
+      <div style={{ marginBottom: 0, gridArea: "language" }}>
         <FieldLabel>Section — Language</FieldLabel>
         <div style={{ ...ADMIN_S.cardInset }}>
           <FieldLabel>Default Language</FieldLabel>
@@ -427,7 +434,7 @@ function GeneralTab({ config, onSave, onDirtyChange }) {
       </div>
 
       {/* Conflict thresholds */}
-      <div style={{ marginBottom: 0 }}>
+      <div style={{ marginBottom: 0, gridArea: "thresholds" }}>
         <FieldLabel>Section — Conflict Detection Thresholds</FieldLabel>
         <div style={{ ...ADMIN_S.cardInset }}>
           <ConfigInput
@@ -450,10 +457,9 @@ function GeneralTab({ config, onSave, onDirtyChange }) {
       </div>
 
       {/* Features */}
-      <div style={{ marginBottom: 0, gridColumn: "1 / -1" }}>
+      <div style={{ marginBottom: 0, gridArea: "features" }}>
         <FieldLabel>Section — Features</FieldLabel>
         <div style={{ ...ADMIN_S.cardInset }}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 16 }}>
           <ConfigToggle
             label="Affiliate Tracking"
             value={form.affiliateTracking ?? false}
@@ -466,11 +472,10 @@ function GeneralTab({ config, onSave, onDirtyChange }) {
             onChange={v => set("maintenanceMode", v)}
             hint="Show maintenance banner to non-admin users"
           />
-          </div>
         </div>
       </div>
 
-      </ConfigCardGrid>
+      </div>
 
       <SaveBar
         onSave={handleSave}

@@ -609,14 +609,15 @@ export default function AdminGearTab({ db }) {
   }, [loadItems]);
 
   const stats = useMemo(() => {
-    let totalProducts=0, affiliateProducts=0;
+    let totalProducts=0, affiliateProducts=0, safetyItems=0;
     for (const it of items) {
+      if (it.category === "safety" || it.category === "medical") safetyItems++;
       const ps=it.products||[];
       totalProducts+=ps.length;
       for (const p of ps) if(p.affiliateUrl) affiliateProducts++;
     }
     const coverage=totalProducts>0?Math.round((affiliateProducts/totalProducts)*100):0;
-    return { totalItems:items.length, totalProducts, affiliateProducts, coverage };
+    return { totalItems:items.length, totalProducts, affiliateProducts, coverage, safetyItems };
   }, [items]);
 
   const filtered = useMemo(() => {
@@ -665,6 +666,15 @@ export default function AdminGearTab({ db }) {
               {G.plus("#fff",12)} New Item
             </button>
           )}
+        </div>
+      </div>
+
+      <div style={STYLES.opsStrip}>
+        <MetaPill label="Affiliate coverage" value={`${stats.coverage}%`} valueColor={stats.coverage >= 50 ? ADMIN_COLORS.accentGreen : ADMIN_COLORS.accentAmber} />
+        <MetaPill label="Safety/medical" value={stats.safetyItems} valueColor={ADMIN_COLORS.accentRed} />
+        <MetaPill label="Products linked" value={`${stats.totalProducts}/${stats.totalItems}`} valueColor={ADMIN_COLORS.textSecondary} />
+        <div style={STYLES.opsHint}>
+          Product links are optional. Checklist vocabulary remains canonical even when affiliate coverage is incomplete.
         </div>
       </div>
 
@@ -736,6 +746,8 @@ const STYLES = {
   title: { margin:0, fontFamily:ADMIN_TYPE.fontDisplay, fontSize:24, fontWeight:700, color:ADMIN_COLORS.textPrimary, letterSpacing:"-0.01em" },
   subtitle: { marginTop:6, color:ADMIN_COLORS.textMuted, fontSize:12, maxWidth:520, lineHeight:1.5 },
   statRow: { display:"flex", gap:32, alignItems:"flex-end" },
+  opsStrip: { display:"flex", alignItems:"center", gap:8, flexWrap:"wrap", background:ADMIN_COLORS.surfaceSunken, border:`1px solid ${ADMIN_COLORS.surfaceBorder}`, borderRadius:10, padding:"10px 12px", marginBottom:14 },
+  opsHint: { color:ADMIN_COLORS.textSubtle, fontSize:11, lineHeight:1.45, marginLeft:"auto", maxWidth:460 },
 
   toolbar: { display:"flex", alignItems:"center", gap:12, marginBottom:10, flexWrap:"wrap" },
   searchBox: { display:"flex", alignItems:"center", gap:8, background:ADMIN_COLORS.surfaceSunken, border:`1px solid ${ADMIN_COLORS.surfaceBorder}`, borderRadius:6, padding:"0 10px", flex:"1 1 320px", maxWidth:480, height:34 },

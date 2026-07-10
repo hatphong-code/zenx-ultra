@@ -276,6 +276,20 @@ function ConfigTabIntro({ eyebrow, title, description, status = "live", metrics 
   );
 }
 
+function ConfigCardGrid({ children, min = 300 }) {
+  return (
+    <div style={{
+      display: "grid",
+      gridTemplateColumns: `repeat(auto-fit, minmax(${min}px, 1fr))`,
+      gap: 14,
+      alignItems: "start",
+      marginBottom: 18,
+    }}>
+      {children}
+    </div>
+  );
+}
+
 const DEFAULT_SYSTEM_CONFIG = {
   defaultLanguage: "vi",
   conflictThresholds: {
@@ -374,7 +388,7 @@ function GeneralTab({ config, onSave, onDirtyChange }) {
   if (!form) return <div style={{ ...ADMIN_TYPE.base, color: ADMIN_COLORS.textSubtle, padding: 20 }}>Loading config…</div>;
 
   return (
-    <div style={{ maxWidth: 760 }}>
+    <div style={{ maxWidth: 1120 }}>
       <ConfigTabIntro
         eyebrow="System Config"
         title="General Settings"
@@ -387,6 +401,7 @@ function GeneralTab({ config, onSave, onDirtyChange }) {
         ]}
       />
 
+      <ConfigCardGrid>
       {/* Language */}
       <div style={{ marginBottom: 20 }}>
         <FieldLabel>Section — Language</FieldLabel>
@@ -452,6 +467,8 @@ function GeneralTab({ config, onSave, onDirtyChange }) {
           />
         </div>
       </div>
+
+      </ConfigCardGrid>
 
       <SaveBar
         onSave={handleSave}
@@ -706,7 +723,7 @@ function MilestonesTab({ config, onSave, onDirtyChange }) {
   const seriesOrder = Object.keys(templates).filter(k => k !== "default").concat("default").filter(k => templates[k]);
 
   return (
-    <div style={{ maxWidth: 860 }}>
+    <div style={{ maxWidth: 1120 }}>
       <ConfigTabIntro
         eyebrow="Race Data Operations"
         title="Milestone Templates"
@@ -731,15 +748,17 @@ function MilestonesTab({ config, onSave, onDirtyChange }) {
         </div>
       )}
 
-      {seriesOrder.map(sid => (
-        <SeriesBlock
-          key={sid}
-          seriesId={sid}
-          milestones={templates[sid] ?? []}
-          onChange={updated => { setTemplates(prev => ({ ...prev, [sid]: updated })); setSaved(false); }}
-          onDelete={() => { const c = { ...templates }; delete c[sid]; setTemplates(c); setSaved(false); }}
-        />
-      ))}
+      <ConfigCardGrid min={420}>
+        {seriesOrder.map(sid => (
+          <SeriesBlock
+            key={sid}
+            seriesId={sid}
+            milestones={templates[sid] ?? []}
+            onChange={updated => { setTemplates(prev => ({ ...prev, [sid]: updated })); setSaved(false); }}
+            onDelete={() => { const c = { ...templates }; delete c[sid]; setTemplates(c); setSaved(false); }}
+          />
+        ))}
+      </ConfigCardGrid>
 
       {/* Add series */}
       <div style={{
@@ -875,7 +894,7 @@ function DashboardWidgetsTab({ config, onSave, onDirtyChange }) {
   };
 
   return (
-    <div style={{ maxWidth: 860 }}>
+    <div style={{ maxWidth: 1120 }}>
       <ConfigTabIntro
         eyebrow="Admin Dashboard"
         title="Dashboard Widgets"
@@ -888,7 +907,8 @@ function DashboardWidgetsTab({ config, onSave, onDirtyChange }) {
         ]}
       />
 
-      <div style={{ ...ADMIN_S.cardInset, marginBottom: 20 }}>
+      <ConfigCardGrid min={320}>
+      <div style={{ ...ADMIN_S.cardInset, marginBottom: 0 }}>
         <div style={{ ...ADMIN_TYPE.md, color: ADMIN_COLORS.textSecondary, marginBottom: 4 }}>Aggregate Data</div>
         <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle, marginBottom: 10 }}>
           Rebuilds adminSummary/dashboardState for User Stats and Gear Registry without scanning raw collections in Dashboard.
@@ -913,7 +933,7 @@ function DashboardWidgetsTab({ config, onSave, onDirtyChange }) {
       </div>
 
       {/* Ready widgets */}
-      <div style={{ marginBottom: 20 }}>
+      <div style={{ marginBottom: 0 }}>
         <FieldLabel>Available Now</FieldLabel>
         <div style={{ ...ADMIN_S.cardInset }}>
           {ready.map(w => (
@@ -929,7 +949,7 @@ function DashboardWidgetsTab({ config, onSave, onDirtyChange }) {
       </div>
 
       {/* Planned widgets */}
-      <div style={{ marginBottom: 20 }}>
+      <div style={{ marginBottom: 0 }}>
         <FieldLabel>Planned — Enable When Ready</FieldLabel>
         <div style={{ ...ADMIN_S.cardInset }}>
           {planned.map(w => (
@@ -974,6 +994,8 @@ function DashboardWidgetsTab({ config, onSave, onDirtyChange }) {
           ))}
         </div>
       </div>
+
+      </ConfigCardGrid>
 
       <SaveBar
         onSave={handleSave}
@@ -1224,7 +1246,7 @@ function DataLogTab({ config, onSave, canWrite, onDirtyChange }) {
   };
 
   return (
-    <div style={{ maxWidth: 980 }}>
+    <div style={{ maxWidth: 1120 }}>
       <ConfigTabIntro
         eyebrow="Audit Policy"
         title="DataLog Configuration"
@@ -1500,7 +1522,7 @@ function PermissionsTab({ config, onSave, onDirtyChange }) {
   };
 
   return (
-    <div style={{ maxWidth: 980 }}>
+    <div style={{ maxWidth: 1120 }}>
       <ConfigTabIntro
         eyebrow="Access Control"
         title="Permissions Matrix"
@@ -2512,7 +2534,7 @@ function ImportProfilesStructuredTab({ config, onSave, canWrite, onDirtyChange }
   const selectedProfile = selectedId ? draft.profiles[selectedId] : null;
 
   return (
-    <div style={{ maxWidth: 1100 }}>
+    <div style={{ maxWidth: 1120 }}>
       <ConfigTabIntro
         eyebrow="AI Admin Import"
         title="Service Mapping Profiles"
@@ -3038,7 +3060,7 @@ function IntegrationsTab({ canWrite = false }) {
   );
 
   return (
-    <div style={{ maxWidth: 900 }}>
+    <div style={{ maxWidth: 1120 }}>
       <ConfigTabIntro
         eyebrow="Device Providers"
         title="Provider Integrations"
@@ -3070,15 +3092,19 @@ function IntegrationsTab({ canWrite = false }) {
       )}
 
       {/* Provider cards */}
-      {form && INTEGRATION_PROVIDERS.map(provider => (
-        <IntegrationProviderCard
-          key={provider.id}
-          provider={provider}
-          state={form[provider.id]}
-          onChange={handleToggle}
-          canWrite={canWrite && saving !== provider.id}
-        />
-      ))}
+      {form && (
+        <ConfigCardGrid min={340}>
+          {INTEGRATION_PROVIDERS.map(provider => (
+            <IntegrationProviderCard
+              key={provider.id}
+              provider={provider}
+              state={form[provider.id]}
+              onChange={handleToggle}
+              canWrite={canWrite && saving !== provider.id}
+            />
+          ))}
+        </ConfigCardGrid>
+      )}
 
       {!canWrite && (
         <div style={{ ...ADMIN_TYPE.base, fontSize: 11, color: ADMIN_COLORS.textSubtle, marginTop: 8 }}>

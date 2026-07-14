@@ -20,6 +20,7 @@ import { doc, getDoc } from "firebase/firestore";
 import { db } from "../firebase";
 import LangToggle    from "../components/ui/LangToggle";
 import SectionLabel  from "../components/ui/SectionLabel";
+import { ActionText, HelperText, Kicker, MetricLabel, MetricValue } from "../components/ui";
 import { localizePlanNote } from "../lib/i18n/planNotes";
 import { theme } from "../lib/theme/tokens";
 import { applyThemeVars } from "../lib/theme/applyThemeVars";
@@ -1127,7 +1128,7 @@ function OverviewPage({ user, profile, ready, goTo, syncStatus }) {
                           <ActionIcon />
                         </div>
                         <div>
-                          <span style={P.actionLabel}>{copy.label}</span>
+                          <ActionText style={P.actionLabel}>{copy.label}</ActionText>
                           <span style={P.actionHint}>{copy.hint}</span>
                         </div>
                       </div>
@@ -1263,10 +1264,10 @@ function WeekStat({ value, unit, label, valueCol }) {
   return (
     <div style={P.weekStat}>
     <div style={{ display: "flex", alignItems: "baseline", gap: "var(--z-space-05)" }}>
-        <span style={{ ...P.weekStatVal, color: valueCol ?? "var(--z-t1)" }}>{value}</span>
-        <span style={P.weekStatUnit}>{unit}</span>
+        <MetricValue style={{ ...P.weekStatVal, color: valueCol ?? "var(--z-t1)" }}>{value}</MetricValue>
+        <MetricLabel style={P.weekStatUnit}>{unit}</MetricLabel>
       </div>
-      <span style={P.weekStatLabel}>{label}</span>
+      <MetricLabel style={P.weekStatLabel}>{label}</MetricLabel>
     </div>
   );
 }
@@ -1329,8 +1330,8 @@ function StrengthFocusNudge({ activities, drafts, onDraftChange, onSave, savingI
     >
       <div style={P.strengthNudgeTop}>
         <div>
-          <p style={{ ...P.strengthNudgeKicker, color: overdue ? "var(--z-amber)" : "var(--z-indigo)" }}>{title}</p>
-          <p style={P.strengthNudgeDesc}>{desc}</p>
+          <Kicker as="p" style={{ ...P.strengthNudgeKicker, color: overdue ? "var(--z-amber)" : "var(--z-indigo)" }}>{title}</Kicker>
+          <HelperText style={P.strengthNudgeDesc}>{desc}</HelperText>
         </div>
         {activities.length > visible.length && (
           <span style={P.strengthCount}>+{activities.length - visible.length}</span>
@@ -1392,8 +1393,8 @@ function SCard({ label, val, col, status, hint }) {
           {status.label}
         </span>
       </div>
-      <span style={P.sLabel}>{label}</span>
-      {hint && <span style={P.sHint}>{hint}</span>}
+      <MetricLabel style={P.sLabel}>{label}</MetricLabel>
+      {hint && <HelperText as="span" style={P.sHint}>{hint}</HelperText>}
       <div style={{ ...P.sTrack, marginTop: "var(--z-space-2)" }}>
         <motion.div style={{ ...P.sFill, background: col }}
           initial={{ width: 0 }} animate={{ width: `${Math.min(val, 100)}%` }}

@@ -20,7 +20,7 @@ import SectionLabel from "../components/ui/SectionLabel";
 import ErrorBanner  from "../components/ui/ErrorBanner";
 import SaveButton   from "../components/ui/SaveButton";
 import ScoreBar     from "../components/ui/ScoreBar";
-import { PageHeader, TabBar } from "../components/ui";
+import { HelperText, MetricLabel, MetricValue, PageHeader, TabBar } from "../components/ui";
 
 // ── Score status ───────────────────────────────────────────────────────────────
 function scoreStatus(score, invert = false, t = null) {
@@ -496,8 +496,8 @@ function MultiChip({ options, values, onChange }) {
 function Stat({ v, l }) {
   return (
     <div style={{ textAlign: "center" }}>
-      <div style={{ fontSize: 13, color: "var(--z-t2)", fontFamily: "var(--z-font-body)" }}>{v}</div>
-      <div style={{ fontSize: 11, color: "var(--z-dim)", letterSpacing: "0.08em", fontFamily: "var(--z-font-body)", marginTop: "var(--z-space-05)" }}>{l}</div>
+      <MetricValue as="div" style={{ fontSize: 13, color: "var(--z-t2)", fontFamily: "var(--z-font-body)" }}>{v}</MetricValue>
+      <MetricLabel as="div" style={{ fontSize: 11, marginTop: "var(--z-space-05)" }}>{l}</MetricLabel>
     </div>
   );
 }
@@ -506,10 +506,10 @@ function ProgressStat({ value, target, label, pct }) {
   const width = pct == null ? 0 : Math.max(2, Math.min(100, pct));
   return (
     <div>
-      <div style={{ fontSize:22, fontFamily:"var(--z-font-serif)", color:"var(--z-t1)", lineHeight:1 }}>{value}</div>
-      <div style={{ marginTop: "var(--z-space-1)", color:"var(--z-dim)", fontSize:10, fontFamily:"var(--z-font-mono)", letterSpacing:"0.08em" }}>
+      <MetricValue as="div" style={{ fontSize:22, lineHeight:1 }}>{value}</MetricValue>
+      <MetricLabel as="div" style={{ marginTop: "var(--z-space-1)", fontSize:10 }}>
         {target ? `/ ${target}` : "—"} · {label}
-      </div>
+      </MetricLabel>
       <div style={{ height:3, borderRadius: "var(--z-radius-pill)", background:"var(--z-border-muted)", overflow:"hidden", marginTop: "var(--z-space-2)" }}>
         <span style={{ display:"block", width:`${width}%`, height:"100%", background:"var(--z-accent)" }} />
       </div>
@@ -2416,8 +2416,8 @@ export default function TrainingPage({ uid, initialTab, initialSessionDraft, ini
                     [summary.strength || "—", t.training.strengthShort ?? "STR"],
                   ].map(([value, label]) => (
                     <div key={label} style={{ background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-md)", padding: "var(--z-space-2) var(--z-space-1)", textAlign:"center" }}>
-                      <div style={{ fontSize:13, color:"var(--z-t1)", fontFamily:"var(--z-font-mono)", fontWeight:700 }}>{value}</div>
-                      <div style={{ fontSize:9, color:"var(--z-dim)", fontFamily:"var(--z-font-mono)", letterSpacing:"0.08em", marginTop: "var(--z-space-05)" }}>{label}</div>
+                      <MetricValue as="div" style={{ fontSize:13, fontFamily:"var(--z-font-body)", fontWeight:700 }}>{value}</MetricValue>
+                      <MetricLabel as="div" style={{ fontSize:9, marginTop: "var(--z-space-05)" }}>{label}</MetricLabel>
                     </div>
                   ))}
                 </div>
@@ -2471,9 +2471,9 @@ export default function TrainingPage({ uid, initialTab, initialSessionDraft, ini
                       )}
                       {needsStrengthFocus && (
                         <div style={{ marginTop: "var(--z-space-2)", paddingTop: "var(--z-space-2)", borderTop: "1px solid var(--z-border-muted)" }}>
-                          <div style={{ fontSize: 10.5, color: "var(--z-muted)", fontFamily: "var(--z-font-body)", marginBottom: "var(--z-space-2)" }}>
+                          <HelperText as="div" style={{ fontSize: 10.5, marginBottom: "var(--z-space-2)" }}>
                             {lang === "vi" ? "Bổ sung nhóm cơ cho buổi Strength này:" : "Add muscle focus for this Strength activity:"}
-                          </div>
+                          </HelperText>
                           <MultiChip
                             options={STRENGTH_ENRICH_OPTIONS.map(([key, icon, label]) => [key, icon, activityOptionLabel(key, label, t)])}
                             values={draftFocus}
@@ -2511,8 +2511,7 @@ export default function TrainingPage({ uid, initialTab, initialSessionDraft, ini
                     {syncedActivities.filter(a => a.provider !== "manual").length > 0 && (
                       <div style={{ borderTop: "1px solid var(--z-border)", margin: "var(--z-space-35) var(--z-space-0) var(--z-space-25)",
                         paddingTop: "var(--z-space-25)", display: "flex", alignItems: "center", gap: "var(--z-space-2)" }}>
-                        <span style={{ fontSize: 11, color: "var(--z-dim)", fontFamily: "var(--z-font-body)",
-                          letterSpacing: "0.1em" }}>{t.training.manualSessionsLabel}</span>
+                        <MetricLabel style={{ fontSize: 11 }}>{t.training.manualSessionsLabel}</MetricLabel>
                         <SourceBadge provider="manual" t={t} />
                       </div>
                     )}

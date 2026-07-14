@@ -6,3 +6,4 @@ export { default as SaveButton } from "./SaveButton.jsx";
 export { default as ScoreBar } from "./ScoreBar.jsx";
 export { default as SectionLabel } from "./SectionLabel.jsx";
 export * from "./primitives.jsx";
+export * from "./Typography.jsx";

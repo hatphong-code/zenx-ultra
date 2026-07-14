@@ -1,3 +1,5 @@
+import { ActionText, CardTitle, HelperText, Kicker, MetricLabel, MetricValue } from "./Typography.jsx";
+
 export const C = {
   bg: "var(--z-bg)",
   surface: "var(--z-panel)",
@@ -41,12 +43,7 @@ export function PageHeader({ title, meta, eyebrow, action, style }) {
   return (
     <header style={{ margin: `0 0 var(--z-space-4)`, ...style }}>
       {eyebrow && (
-        <div style={{
-          color: C.textDim, fontFamily: C.fontBody, fontSize: C.textXs,
-          letterSpacing: C.trackingCaps, textTransform: "uppercase", marginBottom: C.space2,
-        }}>
-          {eyebrow}
-        </div>
+        <Kicker as="div" style={{ marginBottom: C.space2 }}>{eyebrow}</Kicker>
       )}
       <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: C.space3 }}>
         <div style={{ minWidth: 0 }}>
@@ -57,12 +54,9 @@ export function PageHeader({ title, meta, eyebrow, action, style }) {
             {title}
           </h1>
           {meta && (
-            <div style={{
-              marginTop: C.space1, color: C.textDim, fontFamily: C.fontBody,
-              fontSize: C.textSm, letterSpacing: C.trackingWide,
-            }}>
+            <HelperText as="div" style={{ marginTop: C.space1, letterSpacing: C.trackingWide }}>
               {meta}
-            </div>
+            </HelperText>
           )}
         </div>
         {action}
@@ -106,20 +100,111 @@ export function ZCard({ children, style, tone = "card" }) {
 export function MetricCard({ value, label, meta, color = C.textPrimary, style }) {
   return (
     <ZCard style={{ textAlign: "center", padding: "var(--z-space-35) var(--z-space-3)", ...style }}>
-      <div style={{
-        color, fontFamily: C.fontDisplay, fontSize: C.text2xl,
-        fontWeight: 800, lineHeight: 1,
-      }}>
+      <MetricValue color={color} style={{ fontWeight: 800 }}>
         {value}
-      </div>
-      <div style={{
-        marginTop: C.space2, color: C.textDim, fontFamily: C.fontBody,
-        fontSize: C.textXs, letterSpacing: C.trackingWide,
-      }}>
+      </MetricValue>
+      <MetricLabel as="div" style={{ marginTop: C.space2 }}>
         {label}
-      </div>
-      {meta && <div style={{ marginTop: C.space1, color: C.textDim, fontSize: C.textSm }}>{meta}</div>}
+      </MetricLabel>
+      {meta && <HelperText as="div" style={{ marginTop: C.space1 }}>{meta}</HelperText>}
     </ZCard>
+  );
+}
+
+export function InfoCard({ eyebrow, title, body, action, children, style, tone = "card" }) {
+  return (
+    <ZCard tone={tone} style={{ display: "flex", flexDirection: "column", gap: C.space2, ...style }}>
+      {eyebrow && <Kicker>{eyebrow}</Kicker>}
+      {title && <CardTitle>{title}</CardTitle>}
+      {body && <HelperText>{body}</HelperText>}
+      {children}
+      {action && <div style={{ marginTop: C.space1 }}>{action}</div>}
+    </ZCard>
+  );
+}
+
+export function ActionCard({ icon, title, body, meta, onClick, style }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      style={{
+        width: "100%",
+        display: "grid",
+        gridTemplateColumns: icon ? "auto 1fr auto" : "1fr auto",
+        alignItems: "center",
+        gap: C.space3,
+        padding: "var(--z-space-35)",
+        borderRadius: C.radiusMd,
+        border: "1px solid var(--z-border-muted)",
+        background: "var(--z-card)",
+        color: C.textPrimary,
+        textAlign: "left",
+        cursor: "pointer",
+        ...style,
+      }}
+    >
+      {icon && <span style={{ color: C.accent, display: "inline-flex" }}>{icon}</span>}
+      <span style={{ minWidth: 0 }}>
+        <CardTitle as="span" style={{ fontFamily: C.fontBody, fontSize: C.textBase, fontWeight: 800 }}>{title}</CardTitle>
+        {body && <HelperText as="span" style={{ display: "block", marginTop: C.space1, fontSize: C.textSm }}>{body}</HelperText>}
+      </span>
+      {meta && <MetricLabel>{meta}</MetricLabel>}
+    </button>
+  );
+}
+
+export function StatusBadge({ children, color = C.accent, style }) {
+  return (
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        minHeight: 20,
+        padding: "var(--z-space-05) var(--z-space-2)",
+        borderRadius: C.radiusSm,
+        border: `1px solid color-mix(in srgb, ${color} 32%, transparent)`,
+        background: `color-mix(in srgb, ${color} 8%, transparent)`,
+        color,
+        ...style,
+      }}
+    >
+      <ActionText style={{ fontSize: C.textXs }}>{children}</ActionText>
+    </span>
+  );
+}
+
+export function PillButton({ children, active, onClick, color = C.accent, style, type = "button" }) {
+  return (
+    <button
+      type={type}
+      onClick={onClick}
+      style={{
+        minHeight: 30,
+        borderRadius: "var(--z-radius-pill)",
+        border: `1px solid ${active ? color : "var(--z-border-muted)"}`,
+        background: active ? `color-mix(in srgb, ${color} 12%, transparent)` : "transparent",
+        color: active ? color : C.textDim,
+        padding: "var(--z-space-15) var(--z-space-3)",
+        cursor: "pointer",
+        ...style,
+      }}
+    >
+      <ActionText>{children}</ActionText>
+    </button>
+  );
+}
+
+export function SegmentedTabs({ tabs, active, onChange, style }) {
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))`, gap: C.space2, ...style }}>
+      {tabs.map(([id, label]) => (
+        <PillButton key={id} active={active === id} onClick={() => onChange(id)}>
+          {label}
+        </PillButton>
+      ))}
+    </div>
   );
 }
 
@@ -141,12 +226,11 @@ export function Button({ children, onClick, disabled, variant = "ghost", style, 
           : "1px solid var(--z-border-muted)",
         background: isPrimary ? "rgba(var(--z-accent-rgb), 0.12)" : "transparent",
         color: isPrimary ? C.accent : isDanger ? C.danger : C.textLabel,
-        fontFamily: C.fontBody, fontSize: C.textSm, fontWeight: 700,
-        letterSpacing: C.trackingCaps, cursor: disabled ? "not-allowed" : "pointer",
+        fontFamily: C.fontBody, cursor: disabled ? "not-allowed" : "pointer",
         opacity: disabled ? 0.45 : 1, ...style,
       }}
     >
-      {children}
+      <ActionText>{children}</ActionText>
     </button>
   );
 }
@@ -154,10 +238,8 @@ export function Button({ children, onClick, disabled, variant = "ghost", style, 
 export function EmptyState({ title, body, action, style }) {
   return (
     <ZCard style={{ padding: "calc(var(--z-space-4) + var(--z-space-05)) var(--z-space-4)", textAlign: "center", ...style }}>
-      <h3 style={{ margin: 0, color: C.textPrimary, fontFamily: C.fontDisplay, fontSize: C.textXl, fontWeight: 800 }}>
-        {title}
-      </h3>
-      {body && <p style={{ margin: "var(--z-space-2) var(--z-space-0) var(--z-space-0)", color: C.textDim, fontSize: C.textBase, lineHeight: C.leadingRelaxed }}>{body}</p>}
+      <CardTitle style={{ fontSize: C.textXl, fontWeight: 800 }}>{title}</CardTitle>
+      {body && <HelperText style={{ margin: "var(--z-space-2) var(--z-space-0) var(--z-space-0)", fontSize: C.textBase }}>{body}</HelperText>}
       {action && <div style={{ marginTop: C.space3 }}>{action}</div>}
     </ZCard>
   );
@@ -168,8 +250,8 @@ export function SettingRow({ label, sublabel, action, onClick, style }) {
   const content = (
     <>
       <div style={{ minWidth: 0 }}>
-        <div style={{ color: C.textPrimary, fontSize: C.textBase, fontWeight: 700 }}>{label}</div>
-        {sublabel && <div style={{ marginTop: C.space1, color: C.textDim, fontSize: C.textSm, lineHeight: "var(--z-leading-normal)" }}>{sublabel}</div>}
+        <CardTitle as="div" style={{ fontSize: C.textBase, fontFamily: C.fontBody, fontWeight: 700 }}>{label}</CardTitle>
+        {sublabel && <HelperText as="div" style={{ marginTop: C.space1, lineHeight: "var(--z-leading-normal)" }}>{sublabel}</HelperText>}
       </div>
       {action && <div style={{ flexShrink: 0 }}>{action}</div>}
     </>

@@ -9,6 +9,7 @@ import { aggregateAthleteQuals } from "../lib/engines/qualificationSystems";
 import { toNum } from "../lib/utils";
 import { db } from "../firebase";
 import StravaConnect from "../components/StravaConnect";
+import { CardTitle, HelperText, Kicker } from "../components/ui";
 
 const DAY_OPTIONS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const LEVELS = ["beginner", "intermediate", "advanced", "elite"];
@@ -250,7 +251,7 @@ function ProfileCenter({ uid, user, profile, learned, races, completeness, t, la
       <section style={ST.hero}>
         <div style={ST.avatar}>{initial}</div>
         <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={ST.kicker}>{lang === "vi" ? "HỒ SƠ VẬN ĐỘNG VIÊN" : "ATHLETE INTELLIGENCE PROFILE"}</div>
+          <Kicker as="div" style={ST.kicker}>{lang === "vi" ? "HỒ SƠ VẬN ĐỘNG VIÊN" : "ATHLETE INTELLIGENCE PROFILE"}</Kicker>
           <h2 style={ST.name}>{displayName}</h2>
           <p style={ST.meta}>
             {levelLabel} · {profile.experienceEffective?.trainingAge ?? profile.experience?.trainingAge ?? 0} {tr(lang, "năm chạy", "years running")} · {tr(lang, "Hồ sơ", "Profile")} {completeness.score}/100
@@ -263,7 +264,7 @@ function ProfileCenter({ uid, user, profile, learned, races, completeness, t, la
         <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--z-space-3)" }}>
           <div>
             <div style={ST.sectionTitle}>{lang === "vi" ? "ĐỘ ĐẦY ĐỦ DỮ LIỆU" : "PROFILE COMPLETENESS"}</div>
-            <p style={ST.muted}>{completeness.missing.length ? buildProfileGuardItems(completeness.missing.slice(0, 2), lang).map(item => item.title).join(" · ") : tr(lang, "Nền dữ liệu đủ tốt để coach.", "Enough baseline for coaching.")}</p>
+            <HelperText style={ST.muted}>{completeness.missing.length ? buildProfileGuardItems(completeness.missing.slice(0, 2), lang).map(item => item.title).join(" · ") : tr(lang, "Nền dữ liệu đủ tốt để coach.", "Enough baseline for coaching.")}</HelperText>
           </div>
           <strong style={ST.bigScore}>{completeness.score}</strong>
         </div>
@@ -288,7 +289,7 @@ function ProfileCenter({ uid, user, profile, learned, races, completeness, t, la
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={ST.moduleTop}>
                 <span style={{ ...ST.moduleDot, background: module.color }} />
-                <span style={ST.moduleTitle}>{module.title}</span>
+                <CardTitle as="span" style={ST.moduleTitle}>{module.title}</CardTitle>
               </div>
               <p style={ST.moduleText}>{module.summary}</p>
             </div>
@@ -377,11 +378,11 @@ function ExperienceLayersPanel({ profile, learned, lang }) {
       <div style={ST.layerHead}>
         <div>
           <div style={ST.sectionTitle}>{lang === "vi" ? "LỚP DỮ LIỆU VẬN ĐỘNG VIÊN" : "ATHLETE DATA LAYERS"}</div>
-          <p style={ST.muted}>
+          <HelperText style={ST.muted}>
             {lang === "vi"
               ? "Profile v2 tách rõ dữ liệu bạn khai báo, dữ liệu app học được, và lớp engine thực sự sử dụng."
               : "Profile v2 separates what you declared, what ZenX learned, and what engines actually use."}
-          </p>
+          </HelperText>
         </div>
         <span style={ST.engineBadge}>{lang === "vi" ? "V2" : "V2"}</span>
       </div>
@@ -415,7 +416,7 @@ function ProfileModuleDetail({ uid, moduleId, profile, learned, races, signals, 
         <button style={ST.backBtn} onClick={onBack}>← {lang === "vi" ? "Hồ sơ" : "Profile"}</button>
         {moduleId === "athlete" && <button style={ST.ghostBtn} onClick={onEditOnboarding}>{tr(lang, "Thiết lập nhanh", "Wizard")}</button>}
       </div>
-      <h2 style={ST.detailTitle}>{module?.title}</h2>
+      <CardTitle as="h2" style={ST.detailTitle}>{module?.title}</CardTitle>
       <p style={ST.detailSub}>{module?.summary}</p>
       {error && <div style={ST.error}>{error}</div>}
 
@@ -1105,7 +1106,7 @@ const Slide = ({ children }) => (
 function StepHead({ title, sub }) {
   return (
     <>
-      <h2 style={ST.detailTitle}>{title}</h2>
+      <CardTitle as="h2" style={ST.detailTitle}>{title}</CardTitle>
       <p style={ST.detailSub}>{sub}</p>
     </>
   );

@@ -1,6 +1,6 @@
 # ZenX Ultra Handoff
 
-Last updated: 2026-07-09
+Last updated: 2026-07-14
 Status: current operational handoff
 
 ## Read order
@@ -41,21 +41,23 @@ Latest shipped group:
 - Dashboard Vietnamese encoding cleanup is deployed for header date, Strava sync age, Today Plan status chips, theme toggle and Race-Day Intelligence copy.
 - App shell bundle optimization is deployed: `App`, Dashboard tabs and Admin tabs lazy-load, with manual vendor chunks for Firebase, React and motion. The production build no longer emits the >500KB chunk warning.
 - Admin Config now includes an Affiliate foundation tab backed by `adminConfig/affiliate`: legal gate, partner-program gate, server-proxy tracking mode, attribution window, commission default and partner-domain allowlist. This is a config surface only; production affiliate tracking remains future work.
+- Design-system foundation is active: the app uses canonical two-font/spacing tokens, `SectionLabel` is the single section-label component, and semantic typography/card/action/status primitives are exported from `src/components/ui` for incremental migration. Dashboard, Training and Profile have begun moving typography hotspots onto these primitives without changing engine behavior.
 
 ## Next planned product scope
 
 1. Continue Admin Config UI polish and future affiliate/admin surfaces.
 2. Broader AI Admin parser fixtures as more real race-book/service-image documents are collected.
 3. PDF Export is deferred until product reactivation.
+4. Continue incremental UI primitive migration page by page; keep it separate from engine/logic changes.
 
 Do not restart RSI, Prediction, Checklist or Strava S1?S3 work from old roadmap rows; those items are complete.
 
 ## Verification
 
 - 53 test files / 301 tests passed.
-- Production build and encoding checks passed; latest build uses route-level lazy chunks and vendor manual chunks.
+- Production build, design audit and encoding checks passed; latest build uses route-level lazy chunks and vendor manual chunks.
 - Firestore Rules deployed.
-- Latest hosting deploy completed on 2026-07-09 for `https://ultra.zenx.asia`.
+- Latest hosting deploy completed on 2026-07-14 for `https://ultra.zenx.asia`.
 
 ## Resume prompt
 

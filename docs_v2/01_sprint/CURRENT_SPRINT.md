@@ -1,6 +1,6 @@
 # ZenX Ultra ? Current Sprint
 
-Last updated: 2026-07-10
+Last updated: 2026-07-14
 Status: `DONE` — Athlete Profile v2 engine wiring and legacy Profile cleanup
 Canonical precedence: `../00_truth/SOURCE_OF_TRUTH.md`
 
@@ -30,6 +30,7 @@ Deliver a deterministic D-7 Race Week Coach mode that protects taper and executi
 | App shell performance | `DONE` | Dashboard/Admin/Profile routes lazy-load through split chunks; production build no longer emits the >500KB chunk warning. |
 | Profile v2 polish | `DONE` | Profile Center, module detail grids, declared/learned/effective layers, status pills and i18n/encoding cleanup are deployed. |
 | Admin Config UI polish | `DONE` | Config navigation plus General, Milestones, Dashboard, Permissions, Integrations, DataLog, Import Profiles and Affiliate surfaces share the same status/header/card rhythm. |
+| Design system foundation | `FOUNDATION` | Canonical two-font typography tokens, spacing tokens, `SectionLabel`, semantic text primitives and card/action/status primitives are available for incremental page migration. |
 | Garmin/COROS/Suunto adapters | `BLOCKED_EXTERNAL` | Normalization contract exists; production OAuth/webhooks require approvals and credentials. |
 
 ## Completed sprint tasks
@@ -59,6 +60,8 @@ Deliver a deterministic D-7 Race Week Coach mode that protects taper and executi
 - Added Admin Config Affiliate foundation surface with activation gates, server-proxy tracking policy, attribution defaults and partner-domain allowlist; production tracking remains gated by legal approval and proxy implementation.
 - Polished Admin Config navigation with tab-level Live/Ops/Planned badges, active-tab summary and config health counters.
 - Standardized Admin Config subpage layout against the Registry/Data Utilities/Affiliate baseline: shared intro cards, status pills, compact metrics, wider content rails and consistent spacing for General, Milestones, Dashboard, Permissions, Integrations, DataLog and Import Profiles.
+- Added the design-system foundation for app-wide UI cleanup: `SectionLabel` is the single section-label source of truth; semantic typography primitives (`Kicker`, `MetricLabel`, `CardTitle`, `HelperText`, `ActionText`, `MetricValue`) and card/action/status primitives are now available through `src/components/ui`.
+- Started incremental migration of Dashboard, Training and Profile typography hotspots onto semantic primitives while preserving production layout and engine logic.
 
 ## Next approved product sequence
 
@@ -67,6 +70,7 @@ The next items remain `PLANNED` until explicitly activated.
 1. Continue future affiliate/admin surfaces after product/legal decisions.
 2. Broader AI Admin parser fixtures with more real race-book/service-image documents as they are collected.
 3. PDF Export remains `DEFERRED` until reactivated by product decision.
+4. Continue incremental migration from page-local inline typography/card styles to shared UI primitives; this is a UI-foundation track and must not change engine behavior.
 
 ## Blocked/deferred work
 
@@ -85,6 +89,7 @@ The next items remain `PLANNED` until explicitly activated.
 
 - Tests: 53 files, 301 passed.
 - Build: production build passed; latest deployment split routes into lazy chunks and no longer emits the Vite >500KB chunk warning.
+- Design audit: passed.
 - Encoding check: passed.
 - Firestore Rules: compiled and deployed.
 - Production: `https://ultra.zenx.asia`, latest hosting deploy completed on 2026-07-09.

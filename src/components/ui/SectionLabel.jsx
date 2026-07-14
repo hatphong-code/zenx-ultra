@@ -61,8 +61,8 @@ function LabelHint({ hint }) {
 const defaultLabelStyle = (color) => ({
   fontSize: "var(--z-text-md)",
   letterSpacing: "var(--z-tracking-caps)",
-  fontFamily: "var(--z-font-display)",
-  fontWeight: 400,
+  fontFamily: "var(--z-font-body)",
+  fontWeight: 800,
   marginBottom: "var(--z-space-2)",
   marginTop: "var(--z-space-1)",
   color: color ?? "var(--z-t1)",
@@ -89,7 +89,7 @@ export default function SectionLabel({
         <div style={{ width: 3, height: "var(--z-space-3)", borderRadius: "var(--z-radius-sm)", background: "var(--z-accent)", flexShrink: 0 }}/>
         <p style={{
           fontSize: "var(--z-text-xs)", letterSpacing: "var(--z-tracking-caps)",
-          fontFamily: "var(--z-font-body)", fontWeight: 700,
+          fontFamily: "var(--z-font-body)", fontWeight: 800,
           color: color ?? "var(--z-t1)",
           margin: 0, textTransform: "uppercase",
         }}>
@@ -104,7 +104,7 @@ export default function SectionLabel({
   if (variant === "panel") {
     const panelStyle = {
         fontSize: "var(--z-text-md)", letterSpacing: "var(--z-tracking-caps)",
-        fontFamily: "var(--z-font-display)", fontWeight: 400,
+        fontFamily: "var(--z-font-body)", fontWeight: 800,
         marginBottom: "var(--z-space-3)", marginTop: "var(--z-space-5)",
         color: color ?? "var(--z-t1)",
         textTransform: "uppercase",

@@ -72,6 +72,7 @@ Deliver a deterministic D-7 Race Week Coach mode that protects taper and executi
 - Standardized the In-card Group Label pattern: `SectionLabel variant="group"` is now the canonical marker-left label for subgroups inside cards/panels across Gear, Race and Training, with brighter default text for readability.
 - Continued Coach Plan UI cleanup: removed the duplicate ZenX mark from the AI Coach page header and moved key Plan-tab subgroup labels onto the shared `SectionLabel variant="group"` pattern.
 - Locked In-card Group Label color semantics: marker uses theme `--z-accent`, text remains neutral `--z-t1`; group labels should not override text color for status/action meaning.
+- Adjusted `SectionLabel` typography for readability across light/dark themes: section and in-card group labels now use the canonical UI/body font at heavier weight instead of the display serif.
 
 ## Next approved product sequence
 

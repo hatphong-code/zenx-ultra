@@ -279,6 +279,21 @@ function localizeActivityType(value, t) {
     || titleCaseActivityType(raw);
 }
 
+function classifyHistoryActivity(item = {}, source = "synced") {
+  const type = String(item.activityType ?? item.type ?? "").toLowerCase();
+  const name = String(item.name ?? item.notes ?? "").toLowerCase();
+  if (type.includes("strength") || name.includes("strength")) return "strength";
+  if (source === "manual") {
+    if (type === "run" && item.runSurface === "trail") return "trail";
+    if (type === "run") return "run";
+    return "other";
+  }
+  const raw = `${type} ${name}`.toLowerCase();
+  if (raw.includes("trail")) return "trail";
+  if (raw.includes("run")) return "run";
+  return "other";
+}
+
 function activityOptionLabel(key, fallback, t) {
   return t.training?.activityNames?.[key] ?? fallback;
 }
@@ -1083,6 +1098,7 @@ export default function TrainingPage({ uid, initialTab, initialSessionDraft, onC
   const [stravaConnected,   setStravaConnected]   = useState(false);
   const [activityBackfill,  setActivityBackfill]  = useState(false);
   const [activityFilter,    setActivityFilter]    = useState('7d');
+  const [activityTypeFilter,setActivityTypeFilter]= useState("all");
   const [historyView,       setHistoryView]       = useState("weeks");
   const [visibleWeekCount,  setVisibleWeekCount]  = useState(6);
   const [strengthEnrichDrafts, setStrengthEnrichDrafts] = useState({});
@@ -2344,6 +2360,31 @@ export default function TrainingPage({ uid, initialTab, initialSessionDraft, onC
             )}
           </div>
 
+          <div style={{ display:"flex", gap:5, flexWrap:"wrap", marginBottom:12 }}>
+            {[
+              ["all", lang === "vi" ? "TẤT CẢ" : "ALL"],
+              ["run", "RUN"],
+              ["trail", "TRAIL"],
+              ["strength", lang === "vi" ? "STRENGTH" : "STRENGTH"],
+              ["other", lang === "vi" ? "KHÁC" : "OTHER"],
+            ].map(([key, label]) => (
+              <button key={key} onClick={() => setActivityTypeFilter(key)}
+                style={{
+                  background: activityTypeFilter === key ? "rgba(var(--z-indigo-rgb), 0.12)" : "transparent",
+                  border: `1px solid ${activityTypeFilter === key ? "var(--z-indigo)" : "var(--z-border-muted)"}`,
+                  borderRadius: 999,
+                  padding:"4px 9px",
+                  color: activityTypeFilter === key ? "var(--z-indigo)" : "var(--z-dim)",
+                  fontSize:10,
+                  fontFamily:"monospace",
+                  letterSpacing:"0.08em",
+                  cursor:"pointer",
+                }}>
+                {label}
+              </button>
+            ))}
+          </div>
+
           {(() => {
             // Build unified activity list: synced activities + manual sessions
             // Manual sessions from trainingSessions are displayed with full detail
@@ -2360,13 +2401,14 @@ export default function TrainingPage({ uid, initialTab, initialSessionDraft, onC
               .filter(act => {
                 const d = act.startDateLocal ?? act.startDate;
                 return d ? new Date(d).getTime() >= cutoff : true;
-              });
+              })
+              .filter(act => activityTypeFilter === "all" || classifyHistoryActivity(act, "synced") === activityTypeFilter);
 
             // Manual sessions — detailed display, convert date for sorting
             const filteredManual = sessions.filter(s => {
               const d = s.date?.toDate ? s.date.toDate() : s.date ? new Date(s.date) : null;
               return d ? d.getTime() >= cutoff : true;
-            });
+            }).filter(s => activityTypeFilter === "all" || classifyHistoryActivity(s, "manual") === activityTypeFilter);
 
             const hasAnything = filteredSynced.length > 0 || filteredManual.length > 0;
 

@@ -1069,7 +1069,7 @@ function WeekCard({ wk, prevScore, i, t, defaultExpanded = false }) {
 }
 
 // ── Main page ──────────────────────────────────────────────────────────────────
-export default function TrainingPage({ uid, initialTab, initialSessionDraft, onCoachTrigger }) {
+export default function TrainingPage({ uid, initialTab, initialSessionDraft, initialHistoryView, initialActivityTypeFilter, onCoachTrigger }) {
   const { t, lang } = useLang();
   const [mode,    setMode]    = useState(initialTab ?? "training");
 
@@ -1098,12 +1098,18 @@ export default function TrainingPage({ uid, initialTab, initialSessionDraft, onC
   const [stravaConnected,   setStravaConnected]   = useState(false);
   const [activityBackfill,  setActivityBackfill]  = useState(false);
   const [activityFilter,    setActivityFilter]    = useState('7d');
-  const [activityTypeFilter,setActivityTypeFilter]= useState("all");
-  const [historyView,       setHistoryView]       = useState("weeks");
+  const [activityTypeFilter,setActivityTypeFilter]= useState(initialActivityTypeFilter ?? "all");
+  const [historyView,       setHistoryView]       = useState(initialHistoryView ?? "weeks");
   const [visibleWeekCount,  setVisibleWeekCount]  = useState(6);
   const [strengthEnrichDrafts, setStrengthEnrichDrafts] = useState({});
   const [strengthEnrichSaving, setStrengthEnrichSaving] = useState(null);
   const backfilledRef = useRef(false);
+
+  useEffect(() => {
+    if (initialTab) setMode(initialTab);
+    if (initialHistoryView) setHistoryView(initialHistoryView);
+    if (initialActivityTypeFilter) setActivityTypeFilter(initialActivityTypeFilter);
+  }, [initialTab, initialHistoryView, initialActivityTypeFilter]);
 
   // ── Week Log context fields (only remaining manual inputs) ────────────────
   const [context, setContext] = useState({

@@ -191,7 +191,8 @@ function needsStrengthFocus(activity) {
 }
 
 function activityStartDate(activity) {
-  return timestampToDate(activity?.startDateLocal) ?? timestampToDate(activity?.startDate) ?? timestampToDate(activity?.date);
+  // Keep Dashboard aligned with Training History: prefer UTC startDate first.
+  return timestampToDate(activity?.startDate) ?? timestampToDate(activity?.startDateLocal) ?? timestampToDate(activity?.date);
 }
 
 function isBeforeToday(activity) {
@@ -550,7 +551,7 @@ export default function Dashboard({ user, onSignOut }) {
             style={{ minHeight: "100%" }}>
             <Suspense fallback={<SplashPanel />}>
               {tab === "overview" && <OverviewPage user={user} profile={profile} ready={ready} goTo={goToTab} syncStatus={syncStatus}/>}
-              {tab === "training" && (hasProfile ? <TrainingPage uid={user?.uid} initialTab={navigationIntent?.subTab} initialSessionDraft={navigationIntent?.sessionDraft} onCoachTrigger={() => goToTab("coach", { subTab:"plan" })}/> : <Gate label="Signal Engine" goTo={goToTab}/>)}
+              {tab === "training" && (hasProfile ? <TrainingPage uid={user?.uid} initialTab={navigationIntent?.subTab} initialSessionDraft={navigationIntent?.sessionDraft} initialHistoryView={navigationIntent?.historyView} initialActivityTypeFilter={navigationIntent?.activityTypeFilter} onCoachTrigger={() => goToTab("coach", { subTab:"plan" })}/> : <Gate label="Signal Engine" goTo={goToTab}/>)}
               {tab === "race"     && (hasProfile ? <RacePage     uid={user?.uid} initialTab={navigationIntent?.subTab} initialRaceId={navigationIntent?.raceId}/> : <Gate label="Race Intelligence" goTo={goToTab}/>)}
               {tab === "coach"    && (hasProfile ? <CoachPage    uid={user?.uid} initialTab={navigationIntent?.subTab ?? "week"} initialPrompt={navigationIntent?.initialPrompt}/> : <Gate label="AI Coach" goTo={goToTab}/>)}
               {tab === "gear"     && (hasProfile ? <GearPage     uid={user?.uid} athleteProfile={profile}/> : <Gate label="Gear Engine" goTo={goToTab}/>)}
@@ -1024,7 +1025,7 @@ function OverviewPage({ user, profile, ready, goTo, syncStatus }) {
         onSave={saveDashboardStrengthFocus}
         savingId={strengthFocusSaving}
         lang={lang}
-        onOpenHistory={() => goTo("training", { subTab: "history" })}
+        onOpenHistory={() => goTo("training", { subTab: "history", historyView: "activities", activityTypeFilter: "strength" })}
       />
 
       {/* Score cards */}
@@ -1144,7 +1145,7 @@ function OverviewPage({ user, profile, ready, goTo, syncStatus }) {
                 savingId={strengthFocusSaving}
                 lang={lang}
                 overdue
-                onOpenHistory={() => goTo("training", { subTab: "history" })}
+                onOpenHistory={() => goTo("training", { subTab: "history", historyView: "activities", activityTypeFilter: "strength" })}
               />
               <div style={P.actionList}>
                 {contextualActions.nextActions.map(action => {
@@ -1379,7 +1380,7 @@ function StrengthFocusNudge({ activities, drafts, onDraftChange, onSave, savingI
                   <div style={P.strengthActivityName}>{activity.name ?? activity.title ?? (lang === "vi" ? "Bài sức mạnh" : "Strength session")}</div>
                   <div style={P.strengthActivityMeta}>
                     {date ? date.toLocaleDateString(lang === "vi" ? "vi-VN" : "en-US", { day:"2-digit", month:"2-digit" }) : "—"}
-                    {(activity.durationSec || activity.movingTimeSec) ? ` · ${Math.round((activity.durationSec ?? activity.movingTimeSec) / 60)}'` : ""}
+                    {(activity.movingTimeSec || activity.durationSec) ? ` · ${Math.round((activity.movingTimeSec ?? activity.durationSec) / 60)}'` : ""}
                     {activity.calories ? ` · ${Math.round(activity.calories)} kcal` : ""}
                   </div>
                 </div>
@@ -1408,7 +1409,7 @@ function StrengthFocusNudge({ activities, drafts, onDraftChange, onSave, savingI
       </div>
       {onOpenHistory && (
         <button type="button" style={P.strengthHistoryBtn} onClick={onOpenHistory}>
-          {lang === "vi" ? "MỞ LỊCH SỬ HOẠT ĐỘNG" : "OPEN ACTIVITY HISTORY"} <Ic.Chevron />
+          {lang === "vi" ? "LỊCH SỬ TẬP LUYỆN" : "TRAINING HISTORY"} <Ic.Chevron />
         </button>
       )}
     </motion.section>

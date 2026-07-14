@@ -44,13 +44,14 @@ Latest shipped group:
 - Design-system foundation is active: the app uses canonical two-font/spacing tokens, `SectionLabel` is the single section-label component, and semantic typography/card/action/status primitives are exported from `src/components/ui` for incremental migration. Dashboard, Training and Profile have begun moving typography hotspots onto these primitives without changing engine behavior.
 - Second UI foundation pass is deployed: Race, Coach, Gear and Admin now have initial primitive migration at safe hotspots, including Gear cards/detail panels and Admin dashboard stat primitives.
 - Third UI foundation pass refined Coach execution/full-plan/cycle text semantics and Gear race-rotation card wrappers; no engine/data behavior changed.
+- UI foundation gate is now strict by default: `npm run audit:design` fails on hard-coded font/spacing regressions, and Admin Dashboard now consumes admin tokens/primitives for palette, font and key card structures instead of maintaining a page-local design island.
 
 ## Next planned product scope
 
 1. Continue Admin Config UI polish and future affiliate/admin surfaces.
 2. Broader AI Admin parser fixtures as more real race-book/service-image documents are collected.
 3. PDF Export is deferred until product reactivation.
-4. Continue incremental UI primitive migration page by page; keep it separate from engine/logic changes.
+4. Continue incremental UI primitive migration only when older surfaces are touched; keep it separate from engine/logic changes and preserve the strict design-token gate.
 
 Do not restart RSI, Prediction, Checklist or Strava S1?S3 work from old roadmap rows; those items are complete.
 

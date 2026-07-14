@@ -64,6 +64,7 @@ Deliver a deterministic D-7 Race Week Coach mode that protects taper and executi
 - Started incremental migration of Dashboard, Training and Profile typography hotspots onto semantic primitives while preserving production layout and engine logic.
 - Continued UI foundation migration across Race, Coach, Gear and Admin: Race context/offline strips, Coach engine context, Gear cards/detail panels and Admin dashboard stat primitives now use shared semantic UI/admin primitives where safe.
 - Third UI foundation pass refined Coach execution/full-plan/cycle text semantics and Gear race-rotation card wrappers while keeping all engine behavior unchanged.
+- Hardened the UI foundation gate: design-token audit is strict by default, Admin Dashboard palette/fonts now resolve through `adminTokens`, and key Admin Dashboard cards use shared admin primitives instead of page-local card/font definitions.
 
 ## Next approved product sequence
 
@@ -72,7 +73,7 @@ The next items remain `PLANNED` until explicitly activated.
 1. Continue future affiliate/admin surfaces after product/legal decisions.
 2. Broader AI Admin parser fixtures with more real race-book/service-image documents as they are collected.
 3. PDF Export remains `DEFERRED` until reactivated by product decision.
-4. Continue incremental migration from page-local inline typography/card styles to shared UI primitives; this is a UI-foundation track and must not change engine behavior.
+4. Continue incremental migration from page-local inline typography/card styles to shared UI primitives only when new UI work touches an older surface; the active gate now prevents new hard-coded font/spacing regressions.
 
 ## Blocked/deferred work
 

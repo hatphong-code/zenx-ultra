@@ -10,7 +10,7 @@
     "test": "vitest run",
     "check:encoding": "node scripts/checkEncoding.js",
     "audit:design": "node scripts/auditDesignTokens.js",
-    "audit:design:strict": "node scripts/auditDesignTokens.js --strict",
+    "audit:design:warn": "node scripts/auditDesignTokens.js --warn",
     "test:watch": "vitest"
   },
   "dependencies": {

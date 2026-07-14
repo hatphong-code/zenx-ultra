@@ -14,33 +14,41 @@ import {
   subscribeRecentActivity,
   subscribeDashboardState,
 } from "../../lib/db/adminSummaryDb";
-import { AdminKicker, AdminMetric } from "./AdminPrimitives";
+import { AdminCard, AdminHelper, AdminKicker, AdminMetric } from "./AdminPrimitives";
+import { ADMIN_COLORS, ADMIN_TYPE } from "./adminTokens";
 
 // ─── Design tokens (Topo Atlas) ─────────────────────────────────────────────
 const T = {
-  bg:       "#0A0E12",
-  surface:  "#111820",
-  card:     "#161E28",
-  border:   "#1E2B3A",
-  borderHi: "#2A3B50",
-  inkPri:   "#E8F0F8",
-  inkSec:   "#8FA8C0",
-  inkMute:  "#4A6278",
-  sunset:   "#E27D60",
-  gold:     "#F4B860",
-  teal:     "#4FB3A9",
-  indigo:   "#6C8EEF",
-  red:      "#E05555",
-  amber:    "#EF9F27",
-  green:    "#00C896",
+  bg:       ADMIN_COLORS.pageBg,
+  surface:  ADMIN_COLORS.surfaceBase,
+  card:     ADMIN_COLORS.surfaceRaised,
+  border:   ADMIN_COLORS.surfaceBorder,
+  borderHi: ADMIN_COLORS.borderStrong,
+  inkPri:   ADMIN_COLORS.textPrimary,
+  inkSec:   ADMIN_COLORS.textSecondary,
+  inkMute:  ADMIN_COLORS.textMuted,
+  sunset:   ADMIN_COLORS.accentAmber,
+  gold:     ADMIN_COLORS.accentGreen,
+  teal:     ADMIN_COLORS.accentBlue,
+  indigo:   ADMIN_COLORS.accentIndigo,
+  red:      ADMIN_COLORS.accentRed,
+  amber:    ADMIN_COLORS.accentAmber,
+  green:    ADMIN_COLORS.successGreen,
+  purple:   ADMIN_COLORS.accentPurple,
+  violet:   ADMIN_COLORS.accentViolet,
+  sky:      ADMIN_COLORS.accentSky,
+  mint:     ADMIN_COLORS.accentMint,
 };
+
+const FONT_BODY = ADMIN_TYPE.fontFamily;
+const FONT_DISPLAY = ADMIN_TYPE.fontDisplay;
 
 // Phase config
 const PHASE_META = {
-  announced:    { label: "Announced",    color: "#6C8EEF", dot: "#6C8EEF" },
-  race_book:    { label: "Race Book",    color: "#E0A24C", dot: "#E0A24C" },
-  gpx_track:    { label: "GPX Track",    color: "#57C9BE", dot: "#57C9BE" },
-  gpx_complete: { label: "Geo Complete", color: "#9A7AE8", dot: "#9A7AE8" },
+  announced:    { label: "Announced",    color: T.indigo, dot: T.indigo },
+  race_book:    { label: "Race Book",    color: T.gold, dot: T.gold },
+  gpx_track:    { label: "GPX Track",    color: T.mint, dot: T.mint },
+  gpx_complete: { label: "Geo Complete", color: T.purple, dot: T.purple },
 };
 
 const PRIORITY_COLOR = {
@@ -217,7 +225,7 @@ function StatCard({ icon, value, label, color, sub, delta, spark }) {
       {spark && <Sparkline points={spark} color={color} />}
       <AdminKicker color={T.inkMute} style={{ fontSize:10 }}>{label}</AdminKicker>
       <AdminMetric value={value ?? "-"} label="" color={color} style={{ marginTop: "-2px" }} />
-      <div style={{ fontSize:10, color:T.inkMute, fontFamily:"'IBM Plex Sans',sans-serif", display:"flex", alignItems:"center", gap: "var(--z-space-15)" }}>
+      <div style={{ fontSize:10, color:T.inkMute, fontFamily: FONT_BODY, display:"flex", alignItems:"center", gap: "var(--z-space-15)" }}>
         {delta != null && (
           <span style={{ color:deltaColor, fontWeight:600 }}>
             {deltaPos ? "+" : "-"} {Math.abs(delta)}
@@ -238,7 +246,7 @@ function PhaseBadge({ phase }) {
       background: `${m.dot}18`, border: `1px solid ${m.dot}40`,
       borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-05) var(--z-space-2)",
       fontSize: 11, color: m.color,
-      fontFamily: "'IBM Plex Sans', sans-serif", letterSpacing: "0.05em",
+      fontFamily: FONT_BODY, letterSpacing: "0.05em",
       whiteSpace: "nowrap",
     }}>
       <span style={{ width: 5, height: 5, borderRadius: "50%", background: m.dot, flexShrink: 0 }} />
@@ -257,7 +265,7 @@ function IssueBadge({ count, type = "issue" }) {
       background: `${color}18`, border: `1px solid ${color}40`,
       borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-05) var(--z-space-2)",
       fontSize: 11, color, fontWeight: 600,
-      fontFamily: "'Space Grotesk', sans-serif",
+      fontFamily: FONT_DISPLAY,
     }}>
       {count}
     </span>
@@ -296,18 +304,18 @@ function MilestoneRow({ race, milestone, onClick }) {
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{
           fontSize: 12, color: T.inkPri,
-          fontFamily: "'IBM Plex Sans', sans-serif",
+          fontFamily: FONT_BODY,
           whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
         }}>
           {race.displayName || race.eventName || "Unknown"}
         </div>
-        <div style={{ fontSize: 11, color: T.inkMute, fontFamily: "'IBM Plex Sans', sans-serif" }}>
+        <div style={{ fontSize: 11, color: T.inkMute, fontFamily: FONT_BODY }}>
           {milestone?.type?.replace(/_/g, " ") || milestone?.phase?.replace(/_/g, " ")}
         </div>
       </div>
       <span style={{
         fontSize: 11, color: urgentColor,
-        fontFamily: "'Space Grotesk', sans-serif", fontWeight: 600,
+        fontFamily: FONT_DISPLAY, fontWeight: 600,
         flexShrink: 0,
       }}>
         {overdue ? `${Math.abs(days)}d late` : days === 0 ? "today" : `T-${days}d`}
@@ -338,7 +346,7 @@ function ActivityRow({ entry }) {
       alignItems:"center", gap: "var(--z-space-3)",
       padding: "var(--z-space-2) var(--z-space-3)",
       borderBottom:`1px solid ${T.border}`,
-      fontSize:11, fontFamily:"'IBM Plex Sans',sans-serif",
+      fontSize:11, fontFamily: FONT_BODY,
     }}>
       {/* Time */}
       <div style={{ color:T.inkMute, fontFamily:"var(--z-font-body)", fontSize:10, whiteSpace:"nowrap" }} title={entry.ts || ""}>
@@ -350,7 +358,7 @@ function ActivityRow({ entry }) {
         <div style={{ width:7, height:7, borderRadius:"50%", background:meta.color, flexShrink:0 }} />
         <span style={{
           fontSize:10, fontWeight:800, color:meta.color,
-          fontFamily:"'Space Grotesk',sans-serif", letterSpacing:"0.04em",
+          fontFamily: FONT_DISPLAY, letterSpacing:"0.04em",
           flexShrink:0,
         }}>{meta.label}</span>
         <span style={{ color:T.inkPri, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
@@ -376,13 +384,15 @@ function PipelineBar({ races }) {
   const phases  = ["announced","race_book","gpx_track","gpx_complete"];
   const counts  = phases.map(ph => races.filter(r => r.dataPhase === ph).length);
   const total   = races.length || 1;
-  const colors  = ["#6C8EEF", "#E0A24C", "#57C9BE", "#9A7AE8"];
+  const colors  = [T.indigo, T.gold, T.mint, T.purple];
   const labels  = ["Announced","Race Book","GPX Track","Geo Complete"];
   return (
-    <div style={{ background:T.card, border:`1px solid ${T.border}`, borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-4) calc(var(--z-space-4) + var(--z-space-1))", display:"flex", flexDirection:"column" }}>
-      <div style={{ fontSize:10, letterSpacing:"0.12em", textTransform:"uppercase", color:T.inkMute, fontFamily:"'Space Grotesk',sans-serif", marginBottom: "var(--z-space-3)", display:"flex", justifyContent:"space-between" }}>
-        <span>Data Pipeline</span>
-        <span>{races.length} races</span>
+    <AdminCard style={{ display:"flex", flexDirection:"column" }}>
+      <div style={{ marginBottom: "var(--z-space-3)", display:"flex", justifyContent:"space-between" }}>
+        <AdminKicker>
+          Data Pipeline
+        </AdminKicker>
+        <AdminKicker>{races.length} races</AdminKicker>
       </div>
       <div style={{ display:"flex", height:10, borderRadius: "var(--z-radius-sm)", overflow:"hidden", marginBottom: "var(--z-space-35)", gap: "var(--z-space-05)" }}>
         {phases.map((ph,i) => counts[i] > 0 && (
@@ -392,26 +402,26 @@ function PipelineBar({ races }) {
       <div style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gap: "var(--z-space-2)" }}>
         {phases.map((ph,i) => (
           <div key={ph}>
-            <div style={{ fontSize:20, fontWeight:700, color:colors[i], fontFamily:"'Space Grotesk',sans-serif", lineHeight:1, marginBottom: "var(--z-space-1)" }}>{counts[i]}</div>
-            <div style={{ fontSize:9, textTransform:"uppercase", letterSpacing:"0.1em", color:colors[i], opacity:0.8, fontFamily:"'Space Grotesk',sans-serif", marginBottom: "var(--z-space-05)", whiteSpace:"nowrap" }}>{labels[i]}</div>
+            <div style={{ fontSize:20, fontWeight:700, color:colors[i], fontFamily: FONT_DISPLAY, lineHeight:1, marginBottom: "var(--z-space-1)" }}>{counts[i]}</div>
+            <div style={{ fontSize:9, textTransform:"uppercase", letterSpacing:"0.1em", color:colors[i], opacity:0.8, fontFamily: FONT_DISPLAY, marginBottom: "var(--z-space-05)", whiteSpace:"nowrap" }}>{labels[i]}</div>
             <div style={{ fontSize:10, color:T.inkMute, whiteSpace:"nowrap" }}>{Math.round(counts[i]/total*100)}%</div>
           </div>
         ))}
       </div>
-    </div>
+    </AdminCard>
   );
 }
 
 // ─── MissingDataPanel widget ──────────────────────────────────────────────────
 const MISSING_META = {
-  qualifications: { label:"Qualifications",  color:"#8B6FD4", action:"Race drawer" },
-  mandatoryGear:  { label:"Mandatory Gear",  color:"#E27D60", action:"Gear matrix" },
-  checkpoints:    { label:"Checkpoints",     color:"#EF9F27", action:"Import Mode 2" },
-  cutoffs:        { label:"Cutoffs",         color:"#F4B860", action:"CP table" },
-  gpxTrack:       { label:"GPX Track",       color:"#4FB3A9", action:"Import Mode 3" },
-  elevationGain:  { label:"Elevation Gain",  color:"#6C8EEF", action:"GPX/Admin" },
-  specialRules:   { label:"Special Rules",   color:"#9FAEA7", action:"Race drawer" },
-  terrainType:    { label:"Terrain Type",    color:"#9FAEA7", action:"Race drawer" },
+  qualifications: { label:"Qualifications",  color:T.violet, action:"Race drawer" },
+  mandatoryGear:  { label:"Mandatory Gear",  color:T.sunset, action:"Gear matrix" },
+  checkpoints:    { label:"Checkpoints",     color:T.amber, action:"Import Mode 2" },
+  cutoffs:        { label:"Cutoffs",         color:T.gold, action:"CP table" },
+  gpxTrack:       { label:"GPX Track",       color:T.teal, action:"Import Mode 3" },
+  elevationGain:  { label:"Elevation Gain",  color:T.indigo, action:"GPX/Admin" },
+  specialRules:   { label:"Special Rules",   color:T.inkMute, action:"Race drawer" },
+  terrainType:    { label:"Terrain Type",    color:T.inkMute, action:"Race drawer" },
 };
 
 function MissingDataPanel({ races, onFieldClick, activeField }) {
@@ -423,16 +433,16 @@ function MissingDataPanel({ races, onFieldClick, activeField }) {
 
   const total = counts.reduce((s,[,c])=>s+c,0);
   if (!counts.length) return (
-    <div style={{ background:T.card, border:`1px solid ${T.border}`, borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-4) calc(var(--z-space-4) + var(--z-space-1))" }}>
-      <div style={{ fontSize:10, letterSpacing:"0.12em", textTransform:"uppercase", color:T.inkMute, fontFamily:"'Space Grotesk',sans-serif", marginBottom: "var(--z-space-25)" }}>Missing Data</div>
-      <div style={{ fontSize:12, color:T.teal }}>OK No missing fields detected</div>
-    </div>
+    <AdminCard>
+      <AdminKicker style={{ marginBottom: "var(--z-space-25)" }}>Missing Data</AdminKicker>
+      <AdminHelper color={T.teal}>OK No missing fields detected</AdminHelper>
+    </AdminCard>
   );
 
   return (
-    <div style={{ background:T.card, border:`1px solid ${T.border}`, borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-4) calc(var(--z-space-4) + var(--z-space-1))", display:"flex", flexDirection:"column" }}>
-      <div style={{ fontSize:10, letterSpacing:"0.12em", textTransform:"uppercase", color:T.inkMute, fontFamily:"'Space Grotesk',sans-serif", marginBottom: "var(--z-space-3)", display:"flex", justifyContent:"space-between" }}>
-        <span>Missing Data</span>
+    <AdminCard style={{ display:"flex", flexDirection:"column" }}>
+      <div style={{ marginBottom: "var(--z-space-3)", display:"flex", justifyContent:"space-between" }}>
+        <AdminKicker>Missing Data</AdminKicker>
         <span style={{ color:T.red }}>{total} total</span>
       </div>
       <div style={{ display:"flex", flexDirection:"column", gap: "var(--z-space-2)" }}>
@@ -458,12 +468,12 @@ function MissingDataPanel({ races, onFieldClick, activeField }) {
                   <div key={i} style={{ width:7, height:7, borderRadius: "var(--z-radius-sm)", background:i<max8?dotColor:T.border }} />
                 ))}
               </div>
-              <div style={{ fontSize:11, fontWeight:700, color:dotColor, fontFamily:"'Space Grotesk',sans-serif", width:18, textAlign:"right", flexShrink:0 }}>{count}</div>
+              <div style={{ fontSize:11, fontWeight:700, color:dotColor, fontFamily: FONT_DISPLAY, width:18, textAlign:"right", flexShrink:0 }}>{count}</div>
             </div>
           );
         })}
       </div>
-    </div>
+    </AdminCard>
   );
 }
 
@@ -483,7 +493,7 @@ function GeographyPanel({ races }) {
 
   return (
     <div style={{ background:T.card, border:`1px solid ${T.border}`, borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-4) calc(var(--z-space-4) + var(--z-space-1))", display:"flex", flexDirection:"column" }}>
-      <div style={{ fontSize:10, letterSpacing:"0.12em", textTransform:"uppercase", color:T.inkMute, fontFamily:"'Space Grotesk',sans-serif", marginBottom: "var(--z-space-3)", display:"flex", justifyContent:"space-between" }}>
+      <div style={{ fontSize:10, letterSpacing:"0.12em", textTransform:"uppercase", color:T.inkMute, fontFamily: FONT_DISPLAY, marginBottom: "var(--z-space-3)", display:"flex", justifyContent:"space-between" }}>
         <span>Geography</span>
         <span>{byCountry.length} countries</span>
       </div>
@@ -496,11 +506,11 @@ function GeographyPanel({ races }) {
             const pct   = count / maxCount;
             return (
               <div key={cc} style={{ display:"flex", alignItems:"center", gap: "var(--z-space-25)" }}>
-                <div style={{ width:28, fontSize:11, fontWeight:700, color:T.inkSec, fontFamily:"'Space Grotesk',sans-serif", flexShrink:0 }}>{cc}</div>
+                <div style={{ width:28, fontSize:11, fontWeight:700, color:T.inkSec, fontFamily: FONT_DISPLAY, flexShrink:0 }}>{cc}</div>
                 <div style={{ flex:1, height:6, borderRadius: "var(--z-radius-sm)", background:T.border, overflow:"hidden" }}>
                   <div style={{ width:`${pct*100}%`, height:"100%", background:color, borderRadius: "var(--z-radius-sm)", transition:"width 0.4s ease" }} />
                 </div>
-                <div style={{ fontSize:11, fontWeight:700, color:T.inkPri, fontFamily:"'Space Grotesk',sans-serif", width:20, textAlign:"right", flexShrink:0 }}>{count}</div>
+                <div style={{ fontSize:11, fontWeight:700, color:T.inkPri, fontFamily: FONT_DISPLAY, width:20, textAlign:"right", flexShrink:0 }}>{count}</div>
               </div>
             );
           })}
@@ -525,11 +535,11 @@ function ContributorsPanel({ entries }) {
   }, [entries]);
 
   const maxEdits = byEditor[0]?.count || 1;
-  const editorColors = [T.sunset, T.teal, T.gold, T.indigo, "#8B6FD4"];
+  const editorColors = [T.sunset, T.teal, T.gold, T.indigo, T.violet];
 
   return (
     <div style={{ background:T.card, border:`1px solid ${T.border}`, borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-4) calc(var(--z-space-4) + var(--z-space-1))", display:"flex", flexDirection:"column" }}>
-      <div style={{ fontSize:10, letterSpacing:"0.12em", textTransform:"uppercase", color:T.inkMute, fontFamily:"'Space Grotesk',sans-serif", marginBottom: "var(--z-space-3)", display:"flex", justifyContent:"space-between" }}>
+      <div style={{ fontSize:10, letterSpacing:"0.12em", textTransform:"uppercase", color:T.inkMute, fontFamily: FONT_DISPLAY, marginBottom: "var(--z-space-3)", display:"flex", justifyContent:"space-between" }}>
         <span>Contributors</span>
         <span>last 50 actions</span>
       </div>
@@ -543,15 +553,15 @@ function ContributorsPanel({ entries }) {
                 width:28, height:28, borderRadius: "var(--z-radius-sm)", flexShrink:0,
                 background:`linear-gradient(135deg, ${editorColors[i]}, ${editorColors[i]}88)`,
                 display:"flex", alignItems:"center", justifyContent:"center",
-                fontSize:11, fontWeight:800, color:"#0A0E12",
-                fontFamily:"'Space Grotesk',sans-serif",
+                fontSize:11, fontWeight:800, color:T.bg,
+                fontFamily: FONT_DISPLAY,
               }}>
                 {actor.name.substring(0,2).toUpperCase()}
               </div>
               <div style={{ flex:1, minWidth:0 }}>
                 <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom: "var(--z-space-1)" }}>
                   <span style={{ fontSize:12, color:T.inkPri, fontWeight:600, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{actor.name}</span>
-                  <span style={{ fontSize:11, fontWeight:700, color:editorColors[i], fontFamily:"'Space Grotesk',sans-serif" }}>{count}</span>
+                  <span style={{ fontSize:11, fontWeight:700, color:editorColors[i], fontFamily: FONT_DISPLAY }}>{count}</span>
                 </div>
                 <div style={{ fontSize:10, color:T.inkMute, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis", marginBottom: "var(--z-space-1)" }}>
                   {actor.email || "-"} - {actor.roleLabel}
@@ -570,7 +580,7 @@ function ContributorsPanel({ entries }) {
 }
 
 // ─── Aggregate widgets ───────────────────────────────────────────────────────
-const USER_COUNTRY_COLORS = ["#4FB3A9","#E27D60","#F4B860","#6C8EEF","#8B6FD4","#00C896","#EF9F27","#9FAEA7"];
+const USER_COUNTRY_COLORS = [T.teal, T.sunset, T.gold, T.indigo, T.violet, T.green, T.amber, T.inkMute];
 
 function UserStatsPanel({ stats }) {
   const data = stats || { total: 0, active30: 0, active7: 0, countries: [] };
@@ -578,7 +588,7 @@ function UserStatsPanel({ stats }) {
 
   return (
     <div style={{ background:T.card, border:`1px solid ${T.border}`, borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-4) calc(var(--z-space-4) + var(--z-space-1))", display:"flex", flexDirection:"column" }}>
-      <div style={{ fontSize:10, letterSpacing:"0.12em", textTransform:"uppercase", color:T.inkMute, fontFamily:"'Space Grotesk',sans-serif", marginBottom: "var(--z-space-3)", display:"flex", justifyContent:"space-between" }}>
+      <div style={{ fontSize:10, letterSpacing:"0.12em", textTransform:"uppercase", color:T.inkMute, fontFamily: FONT_DISPLAY, marginBottom: "var(--z-space-3)", display:"flex", justifyContent:"space-between" }}>
         <span>User Stats</span>
         <span style={{ color:T.indigo }}>{data.total} total</span>
       </div>
@@ -591,7 +601,7 @@ function UserStatsPanel({ stats }) {
             { val:data.active7, label:"Active 7d", color:T.green },
           ].map(({ val, label, color }) => (
             <div key={label} style={{ textAlign:"center" }}>
-              <div style={{ fontSize:22, fontWeight:700, color, fontFamily:"'Space Grotesk',sans-serif", lineHeight:1 }}>{val || 0}</div>
+              <div style={{ fontSize:22, fontWeight:700, color, fontFamily: FONT_DISPLAY, lineHeight:1 }}>{val || 0}</div>
               <div style={{ fontSize:9, color:T.inkMute, marginTop: "var(--z-space-1)", textTransform:"uppercase", letterSpacing:"0.06em" }}>{label}</div>
             </div>
           ))}
@@ -607,18 +617,18 @@ function UserStatsPanel({ stats }) {
 
         <div style={{ height:1, background:T.border }} />
         <div style={{ flex:1 }}>
-          <div style={{ fontSize:9, letterSpacing:"0.1em", textTransform:"uppercase", color:T.inkMute, fontFamily:"'Space Grotesk',sans-serif", marginBottom: "var(--z-space-2)" }}>By Country</div>
+          <div style={{ fontSize:9, letterSpacing:"0.1em", textTransform:"uppercase", color:T.inkMute, fontFamily: FONT_DISPLAY, marginBottom: "var(--z-space-2)" }}>By Country</div>
           {!data.countries?.length ? (
             <div style={{ fontSize:11, color:T.inkMute }}>No country data yet</div>
           ) : (
             <div style={{ display:"flex", flexDirection:"column", gap: "var(--z-space-15)" }}>
               {data.countries.map(({ code, count }, i) => (
                 <div key={code} style={{ display:"flex", alignItems:"center", gap: "var(--z-space-2)" }}>
-                  <div style={{ width:24, fontSize:11, fontWeight:700, color:T.inkSec, fontFamily:"'Space Grotesk',sans-serif", flexShrink:0 }}>{code}</div>
+                  <div style={{ width:24, fontSize:11, fontWeight:700, color:T.inkSec, fontFamily: FONT_DISPLAY, flexShrink:0 }}>{code}</div>
                   <div style={{ flex:1, height:5, borderRadius: "var(--z-radius-sm)", background:T.border, overflow:"hidden" }}>
                     <div style={{ height:"100%", width:`${count/maxCountry*100}%`, background:USER_COUNTRY_COLORS[i % USER_COUNTRY_COLORS.length], borderRadius: "var(--z-radius-sm)" }} />
                   </div>
-                  <div style={{ fontSize:11, fontWeight:700, color:T.inkPri, fontFamily:"'Space Grotesk',sans-serif", width:20, textAlign:"right", flexShrink:0 }}>{count}</div>
+                  <div style={{ fontSize:11, fontWeight:700, color:T.inkPri, fontFamily: FONT_DISPLAY, width:20, textAlign:"right", flexShrink:0 }}>{count}</div>
                 </div>
               ))}
             </div>
@@ -629,7 +639,7 @@ function UserStatsPanel({ stats }) {
   );
 }
 
-const GEAR_COLORS = ["#D85855","#4FB3A9","#7FA2C8","#F4B860","#A78BC9","#E27D60","#00C896","#9FAEA7"];
+const GEAR_COLORS = [T.red, T.teal, T.sky, T.gold, T.purple, T.sunset, T.green, T.inkMute];
 
 function GearRegistryPanel({ stats }) {
   const data = stats || { total: 0, categories: [], products: 0, affiliatePct: 0, critical: 0 };
@@ -656,7 +666,7 @@ function GearRegistryPanel({ stats }) {
 
   return (
     <div style={{ background:T.card, border:`1px solid ${T.border}`, borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-4) calc(var(--z-space-4) + var(--z-space-1))", display:"flex", flexDirection:"column", minHeight:260 }}>
-      <div style={{ fontSize:10, letterSpacing:"0.18em", textTransform:"uppercase", color:T.inkMute, fontFamily:"'Space Grotesk',sans-serif", marginBottom: "var(--z-space-4)", display:"flex", alignItems:"center", gap: "var(--z-space-2)" }}>
+      <div style={{ fontSize:10, letterSpacing:"0.18em", textTransform:"uppercase", color:T.inkMute, fontFamily: FONT_DISPLAY, marginBottom: "var(--z-space-4)", display:"flex", alignItems:"center", gap: "var(--z-space-2)" }}>
         <span>Gear Registry</span>
         <span style={{
           fontSize:10,
@@ -702,7 +712,7 @@ function GearRegistryPanel({ stats }) {
             fill={T.inkPri}
             fontSize="27"
             fontWeight="800"
-            fontFamily="'Space Grotesk', sans-serif"
+            fontFamily={FONT_DISPLAY}
           >
             {total}
           </text>
@@ -726,7 +736,7 @@ function GearRegistryPanel({ stats }) {
               <div key={category} style={{ display:"grid", gridTemplateColumns:"12px 1fr auto", alignItems:"center", gap: "var(--z-space-2)" }}>
                 <div style={{ width:8, height:8, borderRadius: "var(--z-radius-sm)", background:color }} />
                 <span style={{ fontSize:12, color:T.inkSec, textTransform:"capitalize", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{category}</span>
-                <span style={{ fontSize:12, fontWeight:800, color:T.inkPri, fontFamily:"'Space Grotesk',sans-serif" }}>{count}</span>
+                <span style={{ fontSize:12, fontWeight:800, color:T.inkPri, fontFamily: FONT_DISPLAY }}>{count}</span>
               </div>
             ))}
             {!segments.length && <div style={{ fontSize:12, color:T.inkMute }}>No gear category data yet</div>}
@@ -736,9 +746,9 @@ function GearRegistryPanel({ stats }) {
 
       <div style={{ height:1, background:T.border, margin: "var(--z-space-5) var(--z-space-0) var(--z-space-35)" }} />
       <div style={{ display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap: "var(--z-space-3)" }}>
-        <div><div style={{ fontSize:22, fontWeight:800, color:T.sunset, fontFamily:"'Space Grotesk',sans-serif", lineHeight:1 }}>{data.critical || 0}</div><div style={{ fontSize:9, color:T.inkMute, textTransform:"uppercase", letterSpacing:"0.16em", marginTop: "var(--z-space-1)" }}>Critical</div></div>
-        <div><div style={{ fontSize:22, fontWeight:800, color:T.inkPri, fontFamily:"'Space Grotesk',sans-serif", lineHeight:1 }}>{data.products || 0}</div><div style={{ fontSize:9, color:T.inkMute, textTransform:"uppercase", letterSpacing:"0.16em", marginTop: "var(--z-space-1)" }}>Products</div></div>
-        <div><div style={{ fontSize:22, fontWeight:800, color:T.gold, fontFamily:"'Space Grotesk',sans-serif", lineHeight:1 }}>{data.affiliatePct || 0}%</div><div style={{ fontSize:9, color:T.inkMute, textTransform:"uppercase", letterSpacing:"0.16em", marginTop: "var(--z-space-1)" }}>Affiliate</div></div>
+        <div><div style={{ fontSize:22, fontWeight:800, color:T.sunset, fontFamily: FONT_DISPLAY, lineHeight:1 }}>{data.critical || 0}</div><div style={{ fontSize:9, color:T.inkMute, textTransform:"uppercase", letterSpacing:"0.16em", marginTop: "var(--z-space-1)" }}>Critical</div></div>
+        <div><div style={{ fontSize:22, fontWeight:800, color:T.inkPri, fontFamily: FONT_DISPLAY, lineHeight:1 }}>{data.products || 0}</div><div style={{ fontSize:9, color:T.inkMute, textTransform:"uppercase", letterSpacing:"0.16em", marginTop: "var(--z-space-1)" }}>Products</div></div>
+        <div><div style={{ fontSize:22, fontWeight:800, color:T.gold, fontFamily: FONT_DISPLAY, lineHeight:1 }}>{data.affiliatePct || 0}%</div><div style={{ fontSize:9, color:T.inkMute, textTransform:"uppercase", letterSpacing:"0.16em", marginTop: "var(--z-space-1)" }}>Affiliate</div></div>
       </div>
     </div>
   );
@@ -761,7 +771,7 @@ function RaceCalendar({ races, onRaceClick }) {
   if (upcoming.length === 0) {
     return (
       <div style={{ background:T.card, border:`1px solid ${T.border}`, borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-4) calc(var(--z-space-4) + var(--z-space-1))" }}>
-        <div style={{ fontSize:10, letterSpacing:"0.12em", textTransform:"uppercase", color:T.inkMute, fontFamily:"'Space Grotesk',sans-serif", marginBottom: "var(--z-space-2)" }}>Race Calendar</div>
+        <div style={{ fontSize:10, letterSpacing:"0.12em", textTransform:"uppercase", color:T.inkMute, fontFamily: FONT_DISPLAY, marginBottom: "var(--z-space-2)" }}>Race Calendar</div>
         <div style={{ fontSize:12, color:T.inkMute }}>No upcoming races with start dates</div>
       </div>
     );
@@ -775,16 +785,16 @@ function RaceCalendar({ races, onRaceClick }) {
   });
   const months = Object.values(byMonth).slice(0, 8);
   const phaseColors = {
-    announced: "#6C8EEF",
-    race_book: "#E0A24C",
-    gpx_track: "#57C9BE",
-    gpx_complete: "#9A7AE8",
+    announced: T.indigo,
+    race_book: T.gold,
+    gpx_track: T.mint,
+    gpx_complete: T.purple,
   };
 
   return (
     <div style={{ background:T.card, border:`1px solid ${T.border}`, borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-4) calc(var(--z-space-4) + var(--z-space-1))", overflowX:"auto" }}>
       <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom: "var(--z-space-35)" }}>
-        <div style={{ fontSize:10, letterSpacing:"0.12em", textTransform:"uppercase", color:T.inkMute, fontFamily:"'Space Grotesk',sans-serif" }}>
+        <div style={{ fontSize:10, letterSpacing:"0.12em", textTransform:"uppercase", color:T.inkMute, fontFamily: FONT_DISPLAY }}>
           Race Calendar <span style={{ marginLeft:8, color:T.teal }}>{upcoming.length} upcoming</span>
         </div>
         <div style={{ fontSize:10, color:T.inkMute }}>
@@ -802,7 +812,7 @@ function RaceCalendar({ races, onRaceClick }) {
           return (
             <div key={`${year}-${month}`}>
               <div style={{ display:"flex", alignItems:"baseline", gap: "var(--z-space-1)", marginBottom: "var(--z-space-15)" }}>
-                <span style={{ fontFamily:"'Space Grotesk',sans-serif", fontWeight:700, fontSize:13, color:isNow ? T.sunset : T.inkPri }}>
+                <span style={{ fontFamily: FONT_DISPLAY, fontWeight:700, fontSize:13, color:isNow ? T.sunset : T.inkPri }}>
                   {MONTH_NAMES[month]}{year !== now.getFullYear() ? <span style={{ fontSize:9, color:T.inkMute, fontWeight:400 }}> '{String(year).slice(2)}</span> : null}
                 </span>
                 <span style={{ fontSize:10, color:T.inkMute, lineHeight:1 }}>{monthRaces.length}</span>
@@ -859,12 +869,12 @@ function RaceCalendar({ races, onRaceClick }) {
         minWidth:600,
       }}>
         {Object.entries(PHASE_META).map(([phase, meta]) => (
-          <div key={phase} style={{ display:"inline-flex", alignItems:"center", gap: "var(--z-space-15)", fontSize:10, color:T.inkSec, fontFamily:"'IBM Plex Sans',sans-serif" }}>
+          <div key={phase} style={{ display:"inline-flex", alignItems:"center", gap: "var(--z-space-15)", fontSize:10, color:T.inkSec, fontFamily: FONT_BODY }}>
             <span style={{ width:8, height:8, borderRadius: "var(--z-radius-sm)", background:meta.dot, flexShrink:0 }} />
             <span>{meta.label}</span>
           </div>
         ))}
-        <div style={{ display:"inline-flex", alignItems:"center", gap: "var(--z-space-15)", fontSize:10, color:T.inkSec, fontFamily:"'IBM Plex Sans',sans-serif" }}>
+        <div style={{ display:"inline-flex", alignItems:"center", gap: "var(--z-space-15)", fontSize:10, color:T.inkSec, fontFamily: FONT_BODY }}>
           <span style={{ width:8, height:8, borderRadius: "var(--z-radius-sm)", border:`1px solid ${T.red}`, flexShrink:0 }} />
           <span>Conflict</span>
         </div>
@@ -1034,11 +1044,11 @@ export default function AdminDashboardTab({ onNavigateToRace }) {
       boxSizing: "border-box",
       background: T.bg,
       padding: "var(--z-space-5) var(--z-space-6)",
-      fontFamily: "'IBM Plex Sans', sans-serif",
+      fontFamily: FONT_BODY,
       color: T.inkPri,
     },
     sectionTitle: {
-      fontFamily: "'Space Grotesk', sans-serif",
+      fontFamily: FONT_DISPLAY,
       fontWeight: 700,
       fontSize: 12,
       letterSpacing: "0.12em",
@@ -1060,7 +1070,7 @@ export default function AdminDashboardTab({ onNavigateToRace }) {
       userSelect: "none",
     },
     panelTitle: {
-      fontFamily: "'Space Grotesk', sans-serif",
+      fontFamily: FONT_DISPLAY,
       fontWeight: 700,
       fontSize: 13,
       color: T.inkPri,
@@ -1070,7 +1080,7 @@ export default function AdminDashboardTab({ onNavigateToRace }) {
       padding: "var(--z-space-25) var(--z-space-3)",
       textAlign: "left",
       fontSize: 10,
-      fontFamily: "'Space Grotesk', sans-serif",
+      fontFamily: FONT_DISPLAY,
       letterSpacing: "0.1em",
       textTransform: "uppercase",
       color: T.inkMute,
@@ -1093,7 +1103,7 @@ export default function AdminDashboardTab({ onNavigateToRace }) {
       padding: "var(--z-space-1) var(--z-space-25)",
       fontSize: 11,
       cursor: "pointer",
-      fontFamily: "'IBM Plex Sans', sans-serif",
+      fontFamily: FONT_BODY,
       transition: "all 0.15s",
     }),
     searchInput: {
@@ -1104,7 +1114,7 @@ export default function AdminDashboardTab({ onNavigateToRace }) {
       fontSize: 12,
       padding: "var(--z-space-15) var(--z-space-3)",
       outline: "none",
-      fontFamily: "'IBM Plex Sans', sans-serif",
+      fontFamily: FONT_BODY,
       width: 200,
     },
   };
@@ -1135,16 +1145,16 @@ export default function AdminDashboardTab({ onNavigateToRace }) {
 
       {/* ── Header ── */}
       <div style={{ marginBottom: "calc(var(--z-space-4) + var(--z-space-1))" }}>
-        <div style={{ fontSize:10, letterSpacing:"0.12em", textTransform:"uppercase", color:T.inkMute, fontFamily:"'Space Grotesk',sans-serif", marginBottom: "var(--z-space-1)" }}>
+        <div style={{ fontSize:10, letterSpacing:"0.12em", textTransform:"uppercase", color:T.inkMute, fontFamily: FONT_DISPLAY, marginBottom: "var(--z-space-1)" }}>
           OVERVIEW - COMMAND CENTER
         </div>
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap: "var(--z-space-3)" }}>
-          <div style={{ fontFamily:"'Space Grotesk',sans-serif", fontWeight:700, fontSize:24, color:T.inkPri, letterSpacing:"-0.02em" }}>
+          <div style={{ fontFamily: FONT_DISPLAY, fontWeight:700, fontSize:24, color:T.inkPri, letterSpacing:"-0.02em" }}>
             Registry at a Glance
           </div>
           <div style={{ display:"flex", alignItems:"center", gap: "var(--z-space-2)", flexShrink:0 }}>
             <div style={{ width:7, height:7, borderRadius:"50%", background:T.teal, boxShadow:`0 0 6px ${T.teal}` }} />
-            <span style={{ fontSize:11, color:T.inkMute, fontFamily:"'IBM Plex Sans',sans-serif" }}>
+            <span style={{ fontSize:11, color:T.inkMute, fontFamily: FONT_BODY }}>
               {raceHealth?.updatedAt
                 ? `Synced ${fmtRelTime(raceHealth.updatedAt)} - live aggregate`
                 : "Connecting..."
@@ -1204,21 +1214,21 @@ export default function AdminDashboardTab({ onNavigateToRace }) {
             const overdue   = milestoneAlerts.filter(r => r.nextMilestone?.overdue).length;
             const upcoming7 = milestoneAlerts.filter(r => !r.nextMilestone?.overdue && r.nextMilestone?.daysRemaining <= 7).length;
             return (
-              <div key="ml" style={{ background:T.card, border:`1px solid ${T.border}`, borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-4) calc(var(--z-space-4) + var(--z-space-1))", display:"flex", flexDirection:"column", minWidth:0, overflow:"hidden" }}>
+              <AdminCard key="ml" style={{ display:"flex", flexDirection:"column", minWidth:0, overflow:"hidden" }}>
                 {/* Flat header — same style as Gear Registry, Missing Data */}
-                <div style={{ fontSize:10, letterSpacing:"0.12em", textTransform:"uppercase", color:T.inkMute, fontFamily:"'Space Grotesk',sans-serif", marginBottom: "var(--z-space-1)", display:"flex", justifyContent:"space-between" }}>
+                <div style={{ fontSize:10, letterSpacing:"0.12em", textTransform:"uppercase", color:T.inkMute, fontFamily: FONT_DISPLAY, marginBottom: "var(--z-space-1)", display:"flex", justifyContent:"space-between" }}>
                   <span>Milestone Alerts</span>
                   <span style={{ color:T.inkMute }}>{milestoneAlerts.length} races</span>
                 </div>
                 {/* Inline summary — overdue + upcoming on same header line */}
                 <div style={{ display:"flex", gap: "var(--z-space-3)", marginBottom: "var(--z-space-25)" }}>
                   {overdue > 0 && (
-                    <span style={{ fontSize:10, color:T.red, fontFamily:"'Space Grotesk',sans-serif", fontWeight:600 }}>
+                    <span style={{ fontSize:10, color:T.red, fontFamily: FONT_DISPLAY, fontWeight:600 }}>
                       ! {overdue} overdue
                     </span>
                   )}
                   {upcoming7 > 0 && (
-                    <span style={{ fontSize:10, color:T.amber, fontFamily:"'Space Grotesk',sans-serif", fontWeight:600 }}>
+                    <span style={{ fontSize:10, color:T.amber, fontFamily: FONT_DISPLAY, fontWeight:600 }}>
                       * {upcoming7} due within 7d
                     </span>
                   )}
@@ -1234,7 +1244,7 @@ export default function AdminDashboardTab({ onNavigateToRace }) {
                     <MilestoneRow key={race.raceId||i} race={race} milestone={race.nextMilestone} onClick={() => handleWidgetNav(race.raceId)} />
                   ))}
                 </div>
-              </div>
+              </AdminCard>
             );
           })(),
         ].filter(Boolean);
@@ -1254,7 +1264,7 @@ export default function AdminDashboardTab({ onNavigateToRace }) {
         return (
           <div style={{ background:T.card, border:`1px solid ${T.border}`, borderRadius: "var(--z-radius-lg)", marginBottom: "var(--z-space-4)" }}>
             <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding: "var(--z-space-3) var(--z-space-4)", borderBottom:`1px solid ${T.border}` }}>
-              <div style={{ fontFamily:"'Space Grotesk',sans-serif", fontWeight:700, fontSize:12, color:T.inkPri, display:"flex", alignItems:"center", gap: "var(--z-space-2)" }}>
+              <div style={{ fontFamily: FONT_DISPLAY, fontWeight:700, fontSize:12, color:T.inkPri, display:"flex", alignItems:"center", gap: "var(--z-space-2)" }}>
                 <span style={{ color:T.teal }}>~</span> Activity Stream
               </div>
               <span style={{ fontSize:11, color:T.inkMute }}>{entries.length} events</span>
@@ -1302,7 +1312,7 @@ export default function AdminDashboardTab({ onNavigateToRace }) {
                 style={{
                   background:`${T.teal}18`, border:`1px solid ${T.teal}50`,
                   color:T.teal, borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-1) var(--z-space-25)",
-                  fontSize:11, cursor:"pointer", fontFamily:"'IBM Plex Sans',sans-serif",
+                  fontSize:11, cursor:"pointer", fontFamily: FONT_BODY,
                 }}
               >
                 x {filterMissingField.replace(/([A-Z])/g," $1").trim()}
@@ -1347,7 +1357,7 @@ export default function AdminDashboardTab({ onNavigateToRace }) {
                     whileHover={{ backgroundColor:`${T.teal}08` }}
                   >
                     <td style={S.tdCell}>
-                      <div style={{ fontWeight:600, color:T.inkPri, fontFamily:"'Space Grotesk',sans-serif", fontSize:12, whiteSpace:"nowrap" }}>
+                      <div style={{ fontWeight:600, color:T.inkPri, fontFamily: FONT_DISPLAY, fontSize:12, whiteSpace:"nowrap" }}>
                         {row.displayName||"-"}
                       </div>
                       {row.eventName && row.eventName !== row.displayName && (
@@ -1363,7 +1373,7 @@ export default function AdminDashboardTab({ onNavigateToRace }) {
                           <div style={{ fontSize:11, color:T.inkSec, whiteSpace:"nowrap" }}>
                             {row.nextMilestone.type?.replace(/_/g," ")||row.nextMilestone.phase?.replace(/_/g," ")}
                           </div>
-                          <div style={{ fontSize:11, fontWeight:600, fontFamily:"'Space Grotesk',sans-serif",
+                          <div style={{ fontSize:11, fontWeight:600, fontFamily: FONT_DISPLAY,
                             color:row.nextMilestone.overdue?T.red:row.nextMilestone.daysRemaining<=7?T.amber:T.inkMute }}>
                             {relDays(row.nextMilestone.daysRemaining)}
                           </div>

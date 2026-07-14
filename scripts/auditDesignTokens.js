@@ -2,16 +2,15 @@
 /**
  * Design-token audit for gradual migration.
  *
- * Default mode reports hard-coded typography/spacing patterns and exits 0 so
- * existing pages can be migrated incrementally. Use --strict once the app is
- * clean to fail on new violations.
+ * Default mode is strict: hard-coded typography/spacing patterns fail the
+ * audit. Use --warn only for temporary local triage.
  */
 const fs = require("fs");
 const path = require("path");
 
 const ROOT = process.cwd();
 const SRC = path.join(ROOT, "src");
-const strict = process.argv.includes("--strict");
+const warnOnly = process.argv.includes("--warn");
 
 const ignoredDirs = new Set(["node_modules", "dist", ".git"]);
 const fileRe = /\.(jsx?|css)$/;
@@ -71,4 +70,4 @@ if (findings.length > 160) {
   console.log(`...and ${findings.length - 160} more.`);
 }
 
-process.exit(strict ? 1 : 0);
+process.exit(warnOnly ? 0 : 1);

@@ -17,7 +17,7 @@
 // AdminApp tweaks (optional, in AdminApp.jsx):
 //   - S.root.background          → "#0A0E12"
 //   - S.root.color               → "#EAEFE9"
-//   - S.root.fontFamily          → "'IBM Plex Sans', system-ui, sans-serif"
+//   - S.root.fontFamily          → var(--z-font-body)
 //   - S.topBar.background        → "#0C1116"
 //   - S.topBar.borderBottom      → "1px solid #1E2731"
 //   - S.logo color               → "#F4B860"
@@ -65,6 +65,14 @@ export const ADMIN_COLORS = {
   // Coach / AI — purple
   accentPurple:       "#A78BC9",
   accentPurpleBg:     "rgba(167,139,201,0.10)",
+  accentPurpleBorder: "rgba(167,139,201,0.30)",
+
+  // Data visualization accents
+  accentIndigo:       "#6C8EEF",
+  accentViolet:       "#8B6FD4",
+  accentSky:          "#7FA2C8",
+  accentMint:         "#57C9BE",
+  successGreen:       "#00C896",
 
   // Qualification body colors (on dark bg)
   utmbColor: "#7FA2C8",   // soft sky for UTMB
@@ -85,10 +93,10 @@ export const ADMIN_COLORS = {
 // ─── TYPOGRAPHY ───────────────────────────────────────────────────────────────
 
 export const ADMIN_TYPE = {
-  fontFamily: "'IBM Plex Sans', system-ui, sans-serif",
+  fontFamily: "var(--z-font-body)",
   fontMono:   "var(--z-font-body)",
   // Display family — use for big numbers, headlines:
-  fontDisplay: "'Space Grotesk', 'IBM Plex Sans', sans-serif",
+  fontDisplay: "var(--z-font-heading)",
 
   xs:   { fontSize: 10, lineHeight: "14px" },
   sm:   { fontSize: 11, lineHeight: "16px" },
@@ -100,7 +108,7 @@ export const ADMIN_TYPE = {
 
   label:   { fontSize: 10, fontWeight: 600, letterSpacing: "0.14em", textTransform: "uppercase", color: ADMIN_COLORS.textSubtle, fontFamily: "var(--z-font-body)" },
   caption: { fontSize: 10, fontWeight: 600, letterSpacing: "0.16em", textTransform: "uppercase", color: ADMIN_COLORS.textSubtle, fontFamily: "var(--z-font-body)" },
-  heading: { fontSize: 15, fontWeight: 700, color: ADMIN_COLORS.textPrimary, fontFamily: "'Space Grotesk', sans-serif", letterSpacing: "-0.005em" },
+  heading: { fontSize: 15, fontWeight: 700, color: ADMIN_COLORS.textPrimary, fontFamily: "var(--z-font-heading)", letterSpacing: "-0.005em" },
   code:    { fontFamily: "var(--z-font-body)", fontSize: 11 },
 };
 

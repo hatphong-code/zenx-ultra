@@ -1,4 +1,4 @@
-import { ADMIN_COLORS as C, ADMIN_RADIUS as R, ADMIN_SPACE as S, ADMIN_TYPE as T } from "./adminTokens";
+import { ADMIN_COLORS as C, ADMIN_TYPE as T } from "./adminTokens";
 
 export function AdminCard({ children, style }) {
   return (
@@ -6,7 +6,7 @@ export function AdminCard({ children, style }) {
       style={{
         background: C.surfaceBase,
         border: `1px solid ${C.surfaceBorder}`,
-        borderRadius: R.lg,
+        borderRadius: "var(--z-radius-lg)",
         padding: `var(--z-space-4) calc(var(--z-space-4) + var(--z-space-1))`,
         ...style,
       }}
@@ -46,7 +46,7 @@ export function AdminMetric({ value, label, color = C.textPrimary, style }) {
       <div style={{ ...T["2xl"], color, fontFamily: T.fontDisplay, fontWeight: 700, lineHeight: 1 }}>
         {value}
       </div>
-      {label ? <AdminKicker style={{ marginTop: S.sm, fontSize: 9 }}>{label}</AdminKicker> : null}
+      {label ? <AdminKicker style={{ marginTop: "var(--z-space-15)", fontSize: "var(--z-text-xs)" }}>{label}</AdminKicker> : null}
     </div>
   );
 }
@@ -60,7 +60,7 @@ export function AdminStatusPill({ children, color = C.accentBlue, style }) {
         justifyContent: "center",
         minHeight: 18,
         padding: "var(--z-space-05) var(--z-space-15)",
-        borderRadius: R.sm,
+        borderRadius: "var(--z-radius-sm)",
         border: `1px solid color-mix(in srgb, ${color} 34%, transparent)`,
         background: `color-mix(in srgb, ${color} 10%, transparent)`,
         color,

@@ -794,46 +794,6 @@ function InfoButton({ hint }) {
   );
 }
 
-function InfoSectionLabel({ children, hint }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap: "var(--z-space-25)", marginTop: "var(--z-space-1)", marginBottom: "var(--z-space-25)", position:"relative" }}>
-      <SectionLabel style={{ margin:0 }}>{children}</SectionLabel>
-      {hint && (
-        <button
-          type="button"
-          aria-label={hint}
-          aria-expanded={open}
-          onClick={() => setOpen(v => !v)}
-          onBlur={() => setTimeout(() => setOpen(false), 120)}
-          style={{
-            width:18, height:18, borderRadius:"50%", display:"inline-flex", alignItems:"center", justifyContent:"center",
-            border:"1px solid var(--z-border-muted)", color:open ? "var(--z-accent)" : "var(--z-muted)", fontSize:11,
-            fontFamily:"var(--z-font-mono)", cursor:"pointer", flexShrink:0, background:"transparent", padding: "var(--z-space-0)",
-          }}
-        >
-          i
-        </button>
-      )}
-      {hint && open && (
-        <div
-          role="status"
-          style={{
-            position:"absolute", right:0, top:"calc(100% + 6px)", zIndex:20,
-            width:"min(280px, calc(100vw - 48px))", padding: "var(--z-space-25) var(--z-space-3)",
-            borderRadius: "var(--z-radius-lg)", border:"1px solid var(--z-border-muted)",
-            background:"var(--z-panel)", color:"var(--z-muted)",
-            boxShadow:"0 12px 28px rgba(0,0,0,0.25)", fontSize:12,
-            lineHeight:1.55, fontFamily:"var(--z-font-mono)", letterSpacing:"0.01em",
-          }}
-        >
-          {hint}
-        </div>
-      )}
-    </div>
-  );
-}
-
 function EnginePanel({ current, t }) {
   const f = weekFeatures(current);
   const rows = [
@@ -1757,7 +1717,7 @@ export default function TrainingPage({ uid, initialTab, initialSessionDraft, ini
           <SectionLabel>{t.training.intensityDistribution}</SectionLabel>
           <IntensityPanel activities={weekActivities} t={t} />
 
-          <InfoSectionLabel hint={t.training.engineScoresHint}>{t.profile.engineScores}</InfoSectionLabel>
+          <SectionLabel hint={t.training.engineScoresHint}>{t.profile.engineScores}</SectionLabel>
           <EnginePanel current={currentWeek} t={t} />
 
           {/* Daily activity timeline */}

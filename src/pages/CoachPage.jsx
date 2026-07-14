@@ -12,6 +12,7 @@ import { detectTrainingBlock } from "../lib/engines/blockEngine";
 import BlockBadge from "../components/ui/BlockBadge";
 import { getSessionSignalsRecent } from "../lib/db/integrationDb";
 import { buildSessionContext } from "../lib/integrations/activityTransform";
+import SectionLabel from "../components/ui/SectionLabel";
 import { getRaceOutcome, getRaces } from "../lib/db/userRaceDb";
 import { getRaceFocus } from "../lib/db/raceFocusDb";
 import { resolvePlanningRace } from "../lib/domain/raceCampaign";
@@ -398,17 +399,6 @@ function ZMark({ size = 20 }) {
       <rect width="28" height="28" rx="3" fill="var(--z-accent)" fillOpacity="0.1" stroke="var(--z-accent)" strokeWidth="0.5" />
       <path d="M7 8h14L7 20h14" stroke="var(--z-accent)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
-  );
-}
-
-// ── Section label (prototype: mono caps + hairline) ───────────────────────────
-function SecLabel({ children, why }) {
-  return (
-    <div style={{ display: "flex", alignItems: "center", gap: "var(--z-space-2)" }}>
-      <span style={{ fontFamily: "var(--z-font-mono)", fontSize: 11, letterSpacing: "0.16em", color: "var(--z-muted)", textTransform: "uppercase" }}>{children}</span>
-      <span style={{ flex: 1, height: 1, background: "var(--z-border)", minWidth: 8 }} />
-      {why && <span style={{ fontFamily: "var(--z-font-mono)", fontSize: 9, color: "var(--z-dim)", letterSpacing: "0.04em", whiteSpace: "nowrap" }}>{why}</span>}
-    </div>
   );
 }
 
@@ -2119,7 +2109,7 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
                 {/* 7-day */}
                 {weekAdherence?.dayResults?.length > 0 && (
                   <section style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-25)" }}>
-                    <SecLabel>{s.planStructure}</SecLabel>
+                    <SectionLabel variant="rule">{s.planStructure}</SectionLabel>
                     <div>
                       {weekAdherence.dayResults.map((item, index) => {
                         const itemId = planItemIdentity(item, index);
@@ -2194,7 +2184,7 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
                   <CoachSummaryPanel plan={planInsights} planningModule={planInsights?.planningModule} blueprint={planInsights?.engineBlueprint} weekTargets={weekTargets} planItems={planItems} lang={lang} />
                   {planItems?.length > 0 && (
                     <section style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-25)" }}>
-                      <SecLabel>{s.planStructure}</SecLabel>
+                      <SectionLabel variant="rule">{s.planStructure}</SectionLabel>
                       <div>
                         {planItems.map((item, index) => (
                           <PlanItemRow key={planItemIdentity(item, index)} item={item} status={null} actualKm={null} actual={null}
@@ -2298,7 +2288,7 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
       {activeTab === "plan" && (
         <div style={C.scroll}>
           <div style={{ marginBottom: "var(--z-space-1)" }}>
-            <SecLabel>{planTabTitle}</SecLabel>
+            <SectionLabel variant="rule">{planTabTitle}</SectionLabel>
             <p style={{ fontSize: 11.5, color: "var(--z-muted)", lineHeight: 1.5, margin: "var(--z-space-2) var(--z-space-0) var(--z-space-0)" }}>{planTabSubtitle}</p>
           </div>
 
@@ -2463,7 +2453,7 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
 
               {planItems?.length > 0 && (
                 <section style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-25)" }}>
-                  <SecLabel>{s.planStructure}</SecLabel>
+                  <SectionLabel variant="rule">{s.planStructure}</SectionLabel>
                   <div>
                     {planItems.map((item, index) => (
                       <PlanItemRow key={planItemIdentity(item, index)} item={item} status={null} actualKm={null}
@@ -2553,7 +2543,7 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
       {/* ── HISTORY ── */}
       {activeTab === "history" && (
         <div style={C.scroll}>
-          <SecLabel>{t.coach.historyTitle}</SecLabel>
+          <SectionLabel variant="rule">{t.coach.historyTitle}</SectionLabel>
           {histLoading && (
             <div style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-2)" }}>
               {[1, 2, 3].map(i => (

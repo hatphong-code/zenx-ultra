@@ -19,7 +19,7 @@ import { toNum, getWeekId } from "../lib/utils";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "../firebase";
 import LangToggle    from "../components/ui/LangToggle";
-import BaseSectionLabel  from "../components/ui/SectionLabel";
+import SectionLabel  from "../components/ui/SectionLabel";
 import { localizePlanNote } from "../lib/i18n/planNotes";
 import { theme } from "../lib/theme/tokens";
 import { applyThemeVars } from "../lib/theme/applyThemeVars";
@@ -96,17 +96,6 @@ function timestampToDate(value) {
 
 function raceDisplayName(race) {
   return race?._snapshot?.name ?? race?.name ?? race?.raceName ?? null;
-}
-
-function SectionLabel({ style, ...props }) {
-  return <BaseSectionLabel {...props} style={{
-    fontFamily:"var(--z-font-serif)",
-    fontWeight:400,
-    fontSize:12,
-    color:"var(--z-t1)",
-    letterSpacing:"0.08em",
-    ...style,
-  }} />;
 }
 
 function userDisplayName(user) {
@@ -621,46 +610,6 @@ function scoreStatus(val, invert = false, t = null) {
   return { label: bands.critical ?? "CRITICAL", col: "var(--z-red)" };
 }
 
-function InfoSectionLabel({ children, hint }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:"var(--z-space-25)", marginTop:"var(--z-space-1)", marginBottom:"var(--z-space-25)", position:"relative" }}>
-      <SectionLabel style={{ margin:"var(--z-space-0)" }}>{children}</SectionLabel>
-      {hint && (
-        <button
-          type="button"
-          aria-label={hint}
-          aria-expanded={open}
-          onClick={() => setOpen(v => !v)}
-          onBlur={() => setTimeout(() => setOpen(false), 120)}
-          style={{
-            width:18, height:18, borderRadius:"50%", display:"inline-flex", alignItems:"center", justifyContent:"center",
-            border:"1px solid var(--z-border-muted)", color:open ? "var(--z-accent)" : "var(--z-muted)", fontSize:11,
-            fontFamily:"var(--z-font-sans)", cursor:"pointer", flexShrink:0, background:"transparent", padding:"var(--z-space-0)",
-          }}
-        >
-          i
-        </button>
-      )}
-      {hint && open && (
-        <div
-          role="status"
-          style={{
-            position:"absolute", right:0, top:"calc(100% + 6px)", zIndex:20,
-            width:"min(280px, calc(100vw - 48px))", padding:"var(--z-space-25) var(--z-space-3)",
-            borderRadius:"var(--z-radius-lg)", border:"1px solid var(--z-border-muted)",
-            background:"var(--z-panel)", color:"var(--z-muted)",
-            boxShadow:"0 12px 28px rgba(0,0,0,0.25)", fontSize:12,
-            lineHeight:1.55, fontFamily:"var(--z-font-sans)", letterSpacing:"0.01em",
-          }}
-        >
-          {hint}
-        </div>
-      )}
-    </div>
-  );
-}
-
 // â”€â”€ Overview â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function TrainingPlanBadge({ context, t }) {
   const label = t.overview.racePlanBadge({
@@ -1086,7 +1035,7 @@ function OverviewPage({ user, profile, ready, goTo, syncStatus }) {
             />
           )}
 
-          <InfoSectionLabel hint={t.overview.engineScoresHint}>{t.profile.engineScores}</InfoSectionLabel>
+          <SectionLabel hint={t.overview.engineScoresHint}>{t.profile.engineScores}</SectionLabel>
           <div style={P.scoreGrid}>
             <SCard
               label={t.profile.adaptation}

@@ -78,7 +78,7 @@ function Splash() {
     <div style={{
       minHeight: "100vh", background: "var(--z-body-bg)",
       display: "flex", flexDirection: "column",
-      alignItems: "center", justifyContent: "center", gap: 16,
+      alignItems: "center", justifyContent: "center", gap: "var(--z-space-4)",
       fontFamily: "var(--z-font-body)",
     }}>
       <svg width="36" height="36" viewBox="0 0 28 28" fill="none">

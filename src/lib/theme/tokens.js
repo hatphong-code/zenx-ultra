@@ -44,12 +44,21 @@ export const TYPOGRAPHY = {
 };
 
 export const SPACING = {
+  space0: "0px",
+  space05: "2px",
   space1: "4px",
+  space15: "6px",
   space2: "8px",
+  space25: "10px",
   space3: "12px",
+  space35: "14px",
   space4: "16px",
   space5: "24px",
   space6: "32px",
+  space7: "40px",
+  space8: "48px",
+  space9: "56px",
+  space10: "64px",
   radiusSm: "6px",
   radiusMd: "9px",
   radiusLg: "12px",

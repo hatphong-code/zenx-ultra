@@ -39,9 +39,9 @@ const S = {
   topBar: {
     background: "#FFFFFF",
     borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
-    padding: "0 24px",
+    padding: "var(--z-space-0) var(--z-space-5)",
     display: "flex", alignItems: "center",
-    height: 52, gap: 12, flexShrink: 0,
+    height: 52, gap: "var(--z-space-3)", flexShrink: 0,
     boxShadow: "0 1px 4px rgba(0,0,0,0.06)",
   },
 
@@ -53,7 +53,7 @@ const S = {
 
   adminBadge: {
     fontSize: 9, fontWeight: 700, letterSpacing: "0.14em",
-    textTransform: "uppercase", padding: "2px 7px", borderRadius: 3,
+    textTransform: "uppercase", padding: "var(--z-space-05) var(--z-space-2)", borderRadius: "var(--z-radius-sm)",
     background: "#FEF2F2", color: "#DC2626",
     border: "1px solid #FECACA",
   },
@@ -65,13 +65,13 @@ const S = {
   },
 
   tabs: {
-    display: "flex", gap: 2, marginLeft: 4,
+    display: "flex", gap: "var(--z-space-05)", marginLeft: 4,
   },
 
   tab: (active, accent) => ({
     fontSize: 12, fontWeight: active ? 700 : 500,
     letterSpacing: "0.02em",
-    padding: "7px 16px", borderRadius: 7,
+    padding: "var(--z-space-2) var(--z-space-4)", borderRadius: "var(--z-radius-sm)",
     cursor: "pointer", whiteSpace: "nowrap", border: "none",
     background: active
       ? (accent ? accent + "18" : "#EFF6FF")
@@ -85,7 +85,7 @@ const S = {
   closeBtn: {
     marginLeft: "auto", flexShrink: 0,
     fontSize: 11, fontWeight: 500,
-    padding: "5px 12px", borderRadius: 6,
+    padding: "var(--z-space-15) var(--z-space-3)", borderRadius: "var(--z-radius-sm)",
     cursor: "pointer", border: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
     background: "transparent", color: ADMIN_COLORS.textMuted,
     transition: "background 0.1s",
@@ -104,7 +104,7 @@ const S = {
 
   contentPadded: {
     flex: 1, overflowY: "auto",
-    padding: "24px 32px",
+    padding: "var(--z-space-5) var(--z-space-6)",
     maxWidth: 1100, width: "100%",
     margin: "0 auto", boxSizing: "border-box",
   },
@@ -112,7 +112,7 @@ const S = {
   // Access denied / loading states
   center: {
     display: "flex", alignItems: "center", justifyContent: "center",
-    flex: 1, flexDirection: "column", gap: 12,
+    flex: 1, flexDirection: "column", gap: "var(--z-space-3)",
   },
 
   denied: {
@@ -153,7 +153,7 @@ export default function AdminPage({ user, onClose }) {
         </span>
         {onClose && (
           <button
-            style={{ ...S.closeBtn, marginLeft: 0, marginTop: 8 }}
+            style={{ ...S.closeBtn, marginLeft: 0, marginTop: "var(--z-space-2)" }}
             onClick={onClose}
           >← Back</button>
         )}

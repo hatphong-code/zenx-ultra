@@ -36,7 +36,7 @@ export default function ScoreBar({ label, value = 0, color = "var(--z-accent)", 
 
 const S = {
   lbl:   { fontSize: "var(--z-text-md)", color: "var(--z-label)", fontFamily: "var(--z-font-body)", letterSpacing: "var(--z-tracking-caps)", display: "block", lineHeight: "var(--z-leading-normal)" },
-  hint:  { fontSize: "var(--z-text-xs)", color: "var(--z-dim)", fontFamily: "var(--z-font-body)", letterSpacing: "var(--z-tracking-normal)", display: "block", marginTop: 1, lineHeight: "var(--z-leading-normal)" },
-  track: { height: 4, background: "var(--z-border-muted)", borderRadius: 2, overflow: "hidden" },
-  fill:  { height: "100%", borderRadius: 2 },
+  hint:  { fontSize: "var(--z-text-xs)", color: "var(--z-dim)", fontFamily: "var(--z-font-body)", letterSpacing: "var(--z-tracking-normal)", display: "block", marginTop: "var(--z-space-05)", lineHeight: "var(--z-leading-normal)" },
+  track: { height: 4, background: "var(--z-border-muted)", borderRadius: "var(--z-radius-sm)", overflow: "hidden" },
+  fill:  { height: "100%", borderRadius: "var(--z-radius-sm)" },
 };

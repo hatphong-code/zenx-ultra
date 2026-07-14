@@ -15,32 +15,32 @@ import { Button, EmptyState, PageHeader, TabBar } from "../components/ui";
 
 // ── Field helpers ─────────────────────────────────────────────────────────────
 const LBL = { fontSize:12, letterSpacing:"0.1em", color:"var(--z-label)", fontFamily:"var(--z-font-mono)", fontWeight:600 };
-const INP = { width:"100%", background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:7, color:"var(--z-t1)", fontSize:14, padding:"10px 12px", outline:"none", fontFamily:"var(--z-font-sans)", boxSizing:"border-box" };
+const INP = { width:"100%", background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:"var(--z-radius-sm)", color:"var(--z-t1)", fontSize:14, padding:"var(--z-space-25) var(--z-space-3)", outline:"none", fontFamily:"var(--z-font-sans)", boxSizing:"border-box" };
 const mix = (color, pct) => `color-mix(in srgb, ${color} ${pct}%, transparent)`;
 
 const TI = ({ label, value, onChange, ph }) => (
   <div>
     <label style={LBL}>{label}</label>
-    <input style={{ ...INP, marginTop:4 }} value={value} onChange={e=>onChange(e.target.value)} placeholder={ph}/>
+    <input style={{ ...INP, marginTop:"var(--z-space-1)" }} value={value} onChange={e=>onChange(e.target.value)} placeholder={ph}/>
   </div>
 );
 const NI = ({ label, value, onChange, ph }) => (
   <div>
     <label style={LBL}>{label}</label>
-    <input style={{ ...INP, marginTop:4 }} type="number" inputMode="decimal" value={value} onChange={e=>onChange(e.target.value)} placeholder={ph}/>
+    <input style={{ ...INP, marginTop:"var(--z-space-1)" }} type="number" inputMode="decimal" value={value} onChange={e=>onChange(e.target.value)} placeholder={ph}/>
   </div>
 );
 const SI = ({ label, value, onChange, options }) => (
-  <div style={{ marginBottom:10 }}>
+  <div style={{ marginBottom:"var(--z-space-25)" }}>
     <label style={LBL}>{label}</label>
-    <select style={{ ...INP, marginTop:4 }} value={value} onChange={e=>onChange(e.target.value)}>
+    <select style={{ ...INP, marginTop:"var(--z-space-1)" }} value={value} onChange={e=>onChange(e.target.value)}>
       {options.map(([v,l]) => <option key={v} value={v}>{l}</option>)}
     </select>
   </div>
 );
 const SLR = ({ label, value, onChange, display }) => (
-  <div style={{ marginBottom:10 }}>
-    <div style={{ display:"flex", justifyContent:"space-between", marginBottom:4 }}>
+  <div style={{ marginBottom:"var(--z-space-25)" }}>
+    <div style={{ display:"flex", justifyContent:"space-between", marginBottom:"var(--z-space-1)" }}>
       <label style={LBL}>{label}</label>
       <span style={{ fontSize:13, color:"var(--z-accent)", fontFamily:"var(--z-font-mono)" }}>{display}</span>
     </div>
@@ -66,8 +66,8 @@ function GearCard({ item, features, isSelected, onClick, t }) {
   return (
     <motion.button onClick={onClick} whileTap={{ scale:0.98 }} style={{
       display:"flex", justifyContent:"space-between", alignItems:"center",
-      padding:"12px 14px", background:"transparent", border:"1px solid",
-      borderRadius:9, cursor:"pointer", transition:"all 0.15s", textAlign:"left", width:"100%",
+      padding:"var(--z-space-3) var(--z-space-35)", background:"transparent", border:"1px solid",
+      borderRadius:"var(--z-radius-md)", cursor:"pointer", transition:"all 0.15s", textAlign:"left", width:"100%",
       borderColor: isSelected?"rgba(var(--z-accent-rgb), 0.35)":"var(--z-border-muted)",
       backgroundColor: isSelected?"rgba(var(--z-accent-rgb), 0.05)":"transparent",
     }}>
@@ -80,13 +80,13 @@ function GearCard({ item, features, isSelected, onClick, t }) {
       </div>
 
       {/* Right: km + lifecycle status badge */}
-      <div style={{ display:"flex", alignItems:"center", gap:8, flexShrink:0 }}>
+      <div style={{ display:"flex", alignItems:"center", gap:"var(--z-space-2)", flexShrink:0 }}>
         <span style={{ fontSize:13, fontFamily:"var(--z-font-mono)", color:warnCol }}>
           {item.lifecycle?.totalKm ?? 0}km
         </span>
         <span style={{
           fontSize:10, letterSpacing:"0.1em", fontFamily:"var(--z-font-mono)", fontWeight:700,
-          padding:"2px 7px", borderRadius:4,
+          padding:"var(--z-space-05) var(--z-space-2)", borderRadius:"var(--z-radius-sm)",
           background: mix(statusColor, 9), color:statusColor, border:`1px solid ${mix(statusColor, 25)}`,
         }}>
           {statusLabel}
@@ -122,12 +122,12 @@ function GearDetail({ item, features, onLogKm, t }) {
   }
 
   return (
-    <motion.div initial={{ opacity:0, y:6 }} animate={{ opacity:1, y:0 }} style={{ marginTop:16 }}>
+    <motion.div initial={{ opacity:0, y:6 }} animate={{ opacity:1, y:0 }} style={{ marginTop:"var(--z-space-4)" }}>
 
       {/* Header */}
-      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:14 }}>
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:"var(--z-space-35)" }}>
         <div>
-          <div style={{ fontSize:18, color:"var(--z-t1)", fontFamily:"var(--z-font-serif)", marginBottom:2 }}>
+          <div style={{ fontSize:18, color:"var(--z-t1)", fontFamily:"var(--z-font-serif)", marginBottom:"var(--z-space-05)" }}>
             {item.brand} {item.model}
           </div>
           {item.version && (
@@ -136,7 +136,7 @@ function GearDetail({ item, features, onLogKm, t }) {
         </div>
         <div style={{
           fontSize:12, letterSpacing:"0.1em", border:"1px solid",
-          padding:"4px 10px", borderRadius:5, fontFamily:"var(--z-font-mono)", fontWeight:700,
+          padding:"var(--z-space-1) var(--z-space-25)", borderRadius:"var(--z-radius-sm)", fontFamily:"var(--z-font-mono)", fontWeight:700,
           borderColor: features.raceReadinessFlag?"rgba(var(--z-accent-rgb), 0.3)":"rgba(var(--z-red-rgb), 0.3)",
           color:        features.raceReadinessFlag?"var(--z-accent)":"var(--z-red)",
         }}>
@@ -145,21 +145,21 @@ function GearDetail({ item, features, onLogKm, t }) {
       </div>
 
       {/* Lifecycle block */}
-      <div style={{ background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:10, padding:"14px", marginBottom:10 }}>
-        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:12 }}>
+      <div style={{ background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:"var(--z-radius-lg)", padding:"var(--z-space-35)", marginBottom:"var(--z-space-25)" }}>
+        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:"var(--z-space-3)" }}>
           <span style={{ fontSize:11, letterSpacing:"0.12em", color:"var(--z-dim)", fontFamily:"var(--z-font-mono)", fontWeight:700 }}>{t.gear.lifecycle}</span>
           <span style={{
             fontSize:11, letterSpacing:"0.1em", fontFamily:"var(--z-font-mono)", fontWeight:700,
-            padding:"2px 9px", borderRadius:4,
+            padding:"var(--z-space-05) var(--z-space-25)", borderRadius:"var(--z-radius-sm)",
             background: mix(statusColor, 9), color:statusColor, border:`1px solid ${mix(statusColor, 25)}`,
           }}>
             {statusLabel} · {remaining}%
           </span>
         </div>
 
-        <div style={{ display:"flex", alignItems:"center", gap:16 }}>
+        <div style={{ display:"flex", alignItems:"center", gap:"var(--z-space-4)" }}>
           <LifecycleRing remaining={remaining}/>
-          <div style={{ flex:1, display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
+          <div style={{ flex:1, display:"grid", gridTemplateColumns:"1fr 1fr", gap:"var(--z-space-25)" }}>
             {[
               [t.gear.effectiveKm, `${features.effectiveKm}km`],
               [t.gear.totalKm,     `${item.lifecycle?.totalKm ?? 0}km`],
@@ -177,13 +177,13 @@ function GearDetail({ item, features, onLogKm, t }) {
 
       {/* Warning banner */}
       {warnMsg && (
-        <div style={{ border:`1px solid ${mix(warnCol, 25)}`, borderRadius:7, padding:"9px 12px", fontSize:13, color:warnCol, fontFamily:"var(--z-font-mono)", marginBottom:10 }}>
+        <div style={{ border:`1px solid ${mix(warnCol, 25)}`, borderRadius:"var(--z-radius-sm)", padding:"var(--z-space-25) var(--z-space-3)", fontSize:13, color:warnCol, fontFamily:"var(--z-font-mono)", marginBottom:"var(--z-space-25)" }}>
           {warnMsg}
         </div>
       )}
 
       {/* Intelligence scores */}
-      <div style={{ background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:10, padding:"12px 14px", marginBottom:10 }}>
+      <div style={{ background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:"var(--z-radius-lg)", padding:"var(--z-space-3) var(--z-space-35)", marginBottom:"var(--z-space-25)" }}>
         <SectionLabel variant="group">{t.gear.gearIntel}</SectionLabel>
         {isPole ? <>
           <ScoreBar label={t.gear.poleScore}    value={features.poleSuitabilityScore}      color="var(--z-accent)" hint={t.gear.hintPoleScore}/>
@@ -198,9 +198,9 @@ function GearDetail({ item, features, onLogKm, t }) {
       </div>
 
       {/* Log KM */}
-      <div style={{ background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:10, padding:"14px", marginBottom:20 }}>
+      <div style={{ background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:"var(--z-radius-lg)", padding:"var(--z-space-35)", marginBottom:"calc(var(--z-space-4) + var(--z-space-1))" }}>
         <SectionLabel variant="group">{t.gear.logKm}</SectionLabel>
-        <div style={{ display:"flex", gap:8, marginBottom:8 }}>
+        <div style={{ display:"flex", gap:"var(--z-space-2)", marginBottom:"var(--z-space-2)" }}>
           <input style={{ ...INP, flex:1 }} type="number" inputMode="decimal" value={km}   onChange={e=>setKm(e.target.value)}   placeholder="km"/>
           <input style={{ ...INP, flex:1 }} type="number" inputMode="decimal" value={vert} onChange={e=>setVert(e.target.value)} placeholder="vert m"/>
         </div>
@@ -332,7 +332,7 @@ export default function GearPage({ uid, athleteProfile }) {
         </div>
         <Button
           variant="primary"
-          style={{ minWidth: 42, padding: "8px 12px" }}
+          style={{ minWidth: 42, padding:"var(--z-space-2) var(--z-space-3)" }}
           title={tab === "shoes" ? t.gear.addShoe : t.gear.addPole}
           onClick={() => setSubMode(tab === "shoes" ? "addShoe" : "addPole")}
         >
@@ -346,15 +346,15 @@ export default function GearPage({ uid, athleteProfile }) {
       {subMode === "list" && (
         <motion.div initial={{ opacity:0 }} animate={{ opacity:1 }}>
           {planningRace && (rotation.primaryShoe || rotation.primaryPole || rotation.replacementIntents.length > 0) && (
-            <div style={{ background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:10, padding:"12px 14px", marginBottom:12 }}>
+            <div style={{ background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:"var(--z-radius-lg)", padding:"var(--z-space-3) var(--z-space-35)", marginBottom:"var(--z-space-3)" }}>
               <SectionLabel variant="group">{lang === "vi" ? "XOAY VÒNG THEO RACE" : "RACE GEAR ROTATION"}</SectionLabel>
-              <div style={{ fontSize:13, color:"var(--z-t2)", marginBottom:8 }}>{planningRace.name}</div>
-              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8 }}>
+              <div style={{ fontSize:13, color:"var(--z-t2)", marginBottom:"var(--z-space-2)" }}>{planningRace.name}</div>
+              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"var(--z-space-2)" }}>
                 {rotation.primaryShoe && <div><div style={LBL}>{lang === "vi" ? "GIÀY CHÍNH" : "PRIMARY SHOE"}</div><div style={{fontSize:13,color:"var(--z-accent)"}}>{rotation.primaryShoe.name} · {rotation.primaryShoe.raceFitScore}</div></div>}
                 {rotation.backupShoe && <div><div style={LBL}>{lang === "vi" ? "GIÀY DỰ PHÒNG" : "BACKUP SHOE"}</div><div style={{fontSize:13,color:"var(--z-t2)"}}>{rotation.backupShoe.name} · {rotation.backupShoe.raceFitScore}</div></div>}
                 {rotation.primaryPole && <div><div style={LBL}>{lang === "vi" ? "GẬY ƯU TIÊN" : "PRIMARY POLE"}</div><div style={{fontSize:13,color:"var(--z-t2)"}}>{rotation.primaryPole.name} · {Math.round(rotation.primaryPole.raceFitScore)}</div></div>}
               </div>
-              {rotation.replacementIntents.length > 0 && <div style={{ marginTop:9, fontSize:12, color:"var(--z-amber)" }}>{lang === "vi" ? "Cần lên kế hoạch thay: " : "Plan replacement: "}{rotation.replacementIntents.map(item=>item.name).join(", ")}</div>}
+              {rotation.replacementIntents.length > 0 && <div style={{ marginTop:"var(--z-space-25)", fontSize:12, color:"var(--z-amber)" }}>{lang === "vi" ? "Cần lên kế hoạch thay: " : "Plan replacement: "}{rotation.replacementIntents.map(item=>item.name).join(", ")}</div>}
             </div>
           )}
           {currentList.length === 0 ? (
@@ -371,7 +371,7 @@ export default function GearPage({ uid, athleteProfile }) {
             />
           ) : (
             <>
-              <div style={{ display:"flex", flexDirection:"column", gap:6, marginBottom:8 }}>
+              <div style={{ display:"flex", flexDirection:"column", gap:"var(--z-space-15)", marginBottom:"var(--z-space-2)" }}>
                 {currentList.map(item => {
                   const ft = shoes.some(s=>s.id===item.id) ? computeShoeFeatures(item, athleteProfile) : computePoleFeatures(item, athleteProfile);
                   return (
@@ -392,7 +392,7 @@ export default function GearPage({ uid, athleteProfile }) {
 
       {/* ── ADD SHOE ── */}
       {subMode === "addShoe" && (
-        <motion.div initial={{ opacity:0 }} animate={{ opacity:1 }} style={{ paddingBottom:32 }}>
+        <motion.div initial={{ opacity:0 }} animate={{ opacity:1 }} style={{ paddingBottom:"var(--z-space-6)" }}>
           <SectionLabel>{t.gear.addShoe}</SectionLabel>
           <div style={G.grid2}>
             <TI label={t.gear.brand}   value={shoeForm.brand}   onChange={v=>sf("brand",v)}   ph="Hoka"/>
@@ -426,7 +426,7 @@ export default function GearPage({ uid, athleteProfile }) {
 
       {/* ── ADD POLE ── */}
       {subMode === "addPole" && (
-        <motion.div initial={{ opacity:0 }} animate={{ opacity:1 }} style={{ paddingBottom:32 }}>
+        <motion.div initial={{ opacity:0 }} animate={{ opacity:1 }} style={{ paddingBottom:"var(--z-space-6)" }}>
           <SectionLabel>{t.gear.addPole}</SectionLabel>
           <div style={G.grid2}>
             <TI label={t.gear.brand}   value={poleForm.brand}   onChange={v=>pf("brand",v)}   ph="Black Diamond"/>
@@ -454,7 +454,7 @@ export default function GearPage({ uid, athleteProfile }) {
 }
 
 const G = {
-  page:  { padding:"14px 16px 0" },
-  tabRow:{ display:"flex", alignItems:"flex-start", gap:10, marginBottom:16 },
-  grid2: { display:"grid", gridTemplateColumns:"1fr 1fr", gap:8, marginBottom:12 },
+  page:  { padding:"var(--z-space-35) var(--z-space-4) var(--z-space-0)" },
+  tabRow:{ display:"flex", alignItems:"flex-start", gap:"var(--z-space-25)", marginBottom:"var(--z-space-4)" },
+  grid2: { display:"grid", gridTemplateColumns:"1fr 1fr", gap:"var(--z-space-2)", marginBottom:"var(--z-space-3)" },
 };

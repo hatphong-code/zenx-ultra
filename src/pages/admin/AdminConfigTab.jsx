@@ -128,12 +128,12 @@ function normalizePermissionsConfig(config = {}) {
 // ── Shared sub-components ─────────────────────────────────────────────────────
 
 function FieldLabel({ children }) {
-  return <div style={{ ...ADMIN_TYPE.label, marginBottom: 6 }}>{children}</div>;
+  return <div style={{ ...ADMIN_TYPE.label, marginBottom: "var(--z-space-15)" }}>{children}</div>;
 }
 
 function ConfigInput({ label, value, onChange, type = "text", hint, error, disabled = false }) {
   return (
-    <div style={{ marginBottom: 14 }}>
+    <div style={{ marginBottom: "var(--z-space-35)" }}>
       <FieldLabel>{label}</FieldLabel>
       <input
         type={type}
@@ -142,23 +142,23 @@ function ConfigInput({ label, value, onChange, type = "text", hint, error, disab
         onChange={e => onChange(type === "number" ? Number(e.target.value) : e.target.value)}
         style={{
           ...ADMIN_S.input,
-          marginBottom: 0,
+          marginBottom: "var(--z-space-0)",
           borderColor: error ? ADMIN_COLORS.accentRed : ADMIN_COLORS.surfaceBorder,
           opacity: disabled ? 0.7 : 1,
         }}
       />
-      {error && <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.accentRed, marginTop: 4 }}>{error}</div>}
-      {hint && <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle, marginTop: 4 }}>{hint}</div>}
+      {error && <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.accentRed, marginTop: "var(--z-space-1)" }}>{error}</div>}
+      {hint && <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle, marginTop: "var(--z-space-1)" }}>{hint}</div>}
     </div>
   );
 }
 
 function ConfigToggle({ label, value, onChange, hint }) {
   return (
-    <div style={{ ...ADMIN_S.rowBetween, marginBottom: 12 }}>
+    <div style={{ ...ADMIN_S.rowBetween, marginBottom: "var(--z-space-3)" }}>
       <div>
         <div style={{ ...ADMIN_TYPE.md, color: ADMIN_COLORS.textPrimary }}>{label}</div>
-        {hint && <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle, marginTop: 2 }}>{hint}</div>}
+        {hint && <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle, marginTop: "var(--z-space-05)" }}>{hint}</div>}
       </div>
       <button
         onClick={() => onChange(!value)}
@@ -185,7 +185,7 @@ function SaveBar({ onSave, onReset, saving, saved, dirty, error, disabled }) {
     <div style={{
       ...ADMIN_S.rowBetween,
       justifyContent: "flex-end",
-      marginTop: 20, paddingTop: 14,
+      marginTop: "calc(var(--z-space-4) + var(--z-space-1))", paddingTop: "var(--z-space-35)",
       borderTop: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
     }}>
       {error && <span style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.accentRed, marginRight: "auto" }}>{error}</span>}
@@ -227,13 +227,13 @@ function ConfigTabIntro({ eyebrow, title, description, status = "live", metrics 
   const visibleMetrics = metrics.filter(Boolean);
 
   return (
-    <div style={{ ...ADMIN_S.card, marginBottom: 18 }}>
-      <div style={{ ...ADMIN_S.rowBetween, alignItems: "flex-start", gap: 14, flexWrap: "wrap" }}>
+    <div style={{ ...ADMIN_S.card, marginBottom: "calc(var(--z-space-4) + var(--z-space-1))" }}>
+      <div style={{ ...ADMIN_S.rowBetween, alignItems: "flex-start", gap: "var(--z-space-35)", flexWrap: "wrap" }}>
         <div style={{ minWidth: 0, flex: "1 1 280px" }}>
-          <div style={{ ...ADMIN_TYPE.label, color: meta.color, marginBottom: 6 }}>
+          <div style={{ ...ADMIN_TYPE.label, color: meta.color, marginBottom: "var(--z-space-15)" }}>
             {eyebrow}
           </div>
-          <h2 style={{ ...ADMIN_TYPE.h2, margin: "0 0 6px" }}>{title}</h2>
+          <h2 style={{ ...ADMIN_TYPE.h2, margin: "var(--z-space-0) var(--z-space-0) var(--z-space-15)" }}>{title}</h2>
           <p style={{ ...ADMIN_TYPE.base, color: ADMIN_COLORS.textMuted, lineHeight: 1.6, margin: 0, maxWidth: 760 }}>
             {description}
           </p>
@@ -244,7 +244,7 @@ function ConfigTabIntro({ eyebrow, title, description, status = "live", metrics 
           background: meta.bg,
           border: `1px solid ${meta.border}`,
           borderRadius: ADMIN_RADIUS.pill,
-          padding: "4px 8px",
+          padding: "var(--z-space-1) var(--z-space-2)",
           fontFamily: ADMIN_TYPE.fontMono,
           whiteSpace: "nowrap",
         }}>
@@ -253,7 +253,7 @@ function ConfigTabIntro({ eyebrow, title, description, status = "live", metrics 
       </div>
 
       {visibleMetrics.length > 0 && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 14 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--z-space-2)", marginTop: "var(--z-space-35)" }}>
           {visibleMetrics.map(item => (
             <span
               key={item.label}
@@ -263,7 +263,7 @@ function ConfigTabIntro({ eyebrow, title, description, status = "live", metrics 
                 background: ADMIN_COLORS.surfaceSunken,
                 border: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
                 borderRadius: ADMIN_RADIUS.pill,
-                padding: "5px 8px",
+                padding: "var(--z-space-15) var(--z-space-2)",
                 fontFamily: ADMIN_TYPE.fontMono,
               }}
             >
@@ -281,9 +281,9 @@ function ConfigCardGrid({ children, min = 300 }) {
     <div style={{
       display: "grid",
       gridTemplateColumns: `repeat(auto-fit, minmax(${min}px, 1fr))`,
-      gap: 14,
+      gap: "var(--z-space-35)",
       alignItems: "start",
-      marginBottom: 18,
+      marginBottom: "calc(var(--z-space-4) + var(--z-space-1))",
     }}>
       {children}
     </div>
@@ -385,7 +385,7 @@ function GeneralTab({ config, onSave, onDirtyChange, viewportWidth = 1024 }) {
     onDirtyChange?.(false);
   };
 
-  if (!form) return <div style={{ ...ADMIN_TYPE.base, color: ADMIN_COLORS.textSubtle, padding: 20 }}>Loading config…</div>;
+  if (!form) return <div style={{ ...ADMIN_TYPE.base, color: ADMIN_COLORS.textSubtle, padding: "calc(var(--z-space-4) + var(--z-space-1))" }}>Loading config…</div>;
 
   return (
     <div style={{ maxWidth: 1120 }}>
@@ -405,16 +405,16 @@ function GeneralTab({ config, onSave, onDirtyChange, viewportWidth = 1024 }) {
         display: "grid",
         gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
         gridTemplateAreas: viewportWidth < 760 ? `"language" "thresholds" "features"` : `"language thresholds" "features thresholds"`,
-        gap: 14,
+        gap: "var(--z-space-35)",
         alignItems: "start",
-        marginBottom: 18,
+        marginBottom: "calc(var(--z-space-4) + var(--z-space-1))",
       }}>
       {/* Language */}
-      <div style={{ marginBottom: 0, gridArea: "language" }}>
+      <div style={{ marginBottom: "var(--z-space-0)", gridArea: "language" }}>
         <FieldLabel>Section — Language</FieldLabel>
         <div style={{ ...ADMIN_S.cardInset }}>
           <FieldLabel>Default Language</FieldLabel>
-          <div style={{ display: "flex", gap: 8 }}>
+          <div style={{ display: "flex", gap: "var(--z-space-2)" }}>
             {["vi", "en"].map(lang => (
               <button
                 key={lang}
@@ -434,7 +434,7 @@ function GeneralTab({ config, onSave, onDirtyChange, viewportWidth = 1024 }) {
       </div>
 
       {/* Conflict thresholds */}
-      <div style={{ marginBottom: 0, gridArea: "thresholds" }}>
+      <div style={{ marginBottom: "var(--z-space-0)", gridArea: "thresholds" }}>
         <FieldLabel>Section — Conflict Detection Thresholds</FieldLabel>
         <div style={{ ...ADMIN_S.cardInset }}>
           <ConfigInput
@@ -457,7 +457,7 @@ function GeneralTab({ config, onSave, onDirtyChange, viewportWidth = 1024 }) {
       </div>
 
       {/* Features */}
-      <div style={{ marginBottom: 0, gridArea: "features" }}>
+      <div style={{ marginBottom: "var(--z-space-0)", gridArea: "features" }}>
         <FieldLabel>Section — Features</FieldLabel>
         <div style={{ ...ADMIN_S.cardInset }}>
           <ConfigToggle
@@ -561,25 +561,25 @@ function MilestoneRow({ milestone, onChange, onDelete }) {
   return (
     <div style={{
       display: "grid", gridTemplateColumns: "1fr 90px 90px 28px",
-      gap: 8, alignItems: "center",
-      padding: "7px 0",
+      gap: "var(--z-space-2)", alignItems: "center",
+      padding: "var(--z-space-2) var(--z-space-0)",
       borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
     }}>
       <select
         value={milestone.phase ?? milestone.type ?? ""}
         onChange={e => onChange({ ...milestone, phase: e.target.value, type: e.target.value })}
-        style={{ ...ADMIN_S.input, marginBottom: 0, padding: "5px 8px", fontSize: 12, fontFamily: ADMIN_TYPE.fontMono }}
+        style={{ ...ADMIN_S.input, marginBottom: "var(--z-space-0)", padding: "var(--z-space-15) var(--z-space-2)", fontSize: 12, fontFamily: ADMIN_TYPE.fontMono }}
       >
         {PHASE_OPTIONS.map(p => <option key={p} value={p}>{p}</option>)}
       </select>
 
-      <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "var(--z-space-1)" }}>
         <span style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle }}>T-</span>
         <input
           type="number"
           value={milestone.daysBeforeRace ?? 30}
           onChange={e => onChange({ ...milestone, daysBeforeRace: Number(e.target.value) })}
-          style={{ ...ADMIN_S.input, marginBottom: 0, padding: "5px 6px", fontSize: 12, textAlign: "center", width: "100%", fontFamily: ADMIN_TYPE.fontMono }}
+          style={{ ...ADMIN_S.input, marginBottom: "var(--z-space-0)", padding: "var(--z-space-15) var(--z-space-15)", fontSize: 12, textAlign: "center", width: "100%", fontFamily: ADMIN_TYPE.fontMono }}
         />
         <span style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle }}>d</span>
       </div>
@@ -588,7 +588,7 @@ function MilestoneRow({ milestone, onChange, onDelete }) {
         value={milestone.priority ?? "medium"}
         onChange={e => onChange({ ...milestone, priority: e.target.value })}
         style={{
-          ...ADMIN_S.input, marginBottom: 0, padding: "5px 6px", fontSize: 11,
+          ...ADMIN_S.input, marginBottom: "var(--z-space-0)", padding: "var(--z-space-15) var(--z-space-15)", fontSize: 11,
           color: PRIORITY_COLOR[milestone.priority ?? "medium"] ?? ADMIN_COLORS.textPrimary,
         }}
       >
@@ -597,7 +597,7 @@ function MilestoneRow({ milestone, onChange, onDelete }) {
 
       <button
         onClick={onDelete}
-        style={{ ...ADMIN_S.btn, ...ADMIN_S.btnGhost, padding: "4px 6px", fontSize: 13 }}
+        style={{ ...ADMIN_S.btn, ...ADMIN_S.btnGhost, padding: "var(--z-space-1) var(--z-space-15)", fontSize: 13 }}
       >
         ✕
       </button>
@@ -613,8 +613,8 @@ const SERIES_NAMES = {
 
 function SeriesBlock({ seriesId, milestones, onChange, onDelete }) {
   return (
-    <div style={{ ...ADMIN_S.cardInset, marginBottom: 12 }}>
-      <div style={{ ...ADMIN_S.rowBetween, marginBottom: 10 }}>
+    <div style={{ ...ADMIN_S.cardInset, marginBottom: "var(--z-space-3)" }}>
+      <div style={{ ...ADMIN_S.rowBetween, marginBottom: "var(--z-space-25)" }}>
         <div style={{ ...ADMIN_TYPE.md, fontWeight: 700, fontFamily: ADMIN_TYPE.fontDisplay }}>
           {SERIES_NAMES[seriesId] ?? seriesId}
           {seriesId === "default" && (
@@ -631,7 +631,7 @@ function SeriesBlock({ seriesId, milestones, onChange, onDelete }) {
       </div>
 
       {/* Column headers */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 90px 90px 28px", gap: 8, marginBottom: 4 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 90px 90px 28px", gap: "var(--z-space-2)", marginBottom: "var(--z-space-1)" }}>
         {["Phase / Checkpoint", "Days Before", "Priority", ""].map((h, i) => (
           <div key={i} style={{ ...ADMIN_TYPE.label }}>{h}</div>
         ))}
@@ -651,7 +651,7 @@ function SeriesBlock({ seriesId, milestones, onChange, onDelete }) {
       <button
         onClick={() => onChange([...milestones, { phase: "race_book", daysBeforeRace: 30, priority: "medium" }])}
         style={{
-          marginTop: 10, width: "100%",
+          marginTop: "var(--z-space-25)", width: "100%",
           ...ADMIN_S.btn, ...ADMIN_S.btnSecondary,
           border: `1px dashed ${ADMIN_COLORS.surfaceBorder}`,
           fontSize: 11,
@@ -725,7 +725,7 @@ function MilestonesTab({ config, onSave, onDirtyChange }) {
     setNewId(""); setSaved(false); setError(null);
   };
 
-  if (!templates) return <div style={{ ...ADMIN_TYPE.base, color: ADMIN_COLORS.textSubtle, padding: 20 }}>Loading config…</div>;
+  if (!templates) return <div style={{ ...ADMIN_TYPE.base, color: ADMIN_COLORS.textSubtle, padding: "calc(var(--z-space-4) + var(--z-space-1))" }}>Loading config…</div>;
 
   const seriesOrder = Object.keys(templates).filter(k => k !== "default").concat("default").filter(k => templates[k]);
 
@@ -748,8 +748,8 @@ function MilestonesTab({ config, onSave, onDirtyChange }) {
           background: ADMIN_COLORS.accentRedBg,
           border: `1px solid ${ADMIN_COLORS.accentRedBorder}`,
           borderRadius: ADMIN_RADIUS.md,
-          padding: "8px 10px",
-          marginBottom: 12,
+          padding: "var(--z-space-2) var(--z-space-25)",
+          marginBottom: "var(--z-space-3)",
         }}>
           {validation[0]}
         </div>
@@ -769,8 +769,8 @@ function MilestonesTab({ config, onSave, onDirtyChange }) {
 
       {/* Add series */}
       <div style={{
-        display: "flex", gap: 8, alignItems: "center",
-        padding: "10px 12px", marginBottom: 6,
+        display: "flex", gap: "var(--z-space-2)", alignItems: "center",
+        padding: "var(--z-space-25) var(--z-space-3)", marginBottom: "var(--z-space-15)",
         background: ADMIN_COLORS.surfaceSunken,
         border: `1px dashed ${ADMIN_COLORS.surfaceBorder}`,
         borderRadius: ADMIN_RADIUS.lg,
@@ -789,7 +789,7 @@ function MilestonesTab({ config, onSave, onDirtyChange }) {
           Add Series
         </button>
       </div>
-      <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle, marginBottom: 20 }}>
+      <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle, marginBottom: "calc(var(--z-space-4) + var(--z-space-1))" }}>
         ID must match <span style={{ fontFamily: ADMIN_TYPE.fontMono }}>seriesId</span> field in raceEvents docs
       </div>
 
@@ -915,9 +915,9 @@ function DashboardWidgetsTab({ config, onSave, onDirtyChange }) {
       />
 
       <ConfigCardGrid min={320}>
-      <div style={{ ...ADMIN_S.cardInset, marginBottom: 0 }}>
-        <div style={{ ...ADMIN_TYPE.md, color: ADMIN_COLORS.textSecondary, marginBottom: 4 }}>Aggregate Data</div>
-        <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle, marginBottom: 10 }}>
+      <div style={{ ...ADMIN_S.cardInset, marginBottom: "var(--z-space-0)" }}>
+        <div style={{ ...ADMIN_TYPE.md, color: ADMIN_COLORS.textSecondary, marginBottom: "var(--z-space-1)" }}>Aggregate Data</div>
+        <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle, marginBottom: "var(--z-space-25)" }}>
           Rebuilds adminSummary/dashboardState for User Stats and Gear Registry without scanning raw collections in Dashboard.
         </div>
         <button
@@ -933,14 +933,14 @@ function DashboardWidgetsTab({ config, onSave, onDirtyChange }) {
           {rebuilding ? "Rebuilding..." : "Rebuild Aggregates"}
         </button>
         {rebuilt?.ok && (
-          <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.accentBlue, marginTop: 8 }}>
+          <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.accentBlue, marginTop: "var(--z-space-2)" }}>
             Rebuilt: {rebuilt.userStats?.total ?? 0} users · {rebuilt.gearRegistry?.total ?? 0} gear items
           </div>
         )}
       </div>
 
       {/* Ready widgets */}
-      <div style={{ marginBottom: 0 }}>
+      <div style={{ marginBottom: "var(--z-space-0)" }}>
         <FieldLabel>Available Now</FieldLabel>
         <div style={{ ...ADMIN_S.cardInset }}>
           {ready.map(w => (
@@ -956,15 +956,15 @@ function DashboardWidgetsTab({ config, onSave, onDirtyChange }) {
       </div>
 
       {/* Planned widgets */}
-      <div style={{ marginBottom: 0 }}>
+      <div style={{ marginBottom: "var(--z-space-0)" }}>
         <FieldLabel>Planned — Enable When Ready</FieldLabel>
         <div style={{ ...ADMIN_S.cardInset }}>
           {planned.map(w => (
-            <div key={w.id} style={{ ...ADMIN_TYPE.base, marginBottom: 14 }}>
+            <div key={w.id} style={{ ...ADMIN_TYPE.base, marginBottom: "var(--z-space-35)" }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                 <div>
                   <div style={{ ...ADMIN_TYPE.md, color: ADMIN_COLORS.textSecondary }}>{w.label}</div>
-                  <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle, marginTop: 2 }}>{w.desc}</div>
+                  <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle, marginTop: "var(--z-space-05)" }}>{w.desc}</div>
                 </div>
                 <button
                   onClick={() => toggle(w.id)}
@@ -987,11 +987,11 @@ function DashboardWidgetsTab({ config, onSave, onDirtyChange }) {
               </div>
               {!w.dataReady && !form[w.id] && (
                 <div style={{
-                  display: "inline-block", marginTop: 4,
+                  display: "inline-block", marginTop: "var(--z-space-1)",
                   fontSize: 9, letterSpacing: "0.1em", textTransform: "uppercase",
                   color: ADMIN_COLORS.textSubtle,
                   background: ADMIN_COLORS.surfaceSunken,
-                  padding: "1px 6px", borderRadius: ADMIN_RADIUS.sm,
+                  padding: "var(--z-space-05) var(--z-space-15)", borderRadius: ADMIN_RADIUS.sm,
                   fontFamily: ADMIN_TYPE.fontMono,
                 }}>
                   data not ready
@@ -1079,23 +1079,23 @@ function AffiliateTab({ config, onSave, canWrite, onDirtyChange }) {
 
   return (
     <div>
-      <h2 style={{ ...ADMIN_TYPE.h2, marginBottom: 6 }}>Affiliate & Partner Config</h2>
-      <p style={{ ...ADMIN_TYPE.base, color: ADMIN_COLORS.textMuted, marginBottom: 18, lineHeight: 1.65 }}>
+      <h2 style={{ ...ADMIN_TYPE.h2, marginBottom: "var(--z-space-15)" }}>Affiliate & Partner Config</h2>
+      <p style={{ ...ADMIN_TYPE.base, color: ADMIN_COLORS.textMuted, marginBottom: "calc(var(--z-space-4) + var(--z-space-1))", lineHeight: 1.65 }}>
         Foundation surface for future gear partner and affiliate tracking. Production activation remains blocked until legal approval and server-side tracking proxy are ready.
       </p>
 
       <div style={{
         ...ADMIN_S.card,
-        marginBottom: 16,
+        marginBottom: "var(--z-space-4)",
         borderColor: canActivate ? ADMIN_COLORS.accentBlueBorder : ADMIN_COLORS.accentAmberBorder,
         background: canActivate ? ADMIN_COLORS.accentBlueBg : ADMIN_COLORS.accentAmberBg,
       }}>
-        <div style={{ ...ADMIN_S.rowBetween, alignItems: "flex-start", gap: 14 }}>
+        <div style={{ ...ADMIN_S.rowBetween, alignItems: "flex-start", gap: "var(--z-space-35)" }}>
           <div>
             <div style={{ ...ADMIN_TYPE.label, color: canActivate ? ADMIN_COLORS.accentBlue : ADMIN_COLORS.accentAmber }}>
               {canActivate ? "READY FOR PROXY IMPLEMENTATION" : "PLANNED / NOT ACTIVE"}
             </div>
-            <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.textMuted, marginTop: 4, lineHeight: 1.55 }}>
+            <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.textMuted, marginTop: "var(--z-space-1)", lineHeight: 1.55 }}>
               Tracking mode: {form.trackingMode}. Dashboard affiliate widget remains data-blocked until click/conversion events exist.
             </div>
           </div>
@@ -1104,7 +1104,7 @@ function AffiliateTab({ config, onSave, canWrite, onDirtyChange }) {
             color: canActivate ? ADMIN_COLORS.accentBlue : ADMIN_COLORS.accentAmber,
             border: `1px solid ${canActivate ? ADMIN_COLORS.accentBlueBorder : ADMIN_COLORS.accentAmberBorder}`,
             borderRadius: ADMIN_RADIUS.pill,
-            padding: "4px 8px",
+            padding: "var(--z-space-1) var(--z-space-2)",
             fontFamily: ADMIN_TYPE.fontMono,
           }}>
             {form.status.toUpperCase()}
@@ -1112,7 +1112,7 @@ function AffiliateTab({ config, onSave, canWrite, onDirtyChange }) {
         </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 14 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "var(--z-space-35)" }}>
         <div style={ADMIN_S.card}>
           <FieldLabel>Activation gates</FieldLabel>
           <ConfigToggle label="Legal approved" value={!!form.legalApproved} onChange={v => set("legalApproved", v)} hint="Must be approved before any public affiliate tracking." />
@@ -1128,13 +1128,13 @@ function AffiliateTab({ config, onSave, canWrite, onDirtyChange }) {
         </div>
       </div>
 
-      <div style={{ ...ADMIN_S.card, marginTop: 14 }}>
+      <div style={{ ...ADMIN_S.card, marginTop: "var(--z-space-35)" }}>
         <ConfigInput label="Allowed partner domains" value={(form.allowedPartnerDomains ?? []).join("\n")} onChange={v => set("allowedPartnerDomains", v)} hint="One domain per line, e.g. partner.vn. Used later by the proxy allowlist." disabled={!canWrite} />
         <ConfigInput label="Notes" value={form.notes} onChange={v => set("notes", v)} disabled={!canWrite} />
       </div>
 
       {!canWrite && (
-        <div style={{ ...ADMIN_TYPE.base, fontSize: 11, color: ADMIN_COLORS.textSubtle, marginTop: 8 }}>
+        <div style={{ ...ADMIN_TYPE.base, fontSize: 11, color: ADMIN_COLORS.textSubtle, marginTop: "var(--z-space-2)" }}>
           Read-only - config write access required to modify Affiliate policy.
         </div>
       )}
@@ -1266,11 +1266,11 @@ function DataLogTab({ config, onSave, canWrite, onDirtyChange }) {
         ]}
       />
 
-      <div style={{ ...ADMIN_S.cardInset, marginBottom: 18, overflowX: "auto" }}>
-        <div style={{ ...ADMIN_S.rowBetween, marginBottom: 12, gap: 12, alignItems: "flex-start" }}>
+      <div style={{ ...ADMIN_S.cardInset, marginBottom: "calc(var(--z-space-4) + var(--z-space-1))", overflowX: "auto" }}>
+        <div style={{ ...ADMIN_S.rowBetween, marginBottom: "var(--z-space-3)", gap: "var(--z-space-3)", alignItems: "flex-start" }}>
           <div>
             <div style={{ ...ADMIN_TYPE.md, fontWeight: 700, color: ADMIN_COLORS.textPrimary }}>Feature Policies</div>
-            <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle, marginTop: 3 }}>
+            <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle, marginTop: "var(--z-space-1)" }}>
               Enable or disable each audit feature and choose how much detail is retained.
             </div>
           </div>
@@ -1311,7 +1311,7 @@ function DataLogTab({ config, onSave, canWrite, onDirtyChange }) {
                       value={feature.level}
                       onChange={e => updateFeature(featureKey, { level: e.target.value })}
                       disabled={!canWrite || saving}
-                      style={{ ...ADMIN_S.input, marginBottom: 0, minWidth: 120 }}
+                      style={{ ...ADMIN_S.input, marginBottom: "var(--z-space-0)", minWidth: 120 }}
                     >
                       {levelIds.map(levelId => <option key={levelId} value={levelId}>{levelId}</option>)}
                     </select>
@@ -1326,12 +1326,12 @@ function DataLogTab({ config, onSave, canWrite, onDirtyChange }) {
         </table>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 14 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "var(--z-space-35)" }}>
         <div style={{ ...ADMIN_S.cardInset }}>
-          <div style={{ ...ADMIN_TYPE.md, fontWeight: 700, marginBottom: 10 }}>Level Definitions</div>
+          <div style={{ ...ADMIN_TYPE.md, fontWeight: 700, marginBottom: "var(--z-space-25)" }}>Level Definitions</div>
           {levelIds.map(levelName => (
-            <div key={levelName} style={{ padding: "10px 0", borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}` }}>
-              <div style={{ ...ADMIN_TYPE.md, color: ADMIN_COLORS.textPrimary, fontFamily: ADMIN_TYPE.fontMono, marginBottom: 8 }}>{levelName}</div>
+            <div key={levelName} style={{ padding: "var(--z-space-25) var(--z-space-0)", borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}` }}>
+              <div style={{ ...ADMIN_TYPE.md, color: ADMIN_COLORS.textPrimary, fontFamily: ADMIN_TYPE.fontMono, marginBottom: "var(--z-space-2)" }}>{levelName}</div>
               {["logFrom", "logTo", "logNote", "logBy"].map(flag => (
                 <ConfigToggle
                   key={flag}
@@ -1345,23 +1345,23 @@ function DataLogTab({ config, onSave, canWrite, onDirtyChange }) {
         </div>
 
         <div style={{ ...ADMIN_S.cardInset }}>
-          <div style={{ ...ADMIN_TYPE.md, fontWeight: 700, marginBottom: 4 }}>Overrides</div>
-          <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle, marginBottom: 12, lineHeight: 1.45 }}>
+          <div style={{ ...ADMIN_TYPE.md, fontWeight: 700, marginBottom: "var(--z-space-1)" }}>Overrides</div>
+          <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle, marginBottom: "var(--z-space-3)", lineHeight: 1.45 }}>
             Optional race or series override keys. Call sites may pass an overrideKey; if absent, feature policy is used.
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 110px auto", gap: 8, marginBottom: 12 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 110px auto", gap: "var(--z-space-2)", marginBottom: "var(--z-space-3)" }}>
             <input
               value={newOverrideKey}
               onChange={e => setNewOverrideKey(e.target.value)}
               placeholder="utmb_mb or small_local_race"
               disabled={!canWrite || saving}
-              style={{ ...ADMIN_S.input, marginBottom: 0 }}
+              style={{ ...ADMIN_S.input, marginBottom: "var(--z-space-0)" }}
             />
             <select
               value={newOverrideLevel}
               onChange={e => setNewOverrideLevel(e.target.value)}
               disabled={!canWrite || saving}
-              style={{ ...ADMIN_S.input, marginBottom: 0 }}
+              style={{ ...ADMIN_S.input, marginBottom: "var(--z-space-0)" }}
             >
               {levelIds.map(levelId => <option key={levelId} value={levelId}>{levelId}</option>)}
             </select>
@@ -1374,16 +1374,16 @@ function DataLogTab({ config, onSave, canWrite, onDirtyChange }) {
             </button>
           </div>
           {overrideRows.length === 0 ? (
-            <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.textSubtle, padding: "18px 0" }}>No overrides configured.</div>
+            <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.textSubtle, padding: "calc(var(--z-space-4) + var(--z-space-1)) var(--z-space-0)" }}>No overrides configured.</div>
           ) : (
             overrideRows.map(([key, override]) => (
-              <div key={key} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 100px auto", gap: 8, alignItems: "center", padding: "8px 0", borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}` }}>
+              <div key={key} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 100px auto", gap: "var(--z-space-2)", alignItems: "center", padding: "var(--z-space-2) var(--z-space-0)", borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}` }}>
                 <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.textPrimary, fontFamily: ADMIN_TYPE.fontMono, overflow: "hidden", textOverflow: "ellipsis" }}>{key}</div>
                 <select
                   value={override.level}
                   onChange={e => setForm(prev => ({ ...prev, overrides: { ...prev.overrides, [key]: { level: e.target.value } } }))}
                   disabled={!canWrite || saving}
-                  style={{ ...ADMIN_S.input, marginBottom: 0 }}
+                  style={{ ...ADMIN_S.input, marginBottom: "var(--z-space-0)" }}
                 >
                   {levelIds.map(levelId => <option key={levelId} value={levelId}>{levelId}</option>)}
                 </select>
@@ -1397,7 +1397,7 @@ function DataLogTab({ config, onSave, canWrite, onDirtyChange }) {
       </div>
 
       {!canWrite && (
-        <div style={{ ...ADMIN_TYPE.base, fontSize: 11, color: ADMIN_COLORS.textSubtle, marginTop: 12 }}>
+        <div style={{ ...ADMIN_TYPE.base, fontSize: 11, color: ADMIN_COLORS.textSubtle, marginTop: "var(--z-space-3)" }}>
           Read-only - config write access required to modify DataLog policy.
         </div>
       )}
@@ -1417,9 +1417,9 @@ function DataLogTab({ config, onSave, canWrite, onDirtyChange }) {
 
 function LockedTab({ label, phase }) {
   return (
-    <div style={{ ...ADMIN_S.emptyState, padding: "60px 40px" }}>
-      <div style={{ fontSize: 28, marginBottom: 12 }}>🔒</div>
-      <div style={{ ...ADMIN_TYPE.lg, fontWeight: 600, color: ADMIN_COLORS.textSecondary, marginBottom: 6 }}>
+    <div style={{ ...ADMIN_S.emptyState, padding: "calc(var(--z-space-9) + var(--z-space-1)) var(--z-space-7)" }}>
+      <div style={{ fontSize: 28, marginBottom: "var(--z-space-3)" }}>🔒</div>
+      <div style={{ ...ADMIN_TYPE.lg, fontWeight: 600, color: ADMIN_COLORS.textSecondary, marginBottom: "var(--z-space-15)" }}>
         {label}
       </div>
       <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.textSubtle }}>
@@ -1543,7 +1543,7 @@ function PermissionsTab({ config, onSave, onDirtyChange }) {
       />
 
       <FieldLabel>Role Schema</FieldLabel>
-      <div style={{ ...ADMIN_S.cardInset, marginBottom: 20, overflowX: "auto" }}>
+      <div style={{ ...ADMIN_S.cardInset, marginBottom: "calc(var(--z-space-4) + var(--z-space-1))", overflowX: "auto" }}>
         <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 720 }}>
           <thead>
             <tr>
@@ -1569,7 +1569,7 @@ function PermissionsTab({ config, onSave, onDirtyChange }) {
                         <select
                           value={role.permissions?.[area] ?? "none"}
                           onChange={e => updateRolePermission(roleId, area, e.target.value)}
-                          style={{ ...ADMIN_S.input, marginBottom: 0, padding: "5px 6px", fontSize: 11 }}
+                          style={{ ...ADMIN_S.input, marginBottom: "var(--z-space-0)", padding: "var(--z-space-15) var(--z-space-15)", fontSize: 11 }}
                         >
                           {PERMISSION_LEVELS.map(level => <option key={level} value={level}>{level}</option>)}
                         </select>
@@ -1584,15 +1584,15 @@ function PermissionsTab({ config, onSave, onDirtyChange }) {
       </div>
 
       <FieldLabel>Staff Assignment</FieldLabel>
-      <div style={{ ...ADMIN_S.cardInset, marginBottom: 20 }}>
+      <div style={{ ...ADMIN_S.cardInset, marginBottom: "calc(var(--z-space-4) + var(--z-space-1))" }}>
         {loadingUsers ? (
           <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.textSubtle }}>Loading users...</div>
         ) : users.length === 0 ? (
           <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.textSubtle }}>No users found.</div>
         ) : (
-          <div style={{ display: "grid", gap: 8 }}>
+          <div style={{ display: "grid", gap: "var(--z-space-2)" }}>
             {users.map(user => (
-              <div key={user.id} style={{ display: "grid", gridTemplateColumns: "1fr 160px", gap: 12, alignItems: "center", paddingBottom: 8, borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}` }}>
+              <div key={user.id} style={{ display: "grid", gridTemplateColumns: "1fr 160px", gap: "var(--z-space-3)", alignItems: "center", paddingBottom: "var(--z-space-2)", borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}` }}>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ ...ADMIN_TYPE.md, color: ADMIN_COLORS.textPrimary }}>{user.email || user.id}</div>
                   <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle }}>{user.displayName || user.id}</div>
@@ -1600,7 +1600,7 @@ function PermissionsTab({ config, onSave, onDirtyChange }) {
                 <select
                   value={user.role ?? "user"}
                   onChange={e => assignRole(user, e.target.value)}
-                  style={{ ...ADMIN_S.input, marginBottom: 0 }}
+                  style={{ ...ADMIN_S.input, marginBottom: "var(--z-space-0)" }}
                 >
                   <option value="user">user</option>
                   {roleIds.map(roleId => <option key={roleId} value={roleId}>{roleId}</option>)}
@@ -1609,7 +1609,7 @@ function PermissionsTab({ config, onSave, onDirtyChange }) {
             ))}
           </div>
         )}
-        <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle, marginTop: 10 }}>
+        <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle, marginTop: "var(--z-space-25)" }}>
           Active staff: {staffUsers.length}. Role changes update users immediately; Save persists the staff snapshot and role schema.
         </div>
       </div>
@@ -1630,12 +1630,12 @@ function PermissionsTab({ config, onSave, onDirtyChange }) {
 const permissionTh = {
   ...ADMIN_TYPE.label,
   textAlign: "left",
-  padding: "8px 6px",
+  padding: "var(--z-space-2) var(--z-space-15)",
   borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
 };
 
 const permissionTd = {
-  padding: "8px 6px",
+  padding: "var(--z-space-2) var(--z-space-15)",
   borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
   verticalAlign: "top",
 };
@@ -1950,12 +1950,12 @@ function RegistryTab({ canWrite = false, initialEditorMode = "country" }) {
   const compact = viewportWidth < 1180;
 
   return (
-    <div style={{ display: "grid", gridTemplateColumns: compact ? "minmax(0, 1fr)" : "minmax(0, 1fr) minmax(280px, 32%)", gap: 14, alignItems: "start" }}>
+    <div style={{ display: "grid", gridTemplateColumns: compact ? "minmax(0, 1fr)" : "minmax(0, 1fr) minmax(280px, 32%)", gap: "var(--z-space-35)", alignItems: "start" }}>
       <div style={{ order: compact ? 1 : 2, position: compact ? "static" : "sticky", top: 0, minWidth: 0 }}>
-        <div style={{ ...ADMIN_S.cardInset, marginBottom: 14 }}>
-          <div style={{ ...ADMIN_S.rowBetween, alignItems: "flex-start", gap: 12, marginBottom: 12 }}>
+        <div style={{ ...ADMIN_S.cardInset, marginBottom: "var(--z-space-35)" }}>
+          <div style={{ ...ADMIN_S.rowBetween, alignItems: "flex-start", gap: "var(--z-space-3)", marginBottom: "var(--z-space-3)" }}>
             <div>
-              <div style={{ ...ADMIN_TYPE.lg, fontWeight: 700, marginBottom: 4 }}>Registry</div>
+              <div style={{ ...ADMIN_TYPE.lg, fontWeight: 700, marginBottom: "var(--z-space-1)" }}>Registry</div>
               <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textMuted, lineHeight: 1.45 }}>
                 Geography and series source of truth for Admin Races and Import Mode 1.
               </div>
@@ -1967,11 +1967,11 @@ function RegistryTab({ canWrite = false, initialEditorMode = "country" }) {
           <button
             onClick={handleSeedBaseline}
             disabled={inputDisabled}
-            style={{ ...ADMIN_S.btn, ...ADMIN_S.btnPrimary, opacity: inputDisabled ? 0.55 : 1, width: "100%", justifyContent: "center", marginBottom: 12 }}
+            style={{ ...ADMIN_S.btn, ...ADMIN_S.btnPrimary, opacity: inputDisabled ? 0.55 : 1, width: "100%", justifyContent: "center", marginBottom: "var(--z-space-3)" }}
           >
             {saving ? "Saving..." : "Seed Geography Baseline"}
           </button>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "var(--z-space-15)" }}>
             <button
               onClick={() => setEditorMode("continent")}
               style={{
@@ -2012,7 +2012,7 @@ function RegistryTab({ canWrite = false, initialEditorMode = "country" }) {
         </div>
 
         {editorMode === "continent" && (
-        <div style={{ ...ADMIN_S.cardInset, marginBottom: 14 }}>
+        <div style={{ ...ADMIN_S.cardInset, marginBottom: "var(--z-space-35)" }}>
           <FieldLabel>Continent</FieldLabel>
           <ConfigInput label="ID" value={continentForm.id} onChange={v => setContinentForm(f => ({ ...f, id: String(v).toLowerCase().replace(/[^a-z0-9_]/g, "_") }))} hint="Example: asia, europe, north_america" />
           <ConfigInput label="Name" value={continentForm.name} onChange={v => setContinentForm(f => ({ ...f, name: v }))} />
@@ -2030,13 +2030,13 @@ function RegistryTab({ canWrite = false, initialEditorMode = "country" }) {
           <ConfigInput label="Country Code" value={countryForm.code} onChange={v => setCountryForm(f => ({ ...f, code: String(v).toUpperCase().replace(/[^A-Z]/g, "").slice(0, 2) }))} hint="ISO-3166 alpha-2, e.g. VN, CN, CH" />
           <ConfigInput label="Name" value={countryForm.name} onChange={v => setCountryForm(f => ({ ...f, name: v }))} />
           <ConfigInput label="Name EN" value={countryForm.nameEn} onChange={v => setCountryForm(f => ({ ...f, nameEn: v }))} />
-          <div style={{ marginBottom: 14 }}>
+          <div style={{ marginBottom: "var(--z-space-35)" }}>
             <FieldLabel>Continent</FieldLabel>
             <select
               value={countryForm.continentId}
               onChange={e => setCountryForm(f => ({ ...f, continentId: e.target.value }))}
               disabled={inputDisabled}
-              style={{ ...ADMIN_S.input, marginBottom: 0 }}
+              style={{ ...ADMIN_S.input, marginBottom: "var(--z-space-0)" }}
             >
               <option value="">Select continent</option>
               {continents.map(continent => (
@@ -2066,12 +2066,12 @@ function RegistryTab({ canWrite = false, initialEditorMode = "country" }) {
         </div>
         )}
 
-        {error && <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.accentRed, marginTop: 12 }}>{error}</div>}
-        {saved && !error && <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.accentBlue, marginTop: 12 }}>Saved</div>}
+        {error && <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.accentRed, marginTop: "var(--z-space-3)" }}>{error}</div>}
+        {saved && !error && <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.accentBlue, marginTop: "var(--z-space-3)" }}>Saved</div>}
       </div>
 
       <div style={{ order: compact ? 2 : 1, minWidth: 0 }}>
-        <div style={{ ...ADMIN_S.rowBetween, marginBottom: 10 }}>
+        <div style={{ ...ADMIN_S.rowBetween, marginBottom: "var(--z-space-25)" }}>
           <div>
             <div style={{ ...ADMIN_TYPE.md, fontWeight: 700 }}>Registry Database</div>
             <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle }}>
@@ -2080,7 +2080,7 @@ function RegistryTab({ canWrite = false, initialEditorMode = "country" }) {
           </div>
         </div>
 
-        <div style={{ ...ADMIN_S.cardInset, marginBottom: 14 }}>
+        <div style={{ ...ADMIN_S.cardInset, marginBottom: "var(--z-space-35)" }}>
           <FieldLabel>Continents</FieldLabel>
           <div style={registryContinentHeaderStyle}>
             <div>Code</div>
@@ -2113,7 +2113,7 @@ function RegistryTab({ canWrite = false, initialEditorMode = "country" }) {
                     background: continentFilter === continent.id ? ADMIN_COLORS.accentBlueBg : ADMIN_COLORS.surfaceSunken,
                     color: continentFilter === continent.id ? ADMIN_COLORS.accentBlue : ADMIN_COLORS.textSecondary,
                     borderRadius: ADMIN_RADIUS.pill,
-                    padding: "2px 8px",
+                    padding: "var(--z-space-05) var(--z-space-2)",
                     cursor: "pointer",
                     fontFamily: ADMIN_TYPE.fontMono,
                   }}
@@ -2128,17 +2128,17 @@ function RegistryTab({ canWrite = false, initialEditorMode = "country" }) {
 
         <div style={{ ...ADMIN_S.cardInset }}>
           <FieldLabel>Countries</FieldLabel>
-          <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 12, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: "var(--z-space-2)", alignItems: "center", marginBottom: "var(--z-space-3)", flexWrap: "wrap" }}>
             <input
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder="Search code, country, alias..."
-              style={{ ...ADMIN_S.input, marginBottom: 0, minWidth: 170, flex: 1 }}
+              style={{ ...ADMIN_S.input, marginBottom: "var(--z-space-0)", minWidth: 170, flex: 1 }}
             />
             <select
               value={continentFilter}
               onChange={e => setContinentFilter(e.target.value)}
-              style={{ ...ADMIN_S.input, marginBottom: 0, width: 160 }}
+              style={{ ...ADMIN_S.input, marginBottom: "var(--z-space-0)", width: 160 }}
             >
               <option value="all">All continents</option>
               {continentRows.map(continent => (
@@ -2149,17 +2149,17 @@ function RegistryTab({ canWrite = false, initialEditorMode = "country" }) {
               {countryRows.length}/{countries.length}
             </span>
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "58px minmax(96px, 1fr) 96px minmax(86px, 1fr) 54px", gap: 8, padding: "0 0 8px", borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}` }}>
+          <div style={{ display: "grid", gridTemplateColumns: "58px minmax(96px, 1fr) 96px minmax(86px, 1fr) 54px", gap: "var(--z-space-2)", padding: "var(--z-space-0) var(--z-space-0) var(--z-space-2)", borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}` }}>
             <button onClick={() => toggleCountrySort("code")} style={registryHeaderButtonStyle}>Code{sortMark("code")}</button>
             <button onClick={() => toggleCountrySort("country")} style={registryHeaderButtonStyle}>Country{sortMark("country")}</button>
             {["Continent", "Aliases", ""].map(label => <div key={label} style={ADMIN_TYPE.label}>{label}</div>)}
           </div>
-          <div style={{ maxHeight: "calc(100vh - 420px)", minHeight: 320, overflowY: "auto", paddingRight: 4 }}>
+          <div style={{ maxHeight: "calc(100vh - 420px)", minHeight: 320, overflowY: "auto", paddingRight: "var(--z-space-1)" }}>
             {countryRows.map(country => {
               const code = country.id || country.code;
               const continent = continents.find(c => c.id === country.continentId);
               return (
-                <div key={code} style={{ display: "grid", gridTemplateColumns: "58px minmax(96px, 1fr) 96px minmax(86px, 1fr) 54px", gap: 8, alignItems: "center", padding: "8px 0", borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}` }}>
+                <div key={code} style={{ display: "grid", gridTemplateColumns: "58px minmax(96px, 1fr) 96px minmax(86px, 1fr) 54px", gap: "var(--z-space-2)", alignItems: "center", padding: "var(--z-space-2) var(--z-space-0)", borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}` }}>
                   <button onClick={() => { setEditorMode("country"); setCountryForm(normalizeCountryForm(country)); }} style={{ ...registryLinkStyle, justifyContent: "flex-start", fontFamily: ADMIN_TYPE.fontMono, color: ADMIN_COLORS.accentBlue }}>{code}</button>
                   <button onClick={() => { setEditorMode("country"); setCountryForm(normalizeCountryForm(country)); }} style={{ ...registryLinkStyle, justifyContent: "flex-start" }}>{country.nameEn || country.name}</button>
                   <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.textSecondary }}>{continent?.nameEn || country.continentId || "-"}</div>
@@ -2169,14 +2169,14 @@ function RegistryTab({ canWrite = false, initialEditorMode = "country" }) {
               );
             })}
             {countryRows.length === 0 && (
-              <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.textSubtle, padding: "28px 0", textAlign: "center" }}>
+              <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.textSubtle, padding: "var(--z-space-6) var(--z-space-0)", textAlign: "center" }}>
                 No countries match the current filter.
               </div>
             )}
           </div>
         </div>
 
-        <div style={{ ...ADMIN_S.cardInset, marginTop: 14 }}>
+        <div style={{ ...ADMIN_S.cardInset, marginTop: "var(--z-space-35)" }}>
           <FieldLabel>Series</FieldLabel>
           <div style={registrySeriesHeaderStyle}>
             <div>ID</div>
@@ -2205,7 +2205,7 @@ function RegistryTab({ canWrite = false, initialEditorMode = "country" }) {
             </div>
           ))}
           {seriesRows.length === 0 && (
-            <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.textSubtle, padding: "20px 0", textAlign: "center" }}>
+            <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.textSubtle, padding: "calc(var(--z-space-4) + var(--z-space-1)) var(--z-space-0)", textAlign: "center" }}>
               No series match the current filter.
             </div>
           )}
@@ -2219,16 +2219,16 @@ const registryRowStyle = {
   display: "flex",
   alignItems: "center",
   justifyContent: "space-between",
-  gap: 8,
-  padding: "7px 0",
+  gap: "var(--z-space-2)",
+  padding: "var(--z-space-2) var(--z-space-0)",
   borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
 };
 
 const registryContinentHeaderStyle = {
   display: "grid",
   gridTemplateColumns: "minmax(108px, .8fr) minmax(120px, 1fr) 72px 54px",
-  gap: 10,
-  padding: "0 0 8px",
+  gap: "var(--z-space-25)",
+  padding: "var(--z-space-0) var(--z-space-0) var(--z-space-2)",
   borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
   ...ADMIN_TYPE.label,
 };
@@ -2236,17 +2236,17 @@ const registryContinentHeaderStyle = {
 const registryContinentRowStyle = {
   display: "grid",
   gridTemplateColumns: "minmax(108px, .8fr) minmax(120px, 1fr) 72px 54px",
-  gap: 10,
+  gap: "var(--z-space-25)",
   alignItems: "center",
-  padding: "8px 0",
+  padding: "var(--z-space-2) var(--z-space-0)",
   borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
 };
 
 const registrySeriesHeaderStyle = {
   display: "grid",
   gridTemplateColumns: "minmax(110px, .8fr) minmax(140px, 1fr) minmax(90px, 1fr) 54px",
-  gap: 10,
-  padding: "0 0 8px",
+  gap: "var(--z-space-25)",
+  padding: "var(--z-space-0) var(--z-space-0) var(--z-space-2)",
   borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
   ...ADMIN_TYPE.label,
 };
@@ -2254,22 +2254,22 @@ const registrySeriesHeaderStyle = {
 const registrySeriesRowStyle = {
   display: "grid",
   gridTemplateColumns: "minmax(110px, .8fr) minmax(140px, 1fr) minmax(90px, 1fr) 54px",
-  gap: 10,
+  gap: "var(--z-space-25)",
   alignItems: "center",
-  padding: "8px 0",
+  padding: "var(--z-space-2) var(--z-space-0)",
   borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
 };
 
 const registryLinkStyle = {
   display: "flex",
   alignItems: "center",
-  gap: 10,
+  gap: "var(--z-space-25)",
   minWidth: 0,
   background: "transparent",
   border: "none",
   color: ADMIN_COLORS.textPrimary,
   cursor: "pointer",
-  padding: 0,
+  padding: "var(--z-space-0)",
   textAlign: "left",
   fontFamily: ADMIN_TYPE.fontFamily,
   fontSize: 13,
@@ -2282,7 +2282,7 @@ const registryHeaderButtonStyle = {
   ...ADMIN_TYPE.label,
   background: "transparent",
   border: "none",
-  padding: 0,
+  padding: "var(--z-space-0)",
   textAlign: "left",
   cursor: "pointer",
   color: ADMIN_COLORS.textSubtle,
@@ -2292,7 +2292,7 @@ const registryHeaderButtonStyle = {
 const registryDeleteStyle = {
   ...ADMIN_S.btn,
   ...ADMIN_S.btnGhost,
-  padding: "3px 4px",
+  padding: "var(--z-space-1) var(--z-space-1)",
   fontSize: 10,
   color: ADMIN_COLORS.textSubtle,
   opacity: 0.75,
@@ -2554,11 +2554,11 @@ function ImportProfilesStructuredTab({ config, onSave, canWrite, onDirtyChange }
         ]}
       />
 
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(220px, 280px) minmax(0, 1fr)", gap: 14, alignItems: "start" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(220px, 280px) minmax(0, 1fr)", gap: "var(--z-space-35)", alignItems: "start" }}>
         <div style={{ ...ADMIN_S.cardInset }}>
-          <div style={{ ...ADMIN_S.rowBetween, marginBottom: 10 }}>
+          <div style={{ ...ADMIN_S.rowBetween, marginBottom: "var(--z-space-25)" }}>
             <FieldLabel>Profiles</FieldLabel>
-            <button onClick={addProfile} disabled={inputDisabled} style={{ ...ADMIN_S.btn, ...ADMIN_S.btnPrimary, padding: "4px 8px", opacity: inputDisabled ? 0.55 : 1 }}>
+            <button onClick={addProfile} disabled={inputDisabled} style={{ ...ADMIN_S.btn, ...ADMIN_S.btnPrimary, padding: "var(--z-space-1) var(--z-space-2)", opacity: inputDisabled ? 0.55 : 1 }}>
               Add
             </button>
           </div>
@@ -2576,15 +2576,15 @@ function ImportProfilesStructuredTab({ config, onSave, canWrite, onDirtyChange }
                   background: active ? ADMIN_COLORS.accentBlueBg : "transparent",
                   border: `1px solid ${active ? ADMIN_COLORS.accentBlueBorder : ADMIN_COLORS.surfaceBorder}`,
                   borderRadius: ADMIN_RADIUS.md,
-                  padding: "9px 10px",
-                  marginBottom: 8,
+                  padding: "var(--z-space-25) var(--z-space-25)",
+                  marginBottom: "var(--z-space-2)",
                   cursor: "pointer",
                   color: ADMIN_COLORS.textPrimary,
                   fontFamily: ADMIN_TYPE.fontFamily,
                 }}
               >
                 <div style={{ ...ADMIN_TYPE.md, fontWeight: 700 }}>{profile.label || id}</div>
-                <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle, marginTop: 3 }}>
+                <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle, marginTop: "var(--z-space-1)" }}>
                   {(profile.match?.seriesIds || []).join(", ") || "keyword/service match"} - {Object.keys(profile.serviceCounts || {}).length} packages
                 </div>
               </button>
@@ -2594,8 +2594,8 @@ function ImportProfilesStructuredTab({ config, onSave, canWrite, onDirtyChange }
 
         <div style={{ minWidth: 0 }}>
           {selectedProfile ? (
-            <div style={{ ...ADMIN_S.cardInset, marginBottom: 14 }}>
-              <div style={{ ...ADMIN_S.rowBetween, alignItems: "flex-start", gap: 12, marginBottom: 12 }}>
+            <div style={{ ...ADMIN_S.cardInset, marginBottom: "var(--z-space-35)" }}>
+              <div style={{ ...ADMIN_S.rowBetween, alignItems: "flex-start", gap: "var(--z-space-3)", marginBottom: "var(--z-space-3)" }}>
                 <div>
                   <div style={{ ...ADMIN_TYPE.md, fontWeight: 700, color: ADMIN_COLORS.textPrimary }}>Profile Detail</div>
                   <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle }}>Matching rules + service package decoder.</div>
@@ -2604,12 +2604,12 @@ function ImportProfilesStructuredTab({ config, onSave, canWrite, onDirtyChange }
                   Delete
                 </button>
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "var(--z-space-3)" }}>
                 <ConfigInput disabled={inputDisabled} label="Profile ID" value={form.id} onChange={v => setForm(f => ({ ...f, id: v }))} hint="Stable id, e.g. utmb_service_counts" />
                 <ConfigInput disabled={inputDisabled} label="Label" value={form.label} onChange={v => setForm(f => ({ ...f, label: v }))} />
               </div>
               <ConfigInput disabled={inputDisabled} label="Description" value={form.description} onChange={v => setForm(f => ({ ...f, description: v }))} />
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "var(--z-space-3)" }}>
                 <ConfigInput disabled={inputDisabled} label="Series IDs" value={form.seriesIdsText} onChange={v => setForm(f => ({ ...f, seriesIdsText: v }))} hint="Comma-separated, e.g. utmb_world_series" />
                 <ConfigInput disabled={inputDisabled} label="Keywords" value={form.keywordsText} onChange={v => setForm(f => ({ ...f, keywordsText: v }))} hint="Comma-separated event/race keywords" />
               </div>
@@ -2624,14 +2624,14 @@ function ImportProfilesStructuredTab({ config, onSave, canWrite, onDirtyChange }
               </button>
             </div>
           ) : (
-            <div style={{ ...ADMIN_S.emptyState, marginBottom: 14 }}>Create an import profile to begin.</div>
+            <div style={{ ...ADMIN_S.emptyState, marginBottom: "var(--z-space-35)" }}>Create an import profile to begin.</div>
           )}
 
           {selectedProfile && (
-            <div style={{ ...ADMIN_S.cardInset, marginBottom: 14, overflowX: "auto" }}>
-              <div style={{ ...ADMIN_S.rowBetween, marginBottom: 12 }}>
+            <div style={{ ...ADMIN_S.cardInset, marginBottom: "var(--z-space-35)", overflowX: "auto" }}>
+              <div style={{ ...ADMIN_S.rowBetween, marginBottom: "var(--z-space-3)" }}>
                 <FieldLabel>Service Count Packages</FieldLabel>
-                <button onClick={addServiceRow} disabled={inputDisabled} style={{ ...ADMIN_S.btn, ...ADMIN_S.btnPrimary, padding: "4px 8px", opacity: inputDisabled ? 0.55 : 1 }}>
+                <button onClick={addServiceRow} disabled={inputDisabled} style={{ ...ADMIN_S.btn, ...ADMIN_S.btnPrimary, padding: "var(--z-space-1) var(--z-space-2)", opacity: inputDisabled ? 0.55 : 1 }}>
                   Add Package
                 </button>
               </div>
@@ -2649,9 +2649,9 @@ function ImportProfilesStructuredTab({ config, onSave, canWrite, onDirtyChange }
                 <tbody>
                   {(form.serviceRows || []).map((row, index) => (
                     <tr key={`${row.key}-${index}`}>
-                      <td style={permissionTd}><input value={row.key} disabled={inputDisabled} onChange={e => updateServiceRow(index, { key: e.target.value })} style={{ ...ADMIN_S.input, marginBottom: 0, width: 58 }} /></td>
-                      <td style={permissionTd}><input value={row.label} disabled={inputDisabled} onChange={e => updateServiceRow(index, { label: e.target.value })} style={{ ...ADMIN_S.input, marginBottom: 0, minWidth: 180 }} /></td>
-                      <td style={permissionTd}><input value={row.servicesText} disabled={inputDisabled} onChange={e => updateServiceRow(index, { servicesText: e.target.value })} style={{ ...ADMIN_S.input, marginBottom: 0, minWidth: 240 }} /></td>
+                      <td style={permissionTd}><input value={row.key} disabled={inputDisabled} onChange={e => updateServiceRow(index, { key: e.target.value })} style={{ ...ADMIN_S.input, marginBottom: "var(--z-space-0)", width: 58 }} /></td>
+                      <td style={permissionTd}><input value={row.label} disabled={inputDisabled} onChange={e => updateServiceRow(index, { label: e.target.value })} style={{ ...ADMIN_S.input, marginBottom: "var(--z-space-0)", minWidth: 180 }} /></td>
+                      <td style={permissionTd}><input value={row.servicesText} disabled={inputDisabled} onChange={e => updateServiceRow(index, { servicesText: e.target.value })} style={{ ...ADMIN_S.input, marginBottom: "var(--z-space-0)", minWidth: 240 }} /></td>
                       <td style={permissionTd}><input type="checkbox" disabled={inputDisabled} checked={row.hasRealFood} onChange={e => updateServiceRow(index, { hasRealFood: e.target.checked, hasServices: true })} /></td>
                       <td style={permissionTd}><input type="checkbox" disabled={inputDisabled} checked={row.hasDroppingBag} onChange={e => updateServiceRow(index, { hasDroppingBag: e.target.checked, hasServices: true })} /></td>
                       <td style={permissionTd}><button onClick={() => removeServiceRow(index)} disabled={inputDisabled} style={{ ...ADMIN_S.btn, ...ADMIN_S.btnGhost }}>Remove</button></td>
@@ -2660,7 +2660,7 @@ function ImportProfilesStructuredTab({ config, onSave, canWrite, onDirtyChange }
                 </tbody>
               </table>
               {(form.serviceRows || []).length === 0 && (
-                <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.textSubtle, padding: "18px 0" }}>No service count packages configured.</div>
+                <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.textSubtle, padding: "calc(var(--z-space-4) + var(--z-space-1)) var(--z-space-0)" }}>No service count packages configured.</div>
               )}
             </div>
           )}
@@ -2674,7 +2674,7 @@ function ImportProfilesStructuredTab({ config, onSave, canWrite, onDirtyChange }
               spellCheck={false}
               style={{ ...ADMIN_S.input, minHeight: 220, resize: "vertical", fontFamily: ADMIN_TYPE.fontMono, fontSize: 11, lineHeight: 1.55, opacity: canWrite ? 1 : 0.75 }}
             />
-            <div style={{ ...ADMIN_S.rowBetween, gap: 10, flexWrap: "wrap" }}>
+            <div style={{ ...ADMIN_S.rowBetween, gap: "var(--z-space-25)", flexWrap: "wrap" }}>
               <div style={{ ...ADMIN_TYPE.xs, color: error ? ADMIN_COLORS.accentRed : saved ? ADMIN_COLORS.accentBlue : ADMIN_COLORS.textSubtle }}>
                 {error || (saved ? "Saved" : "Raw JSON is advanced mode; click Apply JSON before saving if edited.")}
               </div>
@@ -2747,12 +2747,12 @@ function ImportProfilesTab({ config, onSave, canWrite, onDirtyChange }) {
 
   return (
     <div style={{ maxWidth: 980 }}>
-      <div style={{ marginBottom: 18 }}>
-        <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.accentAmber, letterSpacing: "0.16em", textTransform: "uppercase", marginBottom: 4 }}>
+      <div style={{ marginBottom: "calc(var(--z-space-4) + var(--z-space-1))" }}>
+        <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.accentAmber, letterSpacing: "0.16em", textTransform: "uppercase", marginBottom: "var(--z-space-1)" }}>
           Import Profiles
         </div>
         <h2 style={{ ...ADMIN_TYPE.lg, margin: 0, color: ADMIN_COLORS.textPrimary }}>Service Mapping Profiles</h2>
-        <p style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.textMuted, margin: "4px 0 0", maxWidth: 640 }}>
+        <p style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.textMuted, margin: "var(--z-space-1) var(--z-space-0) var(--z-space-0)", maxWidth: 640 }}>
           Source-of-truth for import-specific vocabularies, including UTMB-style checkpoint service counts.
         </p>
       </div>
@@ -2760,15 +2760,15 @@ function ImportProfilesTab({ config, onSave, canWrite, onDirtyChange }) {
       <div style={{
         display: "grid",
         gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-        gap: 12,
-        marginBottom: 14,
+        gap: "var(--z-space-3)",
+        marginBottom: "var(--z-space-35)",
       }}>
         {profiles.map(profile => (
           <div key={profile.id || profile.label} style={{ ...ADMIN_S.cardInset }}>
             <div style={{ ...ADMIN_TYPE.md, fontWeight: 700, color: ADMIN_COLORS.textPrimary }}>
               {profile.label || profile.id}
             </div>
-            <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle, marginTop: 4 }}>
+            <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.textSubtle, marginTop: "var(--z-space-1)" }}>
               {(profile.match?.seriesIds || []).join(", ") || "keyword match"} · {Object.keys(profile.serviceCounts || {}).length} service packages
             </div>
           </div>
@@ -2792,7 +2792,7 @@ function ImportProfilesTab({ config, onSave, canWrite, onDirtyChange }) {
             opacity: canWrite ? 1 : 0.75,
           }}
         />
-        <div style={{ ...ADMIN_S.rowBetween, gap: 10, flexWrap: "wrap" }}>
+        <div style={{ ...ADMIN_S.rowBetween, gap: "var(--z-space-25)", flexWrap: "wrap" }}>
           <div style={{ ...ADMIN_TYPE.xs, color: error ? ADMIN_COLORS.accentRed : saved ? ADMIN_COLORS.accentBlue : ADMIN_COLORS.textSubtle }}>
             {error || (saved ? "Saved" : canWrite ? "Edit profiles here; Import Mode 2 reads this document." : "Read-only. Requires config:write to edit.")}
           </div>
@@ -2889,15 +2889,15 @@ function IntegrationProviderCard({ provider, state, onChange, canWrite }) {
     <div style={{
       background: ADMIN_COLORS.surfaceCard,
       border: `1px solid ${provider.implemented ? provider.color + "40" : ADMIN_COLORS.surfaceBorder}`,
-      borderRadius: ADMIN_RADIUS.card, padding: "18px 20px", marginBottom: 12,
+      borderRadius: ADMIN_RADIUS.card, padding: "calc(var(--z-space-4) + var(--z-space-1)) calc(var(--z-space-4) + var(--z-space-1))", marginBottom: "var(--z-space-3)",
     }}>
       {/* Header row */}
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "var(--z-space-25)", marginBottom: "var(--z-space-25)" }}>
         {/* Rank */}
         <span style={{
           fontSize: 10, fontFamily: "var(--z-font-body)", letterSpacing: "0.08em",
           color: provider.color, border: `1px solid ${provider.color}60`,
-          borderRadius: 4, padding: "1px 6px",
+          borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-05) var(--z-space-15)",
         }}>#{provider.rank}</span>
 
         {/* Name */}
@@ -2910,7 +2910,7 @@ function IntegrationProviderCard({ provider, state, onChange, canWrite }) {
           fontSize: 10, fontFamily: "var(--z-font-body)", letterSpacing: "0.06em",
           color: provider.aiAllowed ? "#00C896" : "#FF6B6B",
           border: `1px solid ${provider.aiAllowed ? "#00C89640" : "#FF6B6B40"}`,
-          borderRadius: 4, padding: "1px 6px",
+          borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-05) var(--z-space-15)",
         }}>
           {provider.aiAllowed ? "AI ✓" : "AI ✗"}
         </span>
@@ -2923,13 +2923,13 @@ function IntegrationProviderCard({ provider, state, onChange, canWrite }) {
       </div>
 
       {/* Status */}
-      <div style={{ ...ADMIN_TYPE.base, fontSize: 12, color: statusColor, marginBottom: 12 }}>
+      <div style={{ ...ADMIN_TYPE.base, fontSize: 12, color: statusColor, marginBottom: "var(--z-space-3)" }}>
         {statusLabel}
       </div>
 
       {/* Meta notes */}
       {(provider.approvalLabel || provider.paidNote || provider.attribution) && (
-        <div style={{ marginBottom: 14, display: "flex", flexDirection: "column", gap: 4 }}>
+        <div style={{ marginBottom: "var(--z-space-35)", display: "flex", flexDirection: "column", gap: "var(--z-space-1)" }}>
           {provider.approvalLabel && (
             <span style={{ ...ADMIN_TYPE.base, fontSize: 11, color: ADMIN_COLORS.textSubtle }}>
               ⚠ {provider.approvalLabel}
@@ -2949,13 +2949,13 @@ function IntegrationProviderCard({ provider, state, onChange, canWrite }) {
       )}
 
       {/* Toggles */}
-      <div style={{ display: "flex", gap: 24, marginBottom: 14 }}>
+      <div style={{ display: "flex", gap: "var(--z-space-5)", marginBottom: "var(--z-space-35)" }}>
         {[
           ["credentialsConfigured", "Credentials configured"],
           ["platformEnabled",       "Platform enabled for users"],
         ].map(([field, label]) => (
           <label key={field} style={{
-            display: "flex", alignItems: "center", gap: 8, cursor: canWrite ? "pointer" : "default",
+            display: "flex", alignItems: "center", gap: "var(--z-space-2)", cursor: canWrite ? "pointer" : "default",
           }}>
             <input
               type="checkbox"
@@ -2974,19 +2974,19 @@ function IntegrationProviderCard({ provider, state, onChange, canWrite }) {
 
       {/* Strava AI override — only shown for Strava card */}
       {provider.id === "strava" && (
-        <div style={{ marginBottom: 14, padding: "10px 12px",
+        <div style={{ marginBottom: "var(--z-space-35)", padding: "var(--z-space-25) var(--z-space-3)",
           background: state.aiAllowedOverride ? "#00C89610" : "#FF6B6B0A",
           border: `1px solid ${state.aiAllowedOverride ? "#00C89640" : "#FF6B6B30"}`,
-          borderRadius: 6,
+          borderRadius: "var(--z-radius-sm)",
         }}>
-          <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+          <div style={{ display: "flex", alignItems: "flex-start", gap: "var(--z-space-25)" }}>
             {/* Toggle pill */}
             <button
               disabled={!canWrite}
               onClick={() => canWrite && onChange(provider.id, "aiAllowedOverride", !(state.aiAllowedOverride ?? false))}
               style={{
-                flexShrink: 0, marginTop: 1,
-                width: 36, height: 20, borderRadius: 10, border: "none",
+                flexShrink: 0, marginTop: "var(--z-space-05)",
+                width: 36, height: 20, borderRadius: "var(--z-radius-lg)", border: "none",
                 background: state.aiAllowedOverride ? "#00C896" : "#2D3A4F",
                 cursor: canWrite ? "pointer" : "default",
                 position: "relative", transition: "background 0.2s",
@@ -3005,7 +3005,7 @@ function IntegrationProviderCard({ provider, state, onChange, canWrite }) {
                 color: state.aiAllowedOverride ? "#00C896" : ADMIN_COLORS.textSubtle }}>
                 AI/ML override — allow Strava data in ZenX engines
               </span>
-              <div style={{ ...ADMIN_TYPE.base, fontSize: 11, color: ADMIN_COLORS.textSubtle, marginTop: 3 }}>
+              <div style={{ ...ADMIN_TYPE.base, fontSize: 11, color: ADMIN_COLORS.textSubtle, marginTop: "var(--z-space-1)" }}>
                 Default: OFF (Strava API terms prohibit AI/ML use).
                 Only enable if Strava officially removes this restriction.
                 {state.aiAllowedOverride && (
@@ -3061,7 +3061,7 @@ function IntegrationsTab({ canWrite = false }) {
   };
 
   if (loading) return (
-    <div style={{ padding: 32, color: ADMIN_COLORS.textSubtle, ...ADMIN_TYPE.base }}>
+    <div style={{ padding: "var(--z-space-6)", color: ADMIN_COLORS.textSubtle, ...ADMIN_TYPE.base }}>
       Loading integrations…
     </div>
   );
@@ -3082,7 +3082,7 @@ function IntegrationsTab({ canWrite = false }) {
       {/* AI firewall note */}
       <div style={{
         background: "#FF6B6B0D", border: "1px solid #FF6B6B30",
-        borderRadius: ADMIN_RADIUS.card, padding: "10px 14px", marginBottom: 20, marginTop: 16,
+        borderRadius: ADMIN_RADIUS.card, padding: "var(--z-space-25) var(--z-space-35)", marginBottom: "calc(var(--z-space-4) + var(--z-space-1))", marginTop: "var(--z-space-4)",
       }}>
         <span style={{ ...ADMIN_TYPE.base, fontSize: 11, color: "#FF6B6B" }}>
           ✗ AI-blocked providers (Strava): data stored for display only.
@@ -3092,7 +3092,7 @@ function IntegrationsTab({ canWrite = false }) {
 
       {error && (
         <div style={{ background: "#FF4D4D18", border: "1px solid #FF4D4D40",
-          borderRadius: ADMIN_RADIUS.card, padding: "10px 14px", marginBottom: 16,
+          borderRadius: ADMIN_RADIUS.card, padding: "var(--z-space-25) var(--z-space-35)", marginBottom: "var(--z-space-4)",
           ...ADMIN_TYPE.base, fontSize: 12, color: "#FF6B6B" }}>
           {error}
         </div>
@@ -3114,7 +3114,7 @@ function IntegrationsTab({ canWrite = false }) {
       )}
 
       {!canWrite && (
-        <div style={{ ...ADMIN_TYPE.base, fontSize: 11, color: ADMIN_COLORS.textSubtle, marginTop: 8 }}>
+        <div style={{ ...ADMIN_TYPE.base, fontSize: 11, color: ADMIN_COLORS.textSubtle, marginTop: "var(--z-space-2)" }}>
           Read-only — config write access required to modify.
         </div>
       )}
@@ -3148,7 +3148,7 @@ function ConfigHealthStat({ label, value, color }) {
       background: ADMIN_COLORS.surfaceSunken,
       border: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
       borderRadius: ADMIN_RADIUS.md,
-      padding: "9px 10px",
+      padding: "var(--z-space-25) var(--z-space-25)",
       minWidth: 0,
     }}>
       <div style={{ color, fontSize: 18, lineHeight: 1, fontWeight: 700, fontFamily: ADMIN_TYPE.fontMono }}>
@@ -3157,7 +3157,7 @@ function ConfigHealthStat({ label, value, color }) {
       <div style={{
         ...ADMIN_TYPE.xs,
         color: ADMIN_COLORS.textSubtle,
-        marginTop: 5,
+        marginTop: "var(--z-space-15)",
         fontFamily: ADMIN_TYPE.fontMono,
         overflow: "hidden",
         textOverflow: "ellipsis",
@@ -3275,7 +3275,7 @@ export default function AdminConfigTab({ can = () => true, initialTab = "general
         width: viewportWidth < 980 ? 122 : 176, flexShrink: 0,
         borderRight: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
         background: ADMIN_COLORS.sidebarBg,
-        padding: "16px 0",
+        padding: "var(--z-space-4) var(--z-space-0)",
         maxHeight: "100%",
         overflowY: "auto",
         overflowX: "hidden",
@@ -3313,7 +3313,7 @@ export default function AdminConfigTab({ can = () => true, initialTab = "general
                   ...ADMIN_TYPE.xs,
                   color: ADMIN_COLORS.textSubtle,
                   background: ADMIN_COLORS.surfaceSunken,
-                  padding: "1px 5px",
+                  padding: "var(--z-space-05) var(--z-space-15)",
                   borderRadius: ADMIN_RADIUS.sm,
                   fontFamily: ADMIN_TYPE.fontMono,
                 }}>
@@ -3352,14 +3352,14 @@ export default function AdminConfigTab({ can = () => true, initialTab = "general
 
         <div style={{
           ...ADMIN_S.card,
-          marginBottom: 18,
+          marginBottom: "calc(var(--z-space-4) + var(--z-space-1))",
           display: "grid",
           gridTemplateColumns: viewportWidth < 1100 ? "1fr" : "1.5fr 1fr",
-          gap: 14,
+          gap: "var(--z-space-35)",
           alignItems: "center",
         }}>
           <div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6, flexWrap: "wrap" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "var(--z-space-2)", marginBottom: "var(--z-space-15)", flexWrap: "wrap" }}>
               <h2 style={{ ...ADMIN_TYPE.h2, margin: 0 }}>Admin Config</h2>
               <span style={{
                 ...ADMIN_TYPE.xs,
@@ -3367,7 +3367,7 @@ export default function AdminConfigTab({ can = () => true, initialTab = "general
                 background: activeStatus.bg,
                 border: `1px solid ${activeStatus.border}`,
                 borderRadius: ADMIN_RADIUS.pill,
-                padding: "3px 8px",
+                padding: "var(--z-space-1) var(--z-space-2)",
                 fontFamily: ADMIN_TYPE.fontMono,
               }}>
                 {activeStatus.label}
@@ -3379,7 +3379,7 @@ export default function AdminConfigTab({ can = () => true, initialTab = "general
                   background: ADMIN_COLORS.accentAmberBg,
                   border: `1px solid ${ADMIN_COLORS.accentAmberBorder}`,
                   borderRadius: ADMIN_RADIUS.pill,
-                  padding: "3px 8px",
+                  padding: "var(--z-space-1) var(--z-space-2)",
                   fontFamily: ADMIN_TYPE.fontMono,
                 }}>
                   UNSAVED
@@ -3393,7 +3393,7 @@ export default function AdminConfigTab({ can = () => true, initialTab = "general
           <div style={{
             display: "grid",
             gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
-            gap: 8,
+            gap: "var(--z-space-2)",
           }}>
             <ConfigHealthStat label="Live" value={configHealth.live} color={ADMIN_COLORS.accentBlue} />
             <ConfigHealthStat label="Ops" value={configHealth.ops} color={ADMIN_COLORS.accentPurple} />
@@ -3409,18 +3409,18 @@ export default function AdminConfigTab({ can = () => true, initialTab = "general
             background: ADMIN_COLORS.accentAmberBg,
             border: `1px solid ${ADMIN_COLORS.accentAmberBorder}`,
             borderRadius: ADMIN_RADIUS.lg,
-            padding: "12px 16px",
-            marginBottom: 22,
+            padding: "var(--z-space-3) var(--z-space-4)",
+            marginBottom: "var(--z-space-5)",
             alignItems: "flex-start",
           }}>
             <div>
-              <div style={{ ...ADMIN_TYPE.md, fontWeight: 600, color: ADMIN_COLORS.accentAmber, marginBottom: 4 }}>
+              <div style={{ ...ADMIN_TYPE.md, fontWeight: 600, color: ADMIN_COLORS.accentAmber, marginBottom: "var(--z-space-1)" }}>
                 Config missing or incomplete
               </div>
               <div style={{ ...ADMIN_TYPE.sm, color: ADMIN_COLORS.textMuted }}>
                 Seed default config values for any missing Config System docs.
               </div>
-              {seedErr && <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.accentRed, marginTop: 4 }}>{seedErr}</div>}
+              {seedErr && <div style={{ ...ADMIN_TYPE.xs, color: ADMIN_COLORS.accentRed, marginTop: "var(--z-space-1)" }}>{seedErr}</div>}
             </div>
             <button
               onClick={handleSeed}

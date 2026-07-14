@@ -30,8 +30,8 @@ export default function BlockBadge({ blockResult, t, fontFamily = "var(--z-font-
 
   return (
     <div style={{
-      display: "inline-flex", alignItems: "center", gap: 8,
-      padding: "6px 12px", borderRadius: 999,
+      display: "inline-flex", alignItems: "center", gap: "var(--z-space-2)",
+      padding: "var(--z-space-15) var(--z-space-3)", borderRadius: "var(--z-radius-pill)",
       background: tint(tok, 0.1),
       border: `1px solid ${tint(tok, 0.28)}`,
       width: "fit-content",

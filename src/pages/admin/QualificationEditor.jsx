@@ -47,16 +47,16 @@ export default function QualificationEditor({ qualifications = [], onChange }) {
   }
 
   return (
-    <div style={{ marginTop: 14 }}>
+    <div style={{ marginTop: "var(--z-space-35)" }}>
       {/* ─── HEADER ─────────────────────────────────────────── */}
       <div
         style={{
           ...ADMIN_TYPE.caption,
           color: ADMIN_COLORS.textMuted,
-          marginBottom: 8,
+          marginBottom: "var(--z-space-2)",
           display: "flex",
           alignItems: "center",
-          gap: 8,
+          gap: "var(--z-space-2)",
         }}
       >
         <span>Qualifications</span>
@@ -71,12 +71,12 @@ export default function QualificationEditor({ qualifications = [], onChange }) {
           style={{
             display: "flex",
             alignItems: "center",
-            gap: 10,
-            padding: "12px 14px",
-            marginBottom: 10,
+            gap: "var(--z-space-25)",
+            padding: "var(--z-space-3) var(--z-space-35)",
+            marginBottom: "var(--z-space-25)",
             background: ADMIN_COLORS.surfaceSunken,
             border: `1px dashed ${ADMIN_COLORS.surfaceBorder}`,
-            borderRadius: 6,
+            borderRadius: "var(--z-radius-sm)",
             color: ADMIN_COLORS.textSubtle,
             fontSize: 12,
             fontStyle: "italic",
@@ -90,8 +90,8 @@ export default function QualificationEditor({ qualifications = [], onChange }) {
           style={{
             display: "flex",
             flexDirection: "column",
-            gap: 5,
-            marginBottom: 10,
+            gap: "var(--z-space-15)",
+            marginBottom: "var(--z-space-25)",
           }}
         >
           {qualifications.map((q, idx) => {
@@ -107,7 +107,7 @@ export default function QualificationEditor({ qualifications = [], onChange }) {
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  gap: 10,
+                  gap: "var(--z-space-25)",
                   background: isHover
                     ? ADMIN_COLORS.surfaceRaised
                     : ADMIN_COLORS.surfaceBase,
@@ -116,8 +116,8 @@ export default function QualificationEditor({ qualifications = [], onChange }) {
                       ? ADMIN_COLORS.borderStrong
                       : ADMIN_COLORS.surfaceBorder
                   }`,
-                  borderRadius: 6,
-                  padding: "8px 10px",
+                  borderRadius: "var(--z-radius-sm)",
+                  padding: "var(--z-space-2) var(--z-space-25)",
                   boxShadow: ADMIN_SHADOW.sm,
                   transition:
                     "background 0.12s, border-color 0.12s",
@@ -128,7 +128,7 @@ export default function QualificationEditor({ qualifications = [], onChange }) {
                     ...ADMIN_S.badge,
                     ...badgeStyle,
                     fontSize: 10,
-                    padding: "2px 8px",
+                    padding: "var(--z-space-05) var(--z-space-2)",
                     flexShrink: 0,
                   }}
                 >
@@ -158,7 +158,7 @@ export default function QualificationEditor({ qualifications = [], onChange }) {
                       overflow: "hidden",
                       textOverflow: "ellipsis",
                       whiteSpace: "nowrap",
-                      paddingLeft: 4,
+                      paddingLeft: "var(--z-space-1)",
                       borderLeft: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
                     }}
                     title={q.notes}
@@ -186,8 +186,8 @@ export default function QualificationEditor({ qualifications = [], onChange }) {
                       : ADMIN_COLORS.textSubtle,
                     cursor: "pointer",
                     fontSize: 12,
-                    padding: "3px 6px",
-                    borderRadius: 4,
+                    padding: "var(--z-space-1) var(--z-space-15)",
+                    borderRadius: "var(--z-radius-sm)",
                     lineHeight: 1,
                     flexShrink: 0,
                     transition:
@@ -210,18 +210,18 @@ export default function QualificationEditor({ qualifications = [], onChange }) {
         style={{
           background: ADMIN_COLORS.surfaceSunken,
           border: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
-          borderRadius: 6,
-          padding: "10px 12px",
+          borderRadius: "var(--z-radius-sm)",
+          padding: "var(--z-space-25) var(--z-space-3)",
         }}
       >
         <div
           style={{
             ...ADMIN_TYPE.caption,
             color: ADMIN_COLORS.textMuted,
-            marginBottom: 8,
+            marginBottom: "var(--z-space-2)",
             display: "flex",
             alignItems: "center",
-            gap: 6,
+            gap: "var(--z-space-15)",
           }}
         >
           <span
@@ -231,7 +231,7 @@ export default function QualificationEditor({ qualifications = [], onChange }) {
               justifyContent: "center",
               width: 14,
               height: 14,
-              borderRadius: 3,
+              borderRadius: "var(--z-radius-sm)",
               background: ADMIN_COLORS.accentAmberBg,
               color: ADMIN_COLORS.accentAmber,
               fontFamily: ADMIN_TYPE.fontMono,
@@ -248,8 +248,8 @@ export default function QualificationEditor({ qualifications = [], onChange }) {
         <div
           style={{
             display: "flex",
-            gap: 6,
-            marginBottom: 8,
+            gap: "var(--z-space-15)",
+            marginBottom: "var(--z-space-2)",
             flexWrap: "wrap",
           }}
         >
@@ -260,7 +260,7 @@ export default function QualificationEditor({ qualifications = [], onChange }) {
               minWidth: 0,
               fontSize: 12,
               height: 32,
-              padding: "0 10px",
+              padding: "var(--z-space-0) var(--z-space-25)",
             }}
             value={newBody}
             onChange={(e) => {
@@ -283,7 +283,7 @@ export default function QualificationEditor({ qualifications = [], onChange }) {
                 flexShrink: 0,
                 fontSize: 12,
                 height: 32,
-                padding: "0 10px",
+                padding: "var(--z-space-0) var(--z-space-25)",
                 fontFamily: ADMIN_TYPE.fontMono,
                 textAlign: "center",
               }}
@@ -303,7 +303,7 @@ export default function QualificationEditor({ qualifications = [], onChange }) {
               minWidth: 0,
               fontSize: 12,
               height: 32,
-              padding: "0 10px",
+              padding: "var(--z-space-0) var(--z-space-25)",
             }}
             type="text"
             placeholder="Notes (optional)"
@@ -318,7 +318,7 @@ export default function QualificationEditor({ qualifications = [], onChange }) {
               flexShrink: 0,
               fontSize: 12,
               height: 32,
-              padding: "0 16px",
+              padding: "var(--z-space-0) var(--z-space-4)",
             }}
             onClick={handleAdd}
             onMouseEnter={(e) =>
@@ -346,7 +346,7 @@ export default function QualificationEditor({ qualifications = [], onChange }) {
               <span
                 style={{
                   marginLeft: 6,
-                  paddingLeft: 6,
+                  paddingLeft: "var(--z-space-15)",
                   borderLeft: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
                   color: ADMIN_COLORS.textMuted,
                   fontFamily: ADMIN_TYPE.fontMono,

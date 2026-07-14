@@ -9,7 +9,7 @@ export default function SaveButton({ onClick, disabled, saving, saved, label, sa
       whileTap={!isDisabled ? { scale: 0.98 } : undefined}
       whileHover={!isDisabled ? { backgroundColor: "rgba(var(--z-accent-rgb), 0.13)" } : undefined}
       style={{
-        width: "100%", padding: "14px",
+        width: "100%", padding: "var(--z-space-35)",
         background: saved ? "rgba(var(--z-accent-rgb), 0.10)" : "rgba(var(--z-accent-rgb), 0.07)",
         border: `1px solid ${saved ? "rgba(var(--z-accent-rgb), 0.55)" : "rgba(var(--z-accent-rgb), 0.25)"}`,
         borderRadius: "var(--z-radius-md)", fontSize: "var(--z-text-base)",

@@ -9,7 +9,7 @@ const S = {
   container: {
     display: "flex",
     flexWrap: "wrap",
-    gap: 5,
+    gap: "var(--z-space-15)",
     alignItems: "center",
   },
   badge: (color, size) => ({
@@ -18,7 +18,7 @@ const S = {
     gap: size === "sm" ? 3 : 4,
     background: `color-mix(in srgb, ${color} 9%, transparent)`,
     border: `1px solid color-mix(in srgb, ${color} 25%, transparent)`,
-    borderRadius: 4,
+    borderRadius: "var(--z-radius-sm)",
     padding: size === "sm" ? "2px 6px" : "3px 9px",
     fontSize: size === "sm" ? 10 : 11,
     fontWeight: 700,

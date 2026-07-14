@@ -404,7 +404,7 @@ function ZMark({ size = 20 }) {
 // ── Section label (prototype: mono caps + hairline) ───────────────────────────
 function SecLabel({ children, why }) {
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+    <div style={{ display: "flex", alignItems: "center", gap: "var(--z-space-2)" }}>
       <span style={{ fontFamily: "var(--z-font-mono)", fontSize: 11, letterSpacing: "0.16em", color: "var(--z-muted)", textTransform: "uppercase" }}>{children}</span>
       <span style={{ flex: 1, height: 1, background: "var(--z-border)", minWidth: 8 }} />
       {why && <span style={{ fontFamily: "var(--z-font-mono)", fontSize: 9, color: "var(--z-dim)", letterSpacing: "0.04em", whiteSpace: "nowrap" }}>{why}</span>}
@@ -423,19 +423,19 @@ function PlanCard({ plan, t, s, sessionSignals = [], lang = "en" }) {
 
   return (
     <motion.div style={C.planCard} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "var(--z-space-25)" }}>
         <div style={{ minWidth: 0 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--z-space-2)", flexWrap: "wrap" }}>
             <span style={{ fontSize: 13, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", fontWeight: 600, letterSpacing: "0.08em" }}>
               {plan.weekId}
             </span>
             <span style={{ fontSize: 9, color: plan.source === "chat" ? "var(--z-muted)" : "var(--z-dim)",
               background: tint("accent", 0.06), border: `1px solid ${tint("accent", 0.14)}`,
-              borderRadius: 999, padding: "2px 8px", fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em" }}>
+              borderRadius: "var(--z-radius-pill)", padding: "var(--z-space-05) var(--z-space-2)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em" }}>
               {plan.source === "chat" ? "CHAT" : "PLAN"}
             </span>
             <span style={{ fontSize: 9, color: "var(--z-indigo)", background: tint("indigo", 0.08),
-              border: `1px solid ${tint("indigo", 0.2)}`, borderRadius: 999, padding: "2px 8px",
+              border: `1px solid ${tint("indigo", 0.2)}`, borderRadius: "var(--z-radius-pill)", padding: "var(--z-space-05) var(--z-space-2)",
               fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em" }}>
               V{Math.max(1, Number(plan.planVersion) || 1)}
             </span>
@@ -446,13 +446,13 @@ function PlanCard({ plan, t, s, sessionSignals = [], lang = "en" }) {
             )}
             {plan.status === "active" && (
               <span style={{ fontSize: 9, color: "var(--z-accent)", background: tint("accent", 0.12),
-                border: `1px solid ${tint("accent", 0.28)}`, borderRadius: 999, padding: "2px 8px",
+                border: `1px solid ${tint("accent", 0.28)}`, borderRadius: "var(--z-radius-pill)", padding: "var(--z-space-05) var(--z-space-2)",
                 fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em" }}>{s.ui.active}</span>
             )}
           </div>
-          <div style={{ fontSize: 10.5, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", marginTop: 5 }}>{dateStr}</div>
+          <div style={{ fontSize: 10.5, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", marginTop: "var(--z-space-15)" }}>{dateStr}</div>
           {plan.weekTargets && (
-            <div style={{ fontSize: 10.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", marginTop: 4 }}>
+            <div style={{ fontSize: 10.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", marginTop: "var(--z-space-1)" }}>
               {plan.weekTargets.totalKm}km · {plan.weekTargets.sessionCount} {s.ui.sessions}
             </div>
           )}
@@ -462,18 +462,18 @@ function PlanCard({ plan, t, s, sessionSignals = [], lang = "en" }) {
         </button>
       </div>
       {execution && (
-        <div style={{ marginTop: 12 }}>
+        <div style={{ marginTop: "var(--z-space-3)" }}>
           <AdherenceBadge weekSummary={execution.weekSummary} s={s} />
         </div>
       )}
-      <div style={{ marginTop: 12 }}>
+      <div style={{ marginTop: "var(--z-space-3)" }}>
         <PlanIntelligencePanel plan={plan} compact lang={lang} />
       </div>
       <AnimatePresence>
         {expanded && (
           <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }} style={{ overflow: "hidden" }}>
-            <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--z-border-muted)" }}>
+            <div style={{ marginTop: "var(--z-space-3)", paddingTop: "var(--z-space-3)", borderTop: "1px solid var(--z-border-muted)" }}>
               <pre style={{ fontSize: 12, color: "var(--z-t2)", fontFamily: "var(--z-font-mono)",
                 whiteSpace: "pre-wrap", lineHeight: 1.65, margin: 0 }}>
                 {renderStoredPlanText(plan, lang)}
@@ -538,12 +538,12 @@ function PlanItemRow({ item, status, actualKm, actual, s, expanded, onToggle, we
 
   return (
     <div onClick={onToggle}
-      style={{ display: "flex", alignItems: "stretch", gap: 11, cursor: onToggle ? "pointer" : "default",
+      style={{ display: "flex", alignItems: "stretch", gap: "var(--z-space-3)", cursor: onToggle ? "pointer" : "default",
         background: isToday ? tint("accent", 0.05) : "var(--z-card)",
         border: `1px solid ${isToday ? tint("accent", 0.3) : "var(--z-border)"}`,
-        borderRadius: 10, padding: "10px 13px", opacity: rest ? 0.72 : 1, marginBottom: 6 }}>
+        borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-25) var(--z-space-35)", opacity: rest ? 0.72 : 1, marginBottom: "var(--z-space-15)" }}>
       {/* day column */}
-      <div style={{ width: 30, flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4 }}>
+      <div style={{ width: 30, flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "var(--z-space-1)" }}>
         <span style={{ fontSize: 10.5, color: isToday ? "var(--z-accent)" : "var(--z-muted)",
           fontFamily: "var(--z-font-mono)", fontWeight: isToday ? 700 : 400 }}>{dayLbl}</span>
         {weekId && <span style={{ fontSize: 8.5, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)" }}>{fmtDayDate(planDayDate(weekId, item.day), lang)}</span>}
@@ -557,13 +557,13 @@ function PlanItemRow({ item, status, actualKm, actual, s, expanded, onToggle, we
             : <span style={{ width: 7, height: 7, borderRadius: "50%", background: rest ? "transparent" : col, border: rest ? "1.5px solid var(--z-border-muted)" : "none" }} />}
       </div>
       {/* body */}
-      <div style={{ flex: 1, minWidth: 0, borderLeft: `2px solid ${rest ? "var(--z-border-muted)" : tint(tok, 0.5)}`, paddingLeft: 11 }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+      <div style={{ flex: 1, minWidth: 0, borderLeft: `2px solid ${rest ? "var(--z-border-muted)" : tint(tok, 0.5)}`, paddingLeft: "var(--z-space-3)" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--z-space-2)" }}>
           <span style={{ fontSize: 12.5, color: "var(--z-t1)", fontWeight: 500 }}>{typLbl}</span>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--z-space-2)", flexShrink: 0 }}>
             {item.intensity && item.intensity !== "none" && (
               <span style={{ fontSize: 8.5, color: col, letterSpacing: "0.06em", fontFamily: "var(--z-font-mono)",
-                background: tint(tok, 0.12), border: `1px solid ${tint(tok, 0.28)}`, borderRadius: 4, padding: "1px 6px" }}>
+                background: tint(tok, 0.12), border: `1px solid ${tint(tok, 0.28)}`, borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-05) var(--z-space-15)" }}>
                 {localizeIntensity(item.intensity, lang)}
               </span>
             )}
@@ -572,13 +572,13 @@ function PlanItemRow({ item, status, actualKm, actual, s, expanded, onToggle, we
           </div>
         </div>
         {item.note && (
-          <p style={{ fontSize: 10.5, color: "var(--z-muted)", lineHeight: 1.4, margin: "4px 0 0",
+          <p style={{ fontSize: 10.5, color: "var(--z-muted)", lineHeight: 1.4, margin: "var(--z-space-1) var(--z-space-0) var(--z-space-0)",
             ...(expanded ? {} : { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }) }}>
             {localizePlanNote(item.note, lang)}
           </p>
         )}
         {!rest && (item.targetKm > 0 || item.targetDurationMin > 0 || item.targetVertM > 0) && (
-          <div style={{ display: "flex", gap: 12, marginTop: 6, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: "var(--z-space-3)", marginTop: "var(--z-space-15)", flexWrap: "wrap" }}>
             {item.targetKm > 0 && <span style={{ fontSize: 10, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)" }}>{item.targetKm} km</span>}
             {item.targetDurationMin > 0 && <span style={{ fontSize: 10, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)" }}>{item.targetDurationMin}′</span>}
             {item.targetVertM > 0 && <span style={{ fontSize: 10, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)" }}>D+{item.targetVertM} m</span>}
@@ -586,8 +586,8 @@ function PlanItemRow({ item, status, actualKm, actual, s, expanded, onToggle, we
         )}
         {/* actual (when expanded + done) */}
         {expanded && actual && (
-          <div style={{ marginTop: 8, paddingTop: 8, borderTop: "1px solid var(--z-border-muted)" }}>
-            <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+          <div style={{ marginTop: "var(--z-space-2)", paddingTop: "var(--z-space-2)", borderTop: "1px solid var(--z-border-muted)" }}>
+            <div style={{ display: "flex", gap: "var(--z-space-3)", flexWrap: "wrap" }}>
               <span style={{ fontSize: 10.5, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)" }}>{ui.actual}: {actualKm ?? actual.distanceKm}km</span>
               {actualDurationMin > 0 && <span style={{ fontSize: 10.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)" }}>{actualDurationMin}min</span>}
               {actual.avgHr > 0 && actuals.length <= 1 && <span style={{ fontSize: 10.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)" }}>HR {actual.avgHr}</span>}
@@ -595,10 +595,10 @@ function PlanItemRow({ item, status, actualKm, actual, s, expanded, onToggle, we
               {actuals.length > 1 && <span style={{ fontSize: 10.5, color: "var(--z-indigo)", fontFamily: "var(--z-font-mono)" }}>{actuals.length} activities</span>}
             </div>
             {actuals.length > 1 && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 7 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-1)", marginTop: "var(--z-space-2)" }}>
                 {actuals.map((act, idx) => (
                   <div key={act.derivedFromId ?? act.activityId ?? act.providerActivityId ?? idx}
-                    style={{ display: "flex", gap: 8, flexWrap: "wrap", fontSize: 10, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)" }}>
+                    style={{ display: "flex", gap: "var(--z-space-2)", flexWrap: "wrap", fontSize: 10, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)" }}>
                     <span>#{idx + 1}</span>
                     <span>{act.activityType ?? "Activity"}</span>
                     <span>{Number(act.distanceKm ?? 0)}km</span>
@@ -621,19 +621,19 @@ function AdherenceBadge({ weekSummary, s, dayResults }) {
   const { adherencePct, completedCount, plannedActiveCount } = weekSummary;
   const col = adherencePct >= 80 ? "var(--z-accent)" : adherencePct >= 50 ? "var(--z-amber)" : "var(--z-red)";
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 12, background: "var(--z-card)",
-      border: "1px solid var(--z-border)", borderRadius: 11, padding: "13px 15px" }}>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 3 }}>
+    <div style={{ display: "flex", alignItems: "center", gap: "var(--z-space-3)", background: "var(--z-card)",
+      border: "1px solid var(--z-border)", borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-35) var(--z-space-4)" }}>
+      <div style={{ display: "flex", alignItems: "baseline", gap: "var(--z-space-1)" }}>
         <span style={{ fontSize: 26, fontFamily: "var(--z-font-mono)", fontWeight: 500, color: col, lineHeight: 1 }}>{completedCount}</span>
         <span style={{ fontSize: 13, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)" }}>/ {plannedActiveCount}</span>
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 10, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em", marginBottom: 5 }}>
+        <div style={{ fontSize: 10, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em", marginBottom: "var(--z-space-15)" }}>
           {(s.adherenceTitle ?? "").toUpperCase()} · {s.adherenceOf}
         </div>
-        <div style={{ display: "flex", gap: 3 }}>
+        <div style={{ display: "flex", gap: "var(--z-space-1)" }}>
           {Array.from({ length: plannedActiveCount }, (_, i) => (
-            <span key={i} style={{ flex: 1, height: 5, borderRadius: 2, background: i < completedCount ? "var(--z-accent)" : "var(--z-border-muted)" }} />
+            <span key={i} style={{ flex: 1, height: 5, borderRadius: "var(--z-radius-sm)", background: i < completedCount ? "var(--z-accent)" : "var(--z-border-muted)" }} />
           ))}
         </div>
       </div>
@@ -659,7 +659,7 @@ function WeekExecutionPanel({ plan, adherence, onOpenPlan, onReviewWeek, lang = 
   }[focus.status] ?? String(focus.status).toUpperCase() : String(focus.status).toUpperCase()) : "";
   return (
     <section style={C.executionCard}>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--z-space-25)", alignItems: "baseline", flexWrap: "wrap" }}>
         <span style={C.executionKicker}>{plan.weekId} · {label}</span>
         {status && <span style={C.executionStatus}>{status}</span>}
       </div>
@@ -670,9 +670,9 @@ function WeekExecutionPanel({ plan, adherence, onOpenPlan, onReviewWeek, lang = 
         <span>D+{numFmt(focus?.targetVertM)}m</span>
       </div>
       {focus?.note && <p style={C.executionNote}>{localizePlanNote(focus.note, lang)}</p>}
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--z-space-25)", alignItems: "center", flexWrap: "wrap" }}>
         {adherence?.weekSummary && <div style={C.executionProgress}>{adherence.weekSummary.completedCount}/{adherence.weekSummary.plannedActiveCount} {ui.sessions} · {adherence.weekSummary.adherencePct}%</div>}
-        <div style={{ display: "flex", gap: 7, flexWrap: "wrap", justifyContent: "flex-end" }}>
+        <div style={{ display: "flex", gap: "var(--z-space-2)", flexWrap: "wrap", justifyContent: "flex-end" }}>
           <button type="button" onClick={onReviewWeek} style={C.executionReviewBtn}>{ui.reviewThisWeek}</button>
           <button type="button" onClick={onOpenPlan} style={C.executionPlanBtn}>{ui.planArchitecture}</button>
         </div>
@@ -751,29 +751,29 @@ function PlanIntelligencePanel({ plan, blueprint, compact = false, lang = "en" }
   ].filter(Boolean);
 
   return (
-    <section style={{ background: "rgba(var(--z-bg-rgb), 0.18)", border: "1px solid var(--z-border-muted)", borderRadius: 10, padding: compact ? 10 : 12 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, marginBottom: 9 }}>
+    <section style={{ background: "rgba(var(--z-bg-rgb), 0.18)", border: "1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-lg)", padding: compact ? 10 : 12 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "var(--z-space-2)", marginBottom: "var(--z-space-25)" }}>
         <span style={{ fontSize: 10, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.12em", fontWeight: 700 }}>{ui.engineContext}</span>
         <span style={{ fontSize: 9.5, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em" }}>
           {bp.block ?? "Block"} · {bp.riskLevel ?? "risk n/a"}
         </span>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: compact ? "1fr" : "repeat(2, minmax(0, 1fr))", gap: 8 }}>
+      <div style={{ display: "grid", gridTemplateColumns: compact ? "1fr" : "repeat(2, minmax(0, 1fr))", gap: "var(--z-space-2)" }}>
         {rows.map(row => (
-          <div key={row.key} style={{ border: "1px solid var(--z-border)", background: "var(--z-card)", borderRadius: 8, padding: "9px 10px", minWidth: 0 }}>
-            <div style={{ fontSize: 8.5, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.1em", marginBottom: 5 }}>{row.label}</div>
+          <div key={row.key} style={{ border: "1px solid var(--z-border)", background: "var(--z-card)", borderRadius: "var(--z-radius-md)", padding: "var(--z-space-25) var(--z-space-25)", minWidth: 0 }}>
+            <div style={{ fontSize: 8.5, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.1em", marginBottom: "var(--z-space-15)" }}>{row.label}</div>
             <div style={{ fontSize: 12.5, color: "var(--z-t1)", fontFamily: "var(--z-font-mono)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{row.value}</div>
-            <div style={{ fontSize: 10, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", marginTop: 4, lineHeight: 1.35 }}>{row.detail}</div>
+            <div style={{ fontSize: 10, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", marginTop: "var(--z-space-1)", lineHeight: 1.35 }}>{row.detail}</div>
           </div>
         ))}
       </div>
       {execution?.underCapacity && (
-        <div style={{ marginTop: 8, fontSize: 10.5, color: "var(--z-amber)", fontFamily: "var(--z-font-mono)", lineHeight: 1.45 }}>
+        <div style={{ marginTop: "var(--z-space-2)", fontSize: 10.5, color: "var(--z-amber)", fontFamily: "var(--z-font-mono)", lineHeight: 1.45 }}>
           {ui.underCapacity}
         </div>
       )}
       {execution?.capacityEvidence && !execution?.underCapacity && (
-        <div style={{ marginTop: 8, fontSize: 10.5, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", lineHeight: 1.45 }}>
+        <div style={{ marginTop: "var(--z-space-2)", fontSize: 10.5, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", lineHeight: 1.45 }}>
           {ui.capacityEvidence}
         </div>
       )}
@@ -799,8 +799,8 @@ function PlanOverviewPanel({ planningModule, compact = false, lang = "en" }) {
   const deltaPrefix = rel.kmDelta > 0 ? "+" : "";
 
   return (
-    <section style={{ background: "rgba(var(--z-accent-rgb), 0.045)", border: `1px solid ${tint("accent", 0.18)}`, borderRadius: 10, padding: compact ? 10 : 12 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, marginBottom: 10 }}>
+    <section style={{ background: "rgba(var(--z-accent-rgb), 0.045)", border: `1px solid ${tint("accent", 0.18)}`, borderRadius: "var(--z-radius-lg)", padding: compact ? 10 : 12 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "var(--z-space-2)", marginBottom: "var(--z-space-25)" }}>
         <span style={{ fontSize: 10, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.12em", fontWeight: 700 }}>
           {ui.longTermPlan}
         </span>
@@ -809,7 +809,7 @@ function PlanOverviewPanel({ planningModule, compact = false, lang = "en" }) {
         </span>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: compact ? "1fr" : "1fr 1fr", gap: 8 }}>
+      <div style={{ display: "grid", gridTemplateColumns: compact ? "1fr" : "1fr 1fr", gap: "var(--z-space-2)" }}>
         <div style={C.overviewCell}>
           <span style={C.overviewLabel}>{ui.target}</span>
           <span style={C.overviewValue}>{race.name || ui.raceTarget}</span>
@@ -833,25 +833,25 @@ function PlanOverviewPanel({ planningModule, compact = false, lang = "en" }) {
       </div>
 
       {visibleWeeks.length > 0 && (
-        <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.min(visibleWeeks.length, 4)}, minmax(0, 1fr))`, gap: 5, marginTop: 10 }}>
+        <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.min(visibleWeeks.length, 4)}, minmax(0, 1fr))`, gap: "var(--z-space-15)", marginTop: "var(--z-space-25)" }}>
           {visibleWeeks.slice(0, 4).map(week => (
             <div key={week.weekId} style={{
               border: `1px solid ${week.isCurrent ? "var(--z-accent)" : "var(--z-border-muted)"}`,
               background: week.isCurrent ? tint("accent", 0.08) : "rgba(var(--z-card-rgb), 0.58)",
-              borderRadius: 7,
-              padding: "7px 6px",
+              borderRadius: "var(--z-radius-sm)",
+              padding: "var(--z-space-2) var(--z-space-15)",
               minWidth: 0,
             }}>
               <div style={{ fontSize: 8.5, color: week.isCurrent ? "var(--z-accent)" : "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em" }}>W{week.macroWeek}</div>
-              <div style={{ fontSize: 10.5, color: "var(--z-t1)", fontFamily: "var(--z-font-mono)", marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{localizePhase(week.phase, lang)}</div>
-              <div style={{ fontSize: 9.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", marginTop: 3 }}>{numFmt(week.plannedKm)}km</div>
+              <div style={{ fontSize: 10.5, color: "var(--z-t1)", fontFamily: "var(--z-font-mono)", marginTop: "var(--z-space-1)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{localizePhase(week.phase, lang)}</div>
+              <div style={{ fontSize: 9.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", marginTop: "var(--z-space-1)" }}>{numFmt(week.plannedKm)}km</div>
             </div>
           ))}
         </div>
       )}
 
       {rationale.summary && (
-        <div style={{ marginTop: 9, fontSize: 10.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", lineHeight: 1.45 }}>
+        <div style={{ marginTop: "var(--z-space-25)", fontSize: 10.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", lineHeight: 1.45 }}>
           {rationale.summary}
         </div>
       )}
@@ -883,7 +883,7 @@ function RaceRoadmapPanel({ planningModule, compact = false, lang = "en" }) {
 
   return (
     <section style={C.roadmapBox}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, marginBottom: 10 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "var(--z-space-25)", marginBottom: "var(--z-space-25)" }}>
         <div style={{ minWidth: 0 }}>
           <div style={C.roadmapTitle}>{ui.planArchitecture}</div>
           <div style={C.roadmapSub}>{race.name || ui.raceTarget} · {displayWeeks.length} {ui.weeksToExecute}</div>
@@ -926,8 +926,8 @@ function RaceRoadmapPanel({ planningModule, compact = false, lang = "en" }) {
 
       <div style={C.roadmapLegend}>
         {["Base", "Build", "Recovery", "Peak", "Taper"].map(phase => (
-          <span key={phase} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-            <i style={{ width: 6, height: 6, borderRadius: 2, background: phaseColors[phase], display: "inline-block" }} />
+          <span key={phase} style={{ display: "inline-flex", alignItems: "center", gap: "var(--z-space-1)" }}>
+            <i style={{ width: 6, height: 6, borderRadius: "var(--z-radius-sm)", background: phaseColors[phase], display: "inline-block" }} />
             {localizePhase(phase, lang)}
           </span>
         ))}
@@ -937,15 +937,15 @@ function RaceRoadmapPanel({ planningModule, compact = false, lang = "en" }) {
         const nextRace = calendar.secondaryRegistered[0];
         const bridge = calendar.nextConstraint;
         return (
-          <div style={{ marginTop: 10, padding: "9px 10px", borderRadius: 8, background: tint("indigo", 0.06), border: `1px solid ${tint("indigo", 0.18)}` }}>
-            <div style={{ fontSize: 9, color: "var(--z-indigo)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em", marginBottom: 4 }}>
+          <div style={{ marginTop: "var(--z-space-25)", padding: "var(--z-space-25) var(--z-space-25)", borderRadius: "var(--z-radius-md)", background: tint("indigo", 0.06), border: `1px solid ${tint("indigo", 0.18)}` }}>
+            <div style={{ fontSize: 9, color: "var(--z-indigo)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em", marginBottom: "var(--z-space-1)" }}>
               {isVi ? "REGISTERED RACE TIẾP THEO · RÀNG BUỘC" : "NEXT REGISTERED RACE · CONSTRAINT"}
             </div>
             <div style={{ fontSize: 11, color: "var(--z-t1)", fontFamily: "var(--z-font-mono)" }}>
               {nextRace.name} · {numFmt(nextRace.distanceKm)}km
             </div>
             {bridge && (
-              <div style={{ fontSize: 10, color: bridge.risk === "high" ? "var(--z-amber)" : "var(--z-muted)", marginTop: 3 }}>
+              <div style={{ fontSize: 10, color: bridge.risk === "high" ? "var(--z-amber)" : "var(--z-muted)", marginTop: "var(--z-space-1)" }}>
                 {bridge.gapDays} {isVi ? "ngày sau primary" : "days after primary"} · {bridge.mode.replaceAll("_", " ")}
               </div>
             )}
@@ -1002,7 +1002,7 @@ function FullPlanIntelligencePanel({ planningModule, lang = "en" }) {
 
   return (
     <section style={C.fullIntelligence}>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline", marginBottom: 9 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--z-space-25)", alignItems: "baseline", marginBottom: "var(--z-space-25)" }}>
         <span style={C.fullIntelligenceTitle}>{ui.fullPlanIntelligence}</span>
         <span style={C.fullIntelligenceMeta}>{strategy.raceDemand?.category ?? "race plan"}</span>
       </div>
@@ -1039,7 +1039,7 @@ function PlanCycleSummary({ planningModule, currentPlan, lang = "en" }) {
 
   return (
     <section style={C.cycleSummary}>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "flex-start" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--z-space-3)", alignItems: "flex-start" }}>
         <div style={{ minWidth: 0 }}>
           <div style={C.cycleKicker}>{ui.racePlan}</div>
           <div style={C.cycleRace}>{race.name || ui.raceTarget}</div>
@@ -1050,7 +1050,7 @@ function PlanCycleSummary({ planningModule, currentPlan, lang = "en" }) {
           <span>{daysToRace == null ? ui.weeks.toUpperCase() : ui.days}</span>
         </div>
       </div>
-      <div style={C.cycleProgressTrack}><span style={{ display: "block", height: "100%", width: `${Math.max(4, cyclePct)}%`, background: "var(--z-accent)", borderRadius: 999 }} /></div>
+      <div style={C.cycleProgressTrack}><span style={{ display: "block", height: "100%", width: `${Math.max(4, cyclePct)}%`, background: "var(--z-accent)", borderRadius: "var(--z-radius-pill)" }} /></div>
       <div style={C.cycleMetricGrid}>
         <div style={C.cycleMetric}>
           <span style={C.summaryMetricLabel}>{ui.position}</span>
@@ -1126,7 +1126,7 @@ function FullPlanReviewPanel({
         placeholder={ui.cycleNotePlaceholder}
         rows={2} style={C.reviewInput} />
       {draftModule && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-25)" }}>
           <div style={C.fullReviewPreviewLabel}>{ui.proposedArchitecture}</div>
           <RaceRoadmapPanel planningModule={draftModule} lang={lang} />
           <FullPlanIntelligencePanel planningModule={draftModule} lang={lang} />
@@ -1179,7 +1179,7 @@ function CoachSummaryPanel({ plan, planningModule, blueprint, weekTargets, planI
 
   return (
     <section style={C.coachSummary}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "var(--z-space-25)", flexWrap: "wrap" }}>
         <div style={{ minWidth: 0 }}>
           <div style={C.summaryKicker}>{race.name || ui.longTermPlan}</div>
           <div style={C.summaryTitle}>{localizePhase(macroWeek.phase ?? bp.block ?? "Base", lang)} W{macroWeek.macroWeek ?? "?"} · {numFmt(targets.totalKm)}km · D+{numFmt(targets.totalVertM)}m</div>
@@ -1206,7 +1206,7 @@ function WhyThisPlanPanel({ plan, planningModule, blueprint, expanded, onToggle,
         <span style={{ color: "var(--z-dim)", fontSize: 9 }}>{expanded ? "ENGINE OPEN" : "DETAILS"}</span>
       </button>
       {expanded && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 10 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-25)", marginTop: "var(--z-space-25)" }}>
           {includeOverview && <PlanOverviewPanel planningModule={planningModule ?? plan?.planningModule} compact lang={lang} />}
           <PlanIntelligencePanel plan={plan} blueprint={blueprint} compact lang={lang} />
         </div>
@@ -1229,22 +1229,22 @@ function Bubble({ msg }) {
       <motion.div style={{ display: "flex", justifyContent: "flex-end" }}
         initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
         <div style={{ maxWidth: "82%", background: tint("accent", 0.14), border: `1px solid ${tint("accent", 0.28)}`,
-          borderRadius: "12px 12px 3px 12px", padding: "10px 13px" }}>
+          borderRadius: "var(--z-radius-lg) var(--z-radius-lg) var(--z-radius-sm) var(--z-radius-lg)", padding: "var(--z-space-25) var(--z-space-35)" }}>
           <p style={{ fontSize: 13, lineHeight: 1.55, fontFamily: "var(--z-font-sans)", whiteSpace: "pre-wrap", margin: 0, color: "var(--z-t1)" }}>{msg.content}</p>
-          <span style={{ display: "block", fontSize: 9.5, color: "var(--z-dim)", marginTop: 5, letterSpacing: "0.04em", fontFamily: "var(--z-font-mono)" }}>{msg.time}</span>
+          <span style={{ display: "block", fontSize: 9.5, color: "var(--z-dim)", marginTop: "var(--z-space-15)", letterSpacing: "0.04em", fontFamily: "var(--z-font-mono)" }}>{msg.time}</span>
         </div>
       </motion.div>
     );
   }
   return (
-    <motion.div style={{ display: "flex", gap: 9, alignItems: "flex-start" }}
+    <motion.div style={{ display: "flex", gap: "var(--z-space-25)", alignItems: "flex-start" }}
       initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
-      <span style={{ width: 26, height: 26, borderRadius: 7, background: tint("accent", 0.12), border: `1px solid ${tint("accent", 0.26)}`,
-        display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: 2 }}><ZMark size={15} /></span>
-      <div style={{ maxWidth: "84%", background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: "3px 12px 12px 12px", padding: "11px 13px" }}>
+      <span style={{ width: 26, height: 26, borderRadius: "var(--z-radius-sm)", background: tint("accent", 0.12), border: `1px solid ${tint("accent", 0.26)}`,
+        display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: "var(--z-space-05)" }}><ZMark size={15} /></span>
+      <div style={{ maxWidth: "84%", background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: "var(--z-radius-sm) var(--z-radius-lg) var(--z-radius-lg) var(--z-radius-lg)", padding: "var(--z-space-3) var(--z-space-35)" }}>
         <p style={{ fontSize: 13, lineHeight: 1.6, fontFamily: "var(--z-font-sans)", whiteSpace: "pre-wrap", margin: 0, color: "var(--z-t2)" }}>{msg.content}</p>
         {msg.coach && <CoachEvidenceDetails response={msg.coach} lang={lang} />}
-        <span style={{ display: "block", fontSize: 9.5, color: "var(--z-dim)", marginTop: 6, letterSpacing: "0.04em", fontFamily: "var(--z-font-mono)" }}>{msg.time}</span>
+        <span style={{ display: "block", fontSize: 9.5, color: "var(--z-dim)", marginTop: "var(--z-space-15)", letterSpacing: "0.04em", fontFamily: "var(--z-font-mono)" }}>{msg.time}</span>
       </div>
     </motion.div>
   );
@@ -1267,40 +1267,40 @@ function CoachEvidenceDetails({ response, lang }) {
     ? ({ current:"HIỆN TẠI", completed:"HOÀN TẤT", provisional:"TẠM TÍNH", stale:"ĐÃ CŨ", default:"MẶC ĐỊNH", unknown:"CHƯA RÕ" }[value] ?? value)
     : String(value).toUpperCase();
   return (
-    <div style={{ marginTop:10, paddingTop:9, borderTop:"1px solid var(--z-border-muted)" }}>
-      <div style={{ display:"flex", gap:6, flexWrap:"wrap", alignItems:"center" }}>
-        <span style={{ fontSize:9, color:statusColor, border:`1px solid color-mix(in srgb, ${statusColor} 35%, transparent)`, borderRadius:4, padding:"2px 6px", fontFamily:"var(--z-font-mono)", letterSpacing:"0.06em" }}>
+    <div style={{ marginTop: "var(--z-space-25)", paddingTop: "var(--z-space-25)", borderTop:"1px solid var(--z-border-muted)" }}>
+      <div style={{ display:"flex", gap: "var(--z-space-15)", flexWrap:"wrap", alignItems:"center" }}>
+        <span style={{ fontSize:9, color:statusColor, border:`1px solid color-mix(in srgb, ${statusColor} 35%, transparent)`, borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-05) var(--z-space-15)", fontFamily:"var(--z-font-mono)", letterSpacing:"0.06em" }}>
           {statusLabel} · {confidencePct}%
         </span>
         {evidence.map((item, index) => (
-          <span key={`${item.source}-${item.label}-${index}`} title={`${item.source} · ${item.period}`} style={{ fontSize:9, color:"var(--z-muted)", background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:4, padding:"2px 6px", fontFamily:"var(--z-font-mono)" }}>
+          <span key={`${item.source}-${item.label}-${index}`} title={`${item.source} · ${item.period}`} style={{ fontSize:9, color:"var(--z-muted)", background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-05) var(--z-space-15)", fontFamily:"var(--z-font-mono)" }}>
             {item.label}: {item.value} · {freshnessLabel(item.freshness)}
           </span>
         ))}
       </div>
       {actions.length > 0 && (
-        <div style={{ marginTop:8 }}>
+        <div style={{ marginTop: "var(--z-space-2)" }}>
           <span style={{ fontSize:9, color:"var(--z-dim)", fontFamily:"var(--z-font-mono)", letterSpacing:"0.08em" }}>{lang === "vi" ? "HÀNH ĐỘNG" : "ACTIONS"}</span>
-          {actions.map((item, index) => <p key={index} style={{ fontSize:11.5, color:"var(--z-t2)", margin:"4px 0 0", lineHeight:1.45 }}>• {item.action} <span style={{ color:"var(--z-dim)" }}>· {item.when}</span></p>)}
+          {actions.map((item, index) => <p key={index} style={{ fontSize:11.5, color:"var(--z-t2)", margin: "var(--z-space-1) var(--z-space-0) var(--z-space-0)", lineHeight:1.45 }}>• {item.action} <span style={{ color:"var(--z-dim)" }}>· {item.when}</span></p>)}
         </div>
       )}
-      {uncertainty.length > 0 && <p style={{ fontSize:10.5, color:"var(--z-muted)", margin:"8px 0 0", lineHeight:1.45 }}>{lang === "vi" ? "Chưa chắc chắn: " : "Uncertainty: "}{uncertainty.join(" · ")}</p>}
+      {uncertainty.length > 0 && <p style={{ fontSize:10.5, color:"var(--z-muted)", margin: "var(--z-space-2) var(--z-space-0) var(--z-space-0)", lineHeight:1.45 }}>{lang === "vi" ? "Chưa chắc chắn: " : "Uncertainty: "}{uncertainty.join(" · ")}</p>}
       {response.safety?.level && response.safety.level !== "none" && (
-        <p style={{ fontSize:10.5, color:response.safety.level === "refer" ? "var(--z-red)" : "var(--z-amber)", margin:"8px 0 0", lineHeight:1.45 }}>
+        <p style={{ fontSize:10.5, color:response.safety.level === "refer" ? "var(--z-red)" : "var(--z-amber)", margin: "var(--z-space-2) var(--z-space-0) var(--z-space-0)", lineHeight:1.45 }}>
           {response.safety.reason}{response.safety.referral ? ` · ${response.safety.referral}` : ""}
         </p>
       )}
-      {response.followUpQuestion && <p style={{ fontSize:11.5, color:"var(--z-accent)", margin:"8px 0 0", lineHeight:1.45 }}>{response.followUpQuestion}</p>}
+      {response.followUpQuestion && <p style={{ fontSize:11.5, color:"var(--z-accent)", margin: "var(--z-space-2) var(--z-space-0) var(--z-space-0)", lineHeight:1.45 }}>{response.followUpQuestion}</p>}
     </div>
   );
 }
 
 function Typing() {
   return (
-    <div style={{ display: "flex", gap: 9, alignItems: "flex-start" }}>
-      <span style={{ width: 26, height: 26, borderRadius: 7, background: tint("accent", 0.12), border: `1px solid ${tint("accent", 0.26)}`,
+    <div style={{ display: "flex", gap: "var(--z-space-25)", alignItems: "flex-start" }}>
+      <span style={{ width: 26, height: 26, borderRadius: "var(--z-radius-sm)", background: tint("accent", 0.12), border: `1px solid ${tint("accent", 0.26)}`,
         display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><ZMark size={15} /></span>
-      <div style={{ padding: "13px 15px", background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: "3px 12px 12px 12px", display: "flex", gap: 5 }}>
+      <div style={{ padding: "var(--z-space-35) var(--z-space-4)", background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: "var(--z-radius-sm) var(--z-radius-lg) var(--z-radius-lg) var(--z-radius-lg)", display: "flex", gap: "var(--z-space-15)" }}>
         {[0, 1, 2].map(i => (
           <motion.div key={i} style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--z-accent)" }}
             animate={{ opacity: [0.3, 1, 0.3] }} transition={{ duration: 1.2, repeat: Infinity, delay: i * 0.2 }} />
@@ -1312,8 +1312,8 @@ function Typing() {
 
 function BasisStat({ label, value, unit }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 3 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-1)" }}>
+      <div style={{ display: "flex", alignItems: "baseline", gap: "var(--z-space-1)" }}>
         <span style={{ fontSize: 20, fontFamily: "var(--z-font-mono)", fontWeight: 500, color: "var(--z-t1)", lineHeight: 1 }}>{value}</span>
         <span style={{ fontSize: 9.5, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)" }}>{unit}</span>
       </div>
@@ -1331,12 +1331,12 @@ function RaceWeekModeBanner({ mode, lang }) {
     race_day: "RACE DAY",
   }[mode.phase] ?? mode.phase;
   return (
-    <div style={{ margin:"10px 14px 0", padding:"10px 12px", borderRadius:9, background:tint("purple", 0.07), border:`1px solid ${tint("purple", 0.25)}` }}>
-      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:8 }}>
+    <div style={{ margin: "var(--z-space-25) var(--z-space-35) var(--z-space-0)", padding: "var(--z-space-25) var(--z-space-3)", borderRadius: "var(--z-radius-md)", background:tint("purple", 0.07), border:`1px solid ${tint("purple", 0.25)}` }}>
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap: "var(--z-space-2)" }}>
         <span style={{ color:"var(--z-purple)", fontFamily:"var(--z-font-mono)", fontSize:9, letterSpacing:"0.09em" }}>RACE WEEK MODE · {phaseLabel}</span>
         <span style={{ color:"var(--z-t1)", fontFamily:"var(--z-font-mono)", fontSize:10 }}>D-{mode.daysUntil}</span>
       </div>
-      <div style={{ marginTop:4, color:"var(--z-muted)", fontSize:11, lineHeight:1.45 }}>
+      <div style={{ marginTop: "var(--z-space-1)", color:"var(--z-muted)", fontSize:11, lineHeight:1.45 }}>
         {mode.raceName} · {lang === "vi"
           ? "Coach bảo vệ taper và hỗ trợ thực thi; không bù volume, thêm intensity hoặc tự sửa plan canonical."
           : "Coach protects taper and execution; it will not chase volume, add intensity, or rewrite the canonical plan."}
@@ -1997,17 +1997,17 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
       <div style={C.identity}>
         <span style={C.avatarChip}><ZMark size={20} /></span>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--z-space-2)" }}>
             <h1 style={{ fontFamily: "var(--z-font-serif)", fontSize: 21, fontWeight: 400, color: "var(--z-t1)", margin: 0, lineHeight: 1, whiteSpace: "nowrap" }}>AI COACH</h1>
             <span style={C.onlinePill}>
               <span style={{ width: 5, height: 5, borderRadius: "50%", background: "var(--z-accent)" }} />
               <span style={{ fontSize: 8.5, color: "var(--z-accent)", letterSpacing: "0.1em", fontFamily: "var(--z-font-mono)" }}>{onlineLabel}</span>
             </span>
           </div>
-          <div style={{ fontSize: 10, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em", marginTop: 3 }}>{t.coach.versionLabel}</div>
+          <div style={{ fontSize: 10, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em", marginTop: "var(--z-space-1)" }}>{t.coach.versionLabel}</div>
         </div>
         {/* context dots */}
-        <div style={{ display: "flex", gap: 5, flexShrink: 0 }}>
+        <div style={{ display: "flex", gap: "var(--z-space-15)", flexShrink: 0 }}>
           {[["P", !!ctx.athlete], ["T", !!ctx.weekly], ["R", ctx.races?.length > 0]].map(([k, on], i) => (
             <span key={i} title={k} style={{ width: 7, height: 7, borderRadius: "50%",
               background: !ctxReady ? "var(--z-border-muted)" : on ? "var(--z-accent)" : "var(--z-border-muted)" }} />
@@ -2035,14 +2035,14 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
       {/* ── THIS WEEK ── */}
       {activeTab === "week" && (
         <div style={C.scroll}>
-          {blockResult && <div style={{ marginBottom: 2 }}><BlockBadge blockResult={blockResult} t={t} /></div>}
+          {blockResult && <div style={{ marginBottom: "var(--z-space-05)" }}><BlockBadge blockResult={blockResult} t={t} /></div>}
 
           {!weekLoading && contextTransition && (
-            <div style={{ padding: "14px", marginBottom: 12, background: tint("amber", 0.08), border: `1px solid ${tint("amber", 0.28)}`, borderRadius: 10 }}>
-              <div style={{ fontSize: 11, color: "var(--z-amber)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em", marginBottom: 6 }}>
+            <div style={{ padding: "var(--z-space-35)", marginBottom: "var(--z-space-3)", background: tint("amber", 0.08), border: `1px solid ${tint("amber", 0.28)}`, borderRadius: "var(--z-radius-lg)" }}>
+              <div style={{ fontSize: 11, color: "var(--z-amber)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em", marginBottom: "var(--z-space-15)" }}>
                 {lang === "vi" ? "BỐI CẢNH RACE ĐÃ THAY ĐỔI" : "RACE CONTEXT CHANGED"}
               </div>
-              <div style={{ fontSize: 12, color: "var(--z-muted)", lineHeight: 1.55, marginBottom: 10 }}>
+              <div style={{ fontSize: 12, color: "var(--z-muted)", lineHeight: 1.55, marginBottom: "var(--z-space-25)" }}>
                 {lang === "vi"
                   ? "Các buổi đã tập và bằng chứng năng lực vẫn được giữ nguyên. Coach chỉ tái căn chỉnh phần chỉ định còn lại theo race mới."
                   : "Completed training and capacity evidence are preserved. Coach will only rebase the remaining prescription for the new race."}
@@ -2061,8 +2061,8 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
           )}
 
           {!weekLoading && activePostRaceTransition && activePostRaceTransition.phase !== "normal_build" && (
-            <div style={{ padding: "12px 14px", marginBottom: 12, background: tint("indigo", 0.07), border: `1px solid ${tint("indigo", 0.22)}`, borderRadius: 10 }}>
-              <div style={{ fontSize: 10, color: "var(--z-indigo)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em", marginBottom: 5 }}>
+            <div style={{ padding: "var(--z-space-3) var(--z-space-35)", marginBottom: "var(--z-space-3)", background: tint("indigo", 0.07), border: `1px solid ${tint("indigo", 0.22)}`, borderRadius: "var(--z-radius-lg)" }}>
+              <div style={{ fontSize: 10, color: "var(--z-indigo)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em", marginBottom: "var(--z-space-15)" }}>
                 {lang === "vi" ? "CHUYỂN TIẾP SAU RACE" : "POST-RACE TRANSITION"} · {activePostRaceTransition.phase.replaceAll("_", " ").toUpperCase()}
               </div>
               <div style={{ fontSize: 11, color: "var(--z-muted)", lineHeight: 1.5 }}>
@@ -2076,16 +2076,16 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
           )}
 
           {weekLoading && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-2)" }}>
               {[1, 2, 3, 4].map(i => (
-                <motion.div key={i} style={{ height: 56, borderRadius: 10, background: "var(--z-card)" }}
+                <motion.div key={i} style={{ height: 56, borderRadius: "var(--z-radius-lg)", background: "var(--z-card)" }}
                   animate={{ opacity: [0.4, 0.7, 0.4] }} transition={{ duration: 1.4, repeat: Infinity, delay: i * 0.1 }} />
               ))}
             </div>
           )}
 
           {!weekLoading && weekSurface.showGenerateCurrentWeek && (
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 16, padding: "32px 16px", textAlign: "center" }}>
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "var(--z-space-4)", padding: "var(--z-space-6) var(--z-space-4)", textAlign: "center" }}>
               <span style={{ fontSize: 12, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em", lineHeight: 1.7, whiteSpace: "pre-line" }}>
                 {t.coach.weekNoActivePlan}
               </span>
@@ -2096,7 +2096,7 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
           )}
 
           {!weekLoading && weekSurface.showGenerateCurrentWeek && planError && (
-            <div style={{ padding: "11px 14px", background: tint("red", 0.08), border: `1px solid ${tint("red", 0.2)}`, borderRadius: 9 }}>
+            <div style={{ padding: "var(--z-space-3) var(--z-space-35)", background: tint("red", 0.08), border: `1px solid ${tint("red", 0.2)}`, borderRadius: "var(--z-radius-md)" }}>
               <span style={{ fontSize: 12, color: "var(--z-red)", fontFamily: "var(--z-font-mono)" }}>{planError}</span>
             </div>
           )}
@@ -2107,7 +2107,7 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
               ? matchPlanToActuals(wp.planItems, wp.weekId ?? getWeekId(), ctx.sessionSignals ?? [])
               : null;
             return (
-              <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-35)" }}>
                 <WeekExecutionPanel
                   plan={wp}
                   adherence={weekAdherence}
@@ -2118,7 +2118,7 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
 
                 {/* 7-day */}
                 {weekAdherence?.dayResults?.length > 0 && (
-                  <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  <section style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-25)" }}>
                     <SecLabel>{s.planStructure}</SecLabel>
                     <div>
                       {weekAdherence.dayResults.map((item, index) => {
@@ -2134,7 +2134,7 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
                       <div style={C.targetsRow}>
                         {[["∑km", wp.weekTargets.totalKm], ["D+", wp.weekTargets.totalVertM ? `${wp.weekTargets.totalVertM}m` : "—"],
                           ["sessions", wp.weekTargets.sessionCount], ["long run", `${wp.weekTargets.longRunKm}km`]].map(([lbl, val]) => (
-                          <div key={lbl} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                          <div key={lbl} style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-1)" }}>
                             <span style={{ fontSize: 17, fontFamily: "var(--z-font-mono)", fontWeight: 500, color: "var(--z-t1)", lineHeight: 1 }}>{val}</span>
                             <span style={{ fontSize: 9, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em" }}>{lbl}</span>
                           </div>
@@ -2149,7 +2149,7 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
           })()}
 
           {!weekLoading && weekSurface.showDraftReview && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-35)" }}>
               <div style={C.weekReviewHeader}>
                 <div>
                   <div style={C.reviewTitle}>
@@ -2184,7 +2184,7 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
               )}
 
               {planError && (
-                <div style={{ padding: "11px 14px", background: tint("red", 0.08), border: `1px solid ${tint("red", 0.2)}`, borderRadius: 9 }}>
+                <div style={{ padding: "var(--z-space-3) var(--z-space-35)", background: tint("red", 0.08), border: `1px solid ${tint("red", 0.2)}`, borderRadius: "var(--z-radius-md)" }}>
                   <span style={{ fontSize: 12, color: "var(--z-red)", fontFamily: "var(--z-font-mono)" }}>{planError}</span>
                 </div>
               )}
@@ -2193,7 +2193,7 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
                 <>
                   <CoachSummaryPanel plan={planInsights} planningModule={planInsights?.planningModule} blueprint={planInsights?.engineBlueprint} weekTargets={weekTargets} planItems={planItems} lang={lang} />
                   {planItems?.length > 0 && (
-                    <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                    <section style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-25)" }}>
                       <SecLabel>{s.planStructure}</SecLabel>
                       <div>
                         {planItems.map((item, index) => (
@@ -2206,7 +2206,7 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
                       {weekTargets && (
                         <div style={C.targetsRow}>
                           {[["km", weekTargets.totalKm], ["D+", `${weekTargets.totalVertM ?? 0}m`], ["sessions", weekTargets.sessionCount], ["long run", `${weekTargets.longRunKm}km`]].map(([label, value]) => (
-                            <div key={label} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                            <div key={label} style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-1)" }}>
                               <span style={{ fontSize: 17, fontFamily: "var(--z-font-mono)", color: "var(--z-t1)" }}>{value}</span>
                               <span style={{ fontSize: 9, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)" }}>{label}</span>
                             </div>
@@ -2216,7 +2216,7 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
                     </section>
                   )}
                   <section style={C.reviewBox}>
-                    <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--z-space-25)", flexWrap: "wrap" }}>
                       <span style={C.reviewTitle}>{ui.reviewWeeklyDraft}</span>
                       <span style={C.reviewHint}>{ui.rememberedSignals(coachPreferences?.feedbackCount ?? 0)}</span>
                     </div>
@@ -2256,9 +2256,9 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
         <>
           <div style={C.thread}>
             {!ctxReady && messages.length === 0 && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "4px 0" }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-2)", padding: "var(--z-space-1) var(--z-space-0)" }}>
                 {[80, 55, 65].map((w, i) => (
-                  <motion.div key={i} style={{ height: 12, borderRadius: 3, background: "var(--z-card)", width: `${w}%` }}
+                  <motion.div key={i} style={{ height: 12, borderRadius: "var(--z-radius-sm)", background: "var(--z-card)", width: `${w}%` }}
                     animate={{ opacity: [0.4, 0.7, 0.4] }} transition={{ duration: 1.4, repeat: Infinity, delay: i * 0.2 }} />
                 ))}
               </div>
@@ -2280,7 +2280,7 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
           )}
 
           <div style={C.inputArea}>
-            <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 4 }}>
+            <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: "var(--z-space-1)" }}>
               <textarea ref={inputRef} style={C.input} value={input}
                 onChange={e => setInput(e.target.value)}
                 onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
@@ -2297,15 +2297,15 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
       {/* ── PLAN ── */}
       {activeTab === "plan" && (
         <div style={C.scroll}>
-          <div style={{ marginBottom: 4 }}>
+          <div style={{ marginBottom: "var(--z-space-1)" }}>
             <SecLabel>{planTabTitle}</SecLabel>
-            <p style={{ fontSize: 11.5, color: "var(--z-muted)", lineHeight: 1.5, margin: "8px 0 0" }}>{planTabSubtitle}</p>
+            <p style={{ fontSize: 11.5, color: "var(--z-muted)", lineHeight: 1.5, margin: "var(--z-space-2) var(--z-space-0) var(--z-space-0)" }}>{planTabSubtitle}</p>
           </div>
 
           {false && hasCtx && !hasDraftPlan && !hasCurrentActivePlan && (
-            <div style={{ background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: 11, padding: 15 }}>
+            <div style={{ background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-4)" }}>
               <span style={{ fontSize: 10, color: "var(--z-dim)", letterSpacing: "0.12em", fontFamily: "var(--z-font-mono)" }}>{t.coach.planBasis}</span>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 13, marginTop: 12 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "var(--z-space-35)", marginTop: "var(--z-space-3)" }}>
                 <BasisStat label={t.coach.planReadiness} value={ctx.weekly?._features?.overallWeeklyReadiness ?? "—"} unit="/100" />
                 <BasisStat label={t.coach.planRisk}      value={ctx.athlete?._features?.injuryRiskSensitivity ?? "—"}  unit="/100" />
                 <BasisStat label={t.coach.planAdapt}     value={ctx.athlete?._features?.adaptationCapacityScore ?? "—"} unit="/100" />
@@ -2315,14 +2315,14 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
           )}
 
           {false && historyRef.current.length >= 2 && !planText && (
-            <div style={{ padding: "10px 13px", background: tint("accent", 0.05), border: `1px solid ${tint("accent", 0.14)}`, borderRadius: 9,
+            <div style={{ padding: "var(--z-space-25) var(--z-space-35)", background: tint("accent", 0.05), border: `1px solid ${tint("accent", 0.14)}`, borderRadius: "var(--z-radius-md)",
               fontSize: 11, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em" }}>
               ↗ {lang === "vi" ? `${Math.floor(historyRef.current.length / 2)} lượt chat sẽ được dùng làm context` : `${Math.floor(historyRef.current.length / 2)} chat turns will be used as context`}
             </div>
           )}
 
           {!hasCtx && (
-            <div style={{ background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: 11, padding: 16, textAlign: "center" }}>
+            <div style={{ background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-4)", textAlign: "center" }}>
               <span style={{ fontSize: 13, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)" }}>{t.coach.planNoCtx}</span>
             </div>
           )}
@@ -2331,8 +2331,8 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
             const wp = activePlan;
             const displayPlanningModule = resolvePlanningModuleForPlan(wp);
             return (
-              <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-35)" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "var(--z-space-2)", flexWrap: "wrap" }}>
                   <span style={{ fontSize: 11, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em" }}>
                     ACTIVE PLAN · {wp.weekId}
                   </span>
@@ -2344,7 +2344,7 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
                 <section style={C.planControls}>
                   <div style={C.planControlsTitle}>{ui.fullPlanControl}</div>
                   <button type="button" onClick={startFullPlanReview} style={C.planControlRow}>
-                    <span style={{ display: "flex", flexDirection: "column", gap: 3 }}><strong style={{ fontSize: 11.5, fontFamily: "var(--z-font-mono)" }}>{ui.reviewFullPlanAction}</strong><small style={{ color: "var(--z-muted)", fontSize: 10 }}>{ui.reviewFullPlanHint}</small></span>
+                    <span style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-1)" }}><strong style={{ fontSize: 11.5, fontFamily: "var(--z-font-mono)" }}>{ui.reviewFullPlanAction}</strong><small style={{ color: "var(--z-muted)", fontSize: 10 }}>{ui.reviewFullPlanHint}</small></span>
                     <b>›</b>
                   </button>
                 </section>
@@ -2378,8 +2378,8 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
           })()}
 
           {false && hasCtx && hasCurrentActivePlan && planMode !== "replacement" && !planText && (
-            <div style={{ background: "var(--z-card)", border: `1px solid ${tint("accent", 0.28)}`, borderRadius: 11, padding: 15 }}>
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <div style={{ background: "var(--z-card)", border: `1px solid ${tint("accent", 0.28)}`, borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-4)" }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-2)" }}>
                 <span style={{ fontSize: 11, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em" }}>
                   {lang === "vi" ? "PLAN TUẦN NÀY ĐANG ACTIVE" : "THIS WEEK PLAN IS ACTIVE"}
                 </span>
@@ -2396,7 +2396,7 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
           )}
 
           {hasCtx && !hasCurrentActivePlan && !hasDraftPlan && (
-            <div style={{ background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: 11, padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
+            <div style={{ background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-4)", display: "flex", flexDirection: "column", gap: "var(--z-space-3)" }}>
               <span style={{ fontSize: 10, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.12em" }}>{ui.fullPlanInterface}</span>
               <span style={{ fontSize: 12, color: "var(--z-muted)", lineHeight: 1.55 }}>
                 {ui.fullPlanEmpty}
@@ -2412,8 +2412,8 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
           )}
 
           {false && hasCtx && planMode === "replacement" && !planText && (
-            <div style={{ background: "var(--z-card)", border: `1px solid ${tint("amber", 0.28)}`, borderRadius: 11, padding: 15 }}>
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <div style={{ background: "var(--z-card)", border: `1px solid ${tint("amber", 0.28)}`, borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-4)" }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-2)" }}>
                 <span style={{ fontSize: 11, color: "var(--z-amber)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em" }}>
                   THIS WEEK REPLACEMENT DRAFT
                 </span>
@@ -2434,14 +2434,14 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
           )}
 
           {false && planError && (
-            <div style={{ padding: "11px 14px", background: tint("red", 0.08), border: `1px solid ${tint("red", 0.2)}`, borderRadius: 9 }}>
+            <div style={{ padding: "var(--z-space-3) var(--z-space-35)", background: tint("red", 0.08), border: `1px solid ${tint("red", 0.2)}`, borderRadius: "var(--z-radius-md)" }}>
               <span style={{ fontSize: 12, color: "var(--z-red)", fontFamily: "var(--z-font-mono)" }}>{planError}</span>
             </div>
           )}
 
           {false && planText && planMode !== "replacement" && (
-            <motion.div style={{ display: "flex", flexDirection: "column", gap: 14 }} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <motion.div style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-35)" }} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "var(--z-space-2)", flexWrap: "wrap" }}>
                 {planSaved && (
                   <span style={{ fontSize: 11, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em" }}>
                     ✓ {t.coach.planSaved}
@@ -2462,7 +2462,7 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
               {planMode !== "replacement" && <RaceRoadmapPanel planningModule={planInsights?.planningModule} compact lang={lang} />}
 
               {planItems?.length > 0 && (
-                <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <section style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-25)" }}>
                   <SecLabel>{s.planStructure}</SecLabel>
                   <div>
                     {planItems.map((item, index) => (
@@ -2475,7 +2475,7 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
                     <div style={C.targetsRow}>
                       {[["km", weekTargets.totalKm], ["D+", weekTargets.totalVertM ? `${weekTargets.totalVertM}m` : "-"],
                         ["sessions", weekTargets.sessionCount], ["long run", `${weekTargets.longRunKm}km`]].map(([lbl, val]) => (
-                        <div key={lbl} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                        <div key={lbl} style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-1)" }}>
                           <span style={{ fontSize: 17, fontFamily: "var(--z-font-mono)", fontWeight: 500, color: "var(--z-t1)", lineHeight: 1 }}>{val}</span>
                           <span style={{ fontSize: 9, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em" }}>{lbl}</span>
                         </div>
@@ -2487,7 +2487,7 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
 
               {planDocId && !planActivated && (
                 <section style={C.reviewBox}>
-                  <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", alignItems: "baseline" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--z-space-25)", flexWrap: "wrap", alignItems: "baseline" }}>
                     <span style={C.reviewTitle}>{ui.reviewDraft}</span>
                     <span style={C.reviewHint}>
                       {coachPreferences?.feedbackCount
@@ -2555,9 +2555,9 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
         <div style={C.scroll}>
           <SecLabel>{t.coach.historyTitle}</SecLabel>
           {histLoading && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-2)" }}>
               {[1, 2, 3].map(i => (
-                <motion.div key={i} style={{ height: 64, borderRadius: 11, background: "var(--z-card)" }}
+                <motion.div key={i} style={{ height: 64, borderRadius: "var(--z-radius-lg)", background: "var(--z-card)" }}
                   animate={{ opacity: [0.4, 0.7, 0.4] }} transition={{ duration: 1.4, repeat: Infinity, delay: i * 0.15 }} />
               ))}
             </div>
@@ -2576,110 +2576,110 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
 
 // ── Styles (prototype card system on theme tokens) ─────────────────────────────
 const C = {
-  root:       { display: "flex", flexDirection: "column", height: "calc(100vh - 110px)", overflow: "hidden", padding: "16px 16px 0", gap: 14 },
-  identity:   { display: "flex", alignItems: "center", gap: 12, flexShrink: 0 },
-  avatarChip: { width: 40, height: 40, borderRadius: 11, background: "rgba(var(--z-accent-rgb), 0.12)", border: "1px solid rgba(var(--z-accent-rgb), 0.3)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 },
-  onlinePill: { display: "flex", alignItems: "center", gap: 4, background: "rgba(var(--z-accent-rgb), 0.1)", border: "1px solid rgba(var(--z-accent-rgb), 0.25)", borderRadius: 999, padding: "2px 7px" },
+  root:       { display: "flex", flexDirection: "column", height: "calc(100vh - 110px)", overflow: "hidden", padding: "var(--z-space-4) var(--z-space-4) var(--z-space-0)", gap: "var(--z-space-35)" },
+  identity:   { display: "flex", alignItems: "center", gap: "var(--z-space-3)", flexShrink: 0 },
+  avatarChip: { width: 40, height: 40, borderRadius: "var(--z-radius-lg)", background: "rgba(var(--z-accent-rgb), 0.12)", border: "1px solid rgba(var(--z-accent-rgb), 0.3)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 },
+  onlinePill: { display: "flex", alignItems: "center", gap: "var(--z-space-1)", background: "rgba(var(--z-accent-rgb), 0.1)", border: "1px solid rgba(var(--z-accent-rgb), 0.25)", borderRadius: "var(--z-radius-pill)", padding: "var(--z-space-05) var(--z-space-2)" },
   segWrap:    { display: "flex", borderBottom: "1px solid var(--z-border)", flexShrink: 0 },
-  segBtn:     { flex: 1, background: "transparent", border: "none", borderBottom: "2px solid transparent", fontSize: 11, fontFamily: "var(--z-font-body)", fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", lineHeight: 1.2, WebkitFontSmoothing: "antialiased", textRendering: "geometricPrecision", padding: "10px 0", cursor: "pointer", minHeight: 34, transition: "all .15s", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
-  scroll:     { flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 14, paddingBottom: 20, WebkitOverflowScrolling: "touch" },
-  thread:     { flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 12, paddingBottom: 8, WebkitOverflowScrolling: "touch" },
-  chatAssistWrap:{ display: "flex", flexDirection: "column", gap: 8, flexShrink: 0, padding: "0 0 2px" },
-  suggestWrap:{ display: "flex", flexWrap: "wrap", gap: 7, flexShrink: 0 },
-  suggestBtn: { background: "rgba(var(--z-accent-rgb), 0.07)", border: "1px solid rgba(var(--z-accent-rgb), 0.22)", borderRadius: 999, color: "var(--z-t2)", fontSize: 11, fontFamily: "var(--z-font-sans)", padding: "7px 12px", cursor: "pointer", minHeight: 34, lineHeight: 1.2, textAlign: "left" },
-  planCtaBtn: { width: "100%", background: "rgba(var(--z-accent-rgb), 0.1)", border: "1px solid rgba(var(--z-accent-rgb), 0.28)", borderRadius: 9, color: "var(--z-accent)", fontSize: 11, fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em", padding: "10px 12px", cursor: "pointer", minHeight: 38, textAlign: "center" },
-  inputArea:  { display: "flex", gap: 8, alignItems: "flex-end", padding: "8px 0 14px", flexShrink: 0 },
-  input:      { flex: 1, minWidth: 0, background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: 11, color: "var(--z-t1)", fontSize: 13, padding: "11px 13px", outline: "none", fontFamily: "var(--z-font-sans)", resize: "none", lineHeight: 1.5, maxHeight: 100, overflow: "auto" },
-  sendBtn:    { width: 40, height: 40, borderRadius: 10, flexShrink: 0, background: "var(--z-accent)", border: "none", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", transition: "opacity .2s" },
-  ghostBtn:   { fontSize: 10, color: "var(--z-muted)", background: "none", border: "1px solid var(--z-border-muted)", borderRadius: 6, padding: "5px 10px", cursor: "pointer", fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em", minHeight: 32, flexShrink: 0 },
-  primaryBtn: { display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: "rgba(var(--z-accent-rgb), 0.1)", border: "1px solid rgba(var(--z-accent-rgb), 0.28)", borderRadius: 10, color: "var(--z-accent)", fontSize: 11.5, fontFamily: "var(--z-font-mono)", fontWeight: 500, letterSpacing: "0.06em", padding: "13px 16px", cursor: "pointer", minHeight: 46 },
-  secondaryBtn: { display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: "rgba(var(--z-card-rgb), 0.7)", border: "1px solid var(--z-border-muted)", borderRadius: 8, color: "var(--z-muted)", fontSize: 11, fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em", padding: "9px 13px", cursor: "pointer", minHeight: 36 },
-  activateBtn:{ fontSize: 11, color: "var(--z-accent)", background: "rgba(var(--z-accent-rgb), 0.1)", border: "1px solid rgba(var(--z-accent-rgb), 0.28)", borderRadius: 7, padding: "8px 14px", cursor: "pointer", fontFamily: "var(--z-font-mono)", letterSpacing: "0.05em", minHeight: 36 },
-  dangerBtn:  { fontSize: 11, color: "var(--z-red)", background: "rgba(var(--z-red-rgb), 0.08)", border: "1px solid rgba(var(--z-red-rgb), 0.24)", borderRadius: 7, padding: "8px 14px", cursor: "pointer", fontFamily: "var(--z-font-mono)", letterSpacing: "0.05em", minHeight: 36 },
-  reviewBox:  { background: "rgba(var(--z-bg-rgb), 0.18)", border: "1px solid var(--z-border-muted)", borderRadius: 10, padding: 13, display: "flex", flexDirection: "column", gap: 10 },
+  segBtn:     { flex: 1, background: "transparent", border: "none", borderBottom: "2px solid transparent", fontSize: 11, fontFamily: "var(--z-font-body)", fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", lineHeight: 1.2, WebkitFontSmoothing: "antialiased", textRendering: "geometricPrecision", padding: "var(--z-space-25) var(--z-space-0)", cursor: "pointer", minHeight: 34, transition: "all .15s", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
+  scroll:     { flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: "var(--z-space-35)", paddingBottom: "calc(var(--z-space-4) + var(--z-space-1))", WebkitOverflowScrolling: "touch" },
+  thread:     { flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: "var(--z-space-3)", paddingBottom: "var(--z-space-2)", WebkitOverflowScrolling: "touch" },
+  chatAssistWrap:{ display: "flex", flexDirection: "column", gap: "var(--z-space-2)", flexShrink: 0, padding: "var(--z-space-0) var(--z-space-0) var(--z-space-05)" },
+  suggestWrap:{ display: "flex", flexWrap: "wrap", gap: "var(--z-space-2)", flexShrink: 0 },
+  suggestBtn: { background: "rgba(var(--z-accent-rgb), 0.07)", border: "1px solid rgba(var(--z-accent-rgb), 0.22)", borderRadius: "var(--z-radius-pill)", color: "var(--z-t2)", fontSize: 11, fontFamily: "var(--z-font-sans)", padding: "var(--z-space-2) var(--z-space-3)", cursor: "pointer", minHeight: 34, lineHeight: 1.2, textAlign: "left" },
+  planCtaBtn: { width: "100%", background: "rgba(var(--z-accent-rgb), 0.1)", border: "1px solid rgba(var(--z-accent-rgb), 0.28)", borderRadius: "var(--z-radius-md)", color: "var(--z-accent)", fontSize: 11, fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em", padding: "var(--z-space-25) var(--z-space-3)", cursor: "pointer", minHeight: 38, textAlign: "center" },
+  inputArea:  { display: "flex", gap: "var(--z-space-2)", alignItems: "flex-end", padding: "var(--z-space-2) var(--z-space-0) var(--z-space-35)", flexShrink: 0 },
+  input:      { flex: 1, minWidth: 0, background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: "var(--z-radius-lg)", color: "var(--z-t1)", fontSize: 13, padding: "var(--z-space-3) var(--z-space-35)", outline: "none", fontFamily: "var(--z-font-sans)", resize: "none", lineHeight: 1.5, maxHeight: 100, overflow: "auto" },
+  sendBtn:    { width: 40, height: 40, borderRadius: "var(--z-radius-lg)", flexShrink: 0, background: "var(--z-accent)", border: "none", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", transition: "opacity .2s" },
+  ghostBtn:   { fontSize: 10, color: "var(--z-muted)", background: "none", border: "1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-15) var(--z-space-25)", cursor: "pointer", fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em", minHeight: 32, flexShrink: 0 },
+  primaryBtn: { display: "flex", alignItems: "center", justifyContent: "center", gap: "var(--z-space-2)", background: "rgba(var(--z-accent-rgb), 0.1)", border: "1px solid rgba(var(--z-accent-rgb), 0.28)", borderRadius: "var(--z-radius-lg)", color: "var(--z-accent)", fontSize: 11.5, fontFamily: "var(--z-font-mono)", fontWeight: 500, letterSpacing: "0.06em", padding: "var(--z-space-35) var(--z-space-4)", cursor: "pointer", minHeight: 46 },
+  secondaryBtn: { display: "flex", alignItems: "center", justifyContent: "center", gap: "var(--z-space-2)", background: "rgba(var(--z-card-rgb), 0.7)", border: "1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-md)", color: "var(--z-muted)", fontSize: 11, fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em", padding: "var(--z-space-25) var(--z-space-35)", cursor: "pointer", minHeight: 36 },
+  activateBtn:{ fontSize: 11, color: "var(--z-accent)", background: "rgba(var(--z-accent-rgb), 0.1)", border: "1px solid rgba(var(--z-accent-rgb), 0.28)", borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-2) var(--z-space-35)", cursor: "pointer", fontFamily: "var(--z-font-mono)", letterSpacing: "0.05em", minHeight: 36 },
+  dangerBtn:  { fontSize: 11, color: "var(--z-red)", background: "rgba(var(--z-red-rgb), 0.08)", border: "1px solid rgba(var(--z-red-rgb), 0.24)", borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-2) var(--z-space-35)", cursor: "pointer", fontFamily: "var(--z-font-mono)", letterSpacing: "0.05em", minHeight: 36 },
+  reviewBox:  { background: "rgba(var(--z-bg-rgb), 0.18)", border: "1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-35)", display: "flex", flexDirection: "column", gap: "var(--z-space-25)" },
   reviewTitle:{ fontSize: 10, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.12em", fontWeight: 700 },
   reviewHint: { fontSize: 10.5, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em" },
-  feedbackGrid:{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 7 },
-  feedbackChip:{ border: "1px solid var(--z-border-muted)", borderRadius: 7, padding: "8px 9px", fontSize: 10.5, fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em", cursor: "pointer", minHeight: 34, textAlign: "center" },
-  reviewInput:{ width: "100%", boxSizing: "border-box", background: "var(--z-card)", border: "1px solid var(--z-border-muted)", borderRadius: 8, color: "var(--z-t1)", fontSize: 12, padding: "9px 10px", resize: "vertical", outline: "none", fontFamily: "var(--z-font-sans)", lineHeight: 1.45 },
-  calibrateActionRow:{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" },
+  feedbackGrid:{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "var(--z-space-2)" },
+  feedbackChip:{ border: "1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-2) var(--z-space-25)", fontSize: 10.5, fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em", cursor: "pointer", minHeight: 34, textAlign: "center" },
+  reviewInput:{ width: "100%", boxSizing: "border-box", background: "var(--z-card)", border: "1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-md)", color: "var(--z-t1)", fontSize: 12, padding: "var(--z-space-25) var(--z-space-25)", resize: "vertical", outline: "none", fontFamily: "var(--z-font-sans)", lineHeight: 1.45 },
+  calibrateActionRow:{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--z-space-25)", flexWrap: "wrap" },
   actionHint:{ fontSize: 10, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em", lineHeight: 1.4 },
-  draftRegenBtn:{ fontSize: 11, color: "var(--z-muted)", background: "var(--z-card)", border: "1px solid var(--z-border-muted)", borderRadius: 7, padding: "8px 12px", cursor: "pointer", fontFamily: "var(--z-font-mono)", letterSpacing: "0.05em", minHeight: 36 },
-  publishBox:{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, paddingTop: 12, marginTop: 2, borderTop: "1px solid var(--z-border-muted)", flexWrap: "wrap" },
-  publishTitle:{ display: "block", fontSize: 10, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.12em", fontWeight: 700, marginBottom: 5 },
-  publishSummary:{ display: "flex", gap: 10, flexWrap: "wrap", fontSize: 10.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.03em" },
-  publishActions:{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" },
-  draftActivateBtn:{ fontSize: 11, color: "var(--z-accent)", background: "rgba(var(--z-accent-rgb), 0.12)", border: "1px solid rgba(var(--z-accent-rgb), 0.34)", borderRadius: 7, padding: "8px 14px", cursor: "pointer", fontFamily: "var(--z-font-mono)", letterSpacing: "0.05em", minHeight: 36 },
-  draftDeleteLink:{ fontSize: 10.5, color: "var(--z-red)", background: "transparent", border: "none", padding: "8px 2px", cursor: "pointer", fontFamily: "var(--z-font-mono)", letterSpacing: "0.05em", minHeight: 36 },
-  executionCard:{ background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: 11, padding: "13px 14px", display: "flex", flexDirection: "column", gap: 9 },
+  draftRegenBtn:{ fontSize: 11, color: "var(--z-muted)", background: "var(--z-card)", border: "1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-2) var(--z-space-3)", cursor: "pointer", fontFamily: "var(--z-font-mono)", letterSpacing: "0.05em", minHeight: 36 },
+  publishBox:{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--z-space-3)", paddingTop: "var(--z-space-3)", marginTop: "var(--z-space-05)", borderTop: "1px solid var(--z-border-muted)", flexWrap: "wrap" },
+  publishTitle:{ display: "block", fontSize: 10, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.12em", fontWeight: 700, marginBottom: "var(--z-space-15)" },
+  publishSummary:{ display: "flex", gap: "var(--z-space-25)", flexWrap: "wrap", fontSize: 10.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.03em" },
+  publishActions:{ display: "flex", alignItems: "center", gap: "var(--z-space-2)", flexWrap: "wrap", justifyContent: "flex-end" },
+  draftActivateBtn:{ fontSize: 11, color: "var(--z-accent)", background: "rgba(var(--z-accent-rgb), 0.12)", border: "1px solid rgba(var(--z-accent-rgb), 0.34)", borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-2) var(--z-space-35)", cursor: "pointer", fontFamily: "var(--z-font-mono)", letterSpacing: "0.05em", minHeight: 36 },
+  draftDeleteLink:{ fontSize: 10.5, color: "var(--z-red)", background: "transparent", border: "none", padding: "var(--z-space-2) var(--z-space-05)", cursor: "pointer", fontFamily: "var(--z-font-mono)", letterSpacing: "0.05em", minHeight: 36 },
+  executionCard:{ background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-35) var(--z-space-35)", display: "flex", flexDirection: "column", gap: "var(--z-space-25)" },
   executionKicker:{ fontSize: 10, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.1em", fontWeight: 700 },
-  executionStatus:{ fontSize: 9, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em", border: "1px solid var(--z-border-muted)", borderRadius: 999, padding: "2px 7px" },
+  executionStatus:{ fontSize: 9, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em", border: "1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-pill)", padding: "var(--z-space-05) var(--z-space-2)" },
   executionTitle:{ fontSize: 18, color: "var(--z-t1)", fontFamily: "var(--z-font-mono)", fontWeight: 700, lineHeight: 1.15 },
-  executionMetrics:{ display: "flex", gap: 10, flexWrap: "wrap", color: "var(--z-muted)", fontSize: 11, fontFamily: "var(--z-font-mono)", letterSpacing: "0.03em" },
+  executionMetrics:{ display: "flex", gap: "var(--z-space-25)", flexWrap: "wrap", color: "var(--z-muted)", fontSize: 11, fontFamily: "var(--z-font-mono)", letterSpacing: "0.03em" },
   executionNote:{ margin: 0, color: "var(--z-muted)", fontSize: 11.5, lineHeight: 1.5 },
   executionProgress:{ color: "var(--z-accent)", fontSize: 10.5, fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em" },
-  executionPlanBtn:{ background: "transparent", border: "1px solid var(--z-border-muted)", borderRadius: 7, color: "var(--z-muted)", fontSize: 10, fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em", padding: "7px 10px", cursor: "pointer", minHeight: 32 },
-  executionReviewBtn:{ background: tint("accent", 0.10), border: `1px solid ${tint("accent", 0.3)}`, borderRadius: 7, color: "var(--z-accent)", fontSize: 10, fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em", padding: "7px 10px", cursor: "pointer", minHeight: 32 },
-  weekReviewHeader:{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, border: `1px solid ${tint("accent", 0.25)}`, borderRadius: 10, background: tint("accent", 0.06), padding: "11px 12px" },
-  weekReviewCopy:{ margin: "6px 0 0", color: "var(--z-muted)", fontSize: 10.5, lineHeight: 1.45 },
-  coachSummary:{ background: `linear-gradient(135deg, ${tint("accent", 0.10)}, rgba(var(--z-card-rgb), 0.86))`, border: `1px solid ${tint("accent", 0.24)}`, borderRadius: 10, padding: "13px 14px", display: "flex", flexDirection: "column", gap: 10 },
+  executionPlanBtn:{ background: "transparent", border: "1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-sm)", color: "var(--z-muted)", fontSize: 10, fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em", padding: "var(--z-space-2) var(--z-space-25)", cursor: "pointer", minHeight: 32 },
+  executionReviewBtn:{ background: tint("accent", 0.10), border: `1px solid ${tint("accent", 0.3)}`, borderRadius: "var(--z-radius-sm)", color: "var(--z-accent)", fontSize: 10, fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em", padding: "var(--z-space-2) var(--z-space-25)", cursor: "pointer", minHeight: 32 },
+  weekReviewHeader:{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "var(--z-space-3)", border: `1px solid ${tint("accent", 0.25)}`, borderRadius: "var(--z-radius-lg)", background: tint("accent", 0.06), padding: "var(--z-space-3) var(--z-space-3)" },
+  weekReviewCopy:{ margin: "var(--z-space-15) var(--z-space-0) var(--z-space-0)", color: "var(--z-muted)", fontSize: 10.5, lineHeight: 1.45 },
+  coachSummary:{ background: `linear-gradient(135deg, ${tint("accent", 0.10)}, rgba(var(--z-card-rgb), 0.86))`, border: `1px solid ${tint("accent", 0.24)}`, borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-35) var(--z-space-35)", display: "flex", flexDirection: "column", gap: "var(--z-space-25)" },
   summaryKicker:{ fontSize: 9.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em", textTransform: "uppercase", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
-  summaryTitle:{ marginTop: 4, fontSize: 17, color: "var(--z-t1)", fontFamily: "var(--z-font-mono)", fontWeight: 700, lineHeight: 1.15, letterSpacing: 0 },
-  summaryRisk:{ border: "1px solid var(--z-accent)", borderRadius: 999, padding: "3px 8px", fontSize: 9.5, fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em", textTransform: "uppercase", background: "rgba(var(--z-bg-rgb), 0.38)" },
-  summaryMetricGrid:{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 7 },
-  summaryMetric:{ border: "1px solid var(--z-border-muted)", borderRadius: 8, padding: "8px 8px", background: "rgba(var(--z-bg-rgb), 0.22)", display: "flex", flexDirection: "column", gap: 3, minWidth: 0 },
+  summaryTitle:{ marginTop: "var(--z-space-1)", fontSize: 17, color: "var(--z-t1)", fontFamily: "var(--z-font-mono)", fontWeight: 700, lineHeight: 1.15, letterSpacing: 0 },
+  summaryRisk:{ border: "1px solid var(--z-accent)", borderRadius: "var(--z-radius-pill)", padding: "var(--z-space-1) var(--z-space-2)", fontSize: 9.5, fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em", textTransform: "uppercase", background: "rgba(var(--z-bg-rgb), 0.38)" },
+  summaryMetricGrid:{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "var(--z-space-2)" },
+  summaryMetric:{ border: "1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-md)", padding: "var(--z-space-2) var(--z-space-2)", background: "rgba(var(--z-bg-rgb), 0.22)", display: "flex", flexDirection: "column", gap: "var(--z-space-1)", minWidth: 0 },
   summaryMetricLabel:{ fontSize: 8.5, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.1em" },
   summaryMetricValue:{ fontSize: 13.5, color: "var(--z-t1)", fontFamily: "var(--z-font-mono)", lineHeight: 1.05, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
   summaryMetricDetail:{ fontSize: 9.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", lineHeight: 1.2 },
   summaryLine:{ margin: 0, color: "var(--z-muted)", fontSize: 11, lineHeight: 1.5, fontFamily: "var(--z-font-mono)" },
-  whyBox:{ border: "1px solid var(--z-border-muted)", borderRadius: 10, background: "rgba(var(--z-bg-rgb), 0.16)", padding: 10 },
-  whyToggle:{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, border: "none", background: "transparent", color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", fontSize: 10.5, fontWeight: 700, letterSpacing: "0.08em", cursor: "pointer", padding: 0, minHeight: 26 },
-  roadmapBox:{ border: "1px solid var(--z-border-muted)", borderRadius: 10, background: "rgba(var(--z-card-rgb), 0.45)", padding: 11, overflow: "hidden" },
+  whyBox:{ border: "1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-lg)", background: "rgba(var(--z-bg-rgb), 0.16)", padding: "var(--z-space-25)" },
+  whyToggle:{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--z-space-25)", border: "none", background: "transparent", color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", fontSize: 10.5, fontWeight: 700, letterSpacing: "0.08em", cursor: "pointer", padding: "var(--z-space-0)", minHeight: 26 },
+  roadmapBox:{ border: "1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-lg)", background: "rgba(var(--z-card-rgb), 0.45)", padding: "var(--z-space-3)", overflow: "hidden" },
   roadmapTitle:{ fontSize: 10, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.12em", fontWeight: 700 },
-  roadmapSub:{ marginTop: 4, fontSize: 10.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
+  roadmapSub:{ marginTop: "var(--z-space-1)", fontSize: 10.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
   roadmapRace:{ fontSize: 10, color: "var(--z-t2)", fontFamily: "var(--z-font-mono)", whiteSpace: "nowrap" },
-  roadmapRail:{ display: "flex", flexDirection: "column", gap: 7, padding: "2px 0 4px" },
-  roadmapWeek:{ border: "1px solid var(--z-border-muted)", borderRadius: 8, padding: "8px 9px", display: "flex", flexDirection: "column", gap: 6, overflow: "hidden" },
-  roadmapWeekHead:{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 },
-  roadmapBarTrack:{ height: 4, borderRadius: 999, background: "rgba(var(--z-bg-rgb), 0.48)", overflow: "hidden" },
-  roadmapBar:{ display: "block", height: "100%", borderRadius: 999, opacity: 0.8 },
+  roadmapRail:{ display: "flex", flexDirection: "column", gap: "var(--z-space-2)", padding: "var(--z-space-05) var(--z-space-0) var(--z-space-1)" },
+  roadmapWeek:{ border: "1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-md)", padding: "var(--z-space-2) var(--z-space-25)", display: "flex", flexDirection: "column", gap: "var(--z-space-15)", overflow: "hidden" },
+  roadmapWeekHead:{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "var(--z-space-25)" },
+  roadmapBarTrack:{ height: 4, borderRadius: "var(--z-radius-pill)", background: "rgba(var(--z-bg-rgb), 0.48)", overflow: "hidden" },
+  roadmapBar:{ display: "block", height: "100%", borderRadius: "var(--z-radius-pill)", opacity: 0.8 },
   roadmapWeekNo:{ position: "relative", fontSize: 8.5, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em" },
   roadmapPhase:{ position: "relative", fontSize: 9.5, color: "var(--z-t1)", fontFamily: "var(--z-font-mono)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
-  roadmapMetrics:{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", fontSize: 8.5, whiteSpace: "nowrap" },
+  roadmapMetrics:{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "var(--z-space-05)", color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", fontSize: 8.5, whiteSpace: "nowrap" },
   roadmapFocus:{ color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", fontSize: 9.5, lineHeight: 1.35 },
-  roadmapRaceNode:{ border: `1px solid ${tint("accent", 0.35)}`, borderRadius: 8, padding: "8px 9px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, background: tint("accent", 0.08) },
+  roadmapRaceNode:{ border: `1px solid ${tint("accent", 0.35)}`, borderRadius: "var(--z-radius-md)", padding: "var(--z-space-2) var(--z-space-25)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "var(--z-space-25)", background: tint("accent", 0.08) },
   roadmapRaceDot:{ width: 9, height: 9, borderRadius: "50%", background: "var(--z-accent)", flexShrink: 0 },
-  roadmapLegend:{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 7, fontSize: 8.5, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em" },
-  fullIntelligence:{ border: "1px solid var(--z-border-muted)", borderRadius: 10, background: "rgba(var(--z-bg-rgb), 0.18)", padding: "11px 12px" },
+  roadmapLegend:{ display: "flex", gap: "var(--z-space-2)", flexWrap: "wrap", marginTop: "var(--z-space-2)", fontSize: 8.5, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em" },
+  fullIntelligence:{ border: "1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-lg)", background: "rgba(var(--z-bg-rgb), 0.18)", padding: "var(--z-space-3) var(--z-space-3)" },
   fullIntelligenceTitle:{ fontSize: 10, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.12em", fontWeight: 700 },
   fullIntelligenceMeta:{ fontSize: 9, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.05em", textTransform: "uppercase" },
-  fullIntelligenceRow:{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "9px 0" },
+  fullIntelligenceRow:{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "var(--z-space-3)", padding: "var(--z-space-25) var(--z-space-0)" },
   fullIntelligenceLabel:{ fontSize: 9, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.09em", flexShrink: 0 },
   fullIntelligenceValue:{ fontSize: 11.5, color: "var(--z-t1)", fontFamily: "var(--z-font-mono)", fontWeight: 700, lineHeight: 1.25 },
-  fullIntelligenceDetail:{ marginTop: 3, fontSize: 9.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", lineHeight: 1.3 },
-  cycleSummary:{ background: `linear-gradient(135deg, ${tint("accent", 0.10)}, rgba(var(--z-card-rgb), 0.86))`, border: `1px solid ${tint("accent", 0.24)}`, borderRadius: 10, padding: "13px 14px", display: "flex", flexDirection: "column", gap: 11 },
+  fullIntelligenceDetail:{ marginTop: "var(--z-space-1)", fontSize: 9.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", lineHeight: 1.3 },
+  cycleSummary:{ background: `linear-gradient(135deg, ${tint("accent", 0.10)}, rgba(var(--z-card-rgb), 0.86))`, border: `1px solid ${tint("accent", 0.24)}`, borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-35) var(--z-space-35)", display: "flex", flexDirection: "column", gap: "var(--z-space-3)" },
   cycleKicker:{ fontSize: 9, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.12em", fontWeight: 700 },
-  cycleRace:{ marginTop: 4, fontSize: 17, color: "var(--z-t1)", fontFamily: "var(--z-font-serif)", lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
-  cycleRaceMeta:{ marginTop: 5, fontSize: 10, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", lineHeight: 1.35 },
+  cycleRace:{ marginTop: "var(--z-space-1)", fontSize: 17, color: "var(--z-t1)", fontFamily: "var(--z-font-serif)", lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
+  cycleRaceMeta:{ marginTop: "var(--z-space-15)", fontSize: 10, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", lineHeight: 1.35 },
   cycleCountdown:{ minWidth: 54, display: "flex", flexDirection: "column", alignItems: "flex-end", color: "var(--z-accent)", fontFamily: "var(--z-font-mono)" },
-  cycleProgressTrack:{ height: 5, borderRadius: 999, background: "rgba(var(--z-bg-rgb), 0.5)", overflow: "hidden" },
-  cycleMetricGrid:{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 7 },
-  cycleMetric:{ border: "1px solid var(--z-border-muted)", borderRadius: 8, background: "rgba(var(--z-bg-rgb), 0.2)", padding: "8px", display: "flex", flexDirection: "column", gap: 3, minWidth: 0 },
-  cycleNext:{ borderTop: "1px solid var(--z-border-muted)", paddingTop: 9, display: "grid", gridTemplateColumns: "auto 1fr", columnGap: 10, rowGap: 3, alignItems: "baseline", fontFamily: "var(--z-font-mono)" },
-  planControls:{ border: "1px solid var(--z-border-muted)", borderRadius: 10, overflow: "hidden", background: "rgba(var(--z-bg-rgb), 0.18)" },
-  planControlsTitle:{ padding: "10px 12px 7px", color: "var(--z-dim)", fontSize: 9, fontFamily: "var(--z-font-mono)", letterSpacing: "0.12em", fontWeight: 700 },
-  planControlRow:{ width: "100%", border: "none", borderTop: "1px solid var(--z-border-muted)", background: "transparent", color: "var(--z-t1)", padding: "10px 12px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, textAlign: "left", cursor: "pointer" },
-  fullReviewBox:{ border: `1px solid ${tint("accent", 0.3)}`, borderRadius: 10, background: "rgba(var(--z-bg-rgb), 0.26)", padding: 12, display: "flex", flexDirection: "column", gap: 11 },
+  cycleProgressTrack:{ height: 5, borderRadius: "var(--z-radius-pill)", background: "rgba(var(--z-bg-rgb), 0.5)", overflow: "hidden" },
+  cycleMetricGrid:{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "var(--z-space-2)" },
+  cycleMetric:{ border: "1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-md)", background: "rgba(var(--z-bg-rgb), 0.2)", padding: "var(--z-space-2)", display: "flex", flexDirection: "column", gap: "var(--z-space-1)", minWidth: 0 },
+  cycleNext:{ borderTop: "1px solid var(--z-border-muted)", paddingTop: "var(--z-space-25)", display: "grid", gridTemplateColumns: "auto 1fr", columnGap: 10, rowGap: 3, alignItems: "baseline", fontFamily: "var(--z-font-mono)" },
+  planControls:{ border: "1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-lg)", overflow: "hidden", background: "rgba(var(--z-bg-rgb), 0.18)" },
+  planControlsTitle:{ padding: "var(--z-space-25) var(--z-space-3) var(--z-space-2)", color: "var(--z-dim)", fontSize: 9, fontFamily: "var(--z-font-mono)", letterSpacing: "0.12em", fontWeight: 700 },
+  planControlRow:{ width: "100%", border: "none", borderTop: "1px solid var(--z-border-muted)", background: "transparent", color: "var(--z-t1)", padding: "var(--z-space-25) var(--z-space-3)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "var(--z-space-3)", textAlign: "left", cursor: "pointer" },
+  fullReviewBox:{ border: `1px solid ${tint("accent", 0.3)}`, borderRadius: "var(--z-radius-lg)", background: "rgba(var(--z-bg-rgb), 0.26)", padding: "var(--z-space-3)", display: "flex", flexDirection: "column", gap: "var(--z-space-3)" },
   fullReviewTitle:{ fontSize: 10.5, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.12em", fontWeight: 700 },
-  fullReviewCopy:{ margin: "6px 0 0", color: "var(--z-muted)", fontSize: 11, lineHeight: 1.5 },
+  fullReviewCopy:{ margin: "var(--z-space-15) var(--z-space-0) var(--z-space-0)", color: "var(--z-muted)", fontSize: 11, lineHeight: 1.5 },
   fullReviewPreviewLabel:{ fontSize: 9, color: "var(--z-amber)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.1em", fontWeight: 700 },
-  fullReviewActions:{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 8, flexWrap: "wrap", paddingTop: 2 },
-  overviewCell:{ border: "1px solid var(--z-border-muted)", background: "rgba(var(--z-card-rgb), 0.72)", borderRadius: 8, padding: "9px 10px", display: "flex", flexDirection: "column", gap: 4, minWidth: 0 },
+  fullReviewActions:{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: "var(--z-space-2)", flexWrap: "wrap", paddingTop: "var(--z-space-05)" },
+  overviewCell:{ border: "1px solid var(--z-border-muted)", background: "rgba(var(--z-card-rgb), 0.72)", borderRadius: "var(--z-radius-md)", padding: "var(--z-space-25) var(--z-space-25)", display: "flex", flexDirection: "column", gap: "var(--z-space-1)", minWidth: 0 },
   overviewLabel:{ fontSize: 8.5, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.1em" },
   overviewValue:{ fontSize: 12.5, color: "var(--z-t1)", fontFamily: "var(--z-font-mono)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
   overviewDetail:{ fontSize: 10, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", lineHeight: 1.35 },
-  expandBtn:  { display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", background: "none", border: "1px solid var(--z-border-muted)", borderRadius: 9, padding: "11px 13px", cursor: "pointer", color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", fontSize: 11, letterSpacing: "0.08em", minHeight: 42 },
-  targetsRow: { display: "flex", gap: 16, background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: 10, padding: "13px 16px", flexWrap: "wrap" },
-  planCard:   { background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: 11, padding: "14px 15px" },
+  expandBtn:  { display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", background: "none", border: "1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-md)", padding: "var(--z-space-3) var(--z-space-35)", cursor: "pointer", color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", fontSize: 11, letterSpacing: "0.08em", minHeight: 42 },
+  targetsRow: { display: "flex", gap: "var(--z-space-4)", background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-35) var(--z-space-4)", flexWrap: "wrap" },
+  planCard:   { background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-35) var(--z-space-4)" },
   spinDot:    { width: 8, height: 8, borderRadius: "50%", background: "var(--z-accent)", display: "inline-block", animation: "pulse 1s ease-in-out infinite" },
 };

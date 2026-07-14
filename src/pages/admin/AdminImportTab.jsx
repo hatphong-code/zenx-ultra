@@ -78,55 +78,55 @@ const S = {
   root: { color: T.ink, fontFamily: T.fontBody },
   card: {
     background: T.surface, border: `1px solid ${T.border}`,
-    borderRadius: 10, padding: "18px 20px", marginBottom: 14,
+    borderRadius: "var(--z-radius-lg)", padding: "calc(var(--z-space-4) + var(--z-space-1)) calc(var(--z-space-4) + var(--z-space-1))", marginBottom: "var(--z-space-35)",
   },
   label: {
-    fontSize: 10, color: T.inkSubtle, marginBottom: 6, display: "block",
+    fontSize: 10, color: T.inkSubtle, marginBottom: "var(--z-space-15)", display: "block",
     letterSpacing: "0.14em", textTransform: "uppercase",
     fontFamily: T.fontMono, fontWeight: 600,
   },
   input: {
-    background: T.surfaceInset, border: `1px solid ${T.border}`, borderRadius: 6,
-    color: T.ink, fontSize: 13, padding: "8px 10px", width: "100%",
+    background: T.surfaceInset, border: `1px solid ${T.border}`, borderRadius: "var(--z-radius-sm)",
+    color: T.ink, fontSize: 13, padding: "var(--z-space-2) var(--z-space-25)", width: "100%",
     outline: "none", boxSizing: "border-box", fontFamily: T.fontBody,
   },
   textarea: {
-    background: T.surfaceInset, border: `1px solid ${T.border}`, borderRadius: 6,
-    color: T.ink, fontSize: 13, padding: "10px 12px", width: "100%",
+    background: T.surfaceInset, border: `1px solid ${T.border}`, borderRadius: "var(--z-radius-sm)",
+    color: T.ink, fontSize: 13, padding: "var(--z-space-25) var(--z-space-3)", width: "100%",
     outline: "none", boxSizing: "border-box", resize: "vertical",
     fontFamily: T.fontBody, minHeight: 100,
   },
   btn: {
-    padding: "8px 16px", borderRadius: 6, border: "none", cursor: "pointer",
+    padding: "var(--z-space-2) var(--z-space-4)", borderRadius: "var(--z-radius-sm)", border: "none", cursor: "pointer",
     fontSize: 12, fontWeight: 600, fontFamily: T.fontBody,
   },
   btnPrimary: { background: T.trail, color: "#0A0E12" },
   btnSecondary: { background: T.surfaceAlt, color: T.inkMuted, border: `1px solid ${T.border}` },
   btnDanger: { background: T.bloodBg, color: T.blood, border: `1px solid ${T.bloodBorder}` },
-  row: { display: "flex", gap: 8, alignItems: "center" },
-  formGroup: { marginBottom: 14 },
+  row: { display: "flex", gap: "var(--z-space-2)", alignItems: "center" },
+  formGroup: { marginBottom: "var(--z-space-35)" },
   dropzone: {
-    border: `2px dashed ${T.borderStrong}`, borderRadius: 10, padding: "40px 24px",
+    border: `2px dashed ${T.borderStrong}`, borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-7) var(--z-space-5)",
     textAlign: "center", cursor: "pointer",
     background: T.surfaceInset, transition: "all 0.2s",
   },
   dropzoneActive: { borderColor: T.glacier, background: T.glacierBg },
   preview: {
-    background: T.surfaceInset, border: `1px solid ${T.border}`, borderRadius: 8,
-    padding: 12, fontSize: 11, color: T.inkMuted, fontFamily: T.fontMono,
+    background: T.surfaceInset, border: `1px solid ${T.border}`, borderRadius: "var(--z-radius-md)",
+    padding: "var(--z-space-3)", fontSize: 11, color: T.inkMuted, fontFamily: T.fontMono,
     maxHeight: 300, overflow: "auto",
   },
   cpRow: {
     display: "grid", gridTemplateColumns: "72px 1fr 64px 72px 90px 120px",
-    gap: 8, alignItems: "center", padding: "6px 0",
+    gap: "var(--z-space-2)", alignItems: "center", padding: "var(--z-space-15) var(--z-space-0)",
     borderBottom: `1px solid ${T.border}22`,
   },
   badge: {
-    fontSize: 9, padding: "2px 5px", borderRadius: 3, fontWeight: 700,
+    fontSize: 9, padding: "var(--z-space-05) var(--z-space-15)", borderRadius: "var(--z-radius-sm)", fontWeight: 700,
     letterSpacing: "0.06em", textTransform: "uppercase", display: "inline-block",
   },
   progressBar: {
-    background: T.surfaceInset, borderRadius: 4, height: 6, overflow: "hidden", marginTop: 8,
+    background: T.surfaceInset, borderRadius: "var(--z-radius-sm)", height: 6, overflow: "hidden", marginTop: "var(--z-space-2)",
   },
   progressFill: { background: T.glacier, height: "100%", transition: "width 0.3s" },
 };
@@ -146,9 +146,9 @@ function ReadOnlyNotice({ canExtract, canCommit }) {
     <div style={{
       background: T.summitBg,
       border: `1px solid ${T.summitBorder}`,
-      borderRadius: 6,
-      padding: "9px 12px",
-      marginBottom: 12,
+      borderRadius: "var(--z-radius-sm)",
+      padding: "var(--z-space-25) var(--z-space-3)",
+      marginBottom: "var(--z-space-3)",
       fontSize: 12,
       color: T.summit,
       lineHeight: 1.5,
@@ -171,10 +171,10 @@ function GatePill({ label, ok }) {
       display:"inline-flex",
       alignItems:"center",
       justifyContent:"space-between",
-      gap:10,
+      gap: "var(--z-space-25)",
       width:"100%",
-      padding:"7px 9px",
-      borderRadius:7,
+      padding: "var(--z-space-2) var(--z-space-25)",
+      borderRadius: "var(--z-radius-sm)",
       background:`${color}12`,
       border:`1px solid ${color}35`,
       color,
@@ -352,7 +352,7 @@ function Dropzone({ accept, onFile, label }) {
       <input ref={inputRef} type="file" accept={accept} style={{ display: "none" }}
         onChange={e => handleFile(e.target.files[0])} />
       <div style={{
-        width: 44, height: 44, borderRadius: 10, margin: "0 auto 12px",
+        width: 44, height: 44, borderRadius: "var(--z-radius-lg)", margin: "0 auto 12px",
         background: T.surface, border: `1px solid ${T.border}`,
         display: "flex", alignItems: "center", justifyContent: "center",
       }}>
@@ -364,11 +364,11 @@ function Dropzone({ accept, onFile, label }) {
         {label || "Drop a file"}
       </div>
       {fileName
-        ? <div style={{ fontSize: 12, color: T.glacier, marginTop: 6 }}>📎 {fileName}</div>
+        ? <div style={{ fontSize: 12, color: T.glacier, marginTop: "var(--z-space-15)" }}>📎 {fileName}</div>
         : null
       }
       <button style={{
-        marginTop: 14, padding: "6px 14px", borderRadius: 6, cursor: "pointer",
+        marginTop: "var(--z-space-35)", padding: "var(--z-space-15) var(--z-space-35)", borderRadius: "var(--z-radius-sm)", cursor: "pointer",
         background: T.surfaceAlt, border: `1px solid ${T.border}`,
         color: T.inkMuted, fontFamily: T.fontBody, fontSize: 12, fontWeight: 600,
       }}>or browse files</button>
@@ -470,8 +470,8 @@ function Mode1Import({ db, canExtract, canCommit }) {
   return (
     <div>
       <div style={{ ...S.card }}>
-        <div style={{ fontSize: 13, color: "#E8F2EE", fontWeight: 600, marginBottom: 12 }}>Mode 1 — Full Race Import</div>
-        <div style={{ fontSize: 12, color: "#7FA898", marginBottom: 16 }}>
+        <div style={{ fontSize: 13, color: "#E8F2EE", fontWeight: 600, marginBottom: "var(--z-space-3)" }}>Mode 1 — Full Race Import</div>
+        <div style={{ fontSize: 12, color: "#7FA898", marginBottom: "var(--z-space-4)" }}>
           Upload race poster images or paste race announcement text. Claude vision extracts event/edition/race data.
         </div>
         <ReadOnlyNotice canExtract={canExtract} canCommit={canCommit} />
@@ -480,7 +480,7 @@ function Mode1Import({ db, canExtract, canCommit }) {
           <>
             <label style={S.label}>Paste text (optional)</label>
             <textarea
-              style={{ ...S.textarea, minHeight: 100, marginBottom: 12 }}
+              style={{ ...S.textarea, minHeight: 100, marginBottom: "var(--z-space-3)" }}
               value={inputText}
               onChange={e => setInputText(e.target.value)}
               placeholder="Paste race announcement, distances, dates..."
@@ -492,11 +492,11 @@ function Mode1Import({ db, canExtract, canCommit }) {
               onFile={f => setImages(prev => [...prev.slice(0, 4), f])}
             />
             {images.length > 0 && (
-              <div style={{ fontSize: 12, color: "#A0BEB6", marginBottom: 12 }}>
+              <div style={{ fontSize: 12, color: "#A0BEB6", marginBottom: "var(--z-space-3)" }}>
                 {images.length} image(s) added
               </div>
             )}
-            {error && <div style={{ color: "#E05555", fontSize: 12, marginBottom: 8 }}>⚠ {error}</div>}
+            {error && <div style={{ color: "#E05555", fontSize: 12, marginBottom: "var(--z-space-2)" }}>⚠ {error}</div>}
             <button style={{ ...S.btn, ...S.btnPrimary }} onClick={handleExtract} disabled={loading || !canExtract || (!inputText && images.length === 0)}>
               {loading ? "Extracting..." : "Extract with AI"}
             </button>
@@ -505,15 +505,15 @@ function Mode1Import({ db, canExtract, canCommit }) {
 
         {step === "review" && result && (
           <>
-            <div style={{ fontSize: 12, color: "#A0BEB6", marginBottom: 8 }}>Review extracted data:</div>
+            <div style={{ fontSize: 12, color: "#A0BEB6", marginBottom: "var(--z-space-2)" }}>Review extracted data:</div>
             {(() => {
               const evidenceSummary = summarizeMode1Evidence(result);
               return (
                 <div style={{
                   display: "grid",
                   gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
-                  gap: 8,
-                  marginBottom: 10,
+                  gap: "var(--z-space-2)",
+                  marginBottom: "var(--z-space-25)",
                 }}>
                   {[
                     ["Source", evidenceSummary.sourceType],
@@ -521,7 +521,7 @@ function Mode1Import({ db, canExtract, canCommit }) {
                     ["Review", evidenceSummary.reviewCount],
                     ["Low conf", evidenceSummary.lowConfidenceCount],
                   ].map(([label, value]) => (
-                    <div key={label} style={{ background: T.surfaceInset, border: `1px solid ${evidenceSummary.reviewRequired && label === "Review" ? T.summitBorder : T.border}`, borderRadius: 6, padding: "8px 10px" }}>
+                    <div key={label} style={{ background: T.surfaceInset, border: `1px solid ${evidenceSummary.reviewRequired && label === "Review" ? T.summitBorder : T.border}`, borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-2) var(--z-space-25)" }}>
                       <div style={{ fontFamily: T.fontMono, fontSize: 9, color: T.inkFaint, letterSpacing: "0.12em", textTransform: "uppercase" }}>{label}</div>
                       <div style={{ fontFamily: T.fontDisplay, fontSize: 16, fontWeight: 700, color: evidenceSummary.reviewRequired && label === "Review" ? T.summit : T.ink }}>{value || "-"}</div>
                     </div>
@@ -530,15 +530,15 @@ function Mode1Import({ db, canExtract, canCommit }) {
               );
             })()}
             {summarizeMode1Evidence(result).reviewItems.length > 0 && (
-              <div style={{ background: T.summitBg, border: `1px solid ${T.summitBorder}`, borderRadius: 8, padding: "8px 10px", marginBottom: 10, color: T.summit, fontSize: 12 }}>
+              <div style={{ background: T.summitBg, border: `1px solid ${T.summitBorder}`, borderRadius: "var(--z-radius-md)", padding: "var(--z-space-2) var(--z-space-25)", marginBottom: "var(--z-space-25)", color: T.summit, fontSize: 12 }}>
                 {summarizeMode1Evidence(result).reviewItems.slice(0, 4).map((item, index) => (
                   <div key={index}>REVIEW - {item.field}: {item.sourceText || item.value || "check source"} ({Math.round(Number(item.confidence ?? 0) * 100)}%)</div>
                 ))}
               </div>
             )}
             <div style={S.preview}>{JSON.stringify(result, null, 2)}</div>
-            {error && <div style={{ color: "#E05555", fontSize: 12, margin: "8px 0" }}>⚠ {error}</div>}
-            <div style={{ ...S.row, marginTop: 12 }}>
+            {error && <div style={{ color: "#E05555", fontSize: 12, margin: "var(--z-space-2) var(--z-space-0)" }}>⚠ {error}</div>}
+            <div style={{ ...S.row, marginTop: "var(--z-space-3)" }}>
               <button style={{ ...S.btn, ...S.btnSecondary }} onClick={() => setStep("input")}>← Back</button>
               <button style={{ ...S.btn, ...S.btnPrimary }} onClick={handleImport} disabled={loading || !canCommit}>
                 {loading ? "Importing..." : "Import to Firestore"}
@@ -550,7 +550,7 @@ function Mode1Import({ db, canExtract, canCommit }) {
         {step === "done" && (
           <div style={{ color: "#00C896", fontSize: 13 }}>
             ✓ Imported: {importResult?.written?.event} / {importResult?.written?.edition} / {importResult?.written?.races} races
-            <div style={{ marginTop: 8 }}>
+            <div style={{ marginTop: "var(--z-space-2)" }}>
               <button style={{ ...S.btn, ...S.btnSecondary }} onClick={() => { setStep("input"); setResult(null); setImages([]); setInputText(""); }}>
                 Import Another
               </button>
@@ -1630,9 +1630,9 @@ function Mode2Import({ db, canExtract, canCommit }) {
     <div style={S.root}>
       {/* Race selector */}
       {step === "select" && (
-        <div style={{ marginBottom: 16 }}>
+        <div style={{ marginBottom: "var(--z-space-4)" }}>
           <ReadOnlyNotice canExtract={canExtract} canCommit={canCommit} />
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12, marginBottom: 12 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "var(--z-space-3)", marginBottom: "var(--z-space-3)" }}>
             <div style={S.formGroup}>
               <label style={S.label}>Event</label>
               <select style={S.input} value={eventId} onChange={e => loadEditions(e.target.value)}>
@@ -1657,13 +1657,13 @@ function Mode2Import({ db, canExtract, canCommit }) {
           </div>
 
           {selectedRace && (
-            <div style={{ fontSize: 12, color: T.inkMuted, marginBottom: 14 }}>
+            <div style={{ fontSize: 12, color: T.inkMuted, marginBottom: "var(--z-space-35)" }}>
               Selected: <strong style={{ color: T.ink }}>{selectedRace.name}</strong>
               {" · "}{selectedRace.distanceKm}km
               {" · "}{selectedRace.totalCutoffHrs}h cutoff
               {selectedRace.dataPhase && (
                 <span style={{
-                  marginLeft: 8, padding: "1px 7px", borderRadius: 3, fontSize: 10,
+                  marginLeft: 8, padding: "var(--z-space-05) var(--z-space-2)", borderRadius: "var(--z-radius-sm)", fontSize: 10,
                   fontFamily: T.fontMono, fontWeight: 700, letterSpacing: "0.1em",
                   textTransform: "uppercase",
                   background: selectedRace.dataPhase === "announced" ? T.skyBg : T.summitBg,
@@ -1673,7 +1673,7 @@ function Mode2Import({ db, canExtract, canCommit }) {
               )}
               {activeServiceProfile && (
                 <span style={{
-                  marginLeft: 8, padding: "1px 7px", borderRadius: 3, fontSize: 10,
+                  marginLeft: 8, padding: "var(--z-space-05) var(--z-space-2)", borderRadius: "var(--z-radius-sm)", fontSize: 10,
                   fontFamily: T.fontMono, fontWeight: 700, letterSpacing: "0.1em",
                   textTransform: "uppercase",
                   background: T.glacierBg,
@@ -1687,7 +1687,7 @@ function Mode2Import({ db, canExtract, canCommit }) {
           {raceId && (
             <>
               {/* Input mode tabs */}
-              <div style={{ display: "flex", gap: 6, marginBottom: 14 }}>
+              <div style={{ display: "flex", gap: "var(--z-space-15)", marginBottom: "var(--z-space-35)" }}>
                 {[
                   { id: "service_image", label: "SERVICE IMAGE", hint: "JPG/PNG service icons" },
                   { id: "image", label: "IMAGE",      hint: "JPG/PNG — uses AI vision" },
@@ -1700,7 +1700,7 @@ function Mode2Import({ db, canExtract, canCommit }) {
                       onClick={() => { setInputMode(tab.id); setImages([]); setTextInput(""); setError(null); setServiceMergeSummary(null); }}
                       title={tab.hint}
                       style={{
-                        padding: "6px 12px", borderRadius: 6, cursor: "pointer",
+                        padding: "var(--z-space-15) var(--z-space-3)", borderRadius: "var(--z-radius-sm)", cursor: "pointer",
                         fontFamily: T.fontMono, fontSize: 10, fontWeight: 700,
                         letterSpacing: "0.10em",
                         background: active ? T.summitBg : "transparent",
@@ -1730,8 +1730,8 @@ function Mode2Import({ db, canExtract, canCommit }) {
 
               {/* Text paste mode */}
               {inputMode === "text" && (
-                <div style={{ marginBottom: 8 }}>
-                  <div style={{ fontSize: 11, color: T.inkSubtle, marginBottom: 6, fontFamily: T.fontBody }}>
+                <div style={{ marginBottom: "var(--z-space-2)" }}>
+                  <div style={{ fontSize: 11, color: T.inkSubtle, marginBottom: "var(--z-space-15)", fontFamily: T.fontBody }}>
                     Paste the checkpoint table (with header row). Works with any tab/comma separated format.
                   </div>
                   <textarea
@@ -1744,7 +1744,7 @@ function Mode2Import({ db, canExtract, canCommit }) {
                     }}
                   />
                   {textInput.length > 0 && (
-                    <div style={{ fontSize: 11, color: T.inkSubtle, marginTop: 4 }}>
+                    <div style={{ fontSize: 11, color: T.inkSubtle, marginTop: "var(--z-space-1)" }}>
                       {textInput.split("\n").length} lines · {textInput.length} chars
                     </div>
                   )}
@@ -1754,7 +1754,7 @@ function Mode2Import({ db, canExtract, canCommit }) {
               {/* File mode */}
               {inputMode === "file" && (
                 <>
-                  <div style={{ fontSize: 11, color: T.inkSubtle, marginBottom: 6 }}>
+                  <div style={{ fontSize: 11, color: T.inkSubtle, marginBottom: "var(--z-space-15)" }}>
                     CSV, HTML (.htm), or TSV exported from spreadsheet or race website.
                   </div>
                   <Dropzone
@@ -1763,7 +1763,7 @@ function Mode2Import({ db, canExtract, canCommit }) {
                     onFile={f => setImages([f])}
                   />
                   {images.length > 0 && (
-                    <div style={{ fontSize: 12, color: T.glacier, marginBottom: 8 }}>
+                    <div style={{ fontSize: 12, color: T.glacier, marginBottom: "var(--z-space-2)" }}>
                       {images[0].name} ({(images[0].size / 1024).toFixed(1)} KB)
                     </div>
                   )}
@@ -1771,15 +1771,15 @@ function Mode2Import({ db, canExtract, canCommit }) {
               )}
 
               {/* Replace existing checkbox */}
-              <label style={{ ...S.label, cursor: "pointer", display: "flex", alignItems: "center", gap: 6, marginTop: 10 }}>
+              <label style={{ ...S.label, cursor: "pointer", display: "flex", alignItems: "center", gap: "var(--z-space-15)", marginTop: "var(--z-space-25)" }}>
                 <input type="checkbox" checked={replaceExisting} onChange={e => setReplaceExisting(e.target.checked)} />
                 Replace existing checkpoints (recommended)
               </label>
 
-              {error && <div style={{ color: T.blood, fontSize: 12, margin: "8px 0" }}>⚠ {error}</div>}
+              {error && <div style={{ color: T.blood, fontSize: 12, margin: "var(--z-space-2) var(--z-space-0)" }}>⚠ {error}</div>}
 
               <button
-                style={{ ...S.btn, ...S.btnPrimary, marginTop: 10 }}
+                style={{ ...S.btn, ...S.btnPrimary, marginTop: "var(--z-space-25)" }}
                 onClick={handleExtract}
                 disabled={loading ||
                   ((inputMode === "image" || inputMode === "service_image") && !canExtract) ||
@@ -1800,27 +1800,27 @@ function Mode2Import({ db, canExtract, canCommit }) {
       {/* Review */}
       {step === "review" && (
         <div>
-          <div style={{ fontSize: 12, marginBottom: 10, display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{ fontSize: 12, marginBottom: "var(--z-space-25)", display: "flex", alignItems: "center", gap: "var(--z-space-25)" }}>
             <span style={{ color: T.inkMuted }}>
               Extracted <strong style={{ color: T.ink }}>{checkpoints.length}</strong> checkpoints — review before importing:
             </span>
             {parseMethod === "deterministic" && (
               <span style={{
-                fontSize: 10, padding: "2px 8px", borderRadius: 3,
+                fontSize: 10, padding: "var(--z-space-05) var(--z-space-2)", borderRadius: "var(--z-radius-sm)",
                 fontFamily: T.fontMono, fontWeight: 700, letterSpacing: "0.1em",
                 background: T.glacierBg, color: T.glacier, border: `1px solid ${T.glacierBorder}`,
               }}>⚡ DETERMINISTIC</span>
             )}
             {parseMethod === "ai" && (
               <span style={{
-                fontSize: 10, padding: "2px 8px", borderRadius: 3,
+                fontSize: 10, padding: "var(--z-space-05) var(--z-space-2)", borderRadius: "var(--z-radius-sm)",
                 fontFamily: T.fontMono, fontWeight: 700, letterSpacing: "0.1em",
                 background: T.skyBg, color: T.sky, border: `1px solid ${T.skyBorder}`,
               }}>AI VISION</span>
             )}
             {parseMethod === "ai_service_image" && (
               <span style={{
-                fontSize: 10, padding: "2px 8px", borderRadius: 3,
+                fontSize: 10, padding: "var(--z-space-05) var(--z-space-2)", borderRadius: "var(--z-radius-sm)",
                 fontFamily: T.fontMono, fontWeight: 700, letterSpacing: "0.1em",
                 background: T.glacierBg, color: T.glacier, border: `1px solid ${T.glacierBorder}`,
               }}>AI SERVICE MERGE</span>
@@ -1830,8 +1830,8 @@ function Mode2Import({ db, canExtract, canCommit }) {
           <div style={{
             display: "grid",
             gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
-            gap: 8,
-            marginBottom: 12,
+            gap: "var(--z-space-2)",
+            marginBottom: "var(--z-space-3)",
           }}>
             {[
               ["CPs", checkpointValidation.stats.checkpoints],
@@ -1842,8 +1842,8 @@ function Mode2Import({ db, canExtract, canCommit }) {
               <div key={label} style={{
                 background: T.surfaceInset,
                 border: `1px solid ${T.border}`,
-                borderRadius: 6,
-                padding: "8px 10px",
+                borderRadius: "var(--z-radius-sm)",
+                padding: "var(--z-space-2) var(--z-space-25)",
               }}>
                 <div style={{ fontFamily: T.fontMono, fontSize: 9, color: T.inkFaint, letterSpacing: "0.12em", textTransform: "uppercase" }}>{label}</div>
                 <div style={{ fontFamily: T.fontDisplay, fontSize: 18, fontWeight: 700, color: T.ink }}>{value}</div>
@@ -1855,9 +1855,9 @@ function Mode2Import({ db, canExtract, canCommit }) {
             <div style={{
               background: checkpointValidation.errors.length ? T.bloodBg : T.summitBg,
               border: `1px solid ${checkpointValidation.errors.length ? T.bloodBorder : T.summitBorder}`,
-              borderRadius: 8,
-              padding: "10px 12px",
-              marginBottom: 12,
+              borderRadius: "var(--z-radius-md)",
+              padding: "var(--z-space-25) var(--z-space-3)",
+              marginBottom: "var(--z-space-3)",
               fontSize: 12,
               color: checkpointValidation.errors.length ? T.blood : T.summit,
               lineHeight: 1.5,
@@ -1872,14 +1872,14 @@ function Mode2Import({ db, canExtract, canCommit }) {
             <div style={{
               background: serviceMergeBlocking ? T.bloodBg : serviceMergeSummary.unmatchedRows.length ? T.summitBg : T.glacierBg,
               border: `1px solid ${serviceMergeBlocking ? T.bloodBorder : serviceMergeSummary.unmatchedRows.length ? T.summitBorder : T.glacierBorder}`,
-              borderRadius: 8,
-              padding: "10px 12px",
-              marginBottom: 12,
+              borderRadius: "var(--z-radius-md)",
+              padding: "var(--z-space-25) var(--z-space-3)",
+              marginBottom: "var(--z-space-3)",
               fontSize: 12,
               color: serviceMergeBlocking ? T.blood : serviceMergeSummary.unmatchedRows.length ? T.summit : T.glacier,
               lineHeight: 1.5,
             }}>
-              <div style={{ fontWeight: 700, marginBottom: 4 }}>
+              <div style={{ fontWeight: 700, marginBottom: "var(--z-space-1)" }}>
                 Service image merge: {serviceMergeHealth.matched}/{serviceMergeHealth.extracted} rows matched
               </div>
               {serviceMergeSummary.existingCheckpointCount === 0 && (
@@ -1901,23 +1901,23 @@ function Mode2Import({ db, canExtract, canCommit }) {
           {hasResolvableCutoffs(checkpoints) && !cutoffsResolved && (
             <div style={{
               background: T.summitBg, border: "1px solid " + T.summitBorder,
-              borderRadius: 8, padding: "12px 14px", marginBottom: 12,
+              borderRadius: "var(--z-radius-md)", padding: "var(--z-space-3) var(--z-space-35)", marginBottom: "var(--z-space-3)",
             }}>
-              <div style={{ fontSize: 12, color: T.summit, fontWeight: 600, marginBottom: 6 }}>
+              <div style={{ fontSize: 12, color: T.summit, fontWeight: 600, marginBottom: "var(--z-space-15)" }}>
                 Resolve cutoff dates
               </div>
-              <div style={{ fontSize: 11, color: T.inkMuted, marginBottom: 10 }}>
+              <div style={{ fontSize: 11, color: T.inkMuted, marginBottom: "var(--z-space-25)" }}>
                 Cutoffs show elapsed hours (16hrs/61.5hrs), clock time, or day-of-week. Enter race start to convert to full ISO datetime:
               </div>
-              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+              <div style={{ display: "flex", gap: "var(--z-space-2)", alignItems: "center", flexWrap: "wrap" }}>
                 <input
                   type="datetime-local"
                   value={raceStartIso}
                   onChange={e => setRaceStartIso(e.target.value)}
                   style={{
                     background: T.surfaceInset, border: "1px solid " + T.border,
-                    borderRadius: 6, color: T.ink, fontFamily: T.fontMono,
-                    fontSize: 12, padding: "5px 10px", outline: "none",
+                    borderRadius: "var(--z-radius-sm)", color: T.ink, fontFamily: T.fontMono,
+                    fontSize: 12, padding: "var(--z-space-15) var(--z-space-25)", outline: "none",
                     colorScheme: "dark",
                   }}
                 />
@@ -1935,18 +1935,18 @@ function Mode2Import({ db, canExtract, canCommit }) {
           )}
           {cutoffsResolved && (
             <div style={{ fontSize: 11, color: T.glacier, fontFamily: T.fontMono,
-              padding: "6px 10px", marginBottom: 10,
-              background: T.glacierBg, border: "1px solid " + T.glacierBorder, borderRadius: 6 }}>
+              padding: "var(--z-space-15) var(--z-space-25)", marginBottom: "var(--z-space-25)",
+              background: T.glacierBg, border: "1px solid " + T.glacierBorder, borderRadius: "var(--z-radius-sm)" }}>
               Cutoff times resolved to ISO datetime
             </div>
           )}
 
           {/* Table header */}
-          <div style={{ ...S.cpRow, fontSize: 10, color: T.inkFaint, paddingBottom: 6, borderBottom: `1px solid ${T.border}`, fontFamily: T.fontMono, fontWeight: 600, letterSpacing: "0.10em", textTransform: "uppercase" }}>
+          <div style={{ ...S.cpRow, fontSize: 10, color: T.inkFaint, paddingBottom: "var(--z-space-15)", borderBottom: `1px solid ${T.border}`, fontFamily: T.fontMono, fontWeight: 600, letterSpacing: "0.10em", textTransform: "uppercase" }}>
             <span>Code</span><span>Name</span><span>Km</span><span>Seg D+</span><span>Cutoff</span><span>Services</span>
           </div>
 
-          <div style={{ background: T.surfaceInset, borderRadius: 8, padding: "4px 10px", marginBottom: 12, maxHeight: 380, overflow: "auto" }}>
+          <div style={{ background: T.surfaceInset, borderRadius: "var(--z-radius-md)", padding: "var(--z-space-1) var(--z-space-25)", marginBottom: "var(--z-space-3)", maxHeight: 380, overflow: "auto" }}>
             {checkpoints.map(cp => (
               <div key={cp.id} style={S.cpRow}>
                 <span style={{ fontFamily: T.fontMono, fontWeight: 700, fontSize: 11,
@@ -1965,9 +1965,9 @@ function Mode2Import({ db, canExtract, canCommit }) {
                 >
                   {formatCheckpointCutoffPreview(cp.cutoffArrivalDatetime)}
                 </span>
-                <span style={{ fontSize: 10, display: "flex", gap: 3, alignItems: "center" }}>
-                  {cp.hasRealFood && <span style={{ background: T.glacierBg, color: T.glacier, padding: "1px 5px", borderRadius: 3, fontWeight: 700 }}>FOOD</span>}
-                  {cp.hasDroppingBag && <span style={{ background: T.skyBg, color: T.sky, padding: "1px 5px", borderRadius: 3, fontWeight: 700 }}>BAG</span>}
+                <span style={{ fontSize: 10, display: "flex", gap: "var(--z-space-1)", alignItems: "center" }}>
+                  {cp.hasRealFood && <span style={{ background: T.glacierBg, color: T.glacier, padding: "var(--z-space-05) var(--z-space-15)", borderRadius: "var(--z-radius-sm)", fontWeight: 700 }}>FOOD</span>}
+                  {cp.hasDroppingBag && <span style={{ background: T.skyBg, color: T.sky, padding: "var(--z-space-05) var(--z-space-15)", borderRadius: "var(--z-radius-sm)", fontWeight: 700 }}>BAG</span>}
                   {cp.hasServices && !cp.hasRealFood && !cp.hasDroppingBag && <span title={formatCheckpointServicesPreview(cp)} style={{ color: T.inkMuted }}>{cp.serviceProfileKey || "svc"}</span>}
                   {!cp.hasServices && <span style={{ color: T.inkFaint }}>—</span>}
                 </span>
@@ -1975,8 +1975,8 @@ function Mode2Import({ db, canExtract, canCommit }) {
             ))}
           </div>
 
-          {error && <div style={{ color: T.blood, fontSize: 12, margin: "8px 0" }}>⚠ {error}</div>}
-          <div style={{ display: "flex", gap: 8 }}>
+          {error && <div style={{ color: T.blood, fontSize: 12, margin: "var(--z-space-2) var(--z-space-0)" }}>⚠ {error}</div>}
+          <div style={{ display: "flex", gap: "var(--z-space-2)" }}>
             <button style={{ ...S.btn, ...S.btnSecondary }} onClick={() => setStep("select")}>← Back</button>
             <button style={{ ...S.btn, ...S.btnPrimary }} onClick={handleImport} disabled={loading || !canCommit || checkpointValidation.errors.length > 0 || serviceMergeBlocking}>
               {loading ? "Importing..." : `Import ${checkpoints.length} Checkpoints`}
@@ -1988,7 +1988,7 @@ function Mode2Import({ db, canExtract, canCommit }) {
       {step === "done" && (
         <div style={{ color: T.glacier, fontSize: 13 }}>
           ✓ Imported {checkpoints.length} checkpoints
-          <div style={{ marginTop: 8 }}>
+          <div style={{ marginTop: "var(--z-space-2)" }}>
             <button style={{ ...S.btn, ...S.btnSecondary }} onClick={() => { setStep("select"); setCheckpoints([]); setImages([]); setTextInput(""); setError(null); setServiceMergeSummary(null); }}>
               Import Another
             </button>
@@ -2187,15 +2187,15 @@ function Mode3Import({ db, canCommit }) {
   return (
     <div>
       <div style={S.card}>
-        <div style={{ fontSize: 13, color: "#E8F2EE", fontWeight: 600, marginBottom: 4 }}>Mode 3 — GPX Import</div>
-        <div style={{ fontSize: 12, color: "#7FA898", marginBottom: 16 }}>
+        <div style={{ fontSize: 13, color: "#E8F2EE", fontWeight: 600, marginBottom: "var(--z-space-1)" }}>Mode 3 — GPX Import</div>
+        <div style={{ fontSize: 12, color: "#7FA898", marginBottom: "var(--z-space-4)" }}>
           <strong style={{ color: "#C8DED8" }}>Track file:</strong> Extracts cumulative distance, D+/D-, elevation range, start/finish coords.<br />
           <strong style={{ color: "#C8DED8" }}>Stations file:</strong> Extracts CP waypoints and matches them to existing checkpoints by code.
         </div>
         <ReadOnlyNotice canExtract={true} canCommit={canCommit} />
 
         {/* Race selector */}
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: 12 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "var(--z-space-2)", marginBottom: "var(--z-space-3)" }}>
           <div style={S.formGroup}>
             <label style={S.label}>Event</label>
             <select style={S.input} value={eventId} onChange={e => loadEditions(e.target.value)}>
@@ -2220,7 +2220,7 @@ function Mode3Import({ db, canCommit }) {
         </div>
 
         {selectedRace && (
-          <div style={{ fontSize: 12, color: "#A0BEB6", marginBottom: 12 }}>
+          <div style={{ fontSize: 12, color: "#A0BEB6", marginBottom: "var(--z-space-3)" }}>
             <strong style={{ color: "#E8F2EE" }}>{selectedRace.name}</strong> · {existingCps.length} checkpoints in DB ·{" "}
             <Badge label={selectedRace.dataPhase} color="#6C7EF0" />
           </div>
@@ -2230,7 +2230,7 @@ function Mode3Import({ db, canCommit }) {
           <>
             {!raceId && (
               <div style={{
-                padding: "12px 14px", borderRadius: 6, marginBottom: 10,
+                padding: "var(--z-space-3) var(--z-space-35)", borderRadius: "var(--z-radius-sm)", marginBottom: "var(--z-space-25)",
                 background: "rgba(244,184,96,0.08)", border: "1px solid rgba(244,184,96,0.25)",
                 fontSize: 12, color: "#F4B860",
               }}>
@@ -2257,9 +2257,9 @@ function Mode3Import({ db, canCommit }) {
         {/* Track results */}
         {step === "parsed" && parseResult?.success && gpxType === "track" && (
           <div>
-            <div style={{ fontSize: 12, color: "#00C896", fontWeight: 600, marginBottom: 8 }}>✓ Track parsed ({parseResult.processingTimeMs}ms)</div>
-            <div style={{ background: "#0D1622", borderRadius: 8, padding: 12, marginBottom: 12 }}>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, fontSize: 12 }}>
+            <div style={{ fontSize: 12, color: "#00C896", fontWeight: 600, marginBottom: "var(--z-space-2)" }}>✓ Track parsed ({parseResult.processingTimeMs}ms)</div>
+            <div style={{ background: "#0D1622", borderRadius: "var(--z-radius-md)", padding: "var(--z-space-3)", marginBottom: "var(--z-space-3)" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "var(--z-space-15)", fontSize: 12 }}>
                 {[
                   ["Distance", `${parseResult.distanceKm} km`],
                   ["D+", `${parseResult.elevationGain} m`],
@@ -2279,13 +2279,13 @@ function Mode3Import({ db, canCommit }) {
             </div>
             {existingCps.length > 0 && (
               <div style={{
-                padding: "8px 10px",
-                borderRadius: 6,
+                padding: "var(--z-space-2) var(--z-space-25)",
+                borderRadius: "var(--z-radius-sm)",
                 background: "rgba(79,179,169,0.10)",
                 border: "1px solid rgba(79,179,169,0.30)",
                 color: "#A0BEB6",
                 fontSize: 11,
-                marginBottom: 10,
+                marginBottom: "var(--z-space-25)",
               }}>
                 Track-distance fallback ready: will enrich {existingCps.filter(cp => cp.distanceFromStartKm != null).length}/{existingCps.length} checkpoints by nearest cumulative GPX distance.
               </div>
@@ -2299,17 +2299,17 @@ function Mode3Import({ db, canCommit }) {
         {/* Stations results */}
         {step === "parsed" && parseResult?.success && gpxType === "stations" && (
           <div>
-            <div style={{ fontSize: 12, color: "#00C896", fontWeight: 600, marginBottom: 8 }}>
+            <div style={{ fontSize: 12, color: "#00C896", fontWeight: 600, marginBottom: "var(--z-space-2)" }}>
               ✓ {parseResult.waypointCount} waypoints parsed
             </div>
             {matchResult && (
-              <div style={{ marginBottom: 12 }}>
-                <div style={{ fontSize: 11, color: "#A0BEB6", marginBottom: 6 }}>
+              <div style={{ marginBottom: "var(--z-space-3)" }}>
+                <div style={{ fontSize: 11, color: "#A0BEB6", marginBottom: "var(--z-space-15)" }}>
                   Matched {matchResult.filter(m => m.matchedCpId).length} / {matchResult.length} to existing CPs:
                 </div>
-                <div style={{ background: "#0D1622", borderRadius: 8, padding: 8, maxHeight: 240, overflow: "auto" }}>
+                <div style={{ background: "#0D1622", borderRadius: "var(--z-radius-md)", padding: "var(--z-space-2)", maxHeight: 240, overflow: "auto" }}>
                   {matchResult.map((m, i) => (
-                    <div key={i} style={{ ...S.row, justifyContent: "space-between", padding: "4px 0", fontSize: 11, borderBottom: "1px solid #1E2D4215" }}>
+                    <div key={i} style={{ ...S.row, justifyContent: "space-between", padding: "var(--z-space-1) var(--z-space-0)", fontSize: 11, borderBottom: "1px solid #1E2D4215" }}>
                       <span style={{ color: "#00C896", fontWeight: 600, width: 80 }}>{m.waypointCode}</span>
                       <span style={{ color: "#A0BEB6", flex: 1 }}>{m.waypoint.name || "—"}</span>
                       <span style={{ color: m.matchedCpId ? "#00C896" : "#E05555" }}>
@@ -2324,7 +2324,7 @@ function Mode3Import({ db, canCommit }) {
               </div>
             )}
             {!matchResult && existingCps.length === 0 && (
-              <div style={{ fontSize: 12, color: "#EF9F27", marginBottom: 12 }}>
+              <div style={{ fontSize: 12, color: "#EF9F27", marginBottom: "var(--z-space-3)" }}>
                 ⚠ No checkpoints in DB for this race. Import checkpoints first (Mode 2), then re-run GPX stations import.
               </div>
             )}
@@ -2341,7 +2341,7 @@ function Mode3Import({ db, canCommit }) {
         {step === "done" && (
           <div style={{ color: "#00C896", fontSize: 13 }}>
             ✓ GPX data applied. Race doc updated.
-            <div style={{ marginTop: 8 }}>
+            <div style={{ marginTop: "var(--z-space-2)" }}>
               <button style={{ ...S.btn, ...S.btnSecondary }} onClick={() => { setStep("select"); setGpxFile(null); setGpxText(""); setParseResult(null); setMatchResult(null); }}>
                 Import Another
               </button>
@@ -2734,7 +2734,7 @@ function Mode4Import({ db, canExtract, canCommit }) {
     <div>
       <ReadOnlyNotice canExtract={true} canCommit={canCommit} />
       <div style={{ ...S.card }}>
-        <div style={{ fontSize: 13, color: T.ink, fontWeight: 700, marginBottom: 4 }}>Mode 4 - Gear Matrix Import</div>
+        <div style={{ fontSize: 13, color: T.ink, fontWeight: 700, marginBottom: "var(--z-space-1)" }}>Mode 4 - Gear Matrix Import</div>
         <div style={{ fontSize: 12, color: T.inkMuted, lineHeight: 1.5 }}>
           Imports official mandatory/recommended gear matrices into race-level gear requirements. Gear items still resolve from Gear Registry.
         </div>
@@ -2747,15 +2747,15 @@ function Mode4Import({ db, canExtract, canCommit }) {
           onFile={f => setImages(prev => [...prev.slice(0, 3), f])}
         />
         {images.length > 0 && (
-          <div style={{ fontSize: 11, color: T.glacier, marginTop: 8 }}>{images.length} image(s) queued</div>
+          <div style={{ fontSize: 11, color: T.glacier, marginTop: "var(--z-space-2)" }}>{images.length} image(s) queued</div>
         )}
         <textarea
-          style={{ ...S.textarea, minHeight: 90, marginTop: 10 }}
+          style={{ ...S.textarea, minHeight: 90, marginTop: "var(--z-space-25)" }}
           placeholder="Optional: paste source text/OCR from PDF or official page..."
           value={sourceText}
           onChange={e => setSourceText(e.target.value)}
         />
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 10 }}>
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--z-space-2)", marginTop: "var(--z-space-25)" }}>
           <button style={{ ...S.btn, ...S.btnSecondary }} onClick={() => { setImages([]); setSourceText(""); }}>Clear Source</button>
           <button style={{ ...S.btn, ...S.btnPrimary }} onClick={handleExtractGearMatrix} disabled={loading || !canExtract || !gearItems.length || (!sourceText.trim() && images.length === 0)}>
             {loading ? "Extracting..." : "Extract Gear Matrix with AI"}
@@ -2763,13 +2763,13 @@ function Mode4Import({ db, canExtract, canCommit }) {
         </div>
       </div>
       <div style={{ ...S.card }}>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: 10, alignItems: "end" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: "var(--z-space-25)", alignItems: "end" }}>
           <div><label style={S.label}>Event ID</label><input style={S.input} value={eventId} onChange={e => setEventId(e.target.value)} placeholder="mut_utmb" /></div>
           <div><label style={S.label}>Edition ID</label><input style={S.input} value={editionId} onChange={e => setEditionId(e.target.value)} placeholder="mut_utmb_2026" /></div>
           <button style={{ ...S.btn, ...S.btnPrimary }} onClick={loadContext} disabled={loading || !eventId || !editionId}>Load</button>
         </div>
         {(event || edition || races.length || gearItems.length) && (
-          <div style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <div style={{ marginTop: "var(--z-space-25)", display: "flex", gap: "var(--z-space-2)", flexWrap: "wrap" }}>
             <Badge label={event?.nameShort || eventId} color={T.summit} />
             <Badge label={edition?.id || editionId} color={T.sky} />
             <Badge label={`${races.length} races`} color={T.glacier} />
@@ -2780,8 +2780,8 @@ function Mode4Import({ db, canExtract, canCommit }) {
       <div style={{ ...S.card }}>
         <label style={S.label}>Gear Matrix JSON</label>
         <textarea style={{ ...S.textarea, minHeight: 260, fontFamily: T.fontMono, fontSize: 11 }} value={matrixText} onChange={e => setMatrixText(e.target.value)} />
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginTop: 12, alignItems: "center" }}>
-          <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 12, color: T.inkMuted }}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--z-space-25)", marginTop: "var(--z-space-3)", alignItems: "center" }}>
+          <label style={{ display: "flex", gap: "var(--z-space-2)", alignItems: "center", fontSize: 12, color: T.inkMuted }}>
             <input type="checkbox" checked={replaceExisting} onChange={e => setReplaceExisting(e.target.checked)} />
             Replace existing gear lists for affected races
           </label>
@@ -2794,7 +2794,7 @@ function Mode4Import({ db, canExtract, canCommit }) {
           {(() => {
             const gearSummary = summarizeGearMatrixPreview(preview);
             return (
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 8, marginBottom: 12 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: "var(--z-space-2)", marginBottom: "var(--z-space-3)" }}>
                 {[
                   ["Affected", gearSummary.affectedRaceCount],
                   ["Changes", gearSummary.changeCount],
@@ -2804,8 +2804,8 @@ function Mode4Import({ db, canExtract, canCommit }) {
                   <div key={label} style={{
                     background: T.surfaceInset,
                     border: `1px solid ${label === "Unmapped" && gearSummary.unmappedCount ? T.summitBorder : label === "Can apply" && !gearSummary.canApply ? T.bloodBorder : T.border}`,
-                    borderRadius: 6,
-                    padding: "8px 10px",
+                    borderRadius: "var(--z-radius-sm)",
+                    padding: "var(--z-space-2) var(--z-space-25)",
                   }}>
                     <div style={{ fontFamily: T.fontMono, fontSize: 9, color: T.inkFaint, letterSpacing: "0.12em", textTransform: "uppercase" }}>{label}</div>
                     <div style={{ fontFamily: T.fontDisplay, fontSize: 16, fontWeight: 700, color: label === "Can apply" && !gearSummary.canApply ? T.blood : label === "Unmapped" && gearSummary.unmappedCount ? T.summit : T.ink }}>{value}</div>
@@ -2814,10 +2814,10 @@ function Mode4Import({ db, canExtract, canCommit }) {
               </div>
             );
           })()}
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginBottom: 12 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--z-space-25)", marginBottom: "var(--z-space-3)" }}>
             <div>
               <div style={{ fontSize: 13, fontWeight: 700, color: T.ink }}>{matrix?.sourceLabel}</div>
-              <div style={{ fontSize: 11, color: T.inkMuted, marginTop: 3 }}>
+              <div style={{ fontSize: 11, color: T.inkMuted, marginTop: "var(--z-space-1)" }}>
                 {preview.stats.rows} rows - {preview.stats.affectedRaces} affected races - {preview.unmappedRows.length} issues
               </div>
             </div>
@@ -2826,23 +2826,23 @@ function Mode4Import({ db, canExtract, canCommit }) {
             </button>
           </div>
           {preview.unmappedRows.length > 0 && (
-            <div style={{ background: T.summitBg, border: `1px solid ${T.summitBorder}`, borderRadius: 8, padding: 10, marginBottom: 12 }}>
-              <div style={{ fontFamily: T.fontMono, fontSize: 9, color: T.summit, textTransform: "uppercase", letterSpacing: "0.12em", marginBottom: 6 }}>Needs mapping</div>
+            <div style={{ background: T.summitBg, border: `1px solid ${T.summitBorder}`, borderRadius: "var(--z-radius-md)", padding: "var(--z-space-25)", marginBottom: "var(--z-space-3)" }}>
+              <div style={{ fontFamily: T.fontMono, fontSize: 9, color: T.summit, textTransform: "uppercase", letterSpacing: "0.12em", marginBottom: "var(--z-space-15)" }}>Needs mapping</div>
               {preview.unmappedRows.slice(0, 8).map((item, i) => (
-                <div key={i} style={{ fontSize: 11, color: T.inkMuted, marginBottom: 4 }}>
+                <div key={i} style={{ fontSize: 11, color: T.inkMuted, marginBottom: "var(--z-space-1)" }}>
                   {item.raceColumn ? `Race column "${item.raceColumn}"` : `Gear "${item.row.item}"`} - {item.reason || item.mapping.reason}
                 </div>
               ))}
             </div>
           )}
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-2)" }}>
             {preview.racePlans.filter(plan => plan.changes.length > 0).map(plan => (
-              <div key={plan.race.id} style={{ background: T.surfaceInset, border: `1px solid ${T.border}`, borderRadius: 8, padding: 10 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+              <div key={plan.race.id} style={{ background: T.surfaceInset, border: `1px solid ${T.border}`, borderRadius: "var(--z-radius-md)", padding: "var(--z-space-25)" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--z-space-2)" }}>
                   <div style={{ fontWeight: 700, color: T.ink }}>{plan.race.name || plan.race.id}</div>
-                  <div style={{ display: "flex", gap: 6 }}><Badge label={`${plan.mandatoryGear.length}M`} color={T.blood} /><Badge label={`${plan.recommendedGear.length}R`} color={T.glacier} /></div>
+                  <div style={{ display: "flex", gap: "var(--z-space-15)" }}><Badge label={`${plan.mandatoryGear.length}M`} color={T.blood} /><Badge label={`${plan.recommendedGear.length}R`} color={T.glacier} /></div>
                 </div>
-                <div style={{ marginTop: 8, display: "flex", gap: 5, flexWrap: "wrap" }}>
+                <div style={{ marginTop: "var(--z-space-2)", display: "flex", gap: "var(--z-space-15)", flexWrap: "wrap" }}>
                   {[...plan.mandatoryGear, ...plan.recommendedGear].slice(0, 20).map((item, i) => (
                     <Badge key={`${item.itemId}-${i}`} label={`${item.itemId}${item.quantityText ? ` ${item.quantityText}` : ""}`} color={i < plan.mandatoryGear.length ? T.blood : T.glacier} />
                   ))}
@@ -2879,36 +2879,36 @@ export default function AdminImportTab({ db, can = () => false }) {
   return (
     <div style={{ color: T.ink, fontFamily: T.fontBody }}>
       {/* Header */}
-      <div style={{ marginBottom: 20 }}>
+      <div style={{ marginBottom: "calc(var(--z-space-4) + var(--z-space-1))" }}>
         <div style={{
           fontFamily: T.fontMono, fontSize: 9, fontWeight: 600,
           letterSpacing: "0.20em", textTransform: "uppercase",
-          color: T.inkFaint, marginBottom: 8,
+          color: T.inkFaint, marginBottom: "var(--z-space-2)",
         }}>AI Ingestion</div>
         <div style={{
           fontFamily: T.fontDisplay, fontSize: 28, fontWeight: 700,
           color: T.ink, letterSpacing: "-0.015em", lineHeight: 1.05,
         }}>Drop a poster. Get a race.</div>
-        <div style={{ fontFamily: T.fontBody, fontSize: 13, color: T.inkMuted, marginTop: 6, maxWidth: 580 }}>
+        <div style={{ fontFamily: T.fontBody, fontSize: 13, color: T.inkMuted, marginTop: "var(--z-space-15)", maxWidth: 580 }}>
           Claude vision extracts structured race data from posters, cut-off tables, and GPX files — review then commit.
         </div>
       </div>
 
       {/* Mode cards */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 10, marginBottom: 20 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "var(--z-space-25)", marginBottom: "calc(var(--z-space-4) + var(--z-space-1))" }}>
         {MODES.map(m => {
           const active = mode === m.id;
           return (
             <button key={m.id} onClick={() => setMode(m.id)} style={{
               background: active ? T.surface : T.surfaceAlt,
               border: `1px solid ${active ? m.color : T.border}`,
-              borderRadius: 10, padding: "14px 16px", textAlign: "left", cursor: "pointer",
+              borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-35) var(--z-space-4)", textAlign: "left", cursor: "pointer",
               boxShadow: active ? `0 0 0 3px ${m.color}20` : "none",
               transition: "all 0.15s",
             }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "var(--z-space-2)", marginBottom: "var(--z-space-2)" }}>
                 <div style={{
-                  width: 32, height: 32, borderRadius: 6,
+                  width: 32, height: 32, borderRadius: "var(--z-radius-sm)",
                   background: `${m.color}1F`, border: `1px solid ${m.color}55`,
                   display: "flex", alignItems: "center", justifyContent: "center",
                 }}>{m.icon(m.color, 15)}</div>
@@ -2918,7 +2918,7 @@ export default function AdminImportTab({ db, can = () => false }) {
                 }}>{m.kicker}</span>
               </div>
               <div style={{ fontFamily: T.fontDisplay, fontSize: 15, fontWeight: 700, color: T.ink, letterSpacing: "-0.005em" }}>{m.name}</div>
-              <div style={{ fontFamily: T.fontBody, fontSize: 12, color: T.inkMuted, marginTop: 4, lineHeight: 1.5 }}>{m.desc}</div>
+              <div style={{ fontFamily: T.fontBody, fontSize: 12, color: T.inkMuted, marginTop: "var(--z-space-1)", lineHeight: 1.5 }}>{m.desc}</div>
             </button>
           );
         })}
@@ -2927,11 +2927,11 @@ export default function AdminImportTab({ db, can = () => false }) {
       {/* Workbench — 2 col: left=mode content, right=recent imports */}
       <div style={{
         background: T.surface, border: `1px solid ${T.border}`,
-        borderRadius: 12, overflow: "hidden",
+        borderRadius: "var(--z-radius-lg)", overflow: "hidden",
         display: "grid", gridTemplateColumns: "1fr 1fr",
       }}>
         {/* Left: mode content — key forces remount on mode switch, resetting all state */}
-        <div style={{ padding: 24, borderRight: `1px solid ${T.border}` }}>
+        <div style={{ padding: "var(--z-space-5)", borderRight: `1px solid ${T.border}` }}>
           {mode === 1 && <Mode1Import key="m1" db={db} canExtract={canExtract} canCommit={canCommit} />}
           {mode === 2 && <Mode2Import key="m2" db={db} canExtract={canExtract} canCommit={canCommit} />}
           {mode === 3 && <Mode3Import key="m3" db={db} canCommit={canCommit} />}
@@ -2939,19 +2939,19 @@ export default function AdminImportTab({ db, can = () => false }) {
         </div>
 
         {/* Right: import audit */}
-        <div style={{ padding: 24, display: "flex", flexDirection: "column", gap: 12 }}>
+        <div style={{ padding: "var(--z-space-5)", display: "flex", flexDirection: "column", gap: "var(--z-space-3)" }}>
           <div style={{
             fontFamily: T.fontMono, fontSize: 9, fontWeight: 600,
             letterSpacing: "0.18em", textTransform: "uppercase", color: T.inkFaint,
-            marginBottom: 4,
+            marginBottom: "var(--z-space-1)",
           }}>Import audit</div>
 
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-2)" }}>
             <div style={{
               background: T.surfaceInset,
               border: `1px solid ${T.border}`,
-              borderRadius: 8,
-              padding: "14px 16px",
+              borderRadius: "var(--z-radius-md)",
+              padding: "var(--z-space-35) var(--z-space-4)",
               fontFamily: T.fontBody,
               fontSize: 12,
               color: T.inkMuted,
@@ -2962,18 +2962,18 @@ export default function AdminImportTab({ db, can = () => false }) {
             <div style={{
               background: T.surfaceInset,
               border: `1px solid ${T.border}`,
-              borderRadius: 8,
-              padding: "14px 16px",
+              borderRadius: "var(--z-radius-md)",
+              padding: "var(--z-space-35) var(--z-space-4)",
               fontFamily: T.fontBody,
               fontSize: 12,
               color: T.inkMuted,
               lineHeight: 1.7,
             }}>
-              <div style={{ fontFamily:T.fontMono, fontSize:9, letterSpacing:"0.14em", textTransform:"uppercase", color:T.inkFaint, marginBottom:8 }}>Operational checks</div>
-              <div style={{ display:"grid", gap:7 }}>
+              <div style={{ fontFamily:T.fontMono, fontSize:9, letterSpacing:"0.14em", textTransform:"uppercase", color:T.inkFaint, marginBottom: "var(--z-space-2)" }}>Operational checks</div>
+              <div style={{ display:"grid", gap: "var(--z-space-2)" }}>
                 <GatePill label="AI extraction" ok={canExtract} />
                 <GatePill label="Registry commit" ok={canCommit} />
-                <div style={{ color:T.inkMuted, fontSize:11, lineHeight:1.55, marginTop:2 }}>
+                <div style={{ color:T.inkMuted, fontSize:11, lineHeight:1.55, marginTop: "var(--z-space-05)" }}>
                   Flow: extract or parse source data, review evidence and warnings, then commit only after the preview is clean.
                 </div>
               </div>
@@ -2981,9 +2981,9 @@ export default function AdminImportTab({ db, can = () => false }) {
           </div>
 
           <div style={{
-            marginTop: 8, padding: "12px 14px",
+            marginTop: "var(--z-space-2)", padding: "var(--z-space-3) var(--z-space-35)",
             background: T.skyBg, border: `1px solid ${T.skyBorder}`,
-            borderRadius: 8, fontFamily: T.fontBody, fontSize: 12, color: T.sky, lineHeight: 1.5,
+            borderRadius: "var(--z-radius-md)", fontFamily: T.fontBody, fontSize: 12, color: T.sky, lineHeight: 1.5,
           }}>
             <strong style={{ color: T.ink }}>Tip.</strong> For best results, include the full event poster
             plus a clear shot of the distances/dates table. Claude handles Vietnamese and English.

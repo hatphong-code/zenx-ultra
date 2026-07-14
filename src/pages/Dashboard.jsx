@@ -280,9 +280,9 @@ function ProviderSyncPill({ syncStatus, onClick }) {
     <div
       onClick={onClick}
       style={{
-        display: "flex", alignItems: "center", gap: 6,
-        padding: "4px 9px 4px 5px",
-        borderRadius: 20,
+        display: "flex", alignItems: "center", gap: "var(--z-space-15)",
+        padding: "var(--z-space-1) var(--z-space-25) var(--z-space-1) var(--z-space-1)",
+        borderRadius: "var(--z-radius-pill)",
         background: pillBg,
         border: `1px solid ${pillBorder}`,
         cursor: "pointer",
@@ -624,8 +624,8 @@ function scoreStatus(val, invert = false, t = null) {
 function InfoSectionLabel({ children, hint }) {
   const [open, setOpen] = useState(false);
   return (
-    <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:10, marginTop:4, marginBottom:10, position:"relative" }}>
-      <SectionLabel style={{ margin:0 }}>{children}</SectionLabel>
+    <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:"var(--z-space-25)", marginTop:"var(--z-space-1)", marginBottom:"var(--z-space-25)", position:"relative" }}>
+      <SectionLabel style={{ margin:"var(--z-space-0)" }}>{children}</SectionLabel>
       {hint && (
         <button
           type="button"
@@ -636,7 +636,7 @@ function InfoSectionLabel({ children, hint }) {
           style={{
             width:18, height:18, borderRadius:"50%", display:"inline-flex", alignItems:"center", justifyContent:"center",
             border:"1px solid var(--z-border-muted)", color:open ? "var(--z-accent)" : "var(--z-muted)", fontSize:11,
-            fontFamily:"var(--z-font-sans)", cursor:"pointer", flexShrink:0, background:"transparent", padding:0,
+            fontFamily:"var(--z-font-sans)", cursor:"pointer", flexShrink:0, background:"transparent", padding:"var(--z-space-0)",
           }}
         >
           i
@@ -647,8 +647,8 @@ function InfoSectionLabel({ children, hint }) {
           role="status"
           style={{
             position:"absolute", right:0, top:"calc(100% + 6px)", zIndex:20,
-            width:"min(280px, calc(100vw - 48px))", padding:"10px 12px",
-            borderRadius:10, border:"1px solid var(--z-border-muted)",
+            width:"min(280px, calc(100vw - 48px))", padding:"var(--z-space-25) var(--z-space-3)",
+            borderRadius:"var(--z-radius-lg)", border:"1px solid var(--z-border-muted)",
             background:"var(--z-panel)", color:"var(--z-muted)",
             boxShadow:"0 12px 28px rgba(0,0,0,0.25)", fontSize:12,
             lineHeight:1.55, fontFamily:"var(--z-font-sans)", letterSpacing:"0.01em",
@@ -682,7 +682,7 @@ function ApfBadge({ assessment, lang }) {
   const active = assessment.status === "active";
   const color = active ? "var(--z-accent)" : "var(--z-dim)";
   return (
-    <div style={{ display:"inline-flex", alignItems:"center", gap:7, marginTop:7, padding:"4px 8px", borderRadius:5, border:`1px solid color-mix(in srgb, ${color} 25%, transparent)`, background:`color-mix(in srgb, ${color} 6%, transparent)` }}>
+    <div style={{ display:"inline-flex", alignItems:"center", gap:"var(--z-space-2)", marginTop:"var(--z-space-2)", padding:"var(--z-space-1) var(--z-space-2)", borderRadius:"var(--z-radius-sm)", border:`1px solid color-mix(in srgb, ${color} 25%, transparent)`, background:`color-mix(in srgb, ${color} 6%, transparent)` }}>
       <span style={{ color, fontSize:9, fontFamily:"var(--z-font-sans)", letterSpacing:"0.1em" }}>APF ? {String(assessment.tier).toUpperCase()}</span>
       <span style={{ color:"var(--z-t1)", fontSize:12, fontFamily:"var(--z-font-serif)" }}>{assessment.score}</span>
       <span style={{ color:"var(--z-dim)", fontSize:8, fontFamily:"var(--z-font-sans)" }}>{active ? assessment.dataFreshness?.confidence?.toUpperCase() : (lang === "vi" ? "ĐANG THU THẬP" : "COLLECTING")}</span>
@@ -972,11 +972,11 @@ function OverviewPage({ user, profile, ready, goTo, syncStatus }) {
           <h1 style={P.greetName}>{name}</h1>
           {!profile && <p style={P.greetMeta}>{t.common.setup}</p>}
           {hasRacePlanContext ? (
-            <motion.div style={{ marginTop: 10 }} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}>
+            <motion.div style={{ marginTop: "var(--z-space-25)" }} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}>
               <TrainingPlanBadge context={racePlanContext} t={t} />
             </motion.div>
           ) : blockResult && (
-            <motion.div style={{ marginTop: 10 }} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}>
+            <motion.div style={{ marginTop: "var(--z-space-25)" }} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}>
               <BlockBadge blockResult={blockResult} t={t} fontFamily="var(--z-font-sans)" />
             </motion.div>
           )}
@@ -1009,26 +1009,26 @@ function OverviewPage({ user, profile, ready, goTo, syncStatus }) {
             style={P.mondayBanner}
             initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
           >
-            <div style={{ display:"flex", alignItems:"flex-start", justifyContent:"space-between", gap:8 }}>
+            <div style={{ display:"flex", alignItems:"flex-start", justifyContent:"space-between", gap:"var(--z-space-2)" }}>
               <div style={{ flex:1 }}>
-                <div style={{ display:"flex", alignItems:"center", gap:6, marginBottom:5 }}>
+                <div style={{ display:"flex", alignItems:"center", gap:"var(--z-space-15)", marginBottom: "var(--z-space-15)" }}>
                   <span style={{ width:5, height:5, borderRadius:"50%", background:"var(--z-purple)", display:"inline-block" }}/>
                   <span style={{ fontSize:11, letterSpacing:"0.14em", color:"var(--z-purple)", fontFamily:"var(--z-font-sans)", fontWeight:700 }}>
                     {t.mondayBanner.title}
                   </span>
                 </div>
-                <p style={{ fontSize:12, color:"var(--z-muted)", fontFamily:"var(--z-font-sans)", lineHeight:1.6, margin:0, marginBottom:10 }}>
+                <p style={{ fontSize:12, color:"var(--z-muted)", fontFamily:"var(--z-font-sans)", lineHeight:1.6, margin:"var(--z-space-0)", marginBottom:"var(--z-space-25)" }}>
                   {t.mondayBanner.desc}
                 </p>
                 <button
-                  style={{ padding:"8px 12px", background:"rgba(var(--z-purple-rgb), 0.1)", border:"1px solid rgba(var(--z-purple-rgb), 0.25)", borderRadius:6, color:"var(--z-purple)", fontSize:12, letterSpacing:"0.08em", fontFamily:"var(--z-font-sans)", fontWeight:700, cursor:"pointer" }}
+                  style={{ padding:"var(--z-space-2) var(--z-space-3)", background:"rgba(var(--z-purple-rgb), 0.1)", border:"1px solid rgba(var(--z-purple-rgb), 0.25)", borderRadius:"var(--z-radius-sm)", color:"var(--z-purple)", fontSize:12, letterSpacing:"0.08em", fontFamily:"var(--z-font-sans)", fontWeight:700, cursor:"pointer" }}
                   onClick={() => goTo("coach", "week")}
                 >
                   {t.mondayBanner.cta}
                 </button>
               </div>
               <button
-                style={{ background:"none", border:"none", color:"var(--z-dim)", cursor:"pointer", fontSize:16, padding:0, lineHeight:1, flexShrink:0 }}
+                style={{ background:"none", border:"none", color:"var(--z-dim)", cursor:"pointer", fontSize:16, padding:"var(--z-space-0)", lineHeight:1, flexShrink:0 }}
                 onClick={() => setShowBanner(false)}
               >×</button>
             </div>
@@ -1145,7 +1145,7 @@ function OverviewPage({ user, profile, ready, goTo, syncStatus }) {
               </div>
               <p style={P.loadNote}>{t.overview.loadInsight(loadInsight)}</p>
               {injuryPrevention.status !== "insufficient_data" && (
-                <div style={{ marginTop:10, padding:"8px 10px", borderRadius:6, border:`1px solid ${injuryPrevention.status === "high" ? "rgba(var(--z-red-rgb), 0.28)" : injuryPrevention.status === "caution" ? "rgba(var(--z-amber-rgb), 0.28)" : "rgba(var(--z-accent-rgb), 0.22)"}`, color:injuryPrevention.status === "high" ? "var(--z-red)" : injuryPrevention.status === "caution" ? "var(--z-amber)" : "var(--z-accent)", fontSize:10, fontFamily:"var(--z-font-sans)", lineHeight:1.5 }}>
+                <div style={{ marginTop:"var(--z-space-25)", padding:"var(--z-space-2) var(--z-space-25)", borderRadius:"var(--z-radius-sm)", border:`1px solid ${injuryPrevention.status === "high" ? "rgba(var(--z-red-rgb), 0.28)" : injuryPrevention.status === "caution" ? "rgba(var(--z-amber-rgb), 0.28)" : "rgba(var(--z-accent-rgb), 0.22)"}`, color:injuryPrevention.status === "high" ? "var(--z-red)" : injuryPrevention.status === "caution" ? "var(--z-amber)" : "var(--z-accent)", fontSize:10, fontFamily:"var(--z-font-sans)", lineHeight:1.5 }}>
                   LOAD BALANCE {injuryPrevention.loadBalanceScore}/100 ? ACWR {injuryPrevention.acwr} ? {injuryPrevention.recommendation.replace(/_/g, " ").toUpperCase()}
                 </div>
               )}
@@ -1215,21 +1215,21 @@ function RaceDayIntelFeed({ feed, lang, onAction }) {
   };
   return (
     <motion.section style={{ ...P.card, border:"1px solid color-mix(in srgb, var(--z-indigo) 28%, var(--z-border-muted))" }} initial={{ opacity:0, y:8 }} animate={{ opacity:1, y:0 }}>
-      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"baseline", marginBottom:10 }}>
-        <p style={{ ...P.focusKicker, margin:0, color:"var(--z-indigo)" }}>{isVi ? "RACE-DAY INTELLIGENCE" : "RACE-DAY INTELLIGENCE"}</p>
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"baseline", marginBottom:"var(--z-space-25)" }}>
+        <p style={{ ...P.focusKicker, margin:"var(--z-space-0)", color:"var(--z-indigo)" }}>{isVi ? "RACE-DAY INTELLIGENCE" : "RACE-DAY INTELLIGENCE"}</p>
         <span style={{ color:"var(--z-t1)", fontFamily:"var(--z-font-serif)", fontSize:18 }}>{feed.daysToRace === 0 ? "RACE DAY" : `D-${feed.daysToRace}`}</span>
       </div>
-      <div style={{ color:"var(--z-muted)", fontSize:11, fontFamily:"var(--z-font-sans)", marginBottom:10 }}>{feed.raceName}</div>
-      <div style={{ display:"grid", gap:7 }}>
+      <div style={{ color:"var(--z-muted)", fontSize:11, fontFamily:"var(--z-font-sans)", marginBottom:"var(--z-space-25)" }}>{feed.raceName}</div>
+      <div style={{ display:"grid", gap:"var(--z-space-2)" }}>
         {feed.signals.map(signal => {
           const [title, description] = copy[signal.id] ?? [signal.id, ""];
           const color = signal.severity === "critical" ? "var(--z-red)" : signal.severity === "warning" ? "var(--z-amber)" : "var(--z-indigo)";
           return (
             <button key={signal.id} type="button" onClick={() => onAction(signal)} style={{
-              width:"100%", textAlign:"left", padding:"9px 10px", borderRadius:7, cursor:"pointer",
+              width:"100%", textAlign:"left", padding:"var(--z-space-25) var(--z-space-25)", borderRadius:"var(--z-radius-sm)", cursor:"pointer",
               border:`1px solid color-mix(in srgb, ${color} 24%, var(--z-border-muted))`, background:`color-mix(in srgb, ${color} 5%, transparent)`,
             }}>
-              <div style={{ color, fontSize:10, fontFamily:"var(--z-font-sans)", letterSpacing:"0.09em", marginBottom:3 }}>{title}</div>
+              <div style={{ color, fontSize:10, fontFamily:"var(--z-font-sans)", letterSpacing:"0.09em", marginBottom:"var(--z-space-05)" }}>{title}</div>
               <div style={{ color:"var(--z-muted)", fontSize:11, lineHeight:1.5 }}>{description}</div>
             </button>
           );
@@ -1248,16 +1248,16 @@ function TodayPlanSection({ items, supportActions, t, lang, onAction }) {
 
   return (
     <motion.section style={P.card} initial={{ opacity:0, y:6 }} animate={{ opacity:1, y:0 }}>
-      <SectionLabel style={{ marginBottom:10 }}>{t.overview.todayActivity}</SectionLabel>
+      <SectionLabel style={{ marginBottom:"var(--z-space-25)" }}>{t.overview.todayActivity}</SectionLabel>
       {items.map((item, index) => {
         const col = TYPE_COL[item.type] ?? "var(--z-dim)";
         const typeLabel = t.coach?.planTypes?.[item.type] ?? item.type;
         const supportAction = supportByWorkout.get(item.workoutId ?? `${item.day}-${item.type}`);
         const statusMeta = getTodayPlanStatusMeta(item, lang);
         return (
-          <div key={item.workoutId ?? `${item.day}-${item.type}-${index}`} style={{ paddingTop:index ? 12 : 0, marginTop:index ? 12 : 0, borderTop:index ? "1px solid var(--z-border-muted)" : "none" }}>
-            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:8 }}>
-              <span style={{ fontSize:11, color:col, fontFamily:"var(--z-font-sans)", letterSpacing:"0.08em", background:`color-mix(in srgb, ${col} 9%, transparent)`, border:`1px solid color-mix(in srgb, ${col} 25%, transparent)`, borderRadius:4, padding:"2px 8px" }}>
+          <div key={item.workoutId ?? `${item.day}-${item.type}-${index}`} style={{ paddingTop:index ? "var(--z-space-3)" : "var(--z-space-0)", marginTop:index ? "var(--z-space-3)" : "var(--z-space-0)", borderTop:index ? "1px solid var(--z-border-muted)" : "none" }}>
+            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:"var(--z-space-2)" }}>
+              <span style={{ fontSize:11, color:col, fontFamily:"var(--z-font-sans)", letterSpacing:"0.08em", background:`color-mix(in srgb, ${col} 9%, transparent)`, border:`1px solid color-mix(in srgb, ${col} 25%, transparent)`, borderRadius:"var(--z-radius-sm)", padding:"var(--z-space-05) var(--z-space-2)" }}>
                 {typeLabel.toUpperCase()}
               </span>
               {statusMeta && (
@@ -1266,12 +1266,12 @@ function TodayPlanSection({ items, supportActions, t, lang, onAction }) {
                 </span>
               )}
             </div>
-            <div style={{ display:"flex", gap:16, flexWrap:"wrap" }}>
+            <div style={{ display:"flex", gap:"var(--z-space-4)", flexWrap:"wrap" }}>
               {item.targetKm > 0 && <PlanMetric value={item.targetKm} unit="km" />}
               {item.targetDurationMin > 0 && <PlanMetric value={item.targetDurationMin} unit={t.training.minuteShort} />}
               {item.targetVertM > 0 && <PlanMetric value={`+${item.targetVertM}`} unit="m D+" />}
             </div>
-            {item.note && <p style={{ fontSize:12, color:"var(--z-muted)", fontFamily:"var(--z-font-sans)", lineHeight:1.65, margin:"8px 0 0" }}>{localizePlanNote(item.note, lang)}</p>}
+            {item.note && <p style={{ fontSize:12, color:"var(--z-muted)", fontFamily:"var(--z-font-sans)", lineHeight:1.65, margin:"var(--z-space-2) var(--z-space-0) var(--z-space-0)" }}>{localizePlanNote(item.note, lang)}</p>}
             {supportAction && (
               <button type="button" style={P.supportAction} onClick={() => onAction(supportAction)}>
                 <span>{t.overview.logSupport(typeLabel, supportAction.durationMin)}</span><Ic.Chevron />
@@ -1313,7 +1313,7 @@ function PlanMetric({ value, unit }) {
 function WeekStat({ value, unit, label, valueCol }) {
   return (
     <div style={P.weekStat}>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 2 }}>
+    <div style={{ display: "flex", alignItems: "baseline", gap: "var(--z-space-05)" }}>
         <span style={{ ...P.weekStatVal, color: valueCol ?? "var(--z-t1)" }}>{value}</span>
         <span style={P.weekStatUnit}>{unit}</span>
       </div>
@@ -1437,7 +1437,7 @@ function StrengthFocusNudge({ activities, drafts, onDraftChange, onSave, savingI
 function SCard({ label, val, col, status, hint }) {
   return (
     <div style={P.sCard}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 2 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "var(--z-space-05)" }}>
         <span style={{ ...P.sVal, color: col }}>{val}</span>
         <span style={{ ...P.sStatus, color: status.col, borderColor: `color-mix(in srgb, ${status.col} 19%, transparent)`, background: `color-mix(in srgb, ${status.col} 5%, transparent)` }}>
           {status.label}
@@ -1445,7 +1445,7 @@ function SCard({ label, val, col, status, hint }) {
       </div>
       <span style={P.sLabel}>{label}</span>
       {hint && <span style={P.sHint}>{hint}</span>}
-      <div style={{ ...P.sTrack, marginTop: 8 }}>
+      <div style={{ ...P.sTrack, marginTop: "var(--z-space-2)" }}>
         <motion.div style={{ ...P.sFill, background: col }}
           initial={{ width: 0 }} animate={{ width: `${Math.min(val, 100)}%` }}
           transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}/>
@@ -1458,7 +1458,7 @@ function SCard({ label, val, col, status, hint }) {
 function Gate({ label, goTo }) {
   const { t } = useLang();
   return (
-    <div style={{ display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", minHeight:"55vh", gap:16, padding:"0 32px" }}>
+    <div style={{ display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", minHeight:"55vh", gap:"var(--z-space-4)", padding:"var(--z-space-0) var(--z-space-6)" }}>
       <p style={{ fontSize:13, color:"var(--z-dim)", letterSpacing:"0.16em", fontFamily:"var(--z-font-sans)" }}>{t.overview.engineLocked}</p>
       <p style={{ fontSize:20, color:"var(--z-dim)", fontFamily:"var(--z-font-serif)", textAlign:"center" }}>{label}</p>
       <p style={{ fontSize:13, color:"var(--z-dim)", fontFamily:"var(--z-font-sans)", textAlign:"center" }}>{t.overview.requiresProfile}</p>
@@ -1479,8 +1479,8 @@ function SplashPanel() {
 }
 const gateBtn = {
   display:"flex", alignItems:"center", justifyContent:"space-between",
-  padding:"11px 16px", background:"rgba(var(--z-accent-rgb), 0.06)",
-  border:"1px solid rgba(var(--z-accent-rgb), 0.2)", borderRadius:8,
+  padding:"var(--z-space-25) var(--z-space-4)", background:"rgba(var(--z-accent-rgb), 0.06)",
+  border:"1px solid rgba(var(--z-accent-rgb), 0.2)", borderRadius:"var(--z-radius-md)",
   color:"var(--z-accent)", fontSize:13, letterSpacing:"0.08em",
   cursor:"pointer", fontFamily:"var(--z-font-sans)", fontWeight:600,
   width:"100%", maxWidth:280,
@@ -1510,7 +1510,7 @@ function RaceQualificationsPanel({ uid, t }) {
   }, [uid]);
 
   if (loading) return (
-    <div style={{ textAlign:"center", padding:"16px 0",
+    <div style={{ textAlign:"center", padding:"var(--z-space-4) var(--z-space-0)",
       fontSize:11, color:"var(--z-dim)", fontFamily:"var(--z-font-sans)", letterSpacing:"0.1em" }}>
       ...
     </div>
@@ -1518,9 +1518,9 @@ function RaceQualificationsPanel({ uid, t }) {
 
   if (!quals || quals.completedRaceCount === 0) return (
     <div style={{ background:"rgba(var(--z-bg-rgb), 0.15)", border:"1px dashed var(--z-border-muted)",
-      borderRadius:8, padding:"14px", marginBottom:16, textAlign:"center" }}>
+      borderRadius:"var(--z-radius-md)", padding:"var(--z-space-35)", marginBottom:"var(--z-space-4)", textAlign:"center" }}>
       <div style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"var(--z-font-sans)",
-        letterSpacing:"0.07em", marginBottom:4 }}>
+        letterSpacing:"0.07em", marginBottom:"var(--z-space-1)" }}>
         {t.profile.noQuals ?? "No qualification data yet"}
       </div>
       <div style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"var(--z-font-sans)", letterSpacing:"0.05em" }}>
@@ -1620,15 +1620,15 @@ function RaceQualificationsPanel({ uid, t }) {
   if (!cards.length) return null;
 
   return (
-    <div style={{ marginBottom:20 }}>
-      <p style={{ fontSize:11, letterSpacing:"0.16em", color:"var(--z-dim)", fontFamily:"var(--z-font-sans)", marginBottom:8, fontWeight:700 }}>{t.profile.qualifications ?? "RACE QUALIFICATIONS"}</p>
+    <div style={{ marginBottom:"calc(var(--z-space-4) + var(--z-space-1))" }}>
+      <p style={{ fontSize:11, letterSpacing:"0.16em", color:"var(--z-dim)", fontFamily:"var(--z-font-sans)", marginBottom:"var(--z-space-2)", fontWeight:700 }}>{t.profile.qualifications ?? "RACE QUALIFICATIONS"}</p>
 
       {cards.map(card => (
         <QualCard key={card.system} card={card}/>
       ))}
 
       <div style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"var(--z-font-sans)",
-        letterSpacing:"0.05em", textAlign:"center", marginTop:6 }}>
+        letterSpacing:"0.05em", textAlign:"center", marginTop:"var(--z-space-15)" }}>
         {t.profile.qualsFooter ?? `${quals.completedRaceCount} completed race${quals.completedRaceCount > 1 ? "s" : ""} tracked`}
       </div>
     </div>
@@ -1640,14 +1640,14 @@ function QualCard({ card }) {
   return (
     <motion.div
       style={{ background:"var(--z-panel)", border:`1px solid color-mix(in srgb, ${card.color} 15%, transparent)`,
-        borderRadius:8, padding:"12px 14px", marginBottom:8,
+        borderRadius:"var(--z-radius-md)", padding:"var(--z-space-3) var(--z-space-35)", marginBottom:"var(--z-space-2)",
         cursor: card.races.length > 0 ? "pointer" : "default" }}
       onClick={() => card.races.length > 0 && setExpanded(p => !p)}
       whileTap={{ scale: 0.99 }}
     >
-      <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+      <div style={{ display:"flex", alignItems:"center", gap:"var(--z-space-25)" }}>
         {/* Icon */}
-        <div style={{ width:36, height:36, borderRadius:8, flexShrink:0,
+        <div style={{ width:36, height:36, borderRadius:"var(--z-radius-md)", flexShrink:0,
           background:`color-mix(in srgb, ${card.color} 8%, transparent)`, border:`1px solid color-mix(in srgb, ${card.color} 19%, transparent)`,
           display:"flex", alignItems:"center", justifyContent:"center",
           fontSize:18, color:card.color }}>
@@ -1655,7 +1655,7 @@ function QualCard({ card }) {
         </div>
         {/* Main value */}
         <div style={{ flex:1, minWidth:0 }}>
-          <div style={{ display:"flex", alignItems:"baseline", gap:5 }}>
+          <div style={{ display:"flex", alignItems:"baseline", gap:"var(--z-space-1)" }}>
             <span style={{ fontSize:24, fontFamily:"var(--z-font-serif)",
               color:card.color, lineHeight:1 }}>
               {card.main}
@@ -1666,7 +1666,7 @@ function QualCard({ card }) {
             </span>
           </div>
           <div style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"var(--z-font-sans)",
-            letterSpacing:"0.05em", marginTop:1 }}>
+            letterSpacing:"0.05em", marginTop: "var(--z-space-05)" }}>
             {card.sub}
           </div>
         </div>
@@ -1687,10 +1687,10 @@ function QualCard({ card }) {
         {expanded && (
           <motion.div initial={{ opacity:0, height:0 }} animate={{ opacity:1, height:"auto" }}
             exit={{ opacity:0, height:0 }} style={{ overflow:"hidden" }}>
-            <div style={{ borderTop:`1px solid color-mix(in srgb, ${card.color} 13%, transparent)`, marginTop:10, paddingTop:8 }}>
+            <div style={{ borderTop:`1px solid color-mix(in srgb, ${card.color} 13%, transparent)`, marginTop:"var(--z-space-25)", paddingTop:"var(--z-space-2)" }}>
               {card.races.map((r, i) => (
                 <div key={i} style={{ display:"flex", justifyContent:"space-between",
-                  alignItems:"center", padding:"4px 0",
+                  alignItems:"center", padding:"var(--z-space-1) var(--z-space-0)",
                   borderBottom: i < card.races.length-1 ? "1px solid var(--z-border)" : "none" }}>
                   <div>
                     <span style={{ fontSize:11, color:"var(--z-t2)", fontFamily:"var(--z-font-sans)" }}>
@@ -1886,124 +1886,124 @@ function ZLoadChart({ weeks }) {
 // â”€â”€ Styles â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const S = {
   root:        { height:"100vh",display:"flex",flexDirection:"column",background:"var(--z-bg)",color:"var(--z-t1)",fontFamily:"var(--z-font-sans)",maxWidth:480,margin:"0 auto",boxShadow:"0 18px 70px rgba(0,0,0,0.28)" },
-  header:      { display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 16px 10px",borderBottom:"1px solid var(--z-border)",background:"rgba(var(--z-bg-rgb), 0.96)",backdropFilter:"blur(10px)",position:"sticky",top:0,zIndex:50,flexShrink:0 },
-  wordmarkRow: { display:"flex",alignItems:"center",gap:8 },
+  header:      { display:"flex",alignItems:"center",justifyContent:"space-between",padding:"var(--z-space-3) var(--z-space-4) var(--z-space-25)",borderBottom:"1px solid var(--z-border)",background:"rgba(var(--z-bg-rgb), 0.96)",backdropFilter:"blur(10px)",position:"sticky",top:0,zIndex:50,flexShrink:0 },
+  wordmarkRow: { display:"flex",alignItems:"center",gap:"var(--z-space-2)" },
   brand:       { fontSize:14,fontWeight:600,letterSpacing:"0.14em",color:"var(--z-t1)" },
   brandSub:    { display:"block",fontSize:10,letterSpacing:"0.18em",color:"var(--z-dim)",marginTop:-1 },
-  headerRight: { display:"flex",alignItems:"center",gap:7 },
+  headerRight: { display:"flex",alignItems:"center",gap:"var(--z-space-2)" },
   warnDot:     { width:8,height:8,borderRadius:"50%",background:"var(--z-amber)",boxShadow:"0 0 6px rgba(var(--z-amber-rgb), 0.5)",cursor:"pointer",animation:"pulse 2s ease-in-out infinite" },
-  activePill:  { display:"flex",alignItems:"center",gap:4,background:"rgba(var(--z-accent-rgb), 0.06)",border:"1px solid rgba(var(--z-accent-rgb), 0.15)",borderRadius:20,padding:"4px 10px" },
+  activePill:  { display:"flex",alignItems:"center",gap:"var(--z-space-1)",background:"rgba(var(--z-accent-rgb), 0.06)",border:"1px solid rgba(var(--z-accent-rgb), 0.15)",borderRadius:"var(--z-radius-pill)",padding:"var(--z-space-1) var(--z-space-25)" },
   activeDot:   { width:4,height:4,borderRadius:"50%",background:"var(--z-accent)" },
   activeLabel: { fontSize:11,letterSpacing:"0.12em",color:"var(--z-accent)",fontFamily:"var(--z-font-sans)" },
-  modePill:    { display:"flex",alignItems:"center",gap:4,border:"1px solid",borderRadius:20,padding:"4px 10px",fontSize:9.5,letterSpacing:"0.12em",fontFamily:"var(--z-font-sans)" },
-  themeBtn:    { display:"flex",alignItems:"center",justifyContent:"center",background:"none",border:"none",borderRadius:6,padding:"4px 6px",cursor:"pointer" },
+  modePill:    { display:"flex",alignItems:"center",gap:"var(--z-space-1)",border:"1px solid",borderRadius:"var(--z-radius-pill)",padding:"var(--z-space-1) var(--z-space-25)",fontSize:9.5,letterSpacing:"0.12em",fontFamily:"var(--z-font-sans)" },
+  themeBtn:    { display:"flex",alignItems:"center",justifyContent:"center",background:"none",border:"none",borderRadius:"var(--z-radius-sm)",padding:"var(--z-space-1) var(--z-space-15)",cursor:"pointer" },
   avatar:      { width:26,height:26,borderRadius:"50%",border:"1px solid rgba(var(--z-accent-rgb), 0.2)" },
-  iconBtn:     { background:"none",border:"none",cursor:"pointer",color:"var(--z-dim)",display:"flex",alignItems:"center",padding:4 },
-  main:        { flex:1,overflowY:"auto",overflowX:"hidden",paddingBottom:64,WebkitOverflowScrolling:"touch" },
-  nav:         { position:"fixed",bottom:0,left:"50%",transform:"translateX(-50%)",width:"100%",maxWidth:480,background:"rgba(var(--z-bg-rgb), 0.97)",backdropFilter:"blur(12px)",borderTop:"1px solid var(--z-border)",display:"flex",padding:"6px 0 calc(6px + env(safe-area-inset-bottom))",zIndex:100 },
-  navBtn:      { flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:3,padding:"7px 2px",background:"none",border:"none",cursor:"pointer",position:"relative" },
-  navMarker:   { position:"absolute",top:0,width:20,height:2,borderRadius:1 },
+  iconBtn:     { background:"none",border:"none",cursor:"pointer",color:"var(--z-dim)",display:"flex",alignItems:"center",padding:"var(--z-space-1)" },
+  main:        { flex:1,overflowY:"auto",overflowX:"hidden",paddingBottom: "64px",WebkitOverflowScrolling:"touch" },
+  nav:         { position:"fixed",bottom:0,left:"50%",transform:"translateX(-50%)",width:"100%",maxWidth:480,background:"rgba(var(--z-bg-rgb), 0.97)",backdropFilter:"blur(12px)",borderTop:"1px solid var(--z-border)",display:"flex",padding:"var(--z-space-15) var(--z-space-0) calc(var(--z-space-15) + env(safe-area-inset-bottom))",zIndex:100 },
+  navBtn:      { flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:"var(--z-space-05)",padding:"var(--z-space-2) var(--z-space-05)",background:"none",border:"none",cursor:"pointer",position:"relative" },
+  navMarker:   { position:"absolute",top:0,width:20,height:2,borderRadius:"var(--z-radius-sm)" },
   navLabel:    { fontSize:10,letterSpacing:"0.06em",fontFamily:"var(--z-font-sans)",fontWeight:500,textTransform:"uppercase",whiteSpace:"nowrap",lineHeight:1.1 },
   navLabelVi:  { fontSize:10,letterSpacing:"0.01em" },
   // Account menu
-  userMenu:    { position:"absolute",top:"calc(100% + 8px)",right:0,width:200,background:"var(--z-bg)",border:"1px solid var(--z-border)",borderRadius:9,padding:"6px 0",zIndex:200,boxShadow:"0 8px 24px rgba(0,0,0,0.35)" },
-  menuEmail:   { fontSize:11,color:"var(--z-dim)",fontFamily:"var(--z-font-sans)",letterSpacing:"0.06em",padding:"6px 14px 8px",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" },
-  menuDivider: { height:1,background:"var(--z-border)",margin:"2px 0" },
-  menuItem:    { display:"flex",alignItems:"center",gap:8,width:"100%",padding:"9px 14px",background:"none",border:"none",color:"var(--z-label)",fontSize:12,letterSpacing:"0.08em",fontFamily:"var(--z-font-sans)",cursor:"pointer",textAlign:"left" },
+  userMenu:    { position:"absolute",top:"calc(100% + 8px)",right:0,width:200,background:"var(--z-bg)",border:"1px solid var(--z-border)",borderRadius:"var(--z-radius-md)",padding:"var(--z-space-15) var(--z-space-0)",zIndex:200,boxShadow:"0 8px 24px rgba(0,0,0,0.35)" },
+  menuEmail:   { fontSize:11,color:"var(--z-dim)",fontFamily:"var(--z-font-sans)",letterSpacing:"0.06em",padding:"var(--z-space-15) var(--z-space-35) var(--z-space-2)",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" },
+  menuDivider: { height:1,background:"var(--z-border)",margin:"var(--z-space-05) var(--z-space-0)" },
+  menuItem:    { display:"flex",alignItems:"center",gap:"var(--z-space-2)",width:"100%",padding:"var(--z-space-25) var(--z-space-35)",background:"none",border:"none",color:"var(--z-label)",fontSize:12,letterSpacing:"0.08em",fontFamily:"var(--z-font-sans)",cursor:"pointer",textAlign:"left" },
 };
 
 const P = {
-  page:        { padding:"16px 16px 0", display:"flex", flexDirection:"column", gap:14 },
-  greetRow:    { display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12,marginBottom:2 },
-  greetSub:    { fontSize:13,color:"var(--z-muted)",letterSpacing:"0.08em",marginBottom:4 },
+  page:        { padding:"var(--z-space-4) var(--z-space-4) var(--z-space-0)", display:"flex", flexDirection:"column", gap:"var(--z-space-35)" },
+  greetRow:    { display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:"var(--z-space-3)",marginBottom:"var(--z-space-05)" },
+  greetSub:    { fontSize:13,color:"var(--z-muted)",letterSpacing:"0.08em",marginBottom:"var(--z-space-1)" },
   greetName:   { fontSize:30,fontFamily:"var(--z-font-serif)",fontWeight:400,color:"var(--z-t1)",lineHeight:1 },
-  greetMeta:   { fontSize:10,color:"var(--z-dim)",letterSpacing:"0.08em",fontFamily:"var(--z-font-sans)",marginTop:8 },
-  dateStack:   { flexShrink:0,display:"flex",flexDirection:"column",alignItems:"flex-end",gap:3,paddingTop:5 },
+  greetMeta:   { fontSize:10,color:"var(--z-dim)",letterSpacing:"0.08em",fontFamily:"var(--z-font-sans)",marginTop:"var(--z-space-2)" },
+  dateStack:   { flexShrink:0,display:"flex",flexDirection:"column",alignItems:"flex-end",gap:"var(--z-space-05)",paddingTop:"var(--z-space-1)" },
   dateText:    { fontSize:11,color:"var(--z-muted)",letterSpacing:"0.04em",fontFamily:"var(--z-font-sans)",whiteSpace:"nowrap" },
   dateWeek:    { fontSize:10,color:"var(--z-dim)",letterSpacing:"0.04em",fontFamily:"var(--z-font-sans)",whiteSpace:"nowrap" },
-  trainingPlanBadge:{ display:"inline-flex",alignItems:"center",gap:8,maxWidth:260,padding:"6px 12px",borderRadius:999,background:"rgba(var(--z-accent-rgb), 0.08)",border:"1px solid rgba(var(--z-accent-rgb), 0.24)",color:"var(--z-accent)" },
+  trainingPlanBadge:{ display:"inline-flex",alignItems:"center",gap:"var(--z-space-2)",maxWidth:260,padding:"var(--z-space-15) var(--z-space-3)",borderRadius:"var(--z-radius-pill)",background:"rgba(var(--z-accent-rgb), 0.08)",border:"1px solid rgba(var(--z-accent-rgb), 0.24)",color:"var(--z-accent)" },
   trainingPlanDot: { width:7,height:7,borderRadius:"50%",background:"var(--z-accent)",flexShrink:0 },
   trainingPlanBadgeText:{ minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",fontSize:10.5,fontFamily:"var(--z-font-sans)",fontWeight:600,letterSpacing:"0.06em",textTransform:"uppercase" },
-  setupCard:   { background:"var(--z-panel)",border:"1px solid rgba(var(--z-amber-rgb), 0.25)",borderRadius:10,padding:16,marginBottom:4 },
-  setupTop:    { display:"flex",alignItems:"center",gap:8,marginBottom:10 },
+  setupCard:   { background:"var(--z-panel)",border:"1px solid rgba(var(--z-amber-rgb), 0.25)",borderRadius:"var(--z-radius-lg)",padding:"var(--z-card-pad)",marginBottom:"var(--z-space-1)" },
+  setupTop:    { display:"flex",alignItems:"center",gap:"var(--z-space-2)",marginBottom:"var(--z-space-25)" },
   pulse:       { width:6,height:6,borderRadius:"50%",background:"var(--z-amber)",display:"inline-block",animation:"pulse 2s ease-in-out infinite" },
   setupLabel:  { fontSize:13,letterSpacing:"0.14em",color:"var(--z-amber)",fontFamily:"var(--z-font-sans)",fontWeight:700 },
-  setupDesc:   { fontSize:13,color:"var(--z-muted)",lineHeight:1.6,marginBottom:14,fontFamily:"var(--z-font-sans)" },
-  setupBtn:    { display:"flex",alignItems:"center",justifyContent:"space-between",width:"100%",padding:"11px 14px",background:"rgba(var(--z-accent-rgb), 0.06)",border:"1px solid rgba(var(--z-accent-rgb), 0.2)",borderRadius:7,color:"var(--z-accent)",fontSize:13,letterSpacing:"0.08em",cursor:"pointer",fontFamily:"var(--z-font-sans)",fontWeight:700 },
-  focusCard:   { background:"var(--z-card)",border:"1px solid var(--z-border)",borderRadius:9,padding:16,position:"relative" },
-  focusAccentLine:{ position:"absolute",top:0,left:0,width:132,height:2,background:"linear-gradient(90deg, var(--z-amber), rgba(var(--z-amber-rgb), 0))",borderRadius:2 },
-  focusTop:    { display:"flex",alignItems:"center",gap:16 },
+  setupDesc:   { fontSize:13,color:"var(--z-muted)",lineHeight:1.6,marginBottom:"var(--z-space-35)",fontFamily:"var(--z-font-sans)" },
+  setupBtn:    { display:"flex",alignItems:"center",justifyContent:"space-between",width:"100%",padding:"var(--z-space-25) var(--z-space-35)",background:"rgba(var(--z-accent-rgb), 0.06)",border:"1px solid rgba(var(--z-accent-rgb), 0.2)",borderRadius:"var(--z-radius-sm)",color:"var(--z-accent)",fontSize:13,letterSpacing:"0.08em",cursor:"pointer",fontFamily:"var(--z-font-sans)",fontWeight:700 },
+  focusCard:   { background:"var(--z-card)",border:"1px solid var(--z-border)",borderRadius:"var(--z-radius-md)",padding:"var(--z-card-pad)",position:"relative" },
+  focusAccentLine:{ position:"absolute",top:0,left:0,width:132,height:2,background:"linear-gradient(90deg, var(--z-amber), rgba(var(--z-amber-rgb), 0))",borderRadius:"var(--z-radius-sm)" },
+  focusTop:    { display:"flex",alignItems:"center",gap:"var(--z-space-4)" },
   focusText:   { flex:1,minWidth:0 },
-  focusSub:    { fontSize:11,color:"var(--z-muted)",letterSpacing:"0.06em",marginBottom:4 },
-  focusKicker: { fontSize:11,color:"var(--z-dim)",letterSpacing:"0.16em",fontFamily:"var(--z-font-sans)",fontWeight:500,marginBottom:14 },
-  focusTitle:  { fontSize:22,fontFamily:"var(--z-font-serif)",fontWeight:400,color:"var(--z-t1)",lineHeight:1.12,marginBottom:8 },
-  focusCopy:   { fontSize:12,color:"var(--z-t2)",lineHeight:1.55,margin:0 },
+  focusSub:    { fontSize:11,color:"var(--z-muted)",letterSpacing:"0.06em",marginBottom:"var(--z-space-1)" },
+  focusKicker: { fontSize:11,color:"var(--z-dim)",letterSpacing:"0.16em",fontFamily:"var(--z-font-sans)",fontWeight:500,marginBottom:"var(--z-space-35)" },
+  focusTitle:  { fontSize:22,fontFamily:"var(--z-font-serif)",fontWeight:400,color:"var(--z-t1)",lineHeight:1.12,marginBottom:"var(--z-space-2)" },
+  focusCopy:   { fontSize:12,color:"var(--z-t2)",lineHeight:1.55,margin:"var(--z-space-0)" },
   gaugeWrap:   { position:"relative",width:132,height:132,flexShrink:0 },
-  gaugeCenter: { position:"absolute",inset:0,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:3 },
+  gaugeCenter: { position:"absolute",inset:0,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:"var(--z-space-05)" },
   gaugeValue:  { fontSize:34,fontFamily:"var(--z-font-sans)",fontWeight:500,color:"var(--z-t1)",lineHeight:0.98 },
   gaugeSub:    { fontSize:10,color:"var(--z-dim)",letterSpacing:"0.1em",fontFamily:"var(--z-font-sans)" },
   gaugeBand:   { fontSize:10,letterSpacing:"0.14em",fontFamily:"var(--z-font-sans)",fontWeight:700 },
-  signalStrip: { display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:8,marginTop:14,paddingTop:14,borderTop:"1px solid var(--z-border-muted)" },
+  signalStrip: { display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:"var(--z-space-2)",marginTop:"var(--z-space-35)",paddingTop:"var(--z-space-35)",borderTop:"1px solid var(--z-border-muted)" },
   signalMini:  { minWidth:0,textAlign:"center",position:"relative" },
-  signalTopLine:{ display:"inline-flex",alignItems:"center",justifyContent:"center",gap:5,minHeight:22 },
+  signalTopLine:{ display:"inline-flex",alignItems:"center",justifyContent:"center",gap:"var(--z-space-1)",minHeight:22 },
   signalIcon:  { display:"inline-flex",alignItems:"center",height:16 },
-  signalValueWrap:{ display:"flex",alignItems:"baseline",gap:2 },
+  signalValueWrap:{ display:"flex",alignItems:"baseline",gap:"var(--z-space-05)" },
   signalValue: { display:"block",fontSize:17,fontWeight:600,fontFamily:"var(--z-font-sans)",lineHeight:1.1 },
   signalUnit:  { fontSize:9,color:"var(--z-dim)",fontFamily:"var(--z-font-sans)" },
-  signalLabelRow:{ display:"flex",alignItems:"center",justifyContent:"center",gap:4,minWidth:0,marginTop:4 },
+  signalLabelRow:{ display:"flex",alignItems:"center",justifyContent:"center",gap:"var(--z-space-1)",minWidth:0,marginTop:"var(--z-space-1)" },
   signalLabel: { display:"block",minWidth:0,fontSize:9,color:"var(--z-muted)",letterSpacing:"0.03em",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",textAlign:"center" },
-  signalInfoBtn:{ width:13,height:13,borderRadius:"50%",display:"inline-flex",alignItems:"center",justifyContent:"center",background:"transparent",border:"1px solid",fontSize:8,lineHeight:1,fontFamily:"var(--z-font-sans)",padding:0,cursor:"pointer",flexShrink:0 },
-  signalHint:  { position:"absolute",bottom:"calc(100% + 8px)",width:"min(238px, calc(100vw - 48px))",padding:"10px 11px",borderRadius:10,border:"1px solid var(--z-border-muted)",background:"var(--z-panel)",color:"var(--z-muted)",boxShadow:"0 16px 34px rgba(0,0,0,0.34)",fontSize:11,lineHeight:1.45,fontFamily:"var(--z-font-sans)",letterSpacing:"0.01em",zIndex:70,textAlign:"left" },
-  scoreGrid:   { display:"grid",gridTemplateColumns:"1fr 1fr",gap:8 },
-  sCard:       { background:"var(--z-card)",border:"1px solid var(--z-border)",borderRadius:9,padding:"14px 14px 13px" },
+  signalInfoBtn:{ width:13,height:13,borderRadius:"50%",display:"inline-flex",alignItems:"center",justifyContent:"center",background:"transparent",border:"1px solid",fontSize:8,lineHeight:1,fontFamily:"var(--z-font-sans)",padding:"var(--z-space-0)",cursor:"pointer",flexShrink:0 },
+  signalHint:  { position:"absolute",bottom:"calc(100% + var(--z-space-2))",width:"min(238px, calc(100vw - 48px))",padding:"var(--z-space-25) var(--z-space-25)",borderRadius:"var(--z-radius-lg)",border:"1px solid var(--z-border-muted)",background:"var(--z-panel)",color:"var(--z-muted)",boxShadow:"0 16px 34px rgba(0,0,0,0.34)",fontSize:11,lineHeight:1.45,fontFamily:"var(--z-font-sans)",letterSpacing:"0.01em",zIndex:70,textAlign:"left" },
+  scoreGrid:   { display:"grid",gridTemplateColumns:"1fr 1fr",gap:"var(--z-space-2)" },
+  sCard:       { background:"var(--z-card)",border:"1px solid var(--z-border)",borderRadius:"var(--z-radius-md)",padding:"var(--z-space-35) var(--z-space-35) var(--z-space-3)" },
   sVal:        { display:"block",fontSize:26,fontFamily:"var(--z-font-sans)",fontWeight:500,lineHeight:1 },
-  sStatus:     { fontSize:10,letterSpacing:"0.1em",fontFamily:"var(--z-font-sans)",fontWeight:700,padding:"2px 6px",borderRadius:4,border:"1px solid",flexShrink:0,marginTop:2 },
-  sLabel:      { display:"block",fontSize:10,color:"var(--z-label)",letterSpacing:"0.09em",fontFamily:"var(--z-font-sans)",marginTop:8,marginBottom:3,textTransform:"uppercase" },
-  sHint:       { display:"block",fontSize:10,color:"var(--z-dim)",letterSpacing:"0.04em",lineHeight:1.35,marginBottom:4 },
-  sTrack:      { height:4,background:"var(--z-border-muted)",borderRadius:2,overflow:"hidden" },
-  sFill:       { height:"100%",borderRadius:1 },
-  loadSection: { display:"flex",flexDirection:"column",gap:8 },
-  loadCard:    { background:"var(--z-card)",border:"1px solid var(--z-border)",borderRadius:9,padding:"14px 16px 12px" },
-  loadLegend:  { display:"flex",alignItems:"center",gap:14,marginBottom:10 },
-  legendItem:  { display:"inline-flex",alignItems:"center",gap:6,fontSize:10,color:"var(--z-muted)",fontFamily:"var(--z-font-sans)",letterSpacing:"0.02em" },
+  sStatus:     { fontSize:10,letterSpacing:"0.1em",fontFamily:"var(--z-font-sans)",fontWeight:700,padding:"var(--z-space-05) var(--z-space-15)",borderRadius:"var(--z-radius-sm)",border:"1px solid",flexShrink:0,marginTop:"var(--z-space-05)" },
+  sLabel:      { display:"block",fontSize:10,color:"var(--z-label)",letterSpacing:"0.09em",fontFamily:"var(--z-font-sans)",marginTop:"var(--z-space-2)",marginBottom:"var(--z-space-05)",textTransform:"uppercase" },
+  sHint:       { display:"block",fontSize:10,color:"var(--z-dim)",letterSpacing:"0.04em",lineHeight:1.35,marginBottom:"var(--z-space-1)" },
+  sTrack:      { height:4,background:"var(--z-border-muted)",borderRadius:"var(--z-radius-sm)",overflow:"hidden" },
+  sFill:       { height:"100%",borderRadius:"var(--z-radius-sm)" },
+  loadSection: { display:"flex",flexDirection:"column",gap:"var(--z-space-2)" },
+  loadCard:    { background:"var(--z-card)",border:"1px solid var(--z-border)",borderRadius:"var(--z-radius-md)",padding:"var(--z-space-35) var(--z-space-4) var(--z-space-3)" },
+  loadLegend:  { display:"flex",alignItems:"center",gap:"var(--z-space-35)",marginBottom:"var(--z-space-25)" },
+  legendItem:  { display:"inline-flex",alignItems:"center",gap:"var(--z-space-15)",fontSize:10,color:"var(--z-muted)",fontFamily:"var(--z-font-sans)",letterSpacing:"0.02em" },
   legendMark:  { display:"inline-block",height:8 },
-  loadChart:   { display:"block",marginBottom:10 },
-  loadNote:    { fontSize:11,color:"var(--z-muted)",lineHeight:1.5,margin:"10px 0 0" },
+  loadChart:   { display:"block",marginBottom:"var(--z-space-25)" },
+  loadNote:    { fontSize:11,color:"var(--z-muted)",lineHeight:1.5,margin:"var(--z-space-25) var(--z-space-0) var(--z-space-0)" },
   // Weekly block
-  weekBlock:   { background:"var(--z-card)",border:"1px solid var(--z-border)",borderRadius:9,padding:"14px 14px",marginBottom:0 },
-  weekHeader:  { display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12 },
+  weekBlock:   { background:"var(--z-card)",border:"1px solid var(--z-border)",borderRadius:"var(--z-radius-md)",padding:"var(--z-space-35) var(--z-space-35)",marginBottom: "var(--z-space-0)" },
+  weekHeader:  { display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:"var(--z-space-3)" },
   weekTitle:   { fontSize:11,letterSpacing:"0.14em",color:"var(--z-dim)",fontFamily:"var(--z-font-sans)",fontWeight:700 },
   weekId:      { fontSize:11,color:"var(--z-muted)",fontFamily:"var(--z-font-sans)",letterSpacing:"0.08em" },
-  weekStats:   { display:"flex",alignItems:"center",gap:0,justifyContent:"space-around" },
-  weekStat:    { display:"flex",flexDirection:"column",alignItems:"center",gap:3,flex:1 },
+  weekStats:   { display:"flex",alignItems:"center",gap: "var(--z-space-0)",justifyContent:"space-around" },
+  weekStat:    { display:"flex",flexDirection:"column",alignItems:"center",gap:"var(--z-space-05)",flex:1 },
   weekStatVal: { fontSize:20,fontFamily:"var(--z-font-serif)",fontWeight:400,lineHeight:1 },
   weekStatUnit:{ fontSize:10,color:"var(--z-dim)",fontFamily:"var(--z-font-sans)",letterSpacing:"0.06em" },
   weekStatLabel:{ fontSize:10,color:"var(--z-dim)",letterSpacing:"0.1em",fontFamily:"var(--z-font-sans)",textAlign:"center" },
   // Actions
-  actionList:  { display:"flex",flexDirection:"column",gap:8,marginBottom:6 },
-  actionBtn:   { display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 14px",background:"var(--z-card)",border:"1px solid var(--z-border)",borderRadius:9,cursor:"pointer",color:"var(--z-muted)",textAlign:"left" },
-  actionLeft:  { display:"flex",alignItems:"center",gap:12 },
-  actionIconWrap: { width:34,height:34,borderRadius:8,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0 },
-  actionLabel: { display:"block",fontSize:13,color:"var(--z-t1)",fontFamily:"var(--z-font-sans)",marginBottom:2 },
+  actionList:  { display:"flex",flexDirection:"column",gap:"var(--z-space-2)",marginBottom:"var(--z-space-15)" },
+  actionBtn:   { display:"flex",alignItems:"center",justifyContent:"space-between",padding:"var(--z-space-3) var(--z-space-35)",background:"var(--z-card)",border:"1px solid var(--z-border)",borderRadius:"var(--z-radius-md)",cursor:"pointer",color:"var(--z-muted)",textAlign:"left" },
+  actionLeft:  { display:"flex",alignItems:"center",gap:"var(--z-space-3)" },
+  actionIconWrap: { width:34,height:34,borderRadius:"var(--z-radius-md)",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0 },
+  actionLabel: { display:"block",fontSize:13,color:"var(--z-t1)",fontFamily:"var(--z-font-sans)",marginBottom:"var(--z-space-05)" },
   actionHint:  { display:"block",fontSize:11,color:"var(--z-muted)",letterSpacing:"0.08em",fontFamily:"var(--z-font-sans)" },
-  strengthNudge:{ background:"var(--z-card)",border:"1px solid",borderRadius:10,padding:"13px 14px",display:"flex",flexDirection:"column",gap:10 },
-  strengthNudgeTop:{ display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:10 },
-  strengthNudgeKicker:{ margin:0,fontSize:10,letterSpacing:"0.14em",fontFamily:"var(--z-font-sans)",fontWeight:800 },
-  strengthNudgeDesc:{ margin:"5px 0 0",fontSize:11,color:"var(--z-muted)",fontFamily:"var(--z-font-sans)",lineHeight:1.45 },
-  strengthCount:{ flexShrink:0,minWidth:28,height:24,borderRadius:999,display:"inline-flex",alignItems:"center",justifyContent:"center",border:"1px solid var(--z-border-muted)",color:"var(--z-muted)",fontSize:10,fontFamily:"var(--z-font-sans)" },
-  strengthActivityList:{ display:"flex",flexDirection:"column",gap:8 },
-  strengthActivityCard:{ padding:"10px 10px",borderRadius:8,border:"1px solid var(--z-border-muted)",background:"rgba(var(--z-bg-rgb), 0.2)" },
-  strengthActivityHead:{ display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:10,marginBottom:9 },
+  strengthNudge:{ background:"var(--z-card)",border:"1px solid",borderRadius:"var(--z-radius-lg)",padding:"var(--z-space-3) var(--z-space-35)",display:"flex",flexDirection:"column",gap:"var(--z-space-25)" },
+  strengthNudgeTop:{ display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:"var(--z-space-25)" },
+  strengthNudgeKicker:{ margin:"var(--z-space-0)",fontSize:10,letterSpacing:"0.14em",fontFamily:"var(--z-font-sans)",fontWeight:800 },
+  strengthNudgeDesc:{ margin:"var(--z-space-1) var(--z-space-0) var(--z-space-0)",fontSize:11,color:"var(--z-muted)",fontFamily:"var(--z-font-sans)",lineHeight:1.45 },
+  strengthCount:{ flexShrink:0,minWidth:28,height:24,borderRadius:"var(--z-radius-pill)",display:"inline-flex",alignItems:"center",justifyContent:"center",border:"1px solid var(--z-border-muted)",color:"var(--z-muted)",fontSize:10,fontFamily:"var(--z-font-sans)" },
+  strengthActivityList:{ display:"flex",flexDirection:"column",gap:"var(--z-space-2)" },
+  strengthActivityCard:{ padding:"var(--z-space-25) var(--z-space-25)",borderRadius:"var(--z-radius-md)",border:"1px solid var(--z-border-muted)",background:"rgba(var(--z-bg-rgb), 0.2)" },
+  strengthActivityHead:{ display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:"var(--z-space-25)",marginBottom:"var(--z-space-25)" },
   strengthActivityName:{ color:"var(--z-t1)",fontSize:12,fontFamily:"var(--z-font-sans)",fontWeight:800,letterSpacing:"0.03em",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis" },
-  strengthActivityMeta:{ marginTop:3,color:"var(--z-dim)",fontSize:10,fontFamily:"var(--z-font-sans)",letterSpacing:"0.04em" },
-  strengthChipGroup:{ display:"flex",flexWrap:"wrap",gap:6 },
-  strengthChip:{ padding:"6px 8px",borderRadius:6,border:"1px solid",fontSize:10.5,letterSpacing:"0.03em",fontFamily:"var(--z-font-sans)",background:"transparent" },
-  strengthSaveBtn:{ flexShrink:0,padding:"6px 9px",borderRadius:6,border:"1px solid rgba(var(--z-accent-rgb), 0.25)",background:"rgba(var(--z-accent-rgb), 0.08)",color:"var(--z-accent)",fontSize:10,fontFamily:"var(--z-font-sans)",fontWeight:800,letterSpacing:"0.08em" },
-  strengthHistoryBtn:{ width:"100%",display:"flex",alignItems:"center",justifyContent:"center",gap:8,padding:"8px 10px",borderRadius:7,border:"1px solid rgba(var(--z-indigo-rgb), 0.22)",background:"rgba(var(--z-indigo-rgb), 0.06)",color:"var(--z-indigo)",fontSize:10.5,fontFamily:"var(--z-font-sans)",fontWeight:800,letterSpacing:"0.07em",cursor:"pointer" },
-  todayPlanStatus:{ fontSize:10,border:"1px solid",borderRadius:4,padding:"2px 7px",fontFamily:"var(--z-font-sans)",letterSpacing:"0.06em",whiteSpace:"nowrap",textTransform:"uppercase" },
-  supportAction:{ width:"100%",marginTop:10,padding:"9px 11px",display:"flex",alignItems:"center",justifyContent:"space-between",borderRadius:7,border:"1px solid color-mix(in srgb, var(--z-accent) 28%, transparent)",background:"color-mix(in srgb, var(--z-accent) 7%, transparent)",color:"var(--z-accent)",fontSize:11,fontFamily:"var(--z-font-sans)",letterSpacing:"0.04em",cursor:"pointer" },
-  motto:       { textAlign:"center",fontSize:10,color:"var(--z-dim)",letterSpacing:"0.08em",fontFamily:"var(--z-font-sans)",paddingTop:8,paddingBottom:4 },
-  mondayBanner:{ background:"rgba(var(--z-purple-rgb), 0.06)",border:"1px solid rgba(var(--z-purple-rgb), 0.2)",borderRadius:10,padding:"12px 14px",marginBottom:16 },
+  strengthActivityMeta:{ marginTop: "var(--z-space-1)",color:"var(--z-dim)",fontSize:10,fontFamily:"var(--z-font-sans)",letterSpacing:"0.04em" },
+  strengthChipGroup:{ display:"flex",flexWrap:"wrap",gap:"var(--z-space-15)" },
+  strengthChip:{ padding:"var(--z-space-15) var(--z-space-2)",borderRadius:"var(--z-radius-sm)",border:"1px solid",fontSize:10.5,letterSpacing:"0.03em",fontFamily:"var(--z-font-sans)",background:"transparent" },
+  strengthSaveBtn:{ flexShrink:0,padding:"var(--z-space-15) var(--z-space-25)",borderRadius:"var(--z-radius-sm)",border:"1px solid rgba(var(--z-accent-rgb), 0.25)",background:"rgba(var(--z-accent-rgb), 0.08)",color:"var(--z-accent)",fontSize:10,fontFamily:"var(--z-font-sans)",fontWeight:800,letterSpacing:"0.08em" },
+  strengthHistoryBtn:{ width:"100%",display:"flex",alignItems:"center",justifyContent:"center",gap:"var(--z-space-2)",padding:"var(--z-space-2) var(--z-space-25)",borderRadius:"var(--z-radius-sm)",border:"1px solid rgba(var(--z-indigo-rgb), 0.22)",background:"rgba(var(--z-indigo-rgb), 0.06)",color:"var(--z-indigo)",fontSize:10.5,fontFamily:"var(--z-font-sans)",fontWeight:800,letterSpacing:"0.07em",cursor:"pointer" },
+  todayPlanStatus:{ fontSize:10,border:"1px solid",borderRadius:"var(--z-radius-sm)",padding:"var(--z-space-05) var(--z-space-2)",fontFamily:"var(--z-font-sans)",letterSpacing:"0.06em",whiteSpace:"nowrap",textTransform:"uppercase" },
+  supportAction:{ width:"100%",marginTop:"var(--z-space-25)",padding:"var(--z-space-25) var(--z-space-25)",display:"flex",alignItems:"center",justifyContent:"space-between",borderRadius:"var(--z-radius-sm)",border:"1px solid color-mix(in srgb, var(--z-accent) 28%, transparent)",background:"color-mix(in srgb, var(--z-accent) 7%, transparent)",color:"var(--z-accent)",fontSize:11,fontFamily:"var(--z-font-sans)",letterSpacing:"0.04em",cursor:"pointer" },
+  motto:       { textAlign:"center",fontSize:10,color:"var(--z-dim)",letterSpacing:"0.08em",fontFamily:"var(--z-font-sans)",paddingTop:"var(--z-space-2)",paddingBottom:"var(--z-space-1)" },
+  mondayBanner:{ background:"rgba(var(--z-purple-rgb), 0.06)",border:"1px solid rgba(var(--z-purple-rgb), 0.2)",borderRadius:"var(--z-radius-lg)",padding:"var(--z-space-3) var(--z-space-35)",marginBottom:"var(--z-space-4)" },
 };
 
 

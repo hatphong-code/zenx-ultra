@@ -150,7 +150,7 @@ export const ADMIN_S = {
   panelBody: {
     flex: 1,
     overflow: "auto",
-    padding: "6px 0",
+    padding: "var(--z-space-15) var(--z-space-0)",
   },
 
   sidebarPanel: {
@@ -162,23 +162,23 @@ export const ADMIN_S = {
   },
 
   sidebarHeader: {
-    padding: "12px 14px 10px",
+    padding: "var(--z-space-3) var(--z-space-35) var(--z-space-25)",
     borderBottom: `1px solid ${ADMIN_COLORS.sidebarBorder}`,
     flexShrink: 0,
   },
 
   sectionDivider: {
-    padding: "10px 14px 4px",
+    padding: "var(--z-space-25) var(--z-space-35) var(--z-space-1)",
     ...ADMIN_TYPE.caption,
   },
 
   listItem: {
-    padding: "7px 14px",
+    padding: "var(--z-space-2) var(--z-space-35)",
     cursor: "pointer",
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 8,
+    gap: "var(--z-space-2)",
     fontSize: 13,
     color: ADMIN_COLORS.textSecondary,
     transition: "background 0.1s",
@@ -190,16 +190,16 @@ export const ADMIN_S = {
     color: ADMIN_COLORS.textPrimary,
     fontWeight: 500,
     borderLeft: `2px solid ${ADMIN_COLORS.accentGreen}`,
-    paddingLeft: 12,
+    paddingLeft: "var(--z-space-3)",
   },
 
   sidebarItem: {
-    padding: "7px 14px",
+    padding: "var(--z-space-2) var(--z-space-35)",
     cursor: "pointer",
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 8,
+    gap: "var(--z-space-2)",
     fontSize: 13,
     fontWeight: 500,
     color: ADMIN_COLORS.sidebarText,
@@ -212,15 +212,15 @@ export const ADMIN_S = {
     color: ADMIN_COLORS.sidebarTextActive,
     fontWeight: 700,
     borderLeft: `3px solid ${ADMIN_COLORS.sidebarAccent}`,
-    paddingLeft: 11,
+    paddingLeft: "var(--z-space-3)",
   },
 
   card: {
     background: ADMIN_COLORS.surfaceBase,
     border: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
     borderRadius: ADMIN_RADIUS.lg,
-    padding: "14px 16px",
-    marginBottom: 10,
+    padding: "var(--z-space-35) var(--z-space-4)",
+    marginBottom: "var(--z-space-25)",
     boxShadow: ADMIN_SHADOW.sm,
   },
 
@@ -228,15 +228,15 @@ export const ADMIN_S = {
     background: ADMIN_COLORS.surfaceSunken,
     border: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
     borderRadius: ADMIN_RADIUS.md,
-    padding: "10px 12px",
-    marginBottom: 8,
+    padding: "var(--z-space-25) var(--z-space-3)",
+    marginBottom: "var(--z-space-2)",
   },
 
   formGroup: {
     display: "flex",
     flexDirection: "column",
-    gap: 4,
-    marginBottom: 2,
+    gap: "var(--z-space-1)",
+    marginBottom: "var(--z-space-05)",
   },
 
   label: {
@@ -247,7 +247,7 @@ export const ADMIN_S = {
     textTransform: "uppercase",
     fontFamily: ADMIN_TYPE.fontMono,
     display: "block",
-    marginBottom: 4,
+    marginBottom: "var(--z-space-1)",
   },
 
   input: {
@@ -256,7 +256,7 @@ export const ADMIN_S = {
     borderRadius: ADMIN_RADIUS.md,
     color: ADMIN_COLORS.textPrimary,
     fontSize: 13,
-    padding: "8px 10px",
+    padding: "var(--z-space-2) var(--z-space-25)",
     width: "100%",
     outline: "none",
     transition: "border-color 0.15s",
@@ -270,13 +270,13 @@ export const ADMIN_S = {
     borderRadius: ADMIN_RADIUS.md,
     color: ADMIN_COLORS.textPrimary,
     fontSize: 13,
-    padding: "8px 10px",
+    padding: "var(--z-space-2) var(--z-space-25)",
     width: "100%",
     outline: "none",
   },
 
   btn: {
-    padding: "7px 14px",
+    padding: "var(--z-space-2) var(--z-space-35)",
     borderRadius: ADMIN_RADIUS.md,
     border: "none",
     cursor: "pointer",
@@ -315,8 +315,8 @@ export const ADMIN_S = {
   badge: {
     display: "inline-flex",
     alignItems: "center",
-    gap: 3,
-    padding: "2px 8px",
+    gap: "var(--z-space-1)",
+    padding: "var(--z-space-05) var(--z-space-2)",
     borderRadius: ADMIN_RADIUS.sm,
     fontSize: 10,
     fontWeight: 600,
@@ -347,16 +347,16 @@ export const ADMIN_S = {
   raceCard: {
     background: ADMIN_COLORS.surfaceBase,
     border: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
-    borderRadius: 10,
-    padding: "14px 16px",
-    marginBottom: 8,
+    borderRadius: "var(--z-radius-lg)",
+    padding: "var(--z-space-35) var(--z-space-4)",
+    marginBottom: "var(--z-space-2)",
     boxShadow: ADMIN_SHADOW.sm,
     transition: "border-color 0.15s, box-shadow 0.15s",
     cursor: "default",
   },
 
   panelHeader: {
-    padding: "0 16px",
+    padding: "var(--z-space-0) var(--z-space-4)",
     borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
     flexShrink: 0,
     display: "flex",
@@ -375,8 +375,8 @@ export const ADMIN_S = {
   tag: {
     display: "inline-flex",
     alignItems: "center",
-    padding: "2px 8px",
-    borderRadius: 3,
+    padding: "var(--z-space-05) var(--z-space-2)",
+    borderRadius: "var(--z-radius-sm)",
     fontSize: 10,
     fontWeight: 500,
     letterSpacing: "0.04em",
@@ -392,7 +392,7 @@ export const ADMIN_S = {
     borderRadius: ADMIN_RADIUS.pill,
     fontSize: 10,
     fontWeight: 600,
-    padding: "1px 6px",
+    padding: "var(--z-space-05) var(--z-space-15)",
     minWidth: 18,
     textAlign: "center",
     fontFamily: ADMIN_TYPE.fontMono,
@@ -404,7 +404,7 @@ export const ADMIN_S = {
     borderRadius: ADMIN_RADIUS.pill,
     fontSize: 10,
     fontWeight: 600,
-    padding: "1px 6px",
+    padding: "var(--z-space-05) var(--z-space-15)",
     minWidth: 18,
     textAlign: "center",
     fontFamily: ADMIN_TYPE.fontMono,
@@ -413,15 +413,15 @@ export const ADMIN_S = {
   divider: {
     height: 1,
     background: ADMIN_COLORS.surfaceBorder,
-    margin: "8px 0",
+    margin: "var(--z-space-2) var(--z-space-0)",
     border: "none",
   },
 
-  row: { display: "flex", alignItems: "center", gap: 8 },
-  rowBetween: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  row: { display: "flex", alignItems: "center", gap: "var(--z-space-2)" },
+  rowBetween: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--z-space-2)" },
 
   emptyState: {
-    padding: "32px 20px",
+    padding: "var(--z-space-6) calc(var(--z-space-4) + var(--z-space-1))",
     textAlign: "center",
     color: ADMIN_COLORS.textSubtle,
     fontSize: 13,
@@ -433,7 +433,7 @@ export const ADMIN_S = {
     color: ADMIN_COLORS.textPrimary,
     border: `1px solid ${ADMIN_COLORS.borderStrong}`,
     borderRadius: ADMIN_RADIUS.lg,
-    padding: "10px 16px",
+    padding: "var(--z-space-25) var(--z-space-4)",
     fontSize: 13,
     fontWeight: 500,
     boxShadow: ADMIN_SHADOW.lg,
@@ -454,7 +454,7 @@ export const ADMIN_S = {
     background: ADMIN_COLORS.surfaceBase,
     border: `1px solid ${ADMIN_COLORS.borderStrong}`,
     borderRadius: ADMIN_RADIUS.xl,
-    padding: 24,
+    padding: "var(--z-space-5)",
     width: 400,
     maxWidth: "90vw",
     boxShadow: ADMIN_SHADOW.modal,

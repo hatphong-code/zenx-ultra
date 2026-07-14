@@ -284,12 +284,12 @@ function LearningMigrationPanel({ canWrite }) {
   }
 
   return (
-    <section style={{ marginBottom:20, padding:16, border:`1px solid ${ADMIN_COLORS.accentAmberBorder}`, borderRadius:10, background:ADMIN_COLORS.surfaceSunken, boxShadow:ADMIN_SHADOW.sm }}>
-      <div style={{ display:"flex", justifyContent:"space-between", gap:14, alignItems:"flex-start", flexWrap:"wrap", marginBottom:12 }}>
+    <section style={{ marginBottom: "calc(var(--z-space-4) + var(--z-space-1))", padding: "var(--z-space-4)", border:`1px solid ${ADMIN_COLORS.accentAmberBorder}`, borderRadius: "var(--z-radius-lg)", background:ADMIN_COLORS.surfaceSunken, boxShadow:ADMIN_SHADOW.sm }}>
+      <div style={{ display:"flex", justifyContent:"space-between", gap: "var(--z-space-35)", alignItems:"flex-start", flexWrap:"wrap", marginBottom: "var(--z-space-3)" }}>
         <div>
-          <div style={{ ...ADMIN_TYPE.caption, color:ADMIN_COLORS.accentAmber, marginBottom:6, letterSpacing:"0.16em" }}>PRODUCTION DATA UTILITIES</div>
+          <div style={{ ...ADMIN_TYPE.caption, color:ADMIN_COLORS.accentAmber, marginBottom: "var(--z-space-15)", letterSpacing:"0.16em" }}>PRODUCTION DATA UTILITIES</div>
           <div style={{ color:ADMIN_COLORS.textPrimary, fontFamily:ADMIN_TYPE.fontDisplay, fontSize:18, fontWeight:700 }}>Learning operations</div>
-          <div style={{ color:ADMIN_COLORS.textMuted, fontSize:12, lineHeight:1.55, marginTop:4, maxWidth:620 }}>
+          <div style={{ color:ADMIN_COLORS.textMuted, fontSize:12, lineHeight:1.55, marginTop: "var(--z-space-1)", maxWidth:620 }}>
             These jobs update athlete learning state. Always run Dry run first; Apply is enabled only after a clean dry run.
           </div>
         </div>
@@ -297,8 +297,8 @@ function LearningMigrationPanel({ canWrite }) {
           color:ADMIN_COLORS.accentAmber,
           background:ADMIN_COLORS.accentAmberBg,
           border:`1px solid ${ADMIN_COLORS.accentAmberBorder}`,
-          borderRadius:999,
-          padding:"4px 8px",
+          borderRadius: "var(--z-radius-pill)",
+          padding: "var(--z-space-1) var(--z-space-2)",
           fontSize:10,
           fontFamily:ADMIN_TYPE.fontMono,
           whiteSpace:"nowrap",
@@ -306,27 +306,27 @@ function LearningMigrationPanel({ canWrite }) {
           DRY-RUN REQUIRED
         </span>
       </div>
-      <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(320px, 1fr))", gap:12 }}>
+      <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(320px, 1fr))", gap: "var(--z-space-3)" }}>
         {definitions.map(definition => {
           const state = operations[definition.id] || {};
           return (
-            <div key={definition.id} style={{ padding:14, border:`1px solid ${state.applied ? ADMIN_COLORS.accentGreenBorder : state.dryRunReady ? ADMIN_COLORS.accentAmberBorder : ADMIN_COLORS.surfaceBorder}`, borderRadius:9, background:ADMIN_COLORS.surfaceBase }}>
-              <div style={{ display:"flex", alignItems:"flex-start", justifyContent:"space-between", gap:10, marginBottom:6 }}>
+            <div key={definition.id} style={{ padding: "var(--z-space-35)", border:`1px solid ${state.applied ? ADMIN_COLORS.accentGreenBorder : state.dryRunReady ? ADMIN_COLORS.accentAmberBorder : ADMIN_COLORS.surfaceBorder}`, borderRadius: "var(--z-radius-md)", background:ADMIN_COLORS.surfaceBase }}>
+              <div style={{ display:"flex", alignItems:"flex-start", justifyContent:"space-between", gap: "var(--z-space-25)", marginBottom: "var(--z-space-15)" }}>
                 <div style={{ color:ADMIN_COLORS.textPrimary, fontWeight:700, fontSize:13 }}>{definition.title}</div>
                 <span style={{ color:state.applied ? ADMIN_COLORS.accentGreen : state.dryRunReady ? ADMIN_COLORS.accentAmber : ADMIN_COLORS.textSubtle, fontSize:9, fontFamily:ADMIN_TYPE.fontMono, letterSpacing:"0.12em", textTransform:"uppercase" }}>
                   {state.applied ? "Applied" : state.dryRunReady ? "Ready" : "Dry run first"}
                 </span>
               </div>
-              <div style={{ color:ADMIN_COLORS.textMuted, fontSize:11, lineHeight:1.5, margin:"5px 0 10px" }}>{definition.description}</div>
-              <div style={{ display:"flex", gap:6, flexWrap:"wrap", marginBottom:10 }}>
+              <div style={{ color:ADMIN_COLORS.textMuted, fontSize:11, lineHeight:1.5, margin: "var(--z-space-15) var(--z-space-0) var(--z-space-25)" }}>{definition.description}</div>
+              <div style={{ display:"flex", gap: "var(--z-space-15)", flexWrap:"wrap", marginBottom: "var(--z-space-25)" }}>
                 <span style={STYLES.stepPill}>1. Dry run</span>
                 <span style={STYLES.stepPill}>2. Review report</span>
                 <span style={STYLES.stepPill}>3. Apply</span>
               </div>
               {state.report && <MigrationReport report={state.report} />}
-              {state.error && <div style={{ color:ADMIN_COLORS.accentRed, fontSize:11, marginBottom:8 }}>{state.error}</div>}
-              {state.applied && <div style={{ color:ADMIN_COLORS.accentGreen, fontSize:11, marginBottom:8 }}>Production apply completed.</div>}
-              <div style={{ display:"flex", gap:8 }}>
+              {state.error && <div style={{ color:ADMIN_COLORS.accentRed, fontSize:11, marginBottom: "var(--z-space-2)" }}>{state.error}</div>}
+              {state.applied && <div style={{ color:ADMIN_COLORS.accentGreen, fontSize:11, marginBottom: "var(--z-space-2)" }}>Production apply completed.</div>}
+              <div style={{ display:"flex", gap: "var(--z-space-2)" }}>
                 <MigrationButton label={state.running === "dry" ? "Running dry run..." : "Dry run"} disabled={!canWrite || Boolean(state.running)} onClick={() => execute(definition, false)} />
                 <MigrationButton label={state.running === "apply" ? "Applying..." : "Apply"} danger disabled={!canWrite || Boolean(state.running) || !state.dryRunReady} onClick={() => execute(definition, true)} />
               </div>
@@ -334,7 +334,7 @@ function LearningMigrationPanel({ canWrite }) {
           );
         })}
       </div>
-      {!canWrite && <div style={{ color:ADMIN_COLORS.textSubtle, fontSize:10, marginTop:8 }}>Users write permission is required.</div>}
+      {!canWrite && <div style={{ color:ADMIN_COLORS.textSubtle, fontSize:10, marginTop: "var(--z-space-2)" }}>Users write permission is required.</div>}
     </section>
   );
 }
@@ -343,7 +343,7 @@ function MigrationReport({ report }) {
   const fields = ["users", "eligibleUsers", "migrated", "skipped", "learningBackfilled", "profilesWritten", "activeProfiles", "collectingProfiles"];
   const entries = fields.filter(key => report[key] != null).map(key => [key, report[key]]);
   return (
-    <div style={{ display:"flex", flexWrap:"wrap", gap:6, marginBottom:9 }}>
+    <div style={{ display:"flex", flexWrap:"wrap", gap: "var(--z-space-15)", marginBottom: "var(--z-space-25)" }}>
       <span style={{ color:report.dryRun ? ADMIN_COLORS.accentAmber : ADMIN_COLORS.accentGreen, fontSize:10, fontFamily:ADMIN_TYPE.fontMono }}>{report.dryRun ? "DRY RUN" : "APPLIED"}</span>
       {entries.map(([key, value]) => <span key={key} style={{ color:ADMIN_COLORS.textMuted, fontSize:10, fontFamily:ADMIN_TYPE.fontMono }}>{key}: {value}</span>)}
     </div>
@@ -354,7 +354,7 @@ function MigrationButton({ label, disabled, danger = false, onClick }) {
   const color = danger ? ADMIN_COLORS.accentRed : ADMIN_COLORS.accentGreen;
   return (
     <button onClick={onClick} disabled={disabled} style={{
-      ...ADMIN_S.btn, padding:"5px 10px", fontSize:10, fontFamily:ADMIN_TYPE.fontMono,
+      ...ADMIN_S.btn, padding: "var(--z-space-15) var(--z-space-25)", fontSize:10, fontFamily:ADMIN_TYPE.fontMono,
       color, background:"transparent", border:`1px solid ${danger ? ADMIN_COLORS.accentRedBorder : ADMIN_COLORS.accentGreenBorder}`,
       opacity:disabled ? 0.4 : 1, cursor:disabled ? "not-allowed" : "pointer",
     }}>{label}</button>
@@ -363,7 +363,7 @@ function MigrationButton({ label, disabled, danger = false, onClick }) {
 
 function Stat({ label, value, color }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "var(--z-space-05)" }}>
       <div style={{
         fontFamily: ADMIN_TYPE.fontDisplay,
         fontSize: 22, fontWeight: 700, color,
@@ -383,7 +383,7 @@ function Avatar({ email, isAdmin }) {
   return (
     <div style={{
       width: 30, height: 30, flexShrink: 0,
-      borderRadius: 6,
+      borderRadius: "var(--z-radius-sm)",
       background: isAdmin
         ? ADMIN_COLORS.accentGreenBg
         : ADMIN_COLORS.surfaceSunken,
@@ -440,11 +440,11 @@ function RoleToggleBtn({ isAdmin, saving, disabled, onClick }) {
         fontSize: 10,
         letterSpacing: "0.12em",
         textTransform: "uppercase",
-        padding: "5px 12px",
+        padding: "var(--z-space-15) var(--z-space-3)",
         cursor: saving ? "wait" : disabled ? "not-allowed" : "pointer",
         opacity: saving || disabled ? 0.6 : 1,
         transition: "background 0.12s, border-color 0.12s, opacity 0.12s",
-        display: "inline-flex", alignItems: "center", gap: 6,
+        display: "inline-flex", alignItems: "center", gap: "var(--z-space-15)",
       }}
     >
       {disabled ? (
@@ -480,17 +480,17 @@ function SkeletonRows() {
             <tr key={i} style={STYLES.tr}>
               <td style={STYLES.td}>
                 <div style={STYLES.userRow}>
-                  <div style={{ ...STYLES.skel, width: 30, height: 30, borderRadius: 6 }} />
+                  <div style={{ ...STYLES.skel, width: 30, height: 30, borderRadius: "var(--z-radius-sm)" }} />
                   <div>
-                    <div style={{ ...STYLES.skel, width: 180, height: 11, marginBottom: 6 }} />
+                    <div style={{ ...STYLES.skel, width: 180, height: 11, marginBottom: "var(--z-space-15)" }} />
                     <div style={{ ...STYLES.skel, width: 120, height: 9 }} />
                   </div>
                 </div>
               </td>
-              <td style={STYLES.td}><div style={{ ...STYLES.skel, width: 50, height: 16, borderRadius: 4 }} /></td>
+              <td style={STYLES.td}><div style={{ ...STYLES.skel, width: 50, height: 16, borderRadius: "var(--z-radius-sm)" }} /></td>
               <td style={STYLES.td}><div style={{ ...STYLES.skel, width: 100, height: 11 }} /></td>
               <td style={{ ...STYLES.td, textAlign: "right" }}>
-                <div style={{ ...STYLES.skel, width: 90, height: 22, borderRadius: 6, display: "inline-block" }} />
+                <div style={{ ...STYLES.skel, width: 90, height: 22, borderRadius: "var(--z-radius-sm)", display: "inline-block" }} />
               </td>
             </tr>
           ))}
@@ -509,7 +509,7 @@ function EmptyState({ search, filter }) {
   return (
     <div style={STYLES.empty}>
       <UserGlyph color={ADMIN_COLORS.textDisabled} size={28} />
-      <div style={{ marginTop: 10, color: ADMIN_COLORS.textMuted, fontSize: 13 }}>{reason}</div>
+      <div style={{ marginTop: "var(--z-space-25)", color: ADMIN_COLORS.textMuted, fontSize: 13 }}>{reason}</div>
     </div>
   );
 }
@@ -517,17 +517,17 @@ function EmptyState({ search, filter }) {
 function ErrorState({ message, onRetry }) {
   return (
     <div style={{
-      padding: "24px 20px",
+      padding: "var(--z-space-5) calc(var(--z-space-4) + var(--z-space-1))",
       background: ADMIN_COLORS.accentRedBg,
       border: `1px solid ${ADMIN_COLORS.accentRedBorder}`,
-      borderRadius: 8,
+      borderRadius: "var(--z-radius-md)",
       color: ADMIN_COLORS.accentRed,
-      display: "flex", alignItems: "center", gap: 14,
-      marginTop: 8,
+      display: "flex", alignItems: "center", gap: "var(--z-space-35)",
+      marginTop: "var(--z-space-2)",
     }}>
       <div style={{ flexShrink: 0, fontSize: 18 }}>⚠</div>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 4 }}>Failed to load users</div>
+        <div style={{ fontWeight: 600, fontSize: 13, marginBottom: "var(--z-space-1)" }}>Failed to load users</div>
         <div style={{ fontSize: 12, opacity: 0.85, wordBreak: "break-word" }}>{message}</div>
       </div>
       <button
@@ -538,7 +538,7 @@ function ErrorState({ message, onRetry }) {
           color: ADMIN_COLORS.accentRed,
           border: `1px solid ${ADMIN_COLORS.accentRedBorder}`,
           fontSize: 11,
-          padding: "5px 12px",
+          padding: "var(--z-space-15) var(--z-space-3)",
           flexShrink: 0,
         }}
       >Retry</button>
@@ -597,7 +597,7 @@ if (typeof document !== "undefined" && !document.getElementById("admin-users-ani
 // ─────────────────────────────────────────────────────────────
 const STYLES = {
   root: {
-    padding: "0 0 40px",
+    padding: "var(--z-space-0) var(--z-space-0) 40px",
     color: ADMIN_COLORS.textPrimary,
     fontFamily: ADMIN_TYPE.fontFamily,
   },
@@ -606,15 +606,15 @@ const STYLES = {
     display: "flex",
     alignItems: "flex-end",
     justifyContent: "space-between",
-    gap: 24,
-    marginBottom: 20,
-    paddingBottom: 18,
+    gap: "var(--z-space-5)",
+    marginBottom: "calc(var(--z-space-4) + var(--z-space-1))",
+    paddingBottom: "calc(var(--z-space-4) + var(--z-space-1))",
     borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
   },
   kicker: {
     ...ADMIN_TYPE.caption,
     color: ADMIN_COLORS.accentGreen,
-    marginBottom: 6,
+    marginBottom: "var(--z-space-15)",
   },
   title: {
     margin: 0,
@@ -624,23 +624,23 @@ const STYLES = {
     letterSpacing: "-0.01em",
   },
   statRow: {
-    display: "flex", gap: 32, alignItems: "flex-end",
+    display: "flex", gap: "var(--z-space-6)", alignItems: "flex-end",
   },
 
   toolbar: {
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 12,
-    marginBottom: 14,
+    gap: "var(--z-space-3)",
+    marginBottom: "var(--z-space-35)",
     flexWrap: "wrap",
   },
   searchBox: {
-    display: "flex", alignItems: "center", gap: 8,
+    display: "flex", alignItems: "center", gap: "var(--z-space-2)",
     background: ADMIN_COLORS.surfaceSunken,
     border: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
-    borderRadius: 6,
-    padding: "0 10px",
+    borderRadius: "var(--z-radius-sm)",
+    padding: "var(--z-space-0) var(--z-space-25)",
     minWidth: 280,
     flex: "1 1 320px",
     maxWidth: 480,
@@ -653,7 +653,7 @@ const STYLES = {
     color: ADMIN_COLORS.textPrimary,
     fontFamily: ADMIN_TYPE.fontFamily,
     fontSize: 13,
-    padding: "8px 0",
+    padding: "var(--z-space-2) var(--z-space-0)",
   },
   searchClear: {
     background: "transparent",
@@ -661,8 +661,8 @@ const STYLES = {
     color: ADMIN_COLORS.textSubtle,
     cursor: "pointer",
     fontSize: 11,
-    padding: "2px 4px",
-    borderRadius: 3,
+    padding: "var(--z-space-05) var(--z-space-1)",
+    borderRadius: "var(--z-radius-sm)",
     flexShrink: 0,
   },
 
@@ -670,23 +670,23 @@ const STYLES = {
     display: "flex",
     background: ADMIN_COLORS.surfaceSunken,
     border: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
-    borderRadius: 6,
-    padding: 2,
-    gap: 2,
+    borderRadius: "var(--z-radius-sm)",
+    padding: "var(--z-space-05)",
+    gap: "var(--z-space-05)",
     flexShrink: 0,
   },
   segBtn: {
     display: "inline-flex",
     alignItems: "center",
-    gap: 6,
+    gap: "var(--z-space-15)",
     background: "transparent",
     border: "1px solid transparent",
     color: ADMIN_COLORS.textMuted,
     fontFamily: ADMIN_TYPE.fontFamily,
     fontSize: 11,
     fontWeight: 600,
-    padding: "5px 10px",
-    borderRadius: 4,
+    padding: "var(--z-space-15) var(--z-space-25)",
+    borderRadius: "var(--z-radius-sm)",
     cursor: "pointer",
     letterSpacing: "0.02em",
     transition: "background 0.12s, color 0.12s, border-color 0.12s",
@@ -701,7 +701,7 @@ const STYLES = {
   tableWrap: {
     background: ADMIN_COLORS.surfaceSunken,
     border: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
-    borderRadius: 8,
+    borderRadius: "var(--z-radius-md)",
     overflow: "hidden",
     boxShadow: ADMIN_SHADOW.sm,
   },
@@ -717,7 +717,7 @@ const STYLES = {
     color: ADMIN_COLORS.textSubtle,
     letterSpacing: "0.16em",
     textTransform: "uppercase",
-    padding: "10px 16px",
+    padding: "var(--z-space-25) var(--z-space-4)",
     background: ADMIN_COLORS.surfaceBase,
     borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
   },
@@ -726,14 +726,14 @@ const STYLES = {
     transition: "background 0.1s",
   },
   td: {
-    padding: "12px 16px",
+    padding: "var(--z-space-3) var(--z-space-4)",
     fontSize: 12,
     color: ADMIN_COLORS.textSecondary,
     verticalAlign: "middle",
   },
 
   userRow: {
-    display: "flex", alignItems: "center", gap: 10, minWidth: 0,
+    display: "flex", alignItems: "center", gap: "var(--z-space-25)", minWidth: 0,
   },
   email: {
     color: ADMIN_COLORS.textPrimary,
@@ -748,7 +748,7 @@ const STYLES = {
     fontSize: 10,
     color: ADMIN_COLORS.textSubtle,
     fontFamily: ADMIN_TYPE.fontMono,
-    marginTop: 2,
+    marginTop: "var(--z-space-05)",
     whiteSpace: "nowrap",
     overflow: "hidden",
     textOverflow: "ellipsis",
@@ -757,11 +757,11 @@ const STYLES = {
   },
 
   empty: {
-    padding: "56px 20px",
+    padding: "var(--z-space-9) calc(var(--z-space-4) + var(--z-space-1))",
     textAlign: "center",
     background: ADMIN_COLORS.surfaceSunken,
     border: `1px dashed ${ADMIN_COLORS.surfaceBorder}`,
-    borderRadius: 8,
+    borderRadius: "var(--z-radius-md)",
     display: "flex",
     flexDirection: "column",
     alignItems: "center",
@@ -771,15 +771,15 @@ const STYLES = {
     display: "block",
     background: `linear-gradient(90deg, ${ADMIN_COLORS.surfaceBase} 0%, ${ADMIN_COLORS.surfaceRaised} 50%, ${ADMIN_COLORS.surfaceBase} 100%)`,
     backgroundSize: "200% 100%",
-    borderRadius: 3,
+    borderRadius: "var(--z-radius-sm)",
     animation: "adminUsersSkel 1.4s ease-in-out infinite",
   },
   stepPill: {
     color: ADMIN_COLORS.textSubtle,
     background: ADMIN_COLORS.surfaceSunken,
     border: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
-    borderRadius: 999,
-    padding: "3px 7px",
+    borderRadius: "var(--z-radius-pill)",
+    padding: "var(--z-space-1) var(--z-space-2)",
     fontSize: 9,
     fontFamily: ADMIN_TYPE.fontMono,
     letterSpacing: "0.04em",

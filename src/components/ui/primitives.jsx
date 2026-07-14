@@ -76,7 +76,7 @@ export function TabBar({ tabs, active, onChange }) {
     <div style={{ display: "grid", gridTemplateColumns: `repeat(${tabs.length}, 1fr)`, borderBottom: "1px solid var(--z-border)", marginBottom: C.space4 }}>
       {tabs.map(([id, label]) => (
         <button key={id} onClick={() => onChange(id)} style={{
-          minWidth: 0, padding: "10px var(--z-space-1)", background: "none", border: "none",
+          minWidth: 0, padding: "var(--z-space-25) var(--z-space-1)", background: "none", border: "none",
           borderBottom: `2px solid ${active === id ? C.accent : "transparent"}`,
           fontSize: C.textSm, letterSpacing: C.trackingCaps, cursor: "pointer",
           fontFamily: C.fontBody, fontWeight: 700, lineHeight: "var(--z-leading-normal)",
@@ -105,7 +105,7 @@ export function ZCard({ children, style, tone = "card" }) {
 
 export function MetricCard({ value, label, meta, color = C.textPrimary, style }) {
   return (
-    <ZCard style={{ textAlign: "center", padding: "14px var(--z-space-3)", ...style }}>
+    <ZCard style={{ textAlign: "center", padding: "var(--z-space-35) var(--z-space-3)", ...style }}>
       <div style={{
         color, fontFamily: C.fontDisplay, fontSize: C.text2xl,
         fontWeight: 800, lineHeight: 1,
@@ -133,7 +133,7 @@ export function Button({ children, onClick, disabled, variant = "ghost", style, 
       onClick={onClick}
       disabled={disabled}
       style={{
-        minHeight: 36, padding: "var(--z-space-2) 14px", borderRadius: C.radiusSm,
+        minHeight: 36, padding: "var(--z-space-2) var(--z-space-35)", borderRadius: C.radiusSm,
         border: isPrimary
           ? "1px solid rgba(var(--z-accent-rgb), 0.36)"
           : isDanger
@@ -153,11 +153,11 @@ export function Button({ children, onClick, disabled, variant = "ghost", style, 
 
 export function EmptyState({ title, body, action, style }) {
   return (
-    <ZCard style={{ padding: "18px var(--z-space-4)", textAlign: "center", ...style }}>
+    <ZCard style={{ padding: "calc(var(--z-space-4) + var(--z-space-05)) var(--z-space-4)", textAlign: "center", ...style }}>
       <h3 style={{ margin: 0, color: C.textPrimary, fontFamily: C.fontDisplay, fontSize: C.textXl, fontWeight: 800 }}>
         {title}
       </h3>
-      {body && <p style={{ margin: "var(--z-space-2) 0 0", color: C.textDim, fontSize: C.textBase, lineHeight: C.leadingRelaxed }}>{body}</p>}
+      {body && <p style={{ margin: "var(--z-space-2) var(--z-space-0) var(--z-space-0)", color: C.textDim, fontSize: C.textBase, lineHeight: C.leadingRelaxed }}>{body}</p>}
       {action && <div style={{ marginTop: C.space3 }}>{action}</div>}
     </ZCard>
   );
@@ -176,7 +176,7 @@ export function SettingRow({ label, sublabel, action, onClick, style }) {
   );
   const rowStyle = {
     width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between",
-    gap: C.space3, padding: "14px 0", background: "transparent", border: "none",
+    gap: C.space3, padding: "var(--z-space-35) var(--z-space-0)", background: "transparent", border: "none",
     borderBottom: "1px solid var(--z-border-muted)", textAlign: "left", ...style,
   };
 

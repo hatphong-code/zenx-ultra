@@ -94,7 +94,7 @@ function TopoPattern({ opacity = 0.4 }) {
 // ─── ZENX LOGO ────────────────────────────────────────────────────────────────
 function ZenXLogo() {
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+    <div style={{ display: "flex", alignItems: "center", gap: "var(--z-space-2)" }}>
       <svg width="22" height="22" viewBox="0 0 32 32" fill="none">
         <path d="M2 26 L10 14 L15 20 L19 12 L24 18 L30 6"
           stroke={T.summit} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -141,10 +141,10 @@ function TabButton({ tab, active, onClick }) {
     <button
       onClick={onClick}
       style={{
-        display: "flex", alignItems: "center", gap: 4,
+        display: "flex", alignItems: "center", gap: "var(--z-space-1)",
         background: active ? `${accentColor}1F` : "transparent",
         border: `1px solid ${active ? `${accentColor}55` : "transparent"}`,
-        borderRadius: 6, padding: "6px 7px",
+        borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-15) var(--z-space-2)",
         fontFamily: T.fontMono, fontSize: 9, fontWeight: 700,
         letterSpacing: "0.06em", textTransform: "uppercase",
         color,
@@ -208,7 +208,7 @@ export default function AdminApp({ user }) {
 
   const centerStyle = {
     display: "flex", alignItems: "center", justifyContent: "center",
-    flex: 1, flexDirection: "column", gap: 12,
+    flex: 1, flexDirection: "column", gap: "var(--z-space-3)",
   };
 
   if (loading) return (
@@ -231,7 +231,7 @@ export default function AdminApp({ user }) {
         <button
           style={{
             fontFamily: T.fontMono, fontSize: 10, letterSpacing: "0.08em",
-            padding: "6px 14px", borderRadius: 6,
+            padding: "var(--z-space-15) var(--z-space-35)", borderRadius: "var(--z-radius-sm)",
             border: `1px solid ${T.border}`, background: "transparent",
             color: T.inkMuted, cursor: "pointer",
           }}
@@ -282,12 +282,12 @@ export default function AdminApp({ user }) {
         <TopoPattern opacity={0.4} />
         <div style={{
           position: "relative",
-          height: 58, padding: "0 8px",
+          height: 58, padding: "var(--z-space-0) var(--z-space-2)",
           minWidth: 0,
-          display: "flex", alignItems: "center", gap: 8,
+          display: "flex", alignItems: "center", gap: "var(--z-space-2)",
         }}>
           {/* Logo + admin badge */}
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 2, flexShrink: 0, minWidth: 68 }}>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "var(--z-space-05)", flexShrink: 0, minWidth: 68 }}>
             <ZenXLogo />
             <span style={{
               fontFamily: T.fontMono, fontSize: 9, fontWeight: 700,
@@ -295,12 +295,12 @@ export default function AdminApp({ user }) {
               color: T.trail,
               border: `1px solid ${T.trailBorder}`,
               background: T.trailBg,
-              padding: "2px 7px", borderRadius: 3,
+              padding: "var(--z-space-05) var(--z-space-2)", borderRadius: "var(--z-radius-sm)",
             }}>{isAdmin ? "Admin" : role}</span>
           </div>
 
           {/* Tabs — right-aligned */}
-          <div style={{ marginLeft: "auto", display: "flex", gap: 1, alignItems: "center", flexShrink: 1, minWidth: 0, overflow: "hidden" }}>
+          <div style={{ marginLeft: "auto", display: "flex", gap: "var(--z-space-05)", alignItems: "center", flexShrink: 1, minWidth: 0, overflow: "hidden" }}>
             {visibleTabs.map(tab => (
               <TabButton
                 key={tab.id}
@@ -315,9 +315,9 @@ export default function AdminApp({ user }) {
           <div style={{ width: 1, height: 22, background: "rgba(255,255,255,0.06)", flexShrink: 0 }} />
 
           {/* User */}
-          <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--z-space-15)", flexShrink: 0 }}>
             <div style={{
-              width: 28, height: 28, borderRadius: 6,
+              width: 28, height: 28, borderRadius: "var(--z-radius-sm)",
               background: `linear-gradient(135deg, ${T.summit}, ${T.trail})`,
               display: "flex", alignItems: "center", justifyContent: "center",
               fontFamily: T.fontDisplay, fontWeight: 800, fontSize: 11,
@@ -328,7 +328,7 @@ export default function AdminApp({ user }) {
               style={{
                 background: "transparent",
                 border: `1px solid ${T.border}`,
-                borderRadius: 6, padding: "5px 7px",
+                borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-15) var(--z-space-2)",
                 fontFamily: T.fontMono, fontSize: 9, fontWeight: 600,
                 letterSpacing: "0.08em", textTransform: "uppercase",
                 color: T.inkMuted, cursor: "pointer",
@@ -340,7 +340,7 @@ export default function AdminApp({ user }) {
               style={{
                 background: "transparent",
                 border: `1px solid ${T.bloodBorder}`,
-                borderRadius: 6, padding: "5px 7px",
+                borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-15) var(--z-space-2)",
                 fontFamily: T.fontMono, fontSize: 10, fontWeight: 600,
                 letterSpacing: "0.1em", textTransform: "uppercase",
                 color: T.blood, cursor: "pointer",
@@ -386,7 +386,7 @@ export default function AdminApp({ user }) {
           <div style={{
             height: "100%",
             overflowY: "auto",
-            padding: "28px 40px 48px",
+            padding: "var(--z-space-6) 40px 48px",
             boxSizing: "border-box",
           }}>
             {activeTab === "gear"   && can("gear", "read")   && <AdminGearTab   db={db} />}

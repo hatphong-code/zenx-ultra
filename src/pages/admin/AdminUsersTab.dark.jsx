@@ -239,7 +239,7 @@ export default function AdminUsersTab({ db }) {
 
 function Stat({ label, value, color }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "var(--z-space-05)" }}>
       <div style={{
         fontFamily: ADMIN_TYPE.fontDisplay,
         fontSize: 22, fontWeight: 700, color,
@@ -259,7 +259,7 @@ function Avatar({ email, isAdmin }) {
   return (
     <div style={{
       width: 30, height: 30, flexShrink: 0,
-      borderRadius: 6,
+      borderRadius: "var(--z-radius-sm)",
       background: isAdmin
         ? ADMIN_COLORS.accentGreenBg
         : ADMIN_COLORS.surfaceSunken,
@@ -316,11 +316,11 @@ function RoleToggleBtn({ isAdmin, saving, onClick }) {
         fontSize: 10,
         letterSpacing: "0.12em",
         textTransform: "uppercase",
-        padding: "5px 12px",
+        padding: "var(--z-space-15) var(--z-space-3)",
         cursor: saving ? "wait" : "pointer",
         opacity: saving ? 0.6 : 1,
         transition: "background 0.12s, border-color 0.12s, opacity 0.12s",
-        display: "inline-flex", alignItems: "center", gap: 6,
+        display: "inline-flex", alignItems: "center", gap: "var(--z-space-15)",
       }}
     >
       {saving ? (
@@ -354,17 +354,17 @@ function SkeletonRows() {
             <tr key={i} style={STYLES.tr}>
               <td style={STYLES.td}>
                 <div style={STYLES.userRow}>
-                  <div style={{ ...STYLES.skel, width: 30, height: 30, borderRadius: 6 }} />
+                  <div style={{ ...STYLES.skel, width: 30, height: 30, borderRadius: "var(--z-radius-sm)" }} />
                   <div>
-                    <div style={{ ...STYLES.skel, width: 180, height: 11, marginBottom: 6 }} />
+                    <div style={{ ...STYLES.skel, width: 180, height: 11, marginBottom: "var(--z-space-15)" }} />
                     <div style={{ ...STYLES.skel, width: 120, height: 9 }} />
                   </div>
                 </div>
               </td>
-              <td style={STYLES.td}><div style={{ ...STYLES.skel, width: 50, height: 16, borderRadius: 4 }} /></td>
+              <td style={STYLES.td}><div style={{ ...STYLES.skel, width: 50, height: 16, borderRadius: "var(--z-radius-sm)" }} /></td>
               <td style={STYLES.td}><div style={{ ...STYLES.skel, width: 100, height: 11 }} /></td>
               <td style={{ ...STYLES.td, textAlign: "right" }}>
-                <div style={{ ...STYLES.skel, width: 90, height: 22, borderRadius: 6, display: "inline-block" }} />
+                <div style={{ ...STYLES.skel, width: 90, height: 22, borderRadius: "var(--z-radius-sm)", display: "inline-block" }} />
               </td>
             </tr>
           ))}
@@ -383,7 +383,7 @@ function EmptyState({ search, filter }) {
   return (
     <div style={STYLES.empty}>
       <UserGlyph color={ADMIN_COLORS.textDisabled} size={28} />
-      <div style={{ marginTop: 10, color: ADMIN_COLORS.textMuted, fontSize: 13 }}>{reason}</div>
+      <div style={{ marginTop: "var(--z-space-25)", color: ADMIN_COLORS.textMuted, fontSize: 13 }}>{reason}</div>
     </div>
   );
 }
@@ -391,17 +391,17 @@ function EmptyState({ search, filter }) {
 function ErrorState({ message, onRetry }) {
   return (
     <div style={{
-      padding: "24px 20px",
+      padding: "var(--z-space-5) calc(var(--z-space-4) + var(--z-space-1))",
       background: ADMIN_COLORS.accentRedBg,
       border: `1px solid ${ADMIN_COLORS.accentRedBorder}`,
-      borderRadius: 8,
+      borderRadius: "var(--z-radius-md)",
       color: ADMIN_COLORS.accentRed,
-      display: "flex", alignItems: "center", gap: 14,
-      marginTop: 8,
+      display: "flex", alignItems: "center", gap: "var(--z-space-35)",
+      marginTop: "var(--z-space-2)",
     }}>
       <div style={{ flexShrink: 0, fontSize: 18 }}>⚠</div>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 4 }}>Failed to load users</div>
+        <div style={{ fontWeight: 600, fontSize: 13, marginBottom: "var(--z-space-1)" }}>Failed to load users</div>
         <div style={{ fontSize: 12, opacity: 0.85, wordBreak: "break-word" }}>{message}</div>
       </div>
       <button
@@ -412,7 +412,7 @@ function ErrorState({ message, onRetry }) {
           color: ADMIN_COLORS.accentRed,
           border: `1px solid ${ADMIN_COLORS.accentRedBorder}`,
           fontSize: 11,
-          padding: "5px 12px",
+          padding: "var(--z-space-15) var(--z-space-3)",
           flexShrink: 0,
         }}
       >Retry</button>
@@ -471,7 +471,7 @@ if (typeof document !== "undefined" && !document.getElementById("admin-users-ani
 // ─────────────────────────────────────────────────────────────
 const STYLES = {
   root: {
-    padding: "0 0 40px",
+    padding: "var(--z-space-0) var(--z-space-0) 40px",
     color: ADMIN_COLORS.textPrimary,
     fontFamily: ADMIN_TYPE.fontFamily,
   },
@@ -480,15 +480,15 @@ const STYLES = {
     display: "flex",
     alignItems: "flex-end",
     justifyContent: "space-between",
-    gap: 24,
-    marginBottom: 20,
-    paddingBottom: 18,
+    gap: "var(--z-space-5)",
+    marginBottom: "calc(var(--z-space-4) + var(--z-space-1))",
+    paddingBottom: "calc(var(--z-space-4) + var(--z-space-1))",
     borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
   },
   kicker: {
     ...ADMIN_TYPE.caption,
     color: ADMIN_COLORS.accentGreen,
-    marginBottom: 6,
+    marginBottom: "var(--z-space-15)",
   },
   title: {
     margin: 0,
@@ -498,23 +498,23 @@ const STYLES = {
     letterSpacing: "-0.01em",
   },
   statRow: {
-    display: "flex", gap: 32, alignItems: "flex-end",
+    display: "flex", gap: "var(--z-space-6)", alignItems: "flex-end",
   },
 
   toolbar: {
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 12,
-    marginBottom: 14,
+    gap: "var(--z-space-3)",
+    marginBottom: "var(--z-space-35)",
     flexWrap: "wrap",
   },
   searchBox: {
-    display: "flex", alignItems: "center", gap: 8,
+    display: "flex", alignItems: "center", gap: "var(--z-space-2)",
     background: ADMIN_COLORS.surfaceSunken,
     border: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
-    borderRadius: 6,
-    padding: "0 10px",
+    borderRadius: "var(--z-radius-sm)",
+    padding: "var(--z-space-0) var(--z-space-25)",
     minWidth: 280,
     flex: "1 1 320px",
     maxWidth: 480,
@@ -527,7 +527,7 @@ const STYLES = {
     color: ADMIN_COLORS.textPrimary,
     fontFamily: ADMIN_TYPE.fontFamily,
     fontSize: 13,
-    padding: "8px 0",
+    padding: "var(--z-space-2) var(--z-space-0)",
   },
   searchClear: {
     background: "transparent",
@@ -535,8 +535,8 @@ const STYLES = {
     color: ADMIN_COLORS.textSubtle,
     cursor: "pointer",
     fontSize: 11,
-    padding: "2px 4px",
-    borderRadius: 3,
+    padding: "var(--z-space-05) var(--z-space-1)",
+    borderRadius: "var(--z-radius-sm)",
     flexShrink: 0,
   },
 
@@ -544,23 +544,23 @@ const STYLES = {
     display: "flex",
     background: ADMIN_COLORS.surfaceSunken,
     border: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
-    borderRadius: 6,
-    padding: 2,
-    gap: 2,
+    borderRadius: "var(--z-radius-sm)",
+    padding: "var(--z-space-05)",
+    gap: "var(--z-space-05)",
     flexShrink: 0,
   },
   segBtn: {
     display: "inline-flex",
     alignItems: "center",
-    gap: 6,
+    gap: "var(--z-space-15)",
     background: "transparent",
     border: "1px solid transparent",
     color: ADMIN_COLORS.textMuted,
     fontFamily: ADMIN_TYPE.fontFamily,
     fontSize: 11,
     fontWeight: 600,
-    padding: "5px 10px",
-    borderRadius: 4,
+    padding: "var(--z-space-15) var(--z-space-25)",
+    borderRadius: "var(--z-radius-sm)",
     cursor: "pointer",
     letterSpacing: "0.02em",
     transition: "background 0.12s, color 0.12s, border-color 0.12s",
@@ -575,7 +575,7 @@ const STYLES = {
   tableWrap: {
     background: ADMIN_COLORS.surfaceSunken,
     border: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
-    borderRadius: 8,
+    borderRadius: "var(--z-radius-md)",
     overflow: "hidden",
     boxShadow: ADMIN_SHADOW.sm,
   },
@@ -591,7 +591,7 @@ const STYLES = {
     color: ADMIN_COLORS.textSubtle,
     letterSpacing: "0.16em",
     textTransform: "uppercase",
-    padding: "10px 16px",
+    padding: "var(--z-space-25) var(--z-space-4)",
     background: ADMIN_COLORS.surfaceBase,
     borderBottom: `1px solid ${ADMIN_COLORS.surfaceBorder}`,
   },
@@ -600,14 +600,14 @@ const STYLES = {
     transition: "background 0.1s",
   },
   td: {
-    padding: "12px 16px",
+    padding: "var(--z-space-3) var(--z-space-4)",
     fontSize: 12,
     color: ADMIN_COLORS.textSecondary,
     verticalAlign: "middle",
   },
 
   userRow: {
-    display: "flex", alignItems: "center", gap: 10, minWidth: 0,
+    display: "flex", alignItems: "center", gap: "var(--z-space-25)", minWidth: 0,
   },
   email: {
     color: ADMIN_COLORS.textPrimary,
@@ -622,7 +622,7 @@ const STYLES = {
     fontSize: 10,
     color: ADMIN_COLORS.textSubtle,
     fontFamily: ADMIN_TYPE.fontMono,
-    marginTop: 2,
+    marginTop: "var(--z-space-05)",
     whiteSpace: "nowrap",
     overflow: "hidden",
     textOverflow: "ellipsis",
@@ -631,11 +631,11 @@ const STYLES = {
   },
 
   empty: {
-    padding: "56px 20px",
+    padding: "var(--z-space-9) calc(var(--z-space-4) + var(--z-space-1))",
     textAlign: "center",
     background: ADMIN_COLORS.surfaceSunken,
     border: `1px dashed ${ADMIN_COLORS.surfaceBorder}`,
-    borderRadius: 8,
+    borderRadius: "var(--z-radius-md)",
     display: "flex",
     flexDirection: "column",
     alignItems: "center",
@@ -645,7 +645,7 @@ const STYLES = {
     display: "block",
     background: `linear-gradient(90deg, ${ADMIN_COLORS.surfaceBase} 0%, ${ADMIN_COLORS.surfaceRaised} 50%, ${ADMIN_COLORS.surfaceBase} 100%)`,
     backgroundSize: "200% 100%",
-    borderRadius: 3,
+    borderRadius: "var(--z-radius-sm)",
     animation: "adminUsersSkel 1.4s ease-in-out infinite",
   },
 };

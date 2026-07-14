@@ -47,7 +47,7 @@ function SourceBadge({ provider, showDisplayOnly }) {
     <span style={{
       fontSize: 10, fontFamily: "var(--z-font-body)", letterSpacing: "0.08em",
       color: cfg.color, border: `1px solid color-mix(in srgb, ${cfg.color} 38%, transparent)`,
-      borderRadius: 4, padding: "1px 5px", lineHeight: 1.4,
+      borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-05) var(--z-space-15)", lineHeight: 1.4,
     }}>
       {cfg.label}{showDisplayOnly ? " ·" : ""}
     </span>
@@ -129,7 +129,7 @@ const isTrail = (surface) => surface === "trail";
 function Chip({ label, value, onChange, color = "var(--z-accent)" }) {
   return (
     <button onClick={() => onChange(!value)} style={{
-      padding: "8px 14px", borderRadius: 6, border: "1px solid",
+      padding: "var(--z-space-2) var(--z-space-35)", borderRadius: "var(--z-radius-sm)", border: "1px solid",
       fontSize: 13, letterSpacing: "0.04em", cursor: "pointer",
       fontFamily: "var(--z-font-body)", transition: "all 0.15s", background: "transparent",
       borderColor: value ? `color-mix(in srgb, ${color} 50%, transparent)` : "var(--z-border-muted)",
@@ -146,7 +146,7 @@ function MultiChip({ options, values, onChange }) {
   // values: Set or array of selected keys
   const selected = new Set(values);
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
+    <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--z-space-2)" }}>
       {options.map(([key, icon, label]) => {
         const on = selected.has(key);
         return (
@@ -155,7 +155,7 @@ function MultiChip({ options, values, onChange }) {
             on ? next.delete(key) : next.add(key);
             onChange(Array.from(next));
           }} style={{
-            padding: "7px 12px", borderRadius: 6, border: "1px solid",
+            padding: "var(--z-space-2) var(--z-space-3)", borderRadius: "var(--z-radius-sm)", border: "1px solid",
             fontSize: 12, letterSpacing: "0.05em", cursor: "pointer",
             fontFamily: "var(--z-font-body)", transition: "all 0.15s",
             borderColor: on ? "color-mix(in srgb, var(--z-indigo) 50%, transparent)" : "var(--z-border-muted)",
@@ -174,14 +174,14 @@ function Stat({ v, l }) {
   return (
     <div style={{ textAlign: "center" }}>
       <div style={{ fontSize: 13, color: "var(--z-t2)", fontFamily: "var(--z-font-body)" }}>{v}</div>
-      <div style={{ fontSize: 11, color: "var(--z-dim)", letterSpacing: "0.08em", fontFamily: "var(--z-font-body)", marginTop: 2 }}>{l}</div>
+      <div style={{ fontSize: 11, color: "var(--z-dim)", letterSpacing: "0.08em", fontFamily: "var(--z-font-body)", marginTop: "var(--z-space-05)" }}>{l}</div>
     </div>
   );
 }
 
 function Badge({ label, color = "var(--z-amber)" }) {
   return (
-    <span style={{ fontSize: 11, letterSpacing: "0.1em", color, border: `1px solid color-mix(in srgb, ${color} 31%, transparent)`, padding: "2px 7px", borderRadius: 4, fontFamily: "var(--z-font-body)" }}>
+    <span style={{ fontSize: 11, letterSpacing: "0.1em", color, border: `1px solid color-mix(in srgb, ${color} 31%, transparent)`, padding: "var(--z-space-05) var(--z-space-2)", borderRadius: "var(--z-radius-sm)", fontFamily: "var(--z-font-body)" }}>
       {label}
     </span>
   );
@@ -191,7 +191,7 @@ function NF({ label, value, onChange, ph, unit }) {
   return (
     <div>
       <label style={F.lbl}>{label}{unit && <span style={{ color: "var(--z-dim)" }}> ({unit})</span>}</label>
-      <input style={{ ...F.inp, marginTop: 5 }} type="number" inputMode="decimal"
+      <input style={{ ...F.inp, marginTop: "var(--z-space-15)" }} type="number" inputMode="decimal"
         value={value} onChange={e => onChange(e.target.value)} placeholder={ph}/>
     </div>
   );
@@ -200,15 +200,15 @@ function DF({ label, value, onChange }) {
   return (
     <div>
       <label style={F.lbl}>{label}</label>
-      <input style={{ ...F.inp, marginTop: 5 }} type="date" value={value} onChange={e => onChange(e.target.value)}/>
+      <input style={{ ...F.inp, marginTop: "var(--z-space-15)" }} type="date" value={value} onChange={e => onChange(e.target.value)}/>
     </div>
   );
 }
 function SF({ label, value, onChange, options, style }) {
   return (
-    <div style={{ marginBottom: 12, ...style }}>
+    <div style={{ marginBottom: "var(--z-space-3)", ...style }}>
       <label style={F.lbl}>{label}</label>
-      <select style={{ ...F.inp, marginTop: 5 }} value={value} onChange={e => onChange(e.target.value)}>
+      <select style={{ ...F.inp, marginTop: "var(--z-space-15)" }} value={value} onChange={e => onChange(e.target.value)}>
         {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
     </div>
@@ -216,11 +216,11 @@ function SF({ label, value, onChange, options, style }) {
 }
 function SLR({ label, value, min, max, step = 1, onChange, display, accent = "var(--z-accent)", hint }) {
   return (
-    <div style={{ marginBottom: 16 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+    <div style={{ marginBottom: "var(--z-space-4)" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "var(--z-space-15)" }}>
         <div>
           <label style={F.lbl}>{label}</label>
-          {hint && <div style={{ fontSize: 11, color: "var(--z-dim)", fontFamily: "var(--z-font-body)", marginTop: 2 }}>{hint}</div>}
+          {hint && <div style={{ fontSize: 11, color: "var(--z-dim)", fontFamily: "var(--z-font-body)", marginTop: "var(--z-space-05)" }}>{hint}</div>}
         </div>
         <span style={{ fontSize: 13, color: accent, fontFamily: "var(--z-font-body)", fontWeight: 600 }}>{display}</span>
       </div>
@@ -241,24 +241,24 @@ function WeekCard({ wk, prevScore, i, t, defaultExpanded = false }) {
     <motion.div style={F.histCard}
       initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}
     >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 10 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "var(--z-space-25)" }}>
         <div>
           <span style={{ fontSize: 13, color: "var(--z-muted)", fontFamily: "var(--z-font-body)" }}>{wk.weekId}</span>
-          <div style={{ marginTop: 3 }}>
-            <span style={{ fontSize: 11, letterSpacing: "0.1em", color: status.color, border: `1px solid color-mix(in srgb, ${status.color} 25%, transparent)`, padding: "2px 7px", borderRadius: 4, fontFamily: "var(--z-font-body)" }}>
+          <div style={{ marginTop: "var(--z-space-1)" }}>
+            <span style={{ fontSize: 11, letterSpacing: "0.1em", color: status.color, border: `1px solid color-mix(in srgb, ${status.color} 25%, transparent)`, padding: "var(--z-space-05) var(--z-space-2)", borderRadius: "var(--z-radius-sm)", fontFamily: "var(--z-font-body)" }}>
               {status.label}
             </span>
           </div>
         </div>
         <div style={{ textAlign: "right" }}>
           <span style={{ fontSize: 26, fontFamily: "'Noto Serif Display',serif", color: status.color }}>{score}</span>
-          <div style={{ fontSize: 11, marginTop: 2 }}>
+          <div style={{ fontSize: 11, marginTop: "var(--z-space-05)" }}>
             <TrendArrow current={score} previous={prevScore}/>
           </div>
         </div>
       </div>
 
-      <div style={{ display: "flex", gap: 20, marginBottom: 8 }}>
+      <div style={{ display: "flex", gap: "calc(var(--z-space-4) + var(--z-space-1))", marginBottom: "var(--z-space-2)" }}>
         <Stat v={safeVal(wk.totalDistance, "km")}  l={t.training.statDist}/>
         <Stat v={safeVal(wk.totalVertical, "m+")}   l={t.training.statVert}/>
         <Stat v={safeVal(wk.longestRunKm, "km")}    l={t.training.statLong}/>
@@ -267,7 +267,7 @@ function WeekCard({ wk, prevScore, i, t, defaultExpanded = false }) {
 
       {/* v2 fueling data */}
       {(wk.avgGelRatio !== undefined && wk.trailSessionCount > 0) && (
-        <div style={{ marginBottom: 8, display: "flex", gap: 8, alignItems: "center" }}>
+        <div style={{ marginBottom: "var(--z-space-2)", display: "flex", gap: "var(--z-space-2)", alignItems: "center" }}>
           <span style={{ fontSize: 11, color: "var(--z-dim)", fontFamily: "var(--z-font-body)" }}>
             {t.training.fuelingData}:
           </span>
@@ -276,21 +276,21 @@ function WeekCard({ wk, prevScore, i, t, defaultExpanded = false }) {
         </div>
       )}
 
-      <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
+      <div style={{ display: "flex", gap: "var(--z-space-15)", marginBottom: "var(--z-space-2)" }}>
         {wk.hadBackToBack      && <Badge label="B2B"/>}
         {wk.hadNightRun        && <Badge label={wk.nightTotalHours > 0 ? `NIGHT ${wk.nightTotalHours}h` : "NIGHT"} color="var(--z-purple)"/>}
         {wk.hadStrengthSession && <Badge label="STR"   color="var(--z-indigo)"/>}
       </div>
 
       <button onClick={() => setExpanded(e => !e)}
-        style={{ background: "none", border: "none", cursor: "pointer", fontSize: 11, color: "var(--z-dim)", fontFamily: "var(--z-font-body)", letterSpacing: "0.08em", padding: 0 }}>
+        style={{ background: "none", border: "none", cursor: "pointer", fontSize: 11, color: "var(--z-dim)", fontFamily: "var(--z-font-body)", letterSpacing: "0.08em", padding: "var(--z-space-0)" }}>
         {expanded ? `▲ ${t.training.hideSignals}` : `▼ ${t.training.showSignals}`}
       </button>
 
       <AnimatePresence>
         {expanded && (
-          <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} style={{ overflow: "hidden", marginTop: 10 }}>
-            <div style={{ borderTop: "1px solid var(--z-border-muted)", paddingTop: 12 }}>
+          <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} style={{ overflow: "hidden", marginTop: "var(--z-space-25)" }}>
+            <div style={{ borderTop: "1px solid var(--z-border-muted)", paddingTop: "var(--z-space-3)" }}>
               <ScoreBar label={t.training.sigLoad}     value={f.weeklyLoadDensity ?? 0}/>
               <ScoreBar label={t.training.sigVert}     value={f.verticalStressIndex ?? 0}/>
               <ScoreBar label={t.training.sigLongRun}  value={f.longRunReadinessScore ?? 0}/>
@@ -299,7 +299,7 @@ function WeekCard({ wk, prevScore, i, t, defaultExpanded = false }) {
               {f.nightRunAdaptationScore > 0 && <ScoreBar label={t.training.sigNight} value={f.nightRunAdaptationScore} color="var(--z-purple)"/>}
               {/* Sleep/stress modifiers */}
               {f.sleepModifier !== undefined && (
-                <div style={{ marginTop: 8, fontSize: 11, color: "var(--z-dim)", fontFamily: "var(--z-font-body)" }}>
+                <div style={{ marginTop: "var(--z-space-2)", fontSize: 11, color: "var(--z-dim)", fontFamily: "var(--z-font-body)" }}>
                   {t.training.sleepModifier}: <span style={{ color: f.sleepModifier >= 0 ? "var(--z-accent)" : "var(--z-red)" }}>{f.sleepModifier >= 0 ? "+" : ""}{f.sleepModifier}</span>
                   {" · "}
                   {t.training.stressModifier}: <span style={{ color: f.stressModifier >= 0 ? "var(--z-accent)" : "var(--z-red)" }}>{f.stressModifier >= 0 ? "+" : ""}{f.stressModifier}</span>
@@ -598,10 +598,10 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
   // ── Activity type selector ─────────────────────────────────────────────────
   function ActivityTypeSelector() {
     return (
-      <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
+      <div style={{ display: "flex", gap: "var(--z-space-2)", marginBottom: "var(--z-space-4)" }}>
         {Object.entries(ACTIVITY_TYPES).map(([key, cfg]) => (
           <button key={key} onClick={() => ws("activityType", key)} style={{
-            flex: 1, padding: "10px 0", borderRadius: 8, border: "1px solid",
+            flex: 1, padding: "var(--z-space-25) var(--z-space-0)", borderRadius: "var(--z-radius-md)", border: "1px solid",
             fontSize: 12, letterSpacing: "0.06em", cursor: "pointer",
             fontFamily: "var(--z-font-body)", transition: "all 0.15s",
             borderColor: sess.activityType === key ? `color-mix(in srgb, ${cfg.color} 50%, transparent)` : "var(--z-border-muted)",
@@ -618,10 +618,10 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
   // ── Surface selector (Road / Trail) ─────────────────────────────────────────
   function SurfaceSelector() {
     return (
-      <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
+      <div style={{ display: "flex", gap: "var(--z-space-2)", marginBottom: "var(--z-space-35)" }}>
         {[["road", "🏙️", "var(--z-muted)", t.training.road], ["trail", "🌿", "var(--z-accent)", t.training.trail]].map(([key, icon, color, label]) => (
           <button key={key} onClick={() => ws("runSurface", key)} style={{
-            flex: 1, padding: "9px 0", borderRadius: 7, border: "1px solid",
+            flex: 1, padding: "var(--z-space-25) var(--z-space-0)", borderRadius: "var(--z-radius-sm)", border: "1px solid",
             fontSize: 13, letterSpacing: "0.06em", cursor: "pointer",
             fontFamily: "var(--z-font-body)", transition: "all 0.15s",
             borderColor: sess.runSurface === key ? `color-mix(in srgb, ${color} 50%, transparent)` : "var(--z-border-muted)",
@@ -641,7 +641,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
       const on = sess.roadSubType === k;
       return (
         <button onClick={() => ws("roadSubType", k)} style={{
-          padding: "7px 12px", borderRadius: 6, border: "1px solid",
+          padding: "var(--z-space-2) var(--z-space-3)", borderRadius: "var(--z-radius-sm)", border: "1px solid",
           fontSize: 12, letterSpacing: "0.05em", cursor: "pointer",
           fontFamily: "var(--z-font-body)", transition: "all 0.15s",
           borderColor: on ? `color-mix(in srgb, ${color} 50%, transparent)` : "var(--z-border-muted)",
@@ -653,17 +653,17 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
       );
     }
     return (
-      <div style={{ marginBottom: 14 }}>
+      <div style={{ marginBottom: "var(--z-space-35)" }}>
         {/* Group 1 — Run Type */}
         <label style={F.lbl}>{t.training.runType}</label>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 7, marginTop: 8, marginBottom: 12 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--z-space-2)", marginTop: "var(--z-space-2)", marginBottom: "var(--z-space-3)" }}>
           {ROAD_SUBTYPES.map(([k, icon, color, label]) => (
             <SubBtn key={k} k={k} icon={icon} color={color} label={label}/>
           ))}
         </div>
         {/* Group 2 — Uphill Training */}
         <label style={{ ...F.lbl, color: "var(--z-purple)" }}>{t.training.uphillTraining}</label>
-        <div style={{ display: "flex", gap: 7, marginTop: 8 }}>
+        <div style={{ display: "flex", gap: "var(--z-space-2)", marginTop: "var(--z-space-2)" }}>
           {UPHILL_SUBTYPES.map(([k, icon, color, label]) => (
             <SubBtn key={k} k={k} icon={icon} color={color} label={label}/>
           ))}
@@ -675,12 +675,12 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
   // ── Trail terrain selector ────────────────────────────────────────────────
   function TrailTerrainSelector() {
     return (
-      <div style={{ marginBottom: 14 }}>
+      <div style={{ marginBottom: "var(--z-space-35)" }}>
         <label style={F.lbl}>{t.training.trailTerrain}</label>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 7, marginTop: 8 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--z-space-2)", marginTop: "var(--z-space-2)" }}>
           {TRAIL_TERRAINS.map(([key, icon, color, label]) => (
             <button key={key} onClick={() => ws("trailTerrain", key)} style={{
-              padding: "7px 12px", borderRadius: 6, border: "1px solid",
+              padding: "var(--z-space-2) var(--z-space-3)", borderRadius: "var(--z-radius-sm)", border: "1px solid",
               fontSize: 12, letterSpacing: "0.05em", cursor: "pointer",
               fontFamily: "var(--z-font-body)", transition: "all 0.15s",
               borderColor: sess.trailTerrain === key ? `color-mix(in srgb, ${color} 50%, transparent)` : "var(--z-border-muted)",
@@ -710,13 +710,13 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
 
       {/* ── TRAINING OVERVIEW ── */}
       {mode === "training" && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ paddingBottom: 32 }}>
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ paddingBottom: "var(--z-space-6)" }}>
 
           {/* Stats header bar */}
           <div style={{
             display: "grid", gridTemplateColumns: "repeat(4, 1fr)",
             background: "var(--z-panel)", border: "1px solid var(--z-border-muted)",
-            borderRadius: 10, padding: "14px 16px", marginBottom: 20, gap: 0,
+            borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-35) var(--z-space-4)", marginBottom: "calc(var(--z-space-4) + var(--z-space-1))", gap: "var(--z-space-0)",
           }}>
             {[
               [preview?.sessionCount ?? weeks[0]?.sessionCount ?? "—", t.training.statSess],
@@ -732,12 +732,12 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
               <div key={i} style={{
                 textAlign: "center",
                 borderRight: i < 3 ? "1px solid var(--z-border-muted)" : "none",
-                padding: "0 8px",
+                padding: "var(--z-space-0) var(--z-space-2)",
               }}>
                 <div style={{ fontSize: 26, fontFamily: "'Noto Serif Display',serif", color: "var(--z-t1)", lineHeight: 1.1 }}>
                   {val}
                 </div>
-                <div style={{ fontSize: 11, color: "var(--z-dim)", fontFamily: "var(--z-font-body)", letterSpacing: "0.08em", marginTop: 4 }}>
+                <div style={{ fontSize: 11, color: "var(--z-dim)", fontFamily: "var(--z-font-body)", letterSpacing: "0.08em", marginTop: "var(--z-space-1)" }}>
                   {label}
                 </div>
               </div>
@@ -774,9 +774,9 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
             const planned = planAdherence.weekSummary.plannedActiveCount ?? 0;
             return (
               <div style={{ background:"var(--z-panel)", border:"1px solid var(--z-border-muted)",
-                borderRadius:10, padding:"12px 14px", marginBottom:18 }}>
+                borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-3) var(--z-space-35)", marginBottom: "calc(var(--z-space-4) + var(--z-space-1))" }}>
                 <div style={{ display:"flex", justifyContent:"space-between",
-                  alignItems:"center", gap:8, marginBottom:10 }}>
+                  alignItems:"center", gap: "var(--z-space-2)", marginBottom: "var(--z-space-25)" }}>
                   <span style={{ fontSize:11, color:"var(--z-accent)", fontFamily: "var(--z-font-body)",
                     letterSpacing:"0.12em", fontWeight:700 }}>
                     THIS WEEK EXECUTION · {planWeekId}
@@ -791,9 +791,9 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                   const col = typeColor[item.type] ?? "var(--z-dim)";
                   return (
                     <div key={item.day} style={{ display:"flex", flexDirection:"column",
-                      gap:4, padding:"8px 0", borderTop:"1px solid rgba(45,58,79,0.55)" }}>
+                      gap: "var(--z-space-1)", padding: "var(--z-space-2) var(--z-space-0)", borderTop:"1px solid rgba(45,58,79,0.55)" }}>
                       {/* Row 1: day + dot + label + status */}
-                      <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+                      <div style={{ display:"flex", alignItems:"center", gap: "var(--z-space-2)" }}>
                         <span style={{ width:28, fontSize:10, color:"var(--z-dim)",
                           fontFamily: "var(--z-font-body)", letterSpacing:"0.08em", flexShrink:0 }}>
                           {item.day.toUpperCase()}
@@ -810,7 +810,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                         </span>
                       </div>
                       {/* Row 2: targets + full note */}
-                      <div style={{ paddingLeft:43, display:"flex", flexDirection:"column", gap:2 }}>
+                      <div style={{ paddingLeft: "43px", display:"flex", flexDirection:"column", gap: "var(--z-space-05)" }}>
                         {(item.targetKm > 0 || item.targetDurationMin > 0 || item.targetVertM > 0) && (
                           <span style={{ fontSize:11, color:"var(--z-t1)", fontFamily: "var(--z-font-body)" }}>
                             {[item.targetKm > 0 && `${item.targetKm}km`,
@@ -829,8 +829,8 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                     </div>
                   );
                 })}
-                <div style={{ display:"flex", justifyContent:"space-between", gap:8,
-                  borderTop:"1px solid rgba(45,58,79,0.55)", paddingTop:9, marginTop:2 }}>
+                <div style={{ display:"flex", justifyContent:"space-between", gap: "var(--z-space-2)",
+                  borderTop:"1px solid rgba(45,58,79,0.55)", paddingTop: "var(--z-space-25)", marginTop: "var(--z-space-05)" }}>
                   <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily: "var(--z-font-body)", letterSpacing:"0.06em" }}>
                     PLAN TARGET
                   </span>
@@ -876,7 +876,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
 
             if (allItems.length === 0) {
               return (
-                <div style={{ ...F.histCard, textAlign: "center", padding: "24px 16px" }}>
+                <div style={{ ...F.histCard, textAlign: "center", padding: "var(--z-space-5) var(--z-space-4)" }}>
                   <p style={{ fontSize: 12, color: "var(--z-dim)", fontFamily: "var(--z-font-body)", margin: 0 }}>
                     {stravaConnected ? t.training.noSessionsThisWeek : t.training.noSessionsYet}
                   </p>
@@ -910,10 +910,10 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                 : d.toLocaleDateString("en-US", { weekday: "short" });
 
               return (
-                <div key={gi} style={{ marginBottom: 8 }}>
+                <div key={gi} style={{ marginBottom: "var(--z-space-2)" }}>
                   {/* Day header row */}
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center",
-                    marginBottom: 4, padding: "0 2px" }}>
+                    marginBottom: "var(--z-space-1)", padding: "var(--z-space-0) var(--z-space-05)" }}>
                     <span style={{ fontSize: 11, color: "var(--z-dim)", fontFamily: "var(--z-font-body)",
                       letterSpacing: "0.1em", textTransform: "uppercase" }}>
                       {friendlyLabel}
@@ -981,9 +981,9 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
 
                     return (
                       <div key={ii} style={{
-                        display: "flex", alignItems: "center", gap: 10,
+                        display: "flex", alignItems: "center", gap: "var(--z-space-25)",
                         background: "var(--z-panel)", border: "1px solid var(--z-border-muted)",
-                        borderRadius: 8, padding: "10px 13px", marginBottom: 4,
+                        borderRadius: "var(--z-radius-md)", padding: "var(--z-space-25) var(--z-space-35)", marginBottom: "var(--z-space-1)",
                       }}>
                         {/* Intensity dot */}
                         <span style={{
@@ -998,7 +998,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                           {actLabel}
                         </span>
                         {/* Metrics */}
-                        <div style={{ display: "flex", gap: 8, alignItems: "center", flexShrink: 0 }}>
+                        <div style={{ display: "flex", gap: "var(--z-space-2)", alignItems: "center", flexShrink: 0 }}>
                           {kmDisplay && (
                             <span style={{ fontSize: 12, color: "var(--z-muted)", fontFamily: "var(--z-font-body)" }}>
                               {kmDisplay}
@@ -1031,36 +1031,36 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
 
       {/* ── WEEK LOG ── */}
       {mode === "log" && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ paddingBottom: 32 }}>
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ paddingBottom: "var(--z-space-6)" }}>
           <SectionLabel>{t.training.thisWeek} · {getWeekId()}</SectionLabel>
 
           {/* Auto-aggregated summary from sessions */}
           {preview ? (
-            <div style={{ ...F.signalCard, marginBottom: 16 }}>
-              <div style={{ fontSize: 11, color: "var(--z-dim)", fontFamily: "var(--z-font-body)", letterSpacing: "0.08em", marginBottom: 10 }}>
+            <div style={{ ...F.signalCard, marginBottom: "var(--z-space-4)" }}>
+              <div style={{ fontSize: 11, color: "var(--z-dim)", fontFamily: "var(--z-font-body)", letterSpacing: "0.08em", marginBottom: "var(--z-space-25)" }}>
                 {t.training.aggregatedFromSessions}
               </div>
-              <div style={{ display: "flex", gap: 20, marginBottom: 12 }}>
+              <div style={{ display: "flex", gap: "calc(var(--z-space-4) + var(--z-space-1))", marginBottom: "var(--z-space-3)" }}>
                 <Stat v={safeVal(preview.totalDistance, "km")}  l={t.training.statDist}/>
                 <Stat v={safeVal(preview.totalVertical, "m+")}   l={t.training.statVert}/>
                 <Stat v={safeVal(preview.longestRunKm, "km")}    l={t.training.statLong}/>
                 <Stat v={safeVal(preview.sessionCount)}           l={t.training.statSess}/>
               </div>
               {preview.trailSessionCount > 0 && (
-                <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
+                <div style={{ display: "flex", gap: "var(--z-space-2)", marginBottom: "var(--z-space-25)" }}>
                   <Badge label={`GEL ${preview.avgGelRatio}%`} color="var(--z-amber)"/>
                   <Badge label={`REAL ${100 - preview.avgGelRatio}%`} color="var(--z-accent)"/>
                   <Badge label={`${preview.fuelingTrailSessions}/${preview.trailSessionCount} TRAIL FUELED`} color="var(--z-dim)"/>
                 </div>
               )}
-              <div style={{ display: "flex", gap: 6 }}>
+              <div style={{ display: "flex", gap: "var(--z-space-15)" }}>
                 {preview.hadBackToBack      && <Badge label="B2B"/>}
                 {preview.hadNightRun        && <Badge label={`NIGHT ${preview.nightTotalHours}h`} color="var(--z-purple)"/>}
                 {preview.hadStrengthSession && <Badge label="STR"   color="var(--z-indigo)"/>}
               </div>
             </div>
           ) : (
-            <div style={{ ...F.histCard, marginBottom: 16, textAlign: "center", padding: "18px 16px" }}>
+            <div style={{ ...F.histCard, marginBottom: "var(--z-space-4)", textAlign: "center", padding: "calc(var(--z-space-4) + var(--z-space-1)) var(--z-space-4)" }}>
               <p style={{ fontSize: 12, color: "var(--z-dim)", fontFamily: "var(--z-font-body)", margin: 0 }}>
                 {stravaConnected ? t.training.noSessionsThisWeek : t.training.noSessionsYet}
               </p>
@@ -1091,10 +1091,10 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
               <div style={F.readRow}>
                 <div>
                   <span style={{ fontSize: 13, color: "var(--z-muted)", fontFamily: "var(--z-font-body)", letterSpacing: "0.08em" }}>{t.training.overallReady}</span>
-                  <div style={{ marginTop: 3 }}>
+                  <div style={{ marginTop: "var(--z-space-1)" }}>
                     {(() => {
                       const st = scoreStatus(preview.overallWeeklyReadiness);
-                      return <span style={{ fontSize: 11, letterSpacing: "0.1em", color: st.color, border: `1px solid color-mix(in srgb, ${st.color} 25%, transparent)`, padding: "2px 7px", borderRadius: 4, fontFamily: "var(--z-font-body)" }}>{st.label}</span>;
+                      return <span style={{ fontSize: 11, letterSpacing: "0.1em", color: st.color, border: `1px solid color-mix(in srgb, ${st.color} 25%, transparent)`, padding: "var(--z-space-05) var(--z-space-2)", borderRadius: "var(--z-radius-sm)", fontFamily: "var(--z-font-body)" }}>{st.label}</span>;
                     })()}
                   </div>
                 </div>
@@ -1126,18 +1126,18 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
 
       {/* ── SESSION ── */}
       {mode === "session" && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ paddingBottom: 32 }}>
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ paddingBottom: "var(--z-space-6)" }}>
           <SectionLabel>{t.training.logSession}</SectionLabel>
 
           {/* Activity type */}
-          <label style={{ ...F.lbl, marginBottom: 8, display: "block" }}>{t.training.activityType}</label>
+          <label style={{ ...F.lbl, marginBottom: "var(--z-space-2)", display: "block" }}>{t.training.activityType}</label>
           <ActivityTypeSelector/>
 
           {/* Context banner: Run sessions sync from device — manual still valuable for Strength/Cross */}
           {sess.activityType === "run" && stravaConnected && (
-            <div style={{ marginBottom: 14, padding: "9px 12px",
+            <div style={{ marginBottom: "var(--z-space-35)", padding: "var(--z-space-25) var(--z-space-3)",
               background: "#FC4C0208", border: "1px solid #FC4C0230",
-              borderRadius: 7, display: "flex", alignItems: "center", gap: 8 }}>
+              borderRadius: "var(--z-radius-sm)", display: "flex", alignItems: "center", gap: "var(--z-space-2)" }}>
               <SourceBadge provider="strava" />
               <span style={{ fontSize: 11, color: "var(--z-dim)", fontFamily: "var(--z-font-body)", letterSpacing: "0.04em" }}>
                 {t.training.runSyncedFromProvider}
@@ -1146,7 +1146,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
           )}
 
           {/* Date */}
-          <div style={{ marginBottom: 14 }}>
+          <div style={{ marginBottom: "var(--z-space-35)" }}>
             <DF label={t.training.date} value={sess.date} onChange={v => ws("date", v)}/>
           </div>
 
@@ -1154,7 +1154,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
           {showRunFields && (
             <>
               {/* Road / Trail surface selector */}
-              <label style={{ ...F.lbl, display: "block", marginBottom: 8 }}>{t.training.surface}</label>
+              <label style={{ ...F.lbl, display: "block", marginBottom: "var(--z-space-2)" }}>{t.training.surface}</label>
               <SurfaceSelector/>
 
               {/* Common metrics */}
@@ -1187,7 +1187,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                             <NF label={t.training.maxGradient} value={sess.maxGradient}
                               onChange={v => ws("maxGradient", v)} ph="15" unit="%"/>
                             {sess.maxGradient && sess.distance && (
-                              <div style={{ fontSize: 11, color: "var(--z-purple)", fontFamily: "var(--z-font-body)", marginBottom: 12, marginTop: -8 }}>
+                              <div style={{ fontSize: 11, color: "var(--z-purple)", fontFamily: "var(--z-font-body)", marginBottom: "var(--z-space-3)", marginTop: -8 }}>
                                 D+ equivalent ≈ {Math.round(toNum(sess.distance) * toNum(sess.maxGradient) / 100 * 1000)}m
                               </div>
                             )}
@@ -1206,7 +1206,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
 
                   {/* Trail modifiers */}
                   <SectionLabel>{t.training.modifiers}</SectionLabel>
-                  <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
+                  <div style={{ display: "flex", gap: "var(--z-space-2)", marginBottom: "var(--z-space-3)", flexWrap: "wrap" }}>
                     <Chip label={`🌙 ${t.training.nightRun}`}   value={sess.nightRunning} onChange={v => ws("nightRunning", v)} color="var(--z-purple)"/>
                     <Chip label={`⚡ ${t.training.backToBack}`} value={sess.backToBack}   onChange={v => ws("backToBack", v)}   color="var(--z-amber)"/>
                   </div>
@@ -1225,7 +1225,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
 
                   {/* Fueling — trail only */}
                   <SectionLabel>{t.training.fueling}</SectionLabel>
-                  <div style={{ marginBottom: 12 }}>
+                  <div style={{ marginBottom: "var(--z-space-3)" }}>
                     <Chip label={t.training.fuelingUsed} value={sess.fuelingUsed} onChange={v => ws("fuelingUsed", v)} color="var(--z-amber)"/>
                   </div>
                   <AnimatePresence>
@@ -1254,8 +1254,8 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
           {showStrFields && (
             <>
               <NF label={t.training.duration} value={sess.duration} onChange={v => ws("duration", v)} ph="60" unit="min"/>
-              <div style={{ marginBottom: 14, marginTop: 12 }}>
-                <label style={{ ...F.lbl, display: "block", marginBottom: 8 }}>{t.training.strengthFocus}</label>
+              <div style={{ marginBottom: "var(--z-space-35)", marginTop: "var(--z-space-3)" }}>
+                <label style={{ ...F.lbl, display: "block", marginBottom: "var(--z-space-2)" }}>{t.training.strengthFocus}</label>
                 <MultiChip
                   options={STRENGTH_FOCUS_OPTIONS}
                   values={sess.strengthFocus}
@@ -1271,14 +1271,14 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
             <div style={F.grid2}>
               <NF label={t.training.duration} value={sess.duration}  onChange={v => ws("duration", v)}  ph="60"  unit="min"/>
               <SF label={t.training.rpe}      value={sess.perceivedEffort} onChange={v => ws("perceivedEffort", v)}
-                options={[1,2,3,4,5,6,7,8,9,10].map(n => [String(n), `${n}/10`])} style={{ marginBottom: 0 }}/>
+                options={[1,2,3,4,5,6,7,8,9,10].map(n => [String(n), `${n}/10`])} style={{ marginBottom: "var(--z-space-0)" }}/>
             </div>
           )}
 
           {/* Notes */}
-          <div style={{ marginBottom: 16, marginTop: 8 }}>
+          <div style={{ marginBottom: "var(--z-space-4)", marginTop: "var(--z-space-2)" }}>
             <label style={F.lbl}>{t.training.notes}</label>
-            <textarea style={{ ...F.inp, height: 72, resize: "none", marginTop: 6, display: "block" }}
+            <textarea style={{ ...F.inp, height: 72, resize: "none", marginTop: "var(--z-space-15)", display: "block" }}
               value={sess.notes} onChange={e => ws("notes", e.target.value)} placeholder={t.training.notesPlaceholder}/>
           </div>
 
@@ -1291,7 +1291,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
 
       {/* ── HISTORY ── */}
       {mode === "history" && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ paddingBottom: 32 }}>
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ paddingBottom: "var(--z-space-6)" }}>
           <SectionLabel>{t.training.weeklySigs}</SectionLabel>
           {weeks.length === 0
             ? <p style={F.empty}>{t.training.noWeekly}</p>
@@ -1302,7 +1302,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
 
           {/* ── Activity Log — unified (synced + manual), chronological ─── */}
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center",
-            marginTop: 28, marginBottom: 10 }}>
+            marginTop: "var(--z-space-6)", marginBottom: "var(--z-space-25)" }}>
             <SectionLabel style={{ margin: 0 }}>
               {t.training.activityHistory}
               {activityBackfill && (
@@ -1314,13 +1314,13 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
             </SectionLabel>
             {/* Filter pills */}
             {syncedActivities.length > 0 && (
-              <div style={{ display: "flex", gap: 4 }}>
+              <div style={{ display: "flex", gap: "var(--z-space-1)" }}>
                 {[["7d", "7D"], ["4w", "4W"], ["all", "ALL"]].map(([key, label]) => (
                   <button key={key} onClick={() => setActivityFilter(key)}
                     style={{
                       background:   activityFilter === key ? "rgba(var(--z-accent-rgb), 0.12)" : "none",
                       border:       `1px solid ${activityFilter === key ? "var(--z-accent)" : "var(--z-border-muted)"}`,
-                      borderRadius: 4, padding: "3px 9px",
+                      borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-1) var(--z-space-25)",
                       fontSize: 10, letterSpacing: "0.1em", fontFamily: "var(--z-font-body)",
                       color:    activityFilter === key ? "var(--z-accent)" : "var(--z-dim)",
                       cursor:   "pointer",
@@ -1381,9 +1381,9 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                   const hrStr   = act.avgHr ? `♡ ${Math.round(act.avgHr)}` : null;
 
                   return (
-                    <div key={act.id} style={{ ...F.histCard, marginBottom: 6, padding: "11px 14px" }}>
+                    <div key={act.id} style={{ ...F.histCard, marginBottom: "var(--z-space-15)", padding: "var(--z-space-3) var(--z-space-35)" }}>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", minWidth: 0 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: "var(--z-space-2)", flexWrap: "wrap", minWidth: 0 }}>
                           <span style={{ fontSize: 12, color: "var(--z-dim)", fontFamily: "var(--z-font-body)", flexShrink: 0 }}>{dateLabel}</span>
                           <span style={{ fontSize: 12, color: "var(--z-label)", fontFamily: "var(--z-font-body)", letterSpacing: "0.06em", flexShrink: 0 }}>
                             {act.activityType ?? "Run"}
@@ -1397,7 +1397,7 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                         </div>
                       </div>
                       {act.name && (
-                        <div style={{ marginTop: 4, fontSize: 11, color: "var(--z-dim)",
+                        <div style={{ marginTop: "var(--z-space-1)", fontSize: 11, color: "var(--z-dim)",
                           fontFamily: "var(--z-font-body)", overflow: "hidden", textOverflow: "ellipsis",
                           whiteSpace: "nowrap" }}>
                           {act.name}
@@ -1411,8 +1411,8 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                 {filteredManual.length > 0 && (
                   <>
                     {syncedActivities.filter(a => a.provider !== "manual").length > 0 && (
-                      <div style={{ borderTop: "1px solid var(--z-border)", margin: "14px 0 10px",
-                        paddingTop: 10, display: "flex", alignItems: "center", gap: 8 }}>
+                      <div style={{ borderTop: "1px solid var(--z-border)", margin: "var(--z-space-35) var(--z-space-0) var(--z-space-25)",
+                        paddingTop: "var(--z-space-25)", display: "flex", alignItems: "center", gap: "var(--z-space-2)" }}>
                         <span style={{ fontSize: 11, color: "var(--z-dim)", fontFamily: "var(--z-font-body)",
                           letterSpacing: "0.1em" }}>{t.training.manualSessionsLabel}</span>
                         <SourceBadge provider="manual" />
@@ -1437,9 +1437,9 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                       }
 
                       return (
-                        <div key={s.id} style={{ ...F.histCard, marginBottom: 6 }}>
-                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                            <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+                        <div key={s.id} style={{ ...F.histCard, marginBottom: "var(--z-space-15)" }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "var(--z-space-2)" }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: "var(--z-space-2)" }}>
                               <span style={{ fontSize: 15 }}>{act === "run" ? runIcon : actCfg.icon}</span>
                               <span style={{ fontSize: 13, color: act === "run" ? runColor : actCfg.color, fontFamily: "var(--z-font-body)", letterSpacing: "0.06em" }}>
                                 {act === "run" ? runLabel : actCfg.label.toUpperCase()}
@@ -1448,14 +1448,14 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                               {act === "run" && surface === "trail" && s.backToBack  && <Badge label="B2B" color="var(--z-amber)"/>}
                               {act === "run" && surface === "trail" && s.nightRunning && <Badge label={s.nightDurationHours > 0 ? `🌙 ${s.nightDurationHours}h` : "🌙"} color="var(--z-purple)"/>}
                             </div>
-                            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: "var(--z-space-25)" }}>
                               {rpe > 0 && <span style={{ fontSize: 12, color: rpeCol, fontFamily: "var(--z-font-body)" }}>RPE {s.perceivedEffort}</span>}
                               <span style={{ fontSize: 12, color: "var(--z-dim)", fontFamily: "var(--z-font-body)" }}>{fmtDate(s.date)}</span>
                             </div>
                           </div>
 
                           {act === "run" && (
-                            <div style={{ display: "flex", gap: 20, marginBottom: s.fuelingUsed ? 8 : 0 }}>
+                            <div style={{ display: "flex", gap: "calc(var(--z-space-4) + var(--z-space-1))", marginBottom: s.fuelingUsed ? 8 : 0 }}>
                               <Stat v={safeVal(s.distance, "km")}  l={t.training.statDist}/>
                               <Stat v={safeVal(s.duration, "min")} l={t.training.statTime}/>
                               {(surface === "trail" || s.roadSubType === "vert") && s.verticalGain
@@ -1467,18 +1467,18 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                             </div>
                           )}
                           {act === "strength" && (
-                            <div style={{ display: "flex", gap: 20 }}>
+                            <div style={{ display: "flex", gap: "calc(var(--z-space-4) + var(--z-space-1))" }}>
                               <Stat v={safeVal(s.duration, "min")} l={t.training.statTime}/>
                               <Stat v={s.strengthFocus?.join(", ") || "—"} l={t.training.strengthFocus}/>
                             </div>
                           )}
                           {act === "cross_train" && (
-                            <div style={{ display: "flex", gap: 20 }}>
+                            <div style={{ display: "flex", gap: "calc(var(--z-space-4) + var(--z-space-1))" }}>
                               <Stat v={safeVal(s.duration, "min")} l={t.training.statTime}/>
                             </div>
                           )}
                           {s.fuelingUsed && (
-                            <div style={{ marginTop: 6, display: "flex", gap: 8 }}>
+                            <div style={{ marginTop: "var(--z-space-15)", display: "flex", gap: "var(--z-space-2)" }}>
                               <Badge label={`GEL ${s.gelRatio}%`} color="var(--z-amber)"/>
                               <Badge label={`REAL ${100 - s.gelRatio}%`} color="var(--z-accent)"/>
                               {s.fuelingFrequency && s.fuelingFrequency !== "adhoc" && (
@@ -1487,8 +1487,8 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
                             </div>
                           )}
                           {s.notes && (
-                            <div style={{ marginTop: 8, fontSize: 12, color: "var(--z-dim)", fontFamily: "var(--z-font-body)",
-                              fontStyle: "italic", borderTop: "1px solid var(--z-border-muted)", paddingTop: 6 }}>
+                            <div style={{ marginTop: "var(--z-space-2)", fontSize: 12, color: "var(--z-dim)", fontFamily: "var(--z-font-body)",
+                              fontStyle: "italic", borderTop: "1px solid var(--z-border-muted)", paddingTop: "var(--z-space-15)" }}>
                               {s.notes}
                             </div>
                           )}
@@ -1507,15 +1507,15 @@ export default function TrainingPage({ uid, onCoachTrigger }) {
 }
 
 const F = {
-  page:      { padding: "14px 16px 0" },
-  tabs:      { display: "flex", borderBottom: "1px solid var(--z-border)", marginBottom: 16 },
-  tab:       { flex: 1, padding: "10px 0", background: "none", border: "none", borderBottom: "2px solid", fontSize: 13, letterSpacing: "0.12em", cursor: "pointer", fontFamily: "var(--z-font-body)", fontWeight: 700, transition: "all 0.15s" },
+  page:      { padding: "var(--z-space-35) var(--z-space-4) var(--z-space-0)" },
+  tabs:      { display: "flex", borderBottom: "1px solid var(--z-border)", marginBottom: "var(--z-space-4)" },
+  tab:       { flex: 1, padding: "var(--z-space-25) var(--z-space-0)", background: "none", border: "none", borderBottom: "2px solid", fontSize: 13, letterSpacing: "0.12em", cursor: "pointer", fontFamily: "var(--z-font-body)", fontWeight: 700, transition: "all 0.15s" },
   lbl:       { fontSize: 12, letterSpacing: "0.1em", color: "var(--z-muted)", fontFamily: "var(--z-font-body)", fontWeight: 600 },
-  inp:       { width: "100%", background: "var(--z-panel)", border: "1px solid var(--z-border-muted)", borderRadius: 7, color: "var(--z-t1)", fontSize: 14, padding: "10px 12px", outline: "none", fontFamily: "var(--z-font-body)", boxSizing: "border-box" },
-  grid2:     { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 14 },
-  signalCard:{ background: "var(--z-panel)", border: "1px solid var(--z-border-muted)", borderRadius: 10, padding: 16, marginBottom: 16 },
-  readRow:   { display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 16, paddingTop: 14, borderTop: "1px solid var(--z-border-muted)" },
-  histCard:  { background: "var(--z-panel)", border: "1px solid var(--z-border-muted)", borderRadius: 9, padding: "14px 16px", marginBottom: 8 },
-  empty:     { fontSize: 13, color: "var(--z-dim)", fontFamily: "var(--z-font-body)", textAlign: "center", padding: "32px 0", letterSpacing: "0.04em" },
-  coachTrigger: { display: "flex", alignItems: "center", gap: 8, width: "100%", marginTop: 10, padding: "11px 14px", background: "rgba(139,111,212,0.08)", border: "1px solid rgba(139,111,212,0.2)", borderRadius: 8, color: "var(--z-purple)", fontSize: 13, letterSpacing: "0.06em", fontFamily: "var(--z-font-body)", cursor: "pointer", textAlign: "left" },
+  inp:       { width: "100%", background: "var(--z-panel)", border: "1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-sm)", color: "var(--z-t1)", fontSize: 14, padding: "var(--z-space-25) var(--z-space-3)", outline: "none", fontFamily: "var(--z-font-body)", boxSizing: "border-box" },
+  grid2:     { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "var(--z-space-25)", marginBottom: "var(--z-space-35)" },
+  signalCard:{ background: "var(--z-panel)", border: "1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-4)", marginBottom: "var(--z-space-4)" },
+  readRow:   { display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "var(--z-space-4)", paddingTop: "var(--z-space-35)", borderTop: "1px solid var(--z-border-muted)" },
+  histCard:  { background: "var(--z-panel)", border: "1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-md)", padding: "var(--z-space-35) var(--z-space-4)", marginBottom: "var(--z-space-2)" },
+  empty:     { fontSize: 13, color: "var(--z-dim)", fontFamily: "var(--z-font-body)", textAlign: "center", padding: "var(--z-space-6) var(--z-space-0)", letterSpacing: "0.04em" },
+  coachTrigger: { display: "flex", alignItems: "center", gap: "var(--z-space-2)", width: "100%", marginTop: "var(--z-space-25)", padding: "var(--z-space-3) var(--z-space-35)", background: "rgba(139,111,212,0.08)", border: "1px solid rgba(139,111,212,0.2)", borderRadius: "var(--z-radius-md)", color: "var(--z-purple)", fontSize: 13, letterSpacing: "0.06em", fontFamily: "var(--z-font-body)", cursor: "pointer", textAlign: "left" },
 };

@@ -59,9 +59,9 @@ function Btn({ children, onClick, variant = "ghost", disabled, icon }) {
   const s = styles[variant] || styles.ghost;
   return (
     <button onClick={onClick} disabled={disabled} style={{
-      display: "inline-flex", alignItems: "center", gap: 6,
+      display: "inline-flex", alignItems: "center", gap: "var(--z-space-15)",
       background: s.bg, color: s.color, border: s.border,
-      borderRadius: 6, padding: "8px 12px",
+      borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-2) var(--z-space-3)",
       fontFamily: T.fontBody, fontSize: 12, fontWeight: 600,
       cursor: disabled ? "not-allowed" : "pointer", opacity: disabled ? 0.5 : 1,
       transition: "filter 0.12s", whiteSpace: "nowrap",
@@ -325,17 +325,17 @@ export default function AdminSeedTab({ db, can = () => false }) {
     <div style={{ color: T.ink, fontFamily: T.fontBody, width: "100%", minWidth: 0, overflowX: "hidden" }}>
 
       {/* Header */}
-      <div style={{ marginBottom: 20 }}>
+      <div style={{ marginBottom: "calc(var(--z-space-4) + var(--z-space-1))" }}>
         <div style={{
           fontFamily: T.fontMono, fontSize: 9, fontWeight: 600,
           letterSpacing: "0.20em", textTransform: "uppercase",
-          color: T.inkFaint, marginBottom: 8,
+          color: T.inkFaint, marginBottom: "var(--z-space-2)",
         }}>Data Utilities</div>
         <div style={{
           fontFamily: T.fontDisplay, fontSize: 28, fontWeight: 700,
           color: T.ink, letterSpacing: "-0.015em", lineHeight: 1,
         }}>Mock Seed, Registry Tools &amp; Migration</div>
-        <div style={{ fontFamily: T.fontBody, fontSize: 13, color: T.inkMuted, marginTop: 8, maxWidth: 720, lineHeight: 1.6 }}>
+        <div style={{ fontFamily: T.fontBody, fontSize: 13, color: T.inkMuted, marginTop: "var(--z-space-2)", maxWidth: 720, lineHeight: 1.6 }}>
           Utilities for bootstrap/test data while real race data is still being collected. This is not the final production import workflow.
         </div>
       </div>
@@ -344,9 +344,9 @@ export default function AdminSeedTab({ db, can = () => false }) {
         <div style={{
           background: T.summitBg,
           border: `1px solid ${T.summitBorder}`,
-          borderRadius: 8,
-          padding: "10px 14px",
-          marginBottom: 16,
+          borderRadius: "var(--z-radius-md)",
+          padding: "var(--z-space-25) var(--z-space-35)",
+          marginBottom: "var(--z-space-4)",
           fontFamily: T.fontBody,
           fontSize: 12,
           color: T.summit,
@@ -359,19 +359,19 @@ export default function AdminSeedTab({ db, can = () => false }) {
       <div style={{
         display: "grid",
         gridTemplateColumns: "repeat(auto-fit, minmax(104px, 1fr))",
-        gap: 8,
-        marginBottom: 20,
+        gap: "var(--z-space-2)",
+        marginBottom: "calc(var(--z-space-4) + var(--z-space-1))",
       }}>
         {STAT_TILES.map(({ label, value, color }) => (
           <div key={label} style={{
             background: T.surface, border: `1px solid ${T.border}`,
-            borderTop: `3px solid ${color}`, borderRadius: 8, padding: "12px 14px",
+            borderTop: `3px solid ${color}`, borderRadius: "var(--z-radius-md)", padding: "var(--z-space-3) var(--z-space-35)",
             minWidth: 0,
           }}>
             <div style={{
               fontFamily: T.fontMono, fontSize: 9, fontWeight: 600,
               letterSpacing: "0.16em", textTransform: "uppercase",
-              color: T.inkSubtle, marginBottom: 6,
+              color: T.inkSubtle, marginBottom: "var(--z-space-15)",
             }}>{label}</div>
             <div style={{
               fontFamily: T.fontDisplay, fontSize: 28, fontWeight: 700,
@@ -385,19 +385,19 @@ export default function AdminSeedTab({ db, can = () => false }) {
       <div style={{
         display: "grid",
         gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))",
-        gap: 16,
-        marginBottom: 16,
+        gap: "var(--z-space-4)",
+        marginBottom: "var(--z-space-4)",
       }}>
 
         {/* Seed card */}
         <div style={{
           background: T.surface, border: `1px solid ${T.border}`,
-          borderRadius: 12, padding: 18,
+          borderRadius: "var(--z-radius-lg)", padding: "calc(var(--z-space-4) + var(--z-space-1))",
           minWidth: 0,
         }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--z-space-25)", marginBottom: "var(--z-space-35)" }}>
             <div style={{
-              width: 36, height: 36, borderRadius: 8,
+              width: 36, height: 36, borderRadius: "var(--z-radius-md)",
               background: T.glacierBg, border: `1px solid ${T.glacierBorder}`,
               display: "flex", alignItems: "center", justifyContent: "center",
             }}><DbIcon color={T.glacier} size={18} /></div>
@@ -405,7 +405,7 @@ export default function AdminSeedTab({ db, can = () => false }) {
               <div style={{ fontFamily: T.fontDisplay, fontSize: 16, fontWeight: 700, color: T.ink }}>
                 Mock Race Seed
               </div>
-              <div style={{ fontFamily: T.fontBody, fontSize: 12, color: T.inkMuted, marginTop: 1 }}>
+              <div style={{ fontFamily: T.fontBody, fontSize: 12, color: T.inkMuted, marginTop: "var(--z-space-05)" }}>
                 Seeds simulated race registry data for development, QA, and empty-system demos.
               </div>
             </div>
@@ -413,14 +413,14 @@ export default function AdminSeedTab({ db, can = () => false }) {
 
           <div style={{
             background: T.summitBg, border: `1px solid ${T.summitBorder}`,
-            borderRadius: 6, padding: "9px 12px", marginBottom: 14,
+            borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-25) var(--z-space-3)", marginBottom: "var(--z-space-35)",
             fontFamily: T.fontBody, fontSize: 12, color: T.summit, lineHeight: 1.5,
           }}>
             <strong style={{ color: T.ink }}>⚠ Heads up.</strong>{" "}
             This writes mock/test registry data. Existing docs with same IDs will be merged. Run a dry-run first if uncertain.
           </div>
 
-          <div style={{ display: "flex", gap: 8, marginBottom: seedLog.length > 0 ? 14 : 0, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: "var(--z-space-2)", marginBottom: seedLog.length > 0 ? 14 : 0, flexWrap: "wrap" }}>
             <Btn variant="primary" onClick={handleSeed} disabled={!!running || !canWrite}
               icon={<DbIcon color="#0A0E12" size={13} />}>
               {running === "seed" ? "Running..." : "Run Mock Seed"}
@@ -433,7 +433,7 @@ export default function AdminSeedTab({ db, can = () => false }) {
           {seedLog.length > 0 && (
             <div style={{
               background: T.surfaceInset, border: `1px solid ${T.border}`,
-              borderRadius: 8, padding: "12px 14px",
+              borderRadius: "var(--z-radius-md)", padding: "var(--z-space-3) var(--z-space-35)",
               fontFamily: T.fontMono, fontSize: 11, lineHeight: 1.7,
               maxHeight: 220, overflowY: "auto",
             }}>
@@ -451,7 +451,7 @@ export default function AdminSeedTab({ db, can = () => false }) {
           )}
 
           {seedResult && (
-            <div style={{ marginTop: 10, fontSize: 12, fontFamily: T.fontBody }}>
+            <div style={{ marginTop: "var(--z-space-25)", fontSize: 12, fontFamily: T.fontBody }}>
               {seedResult.success
                 ? <span style={{ color: T.glacier }}>{seedResult.isDryRun ? "Dry run complete" : "Seed complete"}: {seedResult.counts?.events} events - {seedResult.counts?.editions} editions - {seedResult.counts?.races} races</span>
                 : <span style={{ color: T.summit }}>⚠ Completed with {seedResult.counts?.errors} errors</span>
@@ -463,12 +463,12 @@ export default function AdminSeedTab({ db, can = () => false }) {
         {/* Gear Registry Seed card */}
         <div style={{
           background: T.surface, border: `1px solid ${T.border}`,
-          borderRadius: 12, padding: 18,
+          borderRadius: "var(--z-radius-lg)", padding: "calc(var(--z-space-4) + var(--z-space-1))",
           minWidth: 0,
         }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--z-space-25)", marginBottom: "var(--z-space-35)" }}>
             <div style={{
-              width: 36, height: 36, borderRadius: 8,
+              width: 36, height: 36, borderRadius: "var(--z-radius-md)",
               background: T.summitBg, border: `1px solid ${T.summitBorder}`,
               display: "flex", alignItems: "center", justifyContent: "center",
             }}>
@@ -481,7 +481,7 @@ export default function AdminSeedTab({ db, can = () => false }) {
               <div style={{ fontFamily: T.fontDisplay, fontSize: 16, fontWeight: 700, color: T.ink }}>
                 Gear Registry Seed
               </div>
-              <div style={{ fontFamily: T.fontBody, fontSize: 12, color: T.inkMuted, marginTop: 1 }}>
+              <div style={{ fontFamily: T.fontBody, fontSize: 12, color: T.inkMuted, marginTop: "var(--z-space-05)" }}>
                 Seeds canonical gear definitions from gearItemRegistry.js into Firestore.
               </div>
             </div>
@@ -489,14 +489,14 @@ export default function AdminSeedTab({ db, can = () => false }) {
 
           <div style={{
             background: T.glacierBg, border: `1px solid ${T.glacierBorder}`,
-            borderRadius: 6, padding: "9px 12px", marginBottom: 14,
+            borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-25) var(--z-space-3)", marginBottom: "var(--z-space-35)",
             fontFamily: T.fontBody, fontSize: 12, color: T.glacier, lineHeight: 1.5,
           }}>
             Safe to re-run with <code style={{ fontFamily: T.fontMono, fontSize: 11 }}>setDoc merge</code>.
             {" "}Does not touch race data.
           </div>
 
-          <div style={{ display: "flex", gap: 8, marginBottom: gearLog.length > 0 ? 14 : 0, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: "var(--z-space-2)", marginBottom: gearLog.length > 0 ? 14 : 0, flexWrap: "wrap" }}>
             <Btn variant="summit" onClick={handleSeedGear} disabled={!!running || !canWrite}
               icon={<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0A0E12" strokeWidth="2.5" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg>}>
               {running === "gear" ? "Seeding…" : "Seed Gear Items"}
@@ -506,7 +506,7 @@ export default function AdminSeedTab({ db, can = () => false }) {
           {gearLog.length > 0 && (
             <div style={{
               background: T.surfaceInset, border: `1px solid ${T.border}`,
-              borderRadius: 8, padding: "12px 14px",
+              borderRadius: "var(--z-radius-md)", padding: "var(--z-space-3) var(--z-space-35)",
               fontFamily: T.fontMono, fontSize: 11, lineHeight: 1.7,
               maxHeight: 200, overflowY: "auto",
             }}>
@@ -522,7 +522,7 @@ export default function AdminSeedTab({ db, can = () => false }) {
           )}
 
           {gearResult && (
-            <div style={{ marginTop: 10, fontSize: 12, fontFamily: T.fontBody }}>
+            <div style={{ marginTop: "var(--z-space-25)", fontSize: 12, fontFamily: T.fontBody }}>
               {gearResult.fail === 0
                 ? <span style={{ color: T.glacier }}>✓ {gearResult.ok}/{gearResult.total} items seeded</span>
                 : <span style={{ color: T.summit }}>⚠ {gearResult.ok} ok · {gearResult.fail} failed</span>
@@ -534,12 +534,12 @@ export default function AdminSeedTab({ db, can = () => false }) {
         {/* Migration card */}
         <div style={{
           background: T.surface, border: `1px solid ${T.border}`,
-          borderRadius: 12, padding: 18,
+          borderRadius: "var(--z-radius-lg)", padding: "calc(var(--z-space-4) + var(--z-space-1))",
           minWidth: 0,
         }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--z-space-25)", marginBottom: "var(--z-space-35)" }}>
             <div style={{
-              width: 36, height: 36, borderRadius: 8,
+              width: 36, height: 36, borderRadius: "var(--z-radius-md)",
               background: T.trailBg, border: `1px solid ${T.trailBorder}`,
               display: "flex", alignItems: "center", justifyContent: "center",
             }}><ArrowUpIcon color={T.trail} size={16} /></div>
@@ -547,13 +547,13 @@ export default function AdminSeedTab({ db, can = () => false }) {
               <div style={{ fontFamily: T.fontDisplay, fontSize: 16, fontWeight: 700, color: T.ink }}>
                 Schema Migration
               </div>
-              <div style={{ fontFamily: T.fontBody, fontSize: 12, color: T.inkMuted, marginTop: 1 }}>
+              <div style={{ fontFamily: T.fontBody, fontSize: 12, color: T.inkMuted, marginTop: "var(--z-space-05)" }}>
                 D3-F0a → D3-S1
               </div>
             </div>
           </div>
 
-          <div style={{ fontFamily: T.fontBody, fontSize: 12, color: T.inkMuted, lineHeight: 1.6, marginBottom: 14 }}>
+          <div style={{ fontFamily: T.fontBody, fontSize: 12, color: T.inkMuted, lineHeight: 1.6, marginBottom: "var(--z-space-35)" }}>
             Updates user race docs from{" "}
             <code style={{ fontFamily: T.fontMono, color: T.summit, fontSize: 11 }}>distanceKey</code> to{" "}
             <code style={{ fontFamily: T.fontMono, color: T.glacier, fontSize: 11 }}>eventId / editionId / raceId</code>.
@@ -561,11 +561,11 @@ export default function AdminSeedTab({ db, can = () => false }) {
 
           {migResult && (
             <div style={{
-              padding: "10px 12px", borderRadius: 6,
+              padding: "var(--z-space-25) var(--z-space-3)", borderRadius: "var(--z-radius-sm)",
               background: T.surfaceInset, border: `1px solid ${T.border}`,
-              marginBottom: 14, fontFamily: T.fontMono, fontSize: 12,
+              marginBottom: "var(--z-space-35)", fontFamily: T.fontMono, fontSize: 12,
             }}>
-              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "var(--z-space-1)" }}>
                 <span style={{ fontSize: 10, color: T.inkSubtle, letterSpacing: "0.1em", textTransform: "uppercase" }}>
                   {migResult.isDryRun ? "Dry run result" : "Migration result"}
                 </span>
@@ -582,7 +582,7 @@ export default function AdminSeedTab({ db, can = () => false }) {
           {migLog.length > 0 && (
             <div style={{
               background: T.surfaceInset, border: `1px solid ${T.border}`,
-              borderRadius: 8, padding: "10px 12px", marginBottom: 12,
+              borderRadius: "var(--z-radius-md)", padding: "var(--z-space-25) var(--z-space-3)", marginBottom: "var(--z-space-3)",
               fontFamily: T.fontMono, fontSize: 11, color: T.inkMuted,
               maxHeight: 150, overflowY: "auto", lineHeight: 1.6,
             }}>
@@ -590,7 +590,7 @@ export default function AdminSeedTab({ db, can = () => false }) {
             </div>
           )}
 
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: "var(--z-space-2)", flexWrap: "wrap" }}>
             <Btn variant="ghost" onClick={handleDryRun} disabled={!!running}>
               {running === "mig-dry" ? "Analyzing…" : "Dry Run"}
             </Btn>
@@ -603,12 +603,12 @@ export default function AdminSeedTab({ db, can = () => false }) {
         {/* nextEditionDate Backfill card */}
         <div style={{
           background: T.surface, border: `1px solid ${T.border}`,
-          borderRadius: 12, padding: 18,
+          borderRadius: "var(--z-radius-lg)", padding: "calc(var(--z-space-4) + var(--z-space-1))",
           minWidth: 0,
         }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--z-space-25)", marginBottom: "var(--z-space-35)" }}>
             <div style={{
-              width: 36, height: 36, borderRadius: 8,
+              width: 36, height: 36, borderRadius: "var(--z-radius-md)",
               background: T.glacierBg, border: `1px solid ${T.glacierBorder}`,
               display: "flex", alignItems: "center", justifyContent: "center",
             }}>
@@ -620,7 +620,7 @@ export default function AdminSeedTab({ db, can = () => false }) {
               <div style={{ fontFamily: T.fontDisplay, fontSize: 16, fontWeight: 700, color: T.ink }}>
                 Backfill Next Edition
               </div>
-              <div style={{ fontFamily: T.fontBody, fontSize: 12, color: T.inkMuted, marginTop: 1 }}>
+              <div style={{ fontFamily: T.fontBody, fontSize: 12, color: T.inkMuted, marginTop: "var(--z-space-05)" }}>
                 Writes <code style={{ fontFamily: T.fontMono, fontSize: 11, color: T.glacier }}>nextEditionDate</code> to all event docs.
               </div>
             </div>
@@ -628,7 +628,7 @@ export default function AdminSeedTab({ db, can = () => false }) {
 
           <div style={{
             background: T.glacierBg, border: `1px solid ${T.glacierBorder}`,
-            borderRadius: 6, padding: "9px 12px", marginBottom: 14,
+            borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-25) var(--z-space-3)", marginBottom: "var(--z-space-35)",
             fontFamily: T.fontBody, fontSize: 12, color: T.glacier, lineHeight: 1.5,
           }}>
             Safe to re-run. Enables New Race picker to hide events with no upcoming editions.
@@ -637,7 +637,7 @@ export default function AdminSeedTab({ db, can = () => false }) {
 
           {nedResult && (
             <div style={{
-              padding: "8px 12px", borderRadius: 6, marginBottom: 12,
+              padding: "var(--z-space-2) var(--z-space-3)", borderRadius: "var(--z-radius-sm)", marginBottom: "var(--z-space-3)",
               background: T.surfaceInset, border: `1px solid ${T.border}`,
               fontFamily: T.fontMono, fontSize: 12, color: T.ink,
             }}>
@@ -651,7 +651,7 @@ export default function AdminSeedTab({ db, can = () => false }) {
           {nedLog.length > 0 && (
             <div style={{
               background: T.surfaceInset, border: `1px solid ${T.border}`,
-              borderRadius: 8, padding: "10px 12px", marginBottom: 12,
+              borderRadius: "var(--z-radius-md)", padding: "var(--z-space-25) var(--z-space-3)", marginBottom: "var(--z-space-3)",
               fontFamily: T.fontMono, fontSize: 11, lineHeight: 1.7,
               maxHeight: 160, overflowY: "auto",
             }}>
@@ -674,12 +674,12 @@ export default function AdminSeedTab({ db, can = () => false }) {
         {/* Backup / Export planned card */}
         <div style={{
           background: T.surface, border: `1px solid ${T.border}`,
-          borderRadius: 12, padding: 18, opacity: 0.82,
+          borderRadius: "var(--z-radius-lg)", padding: "calc(var(--z-space-4) + var(--z-space-1))", opacity: 0.82,
           minWidth: 0,
         }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--z-space-25)", marginBottom: "var(--z-space-35)" }}>
             <div style={{
-              width: 36, height: 36, borderRadius: 8,
+              width: 36, height: 36, borderRadius: "var(--z-radius-md)",
               background: "rgba(127,162,200,0.10)", border: "1px solid rgba(127,162,200,0.30)",
               display: "flex", alignItems: "center", justifyContent: "center",
             }}><DbIcon color={T.sky} size={18} /></div>
@@ -687,28 +687,28 @@ export default function AdminSeedTab({ db, can = () => false }) {
               <div style={{ fontFamily: T.fontDisplay, fontSize: 16, fontWeight: 700, color: T.ink }}>
                 Export / Backup
               </div>
-              <div style={{ fontFamily: T.fontBody, fontSize: 12, color: T.inkMuted, marginTop: 1 }}>
+              <div style={{ fontFamily: T.fontBody, fontSize: 12, color: T.inkMuted, marginTop: "var(--z-space-05)" }}>
                 Production-safe read-only data movement tools.
               </div>
             </div>
           </div>
 
-          <div style={{ fontFamily: T.fontBody, fontSize: 12, color: T.inkMuted, lineHeight: 1.7, marginBottom: 14 }}>
+          <div style={{ fontFamily: T.fontBody, fontSize: 12, color: T.inkMuted, lineHeight: 1.7, marginBottom: "var(--z-space-35)" }}>
             Download local JSON snapshots before bulk imports or migrations. Restore/import is intentionally not enabled yet.
           </div>
 
           <div style={{
             background: T.surfaceInset,
             border: `1px solid ${T.border}`,
-            borderRadius: 6,
-            padding: "9px 12px",
+            borderRadius: "var(--z-radius-sm)",
+            padding: "var(--z-space-25) var(--z-space-3)",
             fontFamily: T.fontMono,
             fontSize: 10,
             color: T.inkSubtle,
             lineHeight: 1.7,
             display: "flex",
             flexDirection: "column",
-            gap: 6,
+            gap: "var(--z-space-15)",
             minWidth: 0,
           }}>
             <Btn variant="ghost" onClick={() => handleExport("race-registry")} disabled={!!running}>
@@ -725,7 +725,7 @@ export default function AdminSeedTab({ db, can = () => false }) {
             </Btn>
           </div>
           {exportLog.length > 0 && (
-            <div style={{ marginTop: 10, fontFamily: T.fontMono, fontSize: 11, color: exportLog[0].startsWith("FATAL") ? T.blood : T.glacier }}>
+            <div style={{ marginTop: "var(--z-space-25)", fontFamily: T.fontMono, fontSize: 11, color: exportLog[0].startsWith("FATAL") ? T.blood : T.glacier }}>
               {exportLog[0]}
             </div>
           )}
@@ -735,23 +735,23 @@ export default function AdminSeedTab({ db, can = () => false }) {
       {/* Cleanup info */}
       <div style={{
         background: T.surfaceAlt, border: `1px solid ${T.border}`,
-        borderRadius: 10, padding: "14px 18px", marginBottom: 16,
+        borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-35) calc(var(--z-space-4) + var(--z-space-1))", marginBottom: "var(--z-space-4)",
         minWidth: 0,
       }}>
         <div style={{
           fontFamily: T.fontMono, fontSize: 9, fontWeight: 600,
-          letterSpacing: "0.16em", textTransform: "uppercase", color: T.inkFaint, marginBottom: 8,
+          letterSpacing: "0.16em", textTransform: "uppercase", color: T.inkFaint, marginBottom: "var(--z-space-2)",
         }}>Cleanup (after D3-S3)</div>
         <div style={{ fontSize: 12, color: T.inkMuted, lineHeight: 1.6, fontFamily: T.fontBody }}>
           After D3-S3 is fully deployed and tested, remove deprecated fields:{" "}
           {["distanceKey", "_migrationStatus", "_migrationNote", "_migratedAt"].map(f => (
             <code key={f} style={{ fontFamily: T.fontMono, fontSize: 11, color: T.inkMuted,
               background: T.surfaceInset, border: `1px solid ${T.border}`,
-              padding: "1px 5px", borderRadius: 3, marginRight: 4 }}>{f}</code>
+              padding: "var(--z-space-05) var(--z-space-15)", borderRadius: "var(--z-radius-sm)", marginRight: 4 }}>{f}</code>
           ))}<br />
           Also delete:{" "}
           <code style={{ fontFamily: T.fontMono, fontSize: 11, color: T.summit,
-            background: T.summitBg, padding: "1px 5px", borderRadius: 3 }}>raceTemplates/</code>
+            background: T.summitBg, padding: "var(--z-space-05) var(--z-space-15)", borderRadius: "var(--z-radius-sm)" }}>raceTemplates/</code>
           {" "}folder (obsolete D3-F0a templates)
         </div>
       </div>
@@ -759,13 +759,13 @@ export default function AdminSeedTab({ db, can = () => false }) {
       {/* Health footer */}
       <div style={{
         background: T.surface, border: `1px solid ${T.border}`,
-        borderRadius: 10, padding: "12px 18px",
-        display: "flex", alignItems: "center", gap: 14,
+        borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-3) calc(var(--z-space-4) + var(--z-space-1))",
+        display: "flex", alignItems: "center", gap: "var(--z-space-35)",
         flexWrap: "wrap",
         minWidth: 0,
         fontFamily: T.fontMono, fontSize: 11,
       }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "var(--z-space-2)" }}>
           <StatusDot color={T.glacier} />
           <span style={{ color: T.inkMuted }}>
             <span style={{ color: T.ink, fontWeight: 600 }}>Firestore</span> · zenx-prod

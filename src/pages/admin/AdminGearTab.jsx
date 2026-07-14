@@ -107,7 +107,7 @@ function MetaPill({ label, value, valueColor }) {
 
 function Stat({ label, value, color }) {
   return (
-    <div style={{ display:"flex", flexDirection:"column", alignItems:"flex-end", gap:2 }}>
+    <div style={{ display:"flex", flexDirection:"column", alignItems:"flex-end", gap: "var(--z-space-05)" }}>
       <div style={{ fontFamily:ADMIN_TYPE.fontDisplay, fontSize:22, fontWeight:700, color, lineHeight:1, letterSpacing:"-0.01em" }}>{value}</div>
       <div style={{ ...ADMIN_TYPE.caption, color:ADMIN_COLORS.textSubtle, fontSize:9, letterSpacing:"0.18em" }}>{label}</div>
     </div>
@@ -122,7 +122,7 @@ function FilterChip({ label, count, color, bg, border, icon, active, onClick }) 
   return (
     <button onClick={onClick} onMouseEnter={()=>setHover(true)} onMouseLeave={()=>setHover(false)}
       style={{
-        display:"inline-flex", alignItems:"center", gap:6, padding:"5px 10px", borderRadius:5,
+        display:"inline-flex", alignItems:"center", gap: "var(--z-space-15)", padding: "var(--z-space-15) var(--z-space-25)", borderRadius: "var(--z-radius-sm)",
         cursor:"pointer", fontSize:10, fontFamily:ADMIN_TYPE.fontMono, fontWeight:600,
         letterSpacing:"0.13em", textTransform:"uppercase",
         background: active ? accentBg : (hover ? ADMIN_COLORS.surfaceBase : "transparent"),
@@ -142,11 +142,11 @@ function EmptyState({ items, search, filter }) {
   return (
     <div style={STYLES.empty}>
       {G.inbox(ADMIN_COLORS.textDisabled, 28)}
-      <div style={{ marginTop:12, color:ADMIN_COLORS.textMuted, fontSize:13, fontWeight:500 }}>
+      <div style={{ marginTop: "var(--z-space-3)", color:ADMIN_COLORS.textMuted, fontSize:13, fontWeight:500 }}>
         {noRegistry ? "No items in registry" : search ? "No items match your search" : `No items in "${filter}"`}
       </div>
       {noRegistry && (
-        <div style={{ marginTop:6, color:ADMIN_COLORS.textSubtle, fontSize:12, fontFamily:ADMIN_TYPE.fontMono }}>
+        <div style={{ marginTop: "var(--z-space-15)", color:ADMIN_COLORS.textSubtle, fontSize:12, fontFamily:ADMIN_TYPE.fontMono }}>
           Add your first item with the <strong style={{ color:ADMIN_COLORS.accentGreen }}>+ New Item</strong> button.
         </div>
       )}
@@ -160,7 +160,7 @@ function ProductRow({ product:p, onEdit, onDelete }) {
   const hasAffiliate = !!p.affiliateUrl;
   return (
     <div style={{ ...STYLES.product, alignItems:"center" }}>
-      <div style={{ flex:1, minWidth:0, display:"flex", alignItems:"center", gap:4 }}>
+      <div style={{ flex:1, minWidth:0, display:"flex", alignItems:"center", gap: "var(--z-space-1)" }}>
         <span style={{ fontSize:11, color:ADMIN_COLORS.textPrimary, fontWeight:500, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>
           {p.brand}
         </span>{" "}
@@ -206,8 +206,8 @@ function GearCard({ item, hover, onEnter, onLeave, onClick }) {
         transform: hover ? "translateY(-1px)" : "translateY(0)",
       }}>
       <div style={STYLES.cardTop}>
-        <div style={{ display:"flex", gap:10, alignItems:"flex-start", minWidth:0, flex:1 }}>
-          <div style={{ width:32, height:32, flexShrink:0, borderRadius:6, background:st.bg, border:`1px solid ${st.border}`, display:"flex", alignItems:"center", justifyContent:"center" }}>
+        <div style={{ display:"flex", gap: "var(--z-space-25)", alignItems:"flex-start", minWidth:0, flex:1 }}>
+          <div style={{ width:32, height:32, flexShrink:0, borderRadius: "var(--z-radius-sm)", background:st.bg, border:`1px solid ${st.border}`, display:"flex", alignItems:"center", justifyContent:"center" }}>
             {catGlyph(item.category, st.color, 16)}
           </div>
           <div style={{ minWidth:0, flex:1 }}>
@@ -242,7 +242,7 @@ function GearCard({ item, hover, onEnter, onLeave, onClick }) {
       {products.length === 0 ? (
         <div style={STYLES.emptyProducts}>No products linked</div>
       ) : (
-        <div style={{ display:"flex", flexDirection:"column", gap:4 }}>
+        <div style={{ display:"flex", flexDirection:"column", gap: "var(--z-space-1)" }}>
           {products.map((p,i) => <ProductRow key={p.id||i} product={p}/>)}
         </div>
       )}
@@ -256,7 +256,7 @@ function ProductForm({ initial, onSave, onCancel, saving }) {
   const [form, setForm] = useState({ ...EMPTY_PRODUCT, ...initial });
   const set = (k,v) => setForm(f => ({ ...f, [k]:v }));
   return (
-    <div style={{ background:ADMIN_COLORS.surfaceSunken, border:`1px solid ${ADMIN_COLORS.accentAmberBorder}`, borderRadius:7, padding:14, marginBottom:10 }}>
+    <div style={{ background:ADMIN_COLORS.surfaceSunken, border:`1px solid ${ADMIN_COLORS.accentAmberBorder}`, borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-35)", marginBottom: "var(--z-space-25)" }}>
       <div style={STYLES.formRow2}>
         <div>
           <div style={STYLES.fieldLabel}>Brand *</div>
@@ -277,15 +277,15 @@ function ProductForm({ initial, onSave, onCancel, saving }) {
           <input style={STYLES.input} value={form.partnerId} onChange={e=>set("partnerId",e.target.value)} placeholder="optional"/>
         </div>
       </div>
-      <div style={{ marginBottom:10 }}>
+      <div style={{ marginBottom: "var(--z-space-25)" }}>
         <div style={STYLES.fieldLabel}>Affiliate URL</div>
         <input style={STYLES.input} value={form.affiliateUrl} onChange={e=>set("affiliateUrl",e.target.value)} placeholder="https://..."/>
       </div>
-      <div style={{ marginBottom:12 }}>
+      <div style={{ marginBottom: "var(--z-space-3)" }}>
         <div style={STYLES.fieldLabel}>Notes</div>
         <input style={STYLES.input} value={form.notes} onChange={e=>set("notes",e.target.value)} placeholder="optional"/>
       </div>
-      <div style={{ display:"flex", gap:8, justifyContent:"flex-end" }}>
+      <div style={{ display:"flex", gap: "var(--z-space-2)", justifyContent:"flex-end" }}>
         <button style={STYLES.btnGhost} onClick={onCancel}>Cancel</button>
         <button
           style={{ ...STYLES.btnAccentAmber, opacity:(saving||!form.brand||!form.model)?0.5:1 }}
@@ -384,19 +384,19 @@ function ItemDrawer({ db, item, isNew, onClose, onSaved, onDeleted }) {
       }}>
 
         {/* Header */}
-        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"14px 20px", borderBottom:`1px solid ${ADMIN_COLORS.surfaceBorder}`, background:ADMIN_COLORS.surfaceSunken, flexShrink:0 }}>
-          <div style={{ display:"flex", alignItems:"center", gap:10 }}>
-            <div style={{ width:28, height:28, borderRadius:5, background:st.bg, border:`1px solid ${st.border}`, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
+        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding: "var(--z-space-35) calc(var(--z-space-4) + var(--z-space-1))", borderBottom:`1px solid ${ADMIN_COLORS.surfaceBorder}`, background:ADMIN_COLORS.surfaceSunken, flexShrink:0 }}>
+          <div style={{ display:"flex", alignItems:"center", gap: "var(--z-space-25)" }}>
+            <div style={{ width:28, height:28, borderRadius: "var(--z-radius-sm)", background:st.bg, border:`1px solid ${st.border}`, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
               {catGlyph(form.category, st.color, 14)}
             </div>
             <div>
               <div style={{ fontSize:13, fontWeight:600, color:ADMIN_COLORS.textPrimary, fontFamily:ADMIN_TYPE.fontDisplay }}>
                 {isNew?"New Gear Item":(form.nameEn||"Gear Item")}
               </div>
-              {!isNew && <div style={{ fontSize:9, color:ADMIN_COLORS.textSubtle, fontFamily:ADMIN_TYPE.fontMono, marginTop:1 }}>{item.id}</div>}
+              {!isNew && <div style={{ fontSize:9, color:ADMIN_COLORS.textSubtle, fontFamily:ADMIN_TYPE.fontMono, marginTop: "var(--z-space-05)" }}>{item.id}</div>}
             </div>
           </div>
-          <div style={{ display:"flex", gap:8, alignItems:"center" }}>
+          <div style={{ display:"flex", gap: "var(--z-space-2)", alignItems:"center" }}>
             {!isNew && mode==="view" && <>
               <button style={STYLES.btnGhost} onClick={()=>setMode("edit")}>
                 {G.edit(ADMIN_COLORS.textMuted,11)} <span style={{marginLeft:4}}>Edit</span>
@@ -405,7 +405,7 @@ function ItemDrawer({ db, item, isNew, onClose, onSaved, onDeleted }) {
                 {G.trash(ADMIN_COLORS.accentRed,11)} <span style={{marginLeft:4}}>{deleting?"…":"Delete"}</span>
               </button>
             </>}
-            <button style={{ background:"none", border:"none", cursor:"pointer", padding:4, color:ADMIN_COLORS.textMuted, display:"flex" }} onClick={onClose}>
+            <button style={{ background:"none", border:"none", cursor:"pointer", padding: "var(--z-space-1)", color:ADMIN_COLORS.textMuted, display:"flex" }} onClick={onClose}>
               {G.close(ADMIN_COLORS.textMuted,16)}
             </button>
           </div>
@@ -413,32 +413,32 @@ function ItemDrawer({ db, item, isNew, onClose, onSaved, onDeleted }) {
 
         {/* Error */}
         {error && (
-          <div style={{ padding:"9px 20px", background:ADMIN_COLORS.accentRedBg, color:ADMIN_COLORS.accentRed, fontSize:12, borderBottom:`1px solid ${ADMIN_COLORS.accentRedBorder}` }}>
+          <div style={{ padding: "var(--z-space-25) calc(var(--z-space-4) + var(--z-space-1))", background:ADMIN_COLORS.accentRedBg, color:ADMIN_COLORS.accentRed, fontSize:12, borderBottom:`1px solid ${ADMIN_COLORS.accentRedBorder}` }}>
             ⚠ {error}
           </div>
         )}
 
         {/* Body */}
-        <div style={{ flex:1, padding:20, overflowY:"auto" }}>
+        <div style={{ flex:1, padding: "calc(var(--z-space-4) + var(--z-space-1))", overflowY:"auto" }}>
 
           {/* Identity section */}
           <div style={STYLES.drawerSection}>
             <div style={STYLES.drawerSectionLabel}>Identity</div>
             {mode==="view" ? (
               <div>
-                <div style={{ display:"flex", gap:6, flexWrap:"wrap", marginBottom:10 }}>
+                <div style={{ display:"flex", gap: "var(--z-space-15)", flexWrap:"wrap", marginBottom: "var(--z-space-25)" }}>
                   <span style={{ ...ADMIN_S.badge, background:st.bg, color:st.color, border:`1px solid ${st.border}` }}>{(form.category||"—").replace(/_/g," ")}</span>
                   {form.isConsumable && <span style={{ ...ADMIN_S.badge, background:ADMIN_COLORS.accentAmberBg, color:ADMIN_COLORS.accentAmber, border:`1px solid ${ADMIN_COLORS.accentAmberBorder}` }}>Consumable</span>}
                   {form.checklistPriority && <span style={{ ...ADMIN_S.badge, background:ADMIN_COLORS.surfaceSunken, color:ADMIN_COLORS.textMuted, border:`1px solid ${ADMIN_COLORS.surfaceBorder}` }}>Priority {form.checklistPriority}</span>}
                   {form.weightG && <span style={{ ...ADMIN_S.badge, background:ADMIN_COLORS.surfaceSunken, color:ADMIN_COLORS.textMuted, border:`1px solid ${ADMIN_COLORS.surfaceBorder}` }}>{form.weightG}g</span>}
                 </div>
-                {form.nameVi && <div style={{ fontSize:11, color:ADMIN_COLORS.textMuted, marginBottom:6 }}>{form.nameVi}</div>}
-                {form.description && <div style={{ fontSize:12, color:ADMIN_COLORS.textSecondary, lineHeight:1.6, marginBottom:4 }}>{form.description}</div>}
+                {form.nameVi && <div style={{ fontSize:11, color:ADMIN_COLORS.textMuted, marginBottom: "var(--z-space-15)" }}>{form.nameVi}</div>}
+                {form.description && <div style={{ fontSize:12, color:ADMIN_COLORS.textSecondary, lineHeight:1.6, marginBottom: "var(--z-space-1)" }}>{form.description}</div>}
                 {form.descriptionVi && <div style={{ fontSize:11, color:ADMIN_COLORS.textMuted, lineHeight:1.6 }}>{form.descriptionVi}</div>}
                 {(form.usageContext||[]).length>0 && (
-                  <div style={{ display:"flex", gap:5, flexWrap:"wrap", marginTop:10 }}>
+                  <div style={{ display:"flex", gap: "var(--z-space-15)", flexWrap:"wrap", marginTop: "var(--z-space-25)" }}>
                     {form.usageContext.map(ctx=>(
-                      <span key={ctx} style={{ padding:"2px 8px", borderRadius:4, fontSize:10, background:ADMIN_COLORS.accentGreenBg, color:ADMIN_COLORS.accentGreen, border:`1px solid ${ADMIN_COLORS.accentGreenBorder}` }}>{ctx}</span>
+                      <span key={ctx} style={{ padding: "var(--z-space-05) var(--z-space-2)", borderRadius: "var(--z-radius-sm)", fontSize:10, background:ADMIN_COLORS.accentGreenBg, color:ADMIN_COLORS.accentGreen, border:`1px solid ${ADMIN_COLORS.accentGreenBorder}` }}>{ctx}</span>
                     ))}
                   </div>
                 )}
@@ -472,27 +472,27 @@ function ItemDrawer({ db, item, isNew, onClose, onSaved, onDeleted }) {
                     <div style={STYLES.fieldLabel}>Checklist Priority</div>
                     <input style={STYLES.input} type="number" value={form.checklistPriority} onChange={e=>set("checklistPriority",e.target.value)} placeholder="1–10"/>
                   </div>
-                  <div style={{ display:"flex", alignItems:"center", gap:8, paddingTop:18 }}>
+                  <div style={{ display:"flex", alignItems:"center", gap: "var(--z-space-2)", paddingTop: "calc(var(--z-space-4) + var(--z-space-1))" }}>
                     <input type="checkbox" id="consumable_ck" checked={form.isConsumable} onChange={e=>set("isConsumable",e.target.checked)} style={{ accentColor:ADMIN_COLORS.accentAmber, width:14, height:14 }}/>
                     <label htmlFor="consumable_ck" style={{ fontSize:12, color:ADMIN_COLORS.textMuted, cursor:"pointer" }}>Consumable</label>
                   </div>
                 </div>
-                <div style={{ marginBottom:10 }}>
+                <div style={{ marginBottom: "var(--z-space-25)" }}>
                   <div style={STYLES.fieldLabel}>Description (EN)</div>
                   <textarea style={STYLES.textarea} value={form.description} onChange={e=>set("description",e.target.value)} placeholder="Brief description…"/>
                 </div>
-                <div style={{ marginBottom:10 }}>
+                <div style={{ marginBottom: "var(--z-space-25)" }}>
                   <div style={STYLES.fieldLabel}>Description (VI)</div>
                   <textarea style={STYLES.textarea} value={form.descriptionVi} onChange={e=>set("descriptionVi",e.target.value)} placeholder="Mô tả ngắn…"/>
                 </div>
                 <div>
                   <div style={STYLES.fieldLabel}>Usage Context</div>
-                  <div style={{ display:"flex", gap:5, flexWrap:"wrap", marginTop:5 }}>
+                  <div style={{ display:"flex", gap: "var(--z-space-15)", flexWrap:"wrap", marginTop: "var(--z-space-15)" }}>
                     {USAGE_CONTEXTS.map(ctx=>{
                       const active=(form.usageContext||[]).includes(ctx);
                       return (
                         <button key={ctx} onClick={()=>toggleCtx(ctx)} style={{
-                          padding:"3px 9px", borderRadius:4, fontSize:10, cursor:"pointer",
+                          padding: "var(--z-space-1) var(--z-space-25)", borderRadius: "var(--z-radius-sm)", fontSize:10, cursor:"pointer",
                           background: active?ADMIN_COLORS.accentGreenBg:"transparent",
                           color: active?ADMIN_COLORS.accentGreen:ADMIN_COLORS.textMuted,
                           border: `1px solid ${active?ADMIN_COLORS.accentGreenBorder:ADMIN_COLORS.surfaceBorder}`,
@@ -509,7 +509,7 @@ function ItemDrawer({ db, item, isNew, onClose, onSaved, onDeleted }) {
           {/* Products section — only for existing items */}
           {!isNew && (
             <div style={STYLES.drawerSection}>
-              <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:10 }}>
+              <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom: "var(--z-space-25)" }}>
                 <div style={STYLES.drawerSectionLabel}>
                   Products <span style={{ ...STYLES.productsCount, marginLeft:6 }}>{products.length}</span>
                 </div>
@@ -527,7 +527,7 @@ function ItemDrawer({ db, item, isNew, onClose, onSaved, onDeleted }) {
                 <div style={STYLES.emptyProducts}>No products linked yet.</div>
               )}
 
-              <div style={{ display:"flex", flexDirection:"column", gap:4 }}>
+              <div style={{ display:"flex", flexDirection:"column", gap: "var(--z-space-1)" }}>
                 {products.map((p,i)=>(
                   editingProdId===p.id ? (
                     <ProductForm key={p.id||i} initial={p}
@@ -547,7 +547,7 @@ function ItemDrawer({ db, item, isNew, onClose, onSaved, onDeleted }) {
 
         {/* Footer — edit/create mode */}
         {mode==="edit" && (
-          <div style={{ padding:"14px 20px", borderTop:`1px solid ${ADMIN_COLORS.surfaceBorder}`, background:ADMIN_COLORS.surfaceSunken, display:"flex", gap:10, justifyContent:"flex-end", flexShrink:0 }}>
+          <div style={{ padding: "var(--z-space-35) calc(var(--z-space-4) + var(--z-space-1))", borderTop:`1px solid ${ADMIN_COLORS.surfaceBorder}`, background:ADMIN_COLORS.surfaceSunken, display:"flex", gap: "var(--z-space-25)", justifyContent:"flex-end", flexShrink:0 }}>
             <button style={STYLES.btnGhost} onClick={()=>isNew?onClose():setMode("view")}>Cancel</button>
             <button style={{ ...STYLES.btnAccent, opacity:(saving||!form.nameEn)?0.5:1 }} onClick={handleSave} disabled={saving||!form.nameEn}>
               {saving?"Saving…":isNew?"Create Item":"Save Changes"}
@@ -654,14 +654,14 @@ export default function AdminGearTab({ db }) {
             {!db && <span style={{ color:ADMIN_COLORS.accentAmber }}> · Read-only (no db)</span>}
           </div>
         </div>
-        <div style={{ display:"flex", alignItems:"flex-end", gap:24 }}>
+        <div style={{ display:"flex", alignItems:"flex-end", gap: "var(--z-space-5)" }}>
           <div style={STYLES.statRow}>
             <Stat label="Items"    value={stats.totalItems}    color={ADMIN_COLORS.textPrimary}/>
             <Stat label="Products" value={stats.totalProducts} color={ADMIN_COLORS.textSecondary}/>
             <Stat label={`Affiliate (${stats.coverage}%)`} value={stats.affiliateProducts} color={ADMIN_COLORS.accentGreen}/>
           </div>
           {db && (
-            <button style={{ ...STYLES.btnAccent, display:"flex", alignItems:"center", gap:6 }}
+            <button style={{ ...STYLES.btnAccent, display:"flex", alignItems:"center", gap: "var(--z-space-15)" }}
               onClick={()=>{setDrawerIsNew(true); setDrawerItem(null);}}>
               {G.plus("#fff",12)} New Item
             </button>
@@ -692,7 +692,7 @@ export default function AdminGearTab({ db }) {
       </div>
 
       {loadError && (
-        <div style={{ padding:"8px 14px", marginBottom:12, background:ADMIN_COLORS.accentRedBg, color:ADMIN_COLORS.accentRed, fontSize:12, borderRadius:6, border:`1px solid ${ADMIN_COLORS.accentRedBorder}` }}>
+        <div style={{ padding: "var(--z-space-2) var(--z-space-35)", marginBottom: "var(--z-space-3)", background:ADMIN_COLORS.accentRedBg, color:ADMIN_COLORS.accentRed, fontSize:12, borderRadius: "var(--z-radius-sm)", border:`1px solid ${ADMIN_COLORS.accentRedBorder}` }}>
           ⚠ {loadError} — showing local registry.
         </div>
       )}
@@ -708,7 +708,7 @@ export default function AdminGearTab({ db }) {
 
       {/* Grid */}
       {loading ? (
-        <div style={{ padding:"40px 20px", textAlign:"center", color:ADMIN_COLORS.textMuted, fontSize:12 }}>Loading gear registry…</div>
+        <div style={{ padding: "var(--z-space-7) calc(var(--z-space-4) + var(--z-space-1))", textAlign:"center", color:ADMIN_COLORS.textMuted, fontSize:12 }}>Loading gear registry…</div>
       ) : filtered.length===0 ? (
         <EmptyState items={items} search={search} filter={filter}/>
       ) : (
@@ -740,55 +740,55 @@ export default function AdminGearTab({ db }) {
 // ─── Styles (unchanged from v2.0 + drawer additions) ─────────────
 
 const STYLES = {
-  root: { padding:"0 0 40px", color:ADMIN_COLORS.textPrimary, fontFamily:ADMIN_TYPE.fontFamily },
-  header: { display:"flex", alignItems:"flex-end", justifyContent:"space-between", gap:24, marginBottom:18, paddingBottom:18, borderBottom:`1px solid ${ADMIN_COLORS.surfaceBorder}`, flexWrap:"wrap" },
-  kicker: { ...ADMIN_TYPE.caption, color:ADMIN_COLORS.accentGreen, marginBottom:6 },
+  root: { padding: "var(--z-space-0) var(--z-space-0) 40px", color:ADMIN_COLORS.textPrimary, fontFamily:ADMIN_TYPE.fontFamily },
+  header: { display:"flex", alignItems:"flex-end", justifyContent:"space-between", gap: "var(--z-space-5)", marginBottom: "calc(var(--z-space-4) + var(--z-space-1))", paddingBottom: "calc(var(--z-space-4) + var(--z-space-1))", borderBottom:`1px solid ${ADMIN_COLORS.surfaceBorder}`, flexWrap:"wrap" },
+  kicker: { ...ADMIN_TYPE.caption, color:ADMIN_COLORS.accentGreen, marginBottom: "var(--z-space-15)" },
   title: { margin:0, fontFamily:ADMIN_TYPE.fontDisplay, fontSize:24, fontWeight:700, color:ADMIN_COLORS.textPrimary, letterSpacing:"-0.01em" },
-  subtitle: { marginTop:6, color:ADMIN_COLORS.textMuted, fontSize:12, maxWidth:520, lineHeight:1.5 },
-  statRow: { display:"flex", gap:32, alignItems:"flex-end" },
-  opsStrip: { display:"flex", alignItems:"center", gap:8, flexWrap:"wrap", background:ADMIN_COLORS.surfaceSunken, border:`1px solid ${ADMIN_COLORS.surfaceBorder}`, borderRadius:10, padding:"10px 12px", marginBottom:14 },
+  subtitle: { marginTop: "var(--z-space-15)", color:ADMIN_COLORS.textMuted, fontSize:12, maxWidth:520, lineHeight:1.5 },
+  statRow: { display:"flex", gap: "var(--z-space-6)", alignItems:"flex-end" },
+  opsStrip: { display:"flex", alignItems:"center", gap: "var(--z-space-2)", flexWrap:"wrap", background:ADMIN_COLORS.surfaceSunken, border:`1px solid ${ADMIN_COLORS.surfaceBorder}`, borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-25) var(--z-space-3)", marginBottom: "var(--z-space-35)" },
   opsHint: { color:ADMIN_COLORS.textSubtle, fontSize:11, lineHeight:1.45, marginLeft:"auto", maxWidth:460 },
 
-  toolbar: { display:"flex", alignItems:"center", gap:12, marginBottom:10, flexWrap:"wrap" },
-  searchBox: { display:"flex", alignItems:"center", gap:8, background:ADMIN_COLORS.surfaceSunken, border:`1px solid ${ADMIN_COLORS.surfaceBorder}`, borderRadius:6, padding:"0 10px", flex:"1 1 320px", maxWidth:480, height:34 },
-  searchInput: { flex:1, minWidth:0, background:"transparent", border:"none", outline:"none", color:ADMIN_COLORS.textPrimary, fontFamily:ADMIN_TYPE.fontFamily, fontSize:13, padding:"8px 0" },
-  searchClear: { background:"transparent", border:"none", color:ADMIN_COLORS.textSubtle, cursor:"pointer", fontSize:11, padding:"2px 4px", flexShrink:0 },
+  toolbar: { display:"flex", alignItems:"center", gap: "var(--z-space-3)", marginBottom: "var(--z-space-25)", flexWrap:"wrap" },
+  searchBox: { display:"flex", alignItems:"center", gap: "var(--z-space-2)", background:ADMIN_COLORS.surfaceSunken, border:`1px solid ${ADMIN_COLORS.surfaceBorder}`, borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-0) var(--z-space-25)", flex:"1 1 320px", maxWidth:480, height:34 },
+  searchInput: { flex:1, minWidth:0, background:"transparent", border:"none", outline:"none", color:ADMIN_COLORS.textPrimary, fontFamily:ADMIN_TYPE.fontFamily, fontSize:13, padding: "var(--z-space-2) var(--z-space-0)" },
+  searchClear: { background:"transparent", border:"none", color:ADMIN_COLORS.textSubtle, cursor:"pointer", fontSize:11, padding: "var(--z-space-05) var(--z-space-1)", flexShrink:0 },
   count: { fontSize:10, color:ADMIN_COLORS.textSubtle, letterSpacing:"0.14em", textTransform:"uppercase", fontFamily:ADMIN_TYPE.fontMono, marginLeft:"auto", flexShrink:0 },
-  chipRow: { display:"flex", gap:6, flexWrap:"wrap", marginBottom:18 },
-  grid: { display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(320px, 1fr))", gap:12 },
+  chipRow: { display:"flex", gap: "var(--z-space-15)", flexWrap:"wrap", marginBottom: "calc(var(--z-space-4) + var(--z-space-1))" },
+  grid: { display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(320px, 1fr))", gap: "var(--z-space-3)" },
 
-  card: { background:ADMIN_COLORS.surfaceBase, border:`1px solid ${ADMIN_COLORS.surfaceBorder}`, borderRadius:10, padding:"14px 16px", boxShadow:ADMIN_SHADOW.sm, transition:"background 0.15s, border-color 0.15s, transform 0.15s" },
-  cardTop: { display:"flex", alignItems:"flex-start", justifyContent:"space-between", gap:10, marginBottom:12 },
-  itemName: { fontSize:14, color:ADMIN_COLORS.textPrimary, fontWeight:600, lineHeight:1.3, marginBottom:2, fontFamily:ADMIN_TYPE.fontDisplay, letterSpacing:"-0.005em", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" },
-  itemNameVi: { fontSize:11, color:ADMIN_COLORS.textMuted, marginBottom:4, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" },
+  card: { background:ADMIN_COLORS.surfaceBase, border:`1px solid ${ADMIN_COLORS.surfaceBorder}`, borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-35) var(--z-space-4)", boxShadow:ADMIN_SHADOW.sm, transition:"background 0.15s, border-color 0.15s, transform 0.15s" },
+  cardTop: { display:"flex", alignItems:"flex-start", justifyContent:"space-between", gap: "var(--z-space-25)", marginBottom: "var(--z-space-3)" },
+  itemName: { fontSize:14, color:ADMIN_COLORS.textPrimary, fontWeight:600, lineHeight:1.3, marginBottom: "var(--z-space-05)", fontFamily:ADMIN_TYPE.fontDisplay, letterSpacing:"-0.005em", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" },
+  itemNameVi: { fontSize:11, color:ADMIN_COLORS.textMuted, marginBottom: "var(--z-space-1)", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" },
   itemId: { fontSize:9, color:ADMIN_COLORS.textSubtle, fontFamily:ADMIN_TYPE.fontMono, letterSpacing:"0.04em", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" },
-  metaRow: { display:"flex", gap:6, flexWrap:"wrap", marginBottom:12 },
-  metaPill: { display:"inline-flex", alignItems:"baseline", gap:5, padding:"3px 8px", borderRadius:4, background:ADMIN_COLORS.surfaceSunken, border:`1px solid ${ADMIN_COLORS.surfaceBorder}`, fontFamily:ADMIN_TYPE.fontMono, fontSize:10 },
+  metaRow: { display:"flex", gap: "var(--z-space-15)", flexWrap:"wrap", marginBottom: "var(--z-space-3)" },
+  metaPill: { display:"inline-flex", alignItems:"baseline", gap: "var(--z-space-15)", padding: "var(--z-space-1) var(--z-space-2)", borderRadius: "var(--z-radius-sm)", background:ADMIN_COLORS.surfaceSunken, border:`1px solid ${ADMIN_COLORS.surfaceBorder}`, fontFamily:ADMIN_TYPE.fontMono, fontSize:10 },
   metaLabel: { color:ADMIN_COLORS.textSubtle, letterSpacing:"0.08em", textTransform:"uppercase", fontSize:9 },
   metaValue: { color:ADMIN_COLORS.textPrimary, fontWeight:600 },
-  productsHeader: { display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:6, paddingTop:10, borderTop:`1px dashed ${ADMIN_COLORS.surfaceBorder}` },
-  productsLabel: { ...ADMIN_TYPE.caption, color:ADMIN_COLORS.textSubtle, display:"inline-flex", alignItems:"center", gap:6 },
+  productsHeader: { display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom: "var(--z-space-15)", paddingTop: "var(--z-space-25)", borderTop:`1px dashed ${ADMIN_COLORS.surfaceBorder}` },
+  productsLabel: { ...ADMIN_TYPE.caption, color:ADMIN_COLORS.textSubtle, display:"inline-flex", alignItems:"center", gap: "var(--z-space-15)" },
   productsCount: { color:ADMIN_COLORS.textMuted, fontFamily:ADMIN_TYPE.fontMono, fontSize:10, letterSpacing:"0.04em" },
-  emptyProducts: { fontSize:11, color:ADMIN_COLORS.textSubtle, fontStyle:"italic", padding:"6px 0" },
-  product: { display:"flex", alignItems:"center", gap:8, fontSize:11, padding:"6px 8px", background:ADMIN_COLORS.surfaceSunken, borderRadius:5, border:`1px solid ${ADMIN_COLORS.surfaceBorder}` },
+  emptyProducts: { fontSize:11, color:ADMIN_COLORS.textSubtle, fontStyle:"italic", padding: "var(--z-space-15) var(--z-space-0)" },
+  product: { display:"flex", alignItems:"center", gap: "var(--z-space-2)", fontSize:11, padding: "var(--z-space-15) var(--z-space-2)", background:ADMIN_COLORS.surfaceSunken, borderRadius: "var(--z-radius-sm)", border:`1px solid ${ADMIN_COLORS.surfaceBorder}` },
   price: { fontSize:10, color:ADMIN_COLORS.textMuted, fontFamily:ADMIN_TYPE.fontMono, letterSpacing:"0.02em", flexShrink:0 },
-  affBadgeOn: { display:"inline-flex", alignItems:"center", gap:4, fontSize:9, letterSpacing:"0.12em", textTransform:"uppercase", padding:"2px 6px", borderRadius:3, background:ADMIN_COLORS.accentAmberBg, color:ADMIN_COLORS.accentAmber, border:`1px solid ${ADMIN_COLORS.accentAmberBorder}`, fontFamily:ADMIN_TYPE.fontMono, fontWeight:600, flexShrink:0 },
-  affBadgeOff: { display:"inline-flex", alignItems:"center", fontSize:9, letterSpacing:"0.12em", textTransform:"uppercase", padding:"2px 6px", borderRadius:3, background:"rgba(255,255,255,0.03)", color:ADMIN_COLORS.textSubtle, border:`1px dashed ${ADMIN_COLORS.surfaceBorder}`, fontFamily:ADMIN_TYPE.fontMono, fontWeight:500, flexShrink:0 },
-  partnerTag: { marginLeft:4, paddingLeft:4, borderLeft:`1px solid ${ADMIN_COLORS.accentAmberBorder}`, color:ADMIN_COLORS.textMuted, fontSize:9, letterSpacing:"0.04em" },
-  iconBtn: { background:"none", border:"none", cursor:"pointer", padding:"2px 4px", borderRadius:3, display:"flex", alignItems:"center", flexShrink:0 },
-  empty: { padding:"56px 20px", textAlign:"center", background:ADMIN_COLORS.surfaceSunken, border:`1px dashed ${ADMIN_COLORS.surfaceBorder}`, borderRadius:8, display:"flex", flexDirection:"column", alignItems:"center" },
-  code: { fontFamily:ADMIN_TYPE.fontMono, fontSize:11, background:ADMIN_COLORS.surfaceBase, border:`1px solid ${ADMIN_COLORS.surfaceBorder}`, padding:"1px 6px", borderRadius:3, color:ADMIN_COLORS.textSecondary },
+  affBadgeOn: { display:"inline-flex", alignItems:"center", gap: "var(--z-space-1)", fontSize:9, letterSpacing:"0.12em", textTransform:"uppercase", padding: "var(--z-space-05) var(--z-space-15)", borderRadius: "var(--z-radius-sm)", background:ADMIN_COLORS.accentAmberBg, color:ADMIN_COLORS.accentAmber, border:`1px solid ${ADMIN_COLORS.accentAmberBorder}`, fontFamily:ADMIN_TYPE.fontMono, fontWeight:600, flexShrink:0 },
+  affBadgeOff: { display:"inline-flex", alignItems:"center", fontSize:9, letterSpacing:"0.12em", textTransform:"uppercase", padding: "var(--z-space-05) var(--z-space-15)", borderRadius: "var(--z-radius-sm)", background:"rgba(255,255,255,0.03)", color:ADMIN_COLORS.textSubtle, border:`1px dashed ${ADMIN_COLORS.surfaceBorder}`, fontFamily:ADMIN_TYPE.fontMono, fontWeight:500, flexShrink:0 },
+  partnerTag: { marginLeft:4, paddingLeft: "var(--z-space-1)", borderLeft:`1px solid ${ADMIN_COLORS.accentAmberBorder}`, color:ADMIN_COLORS.textMuted, fontSize:9, letterSpacing:"0.04em" },
+  iconBtn: { background:"none", border:"none", cursor:"pointer", padding: "var(--z-space-05) var(--z-space-1)", borderRadius: "var(--z-radius-sm)", display:"flex", alignItems:"center", flexShrink:0 },
+  empty: { padding: "var(--z-space-9) calc(var(--z-space-4) + var(--z-space-1))", textAlign:"center", background:ADMIN_COLORS.surfaceSunken, border:`1px dashed ${ADMIN_COLORS.surfaceBorder}`, borderRadius: "var(--z-radius-md)", display:"flex", flexDirection:"column", alignItems:"center" },
+  code: { fontFamily:ADMIN_TYPE.fontMono, fontSize:11, background:ADMIN_COLORS.surfaceBase, border:`1px solid ${ADMIN_COLORS.surfaceBorder}`, padding: "var(--z-space-05) var(--z-space-15)", borderRadius: "var(--z-radius-sm)", color:ADMIN_COLORS.textSecondary },
 
   // Drawer
-  drawerSection: { marginBottom:24, paddingBottom:20, borderBottom:`1px solid ${ADMIN_COLORS.surfaceBorder}` },
-  drawerSectionLabel: { fontSize:9, fontWeight:700, letterSpacing:"0.18em", textTransform:"uppercase", color:ADMIN_COLORS.textSubtle, marginBottom:12 },
-  formRow2: { display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, marginBottom:10 },
-  fieldLabel: { fontSize:10, color:ADMIN_COLORS.textSubtle, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom:4 },
-  input: { width:"100%", background:ADMIN_COLORS.surfaceSunken, border:`1px solid ${ADMIN_COLORS.surfaceBorder}`, borderRadius:5, color:ADMIN_COLORS.textPrimary, fontSize:12, padding:"7px 9px", outline:"none", fontFamily:ADMIN_TYPE.fontFamily, boxSizing:"border-box" },
-  select: { width:"100%", background:ADMIN_COLORS.surfaceSunken, border:`1px solid ${ADMIN_COLORS.surfaceBorder}`, borderRadius:5, color:ADMIN_COLORS.textPrimary, fontSize:12, padding:"7px 9px", outline:"none", fontFamily:ADMIN_TYPE.fontFamily, boxSizing:"border-box", cursor:"pointer" },
-  textarea: { width:"100%", background:ADMIN_COLORS.surfaceSunken, border:`1px solid ${ADMIN_COLORS.surfaceBorder}`, borderRadius:5, color:ADMIN_COLORS.textPrimary, fontSize:12, padding:"7px 9px", outline:"none", fontFamily:ADMIN_TYPE.fontFamily, boxSizing:"border-box", resize:"vertical", minHeight:60 },
-  btnAccent: { background:ADMIN_COLORS.accentGreen, border:"none", borderRadius:6, color:"#fff", fontSize:12, fontWeight:600, padding:"7px 14px", cursor:"pointer", fontFamily:ADMIN_TYPE.fontFamily },
-  btnAccentAmber: { background:ADMIN_COLORS.accentAmber, border:"none", borderRadius:6, color:"#0A0E12", fontSize:12, fontWeight:600, padding:"7px 14px", cursor:"pointer", fontFamily:ADMIN_TYPE.fontFamily },
-  btnGhost: { background:"transparent", border:`1px solid ${ADMIN_COLORS.surfaceBorder}`, borderRadius:6, color:ADMIN_COLORS.textMuted, fontSize:12, padding:"6px 12px", cursor:"pointer", fontFamily:ADMIN_TYPE.fontFamily, display:"inline-flex", alignItems:"center" },
+  drawerSection: { marginBottom: "var(--z-space-5)", paddingBottom: "calc(var(--z-space-4) + var(--z-space-1))", borderBottom:`1px solid ${ADMIN_COLORS.surfaceBorder}` },
+  drawerSectionLabel: { fontSize:9, fontWeight:700, letterSpacing:"0.18em", textTransform:"uppercase", color:ADMIN_COLORS.textSubtle, marginBottom: "var(--z-space-3)" },
+  formRow2: { display:"grid", gridTemplateColumns:"1fr 1fr", gap: "var(--z-space-25)", marginBottom: "var(--z-space-25)" },
+  fieldLabel: { fontSize:10, color:ADMIN_COLORS.textSubtle, textTransform:"uppercase", letterSpacing:"0.1em", marginBottom: "var(--z-space-1)" },
+  input: { width:"100%", background:ADMIN_COLORS.surfaceSunken, border:`1px solid ${ADMIN_COLORS.surfaceBorder}`, borderRadius: "var(--z-radius-sm)", color:ADMIN_COLORS.textPrimary, fontSize:12, padding: "var(--z-space-2) var(--z-space-25)", outline:"none", fontFamily:ADMIN_TYPE.fontFamily, boxSizing:"border-box" },
+  select: { width:"100%", background:ADMIN_COLORS.surfaceSunken, border:`1px solid ${ADMIN_COLORS.surfaceBorder}`, borderRadius: "var(--z-radius-sm)", color:ADMIN_COLORS.textPrimary, fontSize:12, padding: "var(--z-space-2) var(--z-space-25)", outline:"none", fontFamily:ADMIN_TYPE.fontFamily, boxSizing:"border-box", cursor:"pointer" },
+  textarea: { width:"100%", background:ADMIN_COLORS.surfaceSunken, border:`1px solid ${ADMIN_COLORS.surfaceBorder}`, borderRadius: "var(--z-radius-sm)", color:ADMIN_COLORS.textPrimary, fontSize:12, padding: "var(--z-space-2) var(--z-space-25)", outline:"none", fontFamily:ADMIN_TYPE.fontFamily, boxSizing:"border-box", resize:"vertical", minHeight:60 },
+  btnAccent: { background:ADMIN_COLORS.accentGreen, border:"none", borderRadius: "var(--z-radius-sm)", color:"#fff", fontSize:12, fontWeight:600, padding: "var(--z-space-2) var(--z-space-35)", cursor:"pointer", fontFamily:ADMIN_TYPE.fontFamily },
+  btnAccentAmber: { background:ADMIN_COLORS.accentAmber, border:"none", borderRadius: "var(--z-radius-sm)", color:"#0A0E12", fontSize:12, fontWeight:600, padding: "var(--z-space-2) var(--z-space-35)", cursor:"pointer", fontFamily:ADMIN_TYPE.fontFamily },
+  btnGhost: { background:"transparent", border:`1px solid ${ADMIN_COLORS.surfaceBorder}`, borderRadius: "var(--z-radius-sm)", color:ADMIN_COLORS.textMuted, fontSize:12, padding: "var(--z-space-15) var(--z-space-3)", cursor:"pointer", fontFamily:ADMIN_TYPE.fontFamily, display:"inline-flex", alignItems:"center" },
 };
 

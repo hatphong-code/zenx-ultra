@@ -244,8 +244,8 @@ function Pill({ children, color, outlined }) {
   const bg = outlined ? "transparent" : `${c}1A`;
   return (
     <span style={{
-      display: "inline-flex", alignItems: "center", gap: 4,
-      padding: "2px 8px", borderRadius: 3,
+      display: "inline-flex", alignItems: "center", gap: "var(--z-space-1)",
+      padding: "var(--z-space-05) var(--z-space-2)", borderRadius: "var(--z-radius-sm)",
       background: bg,
       border: outlined ? `1px solid ${c}` : `1px solid ${c}22`,
       color: c,
@@ -262,9 +262,9 @@ function RaceHeaderStat({ label, value, color }) {
     <span style={{
       display: "inline-flex",
       alignItems: "center",
-      gap: 5,
-      padding: "3px 7px",
-      borderRadius: 999,
+      gap: "var(--z-space-15)",
+      padding: "var(--z-space-1) var(--z-space-2)",
+      borderRadius: "var(--z-radius-pill)",
       background: `${color}14`,
       border: `1px solid ${color}35`,
       color,
@@ -367,8 +367,8 @@ function AuditStat({ label, value, color = T.ink }) {
     <div style={{
       background: T.surfaceInset,
       border: `1px solid ${T.border}`,
-      borderRadius: 6,
-      padding: "7px 9px",
+      borderRadius: "var(--z-radius-sm)",
+      padding: "var(--z-space-2) var(--z-space-25)",
       minWidth: 0,
     }}>
       <div style={{
@@ -377,7 +377,7 @@ function AuditStat({ label, value, color = T.ink }) {
         color: T.inkMuted,
         letterSpacing: "0.06em",
         textTransform: "uppercase",
-        marginBottom: 3,
+        marginBottom: "var(--z-space-1)",
         whiteSpace: "nowrap",
         overflow: "hidden",
         textOverflow: "ellipsis",
@@ -408,7 +408,7 @@ function GpxAuditPanel({ race, cps }) {
   const hasGpx = race.gpxDistanceKm != null || profile.length > 1;
 
   return (
-    <div style={{ marginTop: 12 }}>
+    <div style={{ marginTop: "var(--z-space-3)" }}>
       <div style={{
         fontFamily: T.fontMono,
         fontSize: 9,
@@ -416,21 +416,21 @@ function GpxAuditPanel({ race, cps }) {
         letterSpacing: "0.16em",
         textTransform: "uppercase",
         color: T.inkSubtle,
-        marginBottom: 8,
+        marginBottom: "var(--z-space-2)",
       }}>GPX Source Audit</div>
       <div style={{
         background: T.surfaceInset,
         border: `1px solid ${T.border}`,
-        borderRadius: 7,
-        padding: 12,
+        borderRadius: "var(--z-radius-sm)",
+        padding: "var(--z-space-3)",
       }}>
         {hasGpx ? (
           <>
             <div style={{
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(135px, 1fr))",
-              gap: 6,
-              marginBottom: 10,
+              gap: "var(--z-space-15)",
+              marginBottom: "var(--z-space-25)",
             }}>
               <AuditStat label="GPX distance" value={fmtAuditNum(race.gpxDistanceKm, " km", 1)} color={T.glacier} />
               <AuditStat label="GPX D+" value={fmtAuditNum(race.gpxElevationGain, " m")} color={T.glacier} />
@@ -450,9 +450,9 @@ function GpxAuditPanel({ race, cps }) {
                 color: T.inkSubtle,
                 background: T.surface,
                 border: `1px solid ${T.border}`,
-                borderRadius: 5,
-                padding: "6px 8px",
-                marginBottom: 8,
+                borderRadius: "var(--z-radius-sm)",
+                padding: "var(--z-space-15) var(--z-space-2)",
+                marginBottom: "var(--z-space-2)",
               }}>
                 D+ candidates: {fmtElevationGainCandidates(race.gpxElevationGainCandidates) || "-"}
               </div>
@@ -467,7 +467,7 @@ function GpxAuditPanel({ race, cps }) {
             <div style={{
               display: "flex",
               justifyContent: "space-between",
-              marginTop: 5,
+              marginTop: "var(--z-space-15)",
               fontFamily: T.fontMono,
               fontSize: 9,
               color: T.inkFaint,
@@ -510,12 +510,12 @@ function CheckpointAuditTable({ race, cps }) {
     letterSpacing: "0.12em",
     textTransform: "uppercase",
     textAlign: "left",
-    padding: "7px 8px",
+    padding: "var(--z-space-2) var(--z-space-2)",
     borderBottom: `1px solid ${T.borderStrong}`,
     zIndex: 1,
   };
   const tdStyle = {
-    padding: "7px 8px",
+    padding: "var(--z-space-2) var(--z-space-2)",
     borderBottom: `1px solid ${T.border}`,
     color: T.inkMuted,
     fontFamily: T.fontMono,
@@ -525,12 +525,12 @@ function CheckpointAuditTable({ race, cps }) {
   };
 
   return (
-    <div style={{ marginTop: 12 }}>
+    <div style={{ marginTop: "var(--z-space-3)" }}>
       <div style={{
         display: "flex",
         alignItems: "center",
         justifyContent: "space-between",
-        marginBottom: 8,
+        marginBottom: "var(--z-space-2)",
       }}>
         <div style={{
           fontFamily: T.fontMono,
@@ -540,7 +540,7 @@ function CheckpointAuditTable({ race, cps }) {
           textTransform: "uppercase",
           color: T.inkSubtle,
         }}>Checkpoint Source Audit</div>
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
+        <div style={{ display: "flex", gap: "var(--z-space-15)", flexWrap: "wrap", justifyContent: "flex-end" }}>
           <Pill color={T.summit}>{totals.resolvedCutoffs}/{totals.officialCutoffs || "-"} cutoffs</Pill>
           <Pill color={totals.coords === sorted.length ? T.glacier : T.trail}>{totals.coords}/{sorted.length} coords</Pill>
           <Pill color={T.sky}>{totals.services}/{sorted.length} services</Pill>
@@ -551,7 +551,7 @@ function CheckpointAuditTable({ race, cps }) {
         maxHeight: 360,
         overflow: "auto",
         border: `1px solid ${T.border}`,
-        borderRadius: 7,
+        borderRadius: "var(--z-radius-sm)",
         background: T.surfaceInset,
       }}>
         <table style={{ borderCollapse: "collapse", width: "100%", minWidth: 1060 }}>
@@ -611,7 +611,7 @@ function CheckpointAuditTable({ race, cps }) {
 
 function FormInput({ label, value, onChange, placeholder, type = "text" }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-1)" }}>
       {label && (
         <label style={{
           fontSize: 10, fontWeight: 700, letterSpacing: "0.08em",
@@ -629,8 +629,8 @@ function FormInput({ label, value, onChange, placeholder, type = "text" }) {
         placeholder={placeholder}
         style={{
           background: T.surfaceInset, border: `1px solid ${T.border}`,
-          borderRadius: 6, color: T.ink, fontFamily: T.fontBody,
-          fontSize: 13, padding: "8px 10px", outline: "none",
+          borderRadius: "var(--z-radius-sm)", color: T.ink, fontFamily: T.fontBody,
+          fontSize: 13, padding: "var(--z-space-2) var(--z-space-25)", outline: "none",
           width: "100%", boxSizing: "border-box",
           transition: "border-color 0.15s",
         }}
@@ -643,7 +643,7 @@ function FormInput({ label, value, onChange, placeholder, type = "text" }) {
 
 function FormSelect({ label, value, onChange, options }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-1)" }}>
       {label && (
         <label style={{
           fontSize: 10, fontWeight: 700, letterSpacing: "0.08em",
@@ -659,8 +659,8 @@ function FormSelect({ label, value, onChange, options }) {
         onChange={e => onChange(e.target.value)}
         style={{
           background: T.surfaceInset, border: `1px solid ${T.border}`,
-          borderRadius: 6, color: T.ink, fontFamily: T.fontBody,
-          fontSize: 13, padding: "8px 10px", outline: "none",
+          borderRadius: "var(--z-radius-sm)", color: T.ink, fontFamily: T.fontBody,
+          fontSize: 13, padding: "var(--z-space-2) var(--z-space-25)", outline: "none",
           width: "100%", cursor: "pointer",
         }}
       >
@@ -687,9 +687,9 @@ function Btn({ children, onClick, variant = "ghost", disabled, size = "md" }) {
       onClick={onClick}
       disabled={disabled}
       style={{
-        display: "inline-flex", alignItems: "center", gap: 6,
+        display: "inline-flex", alignItems: "center", gap: "var(--z-space-15)",
         background: s.bg, color: s.color, border: s.border,
-        borderRadius: 6, padding: pad, fontSize: fs,
+        borderRadius: "var(--z-radius-sm)", padding: pad, fontSize: fs,
         fontFamily: T.fontBody, fontWeight: 600,
         cursor: disabled ? "not-allowed" : "pointer",
         opacity: disabled ? 0.5 : 1,
@@ -722,9 +722,9 @@ function RaceFormInline({ race, onSave, onCancel }) {
   return (
     <div style={{
       background: T.surfaceInset, border: `1px solid ${T.border}`,
-      borderRadius: 10, padding: 16, marginBottom: 8,
+      borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-4)", marginBottom: "var(--z-space-2)",
     }}>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "var(--z-space-25)" }}>
         <FormInput label="Race Name"         value={form.name}          onChange={v => set("name", v)}               placeholder="VMM 100K" />
         <FormInput label="Distance (km)"     type="number" value={form.distanceKm}    onChange={v => set("distanceKm", parseFloat(v))} />
         <FormInput label="Elevation Gain (m)" type="number" value={form.elevationGain} onChange={v => set("elevationGain", parseFloat(v))} />
@@ -734,8 +734,8 @@ function RaceFormInline({ race, onSave, onCancel }) {
         <FormSelect label="Terrain" value={form.terrainType} onChange={v => set("terrainType", v)}
           options={[{value:"technical",label:"Technical"},{value:"moderate",label:"Moderate"},{value:"runnable",label:"Runnable"}]} />
         <div>
-          <label style={{ fontSize: 10, fontWeight: 600, letterSpacing: "0.14em", textTransform: "uppercase", color: T.inkSubtle, fontFamily: T.fontMono, display: "block", marginBottom: 6 }}>Difficulty</label>
-          <div style={{ display: "flex", gap: 4 }}>
+          <label style={{ fontSize: 10, fontWeight: 600, letterSpacing: "0.14em", textTransform: "uppercase", color: T.inkSubtle, fontFamily: T.fontMono, display: "block", marginBottom: "var(--z-space-15)" }}>Difficulty</label>
+          <div style={{ display: "flex", gap: "var(--z-space-1)" }}>
             {DIFFICULTY_TIERS.map(tier => {
               const active = normalizeDifficultyTier(form.difficultyTier) === tier;
               const c = getDiffColor(tier);
@@ -745,7 +745,7 @@ function RaceFormInline({ race, onSave, onCancel }) {
                   background: active ? c : T.surfaceInset,
                   border: `1px solid ${active ? c : T.border}`,
                   color: active ? "#0A0E12" : T.inkMuted,
-                  borderRadius: 6, padding: "7px 0", cursor: "pointer",
+                  borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-2) var(--z-space-0)", cursor: "pointer",
                   fontFamily: T.fontDisplay, fontWeight: 700, fontSize: 13, letterSpacing: "0.04em",
                 }}>{tier}</button>
               );
@@ -754,12 +754,12 @@ function RaceFormInline({ race, onSave, onCancel }) {
         </div>
         <FormSelect label="Category" value={form.raceCategory} onChange={v => set("raceCategory", v)}
           options={["5K","10K","20K","50K","100K","100M","200K+"].map(v => ({ value: v, label: v }))} />
-        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-1)" }}>
           <label style={{ fontSize: 10, fontWeight: 600, letterSpacing: "0.14em", textTransform: "uppercase", color: T.inkSubtle, fontFamily: T.fontMono }}>Running Stones (auto)</label>
           <div style={{
             background: form.runningStones ? T.skyBg : T.surfaceInset,
             border: `1px solid ${form.runningStones ? T.skyBorder : T.border}`,
-            borderRadius: 6, padding: "8px 10px", fontSize: 12,
+            borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-2) var(--z-space-25)", fontSize: 12,
             color: form.runningStones ? T.sky : T.inkSubtle,
             fontWeight: form.runningStones ? 600 : 400,
           }}>
@@ -768,9 +768,9 @@ function RaceFormInline({ race, onSave, onCancel }) {
         </div>
       </div>
 
-      <div style={{ marginTop: 8 }}>
+      <div style={{ marginTop: "var(--z-space-2)" }}>
         <label style={{
-          display: "flex", alignItems: "center", gap: 8,
+          display: "flex", alignItems: "center", gap: "var(--z-space-2)",
           cursor: "pointer", color: T.inkMuted, fontFamily: T.fontBody, fontSize: 12,
         }}>
           <input type="checkbox" checked={!!form.isMultiDay} onChange={e => set("isMultiDay", e.target.checked)} />
@@ -779,12 +779,12 @@ function RaceFormInline({ race, onSave, onCancel }) {
       </div>
 
       {/* Data phase selector */}
-      <div style={{ marginTop: 14 }}>
+      <div style={{ marginTop: "var(--z-space-35)" }}>
         <Kicker>Data phase</Kicker>
-        <div style={{ fontFamily: T.fontBody, fontSize: 10, color: T.inkFaint, marginTop: 4 }}>
+        <div style={{ fontFamily: T.fontBody, fontSize: 10, color: T.inkFaint, marginTop: "var(--z-space-1)" }}>
           Auto-derived from race book, GPX track, and checkpoint coordinates.
         </div>
-        <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
+        <div style={{ display: "flex", gap: "var(--z-space-15)", marginTop: "var(--z-space-2)" }}>
           {[
             { id: "announced",    label: "Announced",    desc: "Official summary" },
             { id: "race_book",    label: "Race book",    desc: "CPs + cutoffs" },
@@ -795,14 +795,14 @@ function RaceFormInline({ race, onSave, onCancel }) {
             const color = getPhaseColor(p.id);
             return (
               <button key={p.id} type="button" disabled style={{
-                flex: 1, padding: "8px",
+                flex: 1, padding: "var(--z-space-2)",
                 background: active ? `${color}1F` : T.surfaceInset,
                 border: `1px solid ${active ? color : T.border}`,
-                borderRadius: 6, cursor: "default", textAlign: "left",
+                borderRadius: "var(--z-radius-sm)", cursor: "default", textAlign: "left",
                 opacity: active ? 1 : 0.62,
               }}>
                 <div style={{ fontFamily: T.fontDisplay, fontSize: 11, fontWeight: 700, color: active ? color : T.ink }}>{p.label}</div>
-                <div style={{ fontSize: 10, color: T.inkSubtle, marginTop: 2, fontFamily: T.fontBody }}>{p.desc}</div>
+                <div style={{ fontSize: 10, color: T.inkSubtle, marginTop: "var(--z-space-05)", fontFamily: T.fontBody }}>{p.desc}</div>
               </button>
             );
           })}
@@ -811,7 +811,7 @@ function RaceFormInline({ race, onSave, onCancel }) {
 
       <QualificationEditor qualifications={form.qualifications ?? []} onChange={handleQualsChange} />
 
-      <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 14 }}>
+      <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--z-space-2)", marginTop: "var(--z-space-35)" }}>
         <Btn variant="ghost" onClick={onCancel}>Cancel</Btn>
         <Btn variant="primary" onClick={() => onSave(form)}>Save Race</Btn>
       </div>
@@ -851,18 +851,18 @@ function DuplicateEditionModal({ edition, eventId, db, onDone, onClose }) {
     }}>
       <div style={{
         background: T.surface, border: `1px solid ${T.borderStrong}`,
-        borderRadius: 10, padding: 24, width: 380,
+        borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-5)", width: 380,
         boxShadow: "0 20px 60px rgba(0,0,0,0.70)",
       }}>
-        <div style={{ fontFamily: T.fontDisplay, fontSize: 16, fontWeight: 700, color: T.ink, marginBottom: 6 }}>
+        <div style={{ fontFamily: T.fontDisplay, fontSize: 16, fontWeight: 700, color: T.ink, marginBottom: "var(--z-space-15)" }}>
           Duplicate Edition
         </div>
-        <div style={{ fontSize: 12, color: T.inkMuted, marginBottom: 16, lineHeight: 1.5 }}>
+        <div style={{ fontSize: 12, color: T.inkMuted, marginBottom: "var(--z-space-4)", lineHeight: 1.5 }}>
           Clone <strong style={{ color: T.ink }}>{edition.displayName}</strong> to a new year. Races are copied, checkpoints are not.
         </div>
         <FormInput label="New Year" type="number" value={newYear} onChange={setNewYear} placeholder="2027" />
-        {error && <div style={{ color: T.blood, fontSize: 12, marginTop: 8 }}>⚠ {error}</div>}
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 16 }}>
+        {error && <div style={{ color: T.blood, fontSize: 12, marginTop: "var(--z-space-2)" }}>⚠ {error}</div>}
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--z-space-2)", marginTop: "var(--z-space-4)" }}>
           <Btn variant="ghost" onClick={onClose}>Cancel</Btn>
           <Btn variant="primary" onClick={handleDuplicate} disabled={loading}>
             {loading ? "Duplicating…" : "Duplicate"}
@@ -955,12 +955,12 @@ function BrowseRail({
       }}>
 
         {/* Header */}
-        <div style={{ padding: "14px 16px 10px", borderBottom: `1px solid ${T.borderAlt}`, display: "flex", alignItems: "flex-end", justifyContent: "space-between" }}>
+        <div style={{ padding: "var(--z-space-35) var(--z-space-4) var(--z-space-25)", borderBottom: `1px solid ${T.borderAlt}`, display: "flex", alignItems: "flex-end", justifyContent: "space-between" }}>
           <div>
             <Kicker color="rgba(244,184,96,0.6)">Atlas</Kicker>
             <div style={{
               fontFamily: T.fontDisplay, fontSize: 18, fontWeight: 700,
-              color: T.ink, marginTop: 2, letterSpacing: "-0.01em",
+              color: T.ink, marginTop: "var(--z-space-05)", letterSpacing: "-0.01em",
             }}>Race Registry</div>
           </div>
           <button
@@ -971,17 +971,17 @@ function BrowseRail({
             }}
             style={{
               background: T.trailBg, border: `1px solid ${T.trailBorder}`,
-              borderRadius: 6, padding: "5px 10px",
+              borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-15) var(--z-space-25)",
               color: T.trail, fontFamily: T.fontMono, fontSize: 10,
               letterSpacing: "0.1em", textTransform: "uppercase",
               cursor: "pointer", whiteSpace: "nowrap",
-              display: "flex", alignItems: "center", gap: 5,
+              display: "flex", alignItems: "center", gap: "var(--z-space-15)",
             }}
           >+ New Event</button>
         </div>
 
         {/* Continent grid */}
-        <div style={{ padding: "12px 12px 8px", display: "flex", flexWrap: "wrap", gap: 4, flexShrink: 0 }}>
+        <div style={{ padding: "var(--z-space-3) var(--z-space-3) var(--z-space-2)", display: "flex", flexWrap: "wrap", gap: "var(--z-space-1)", flexShrink: 0 }}>
           {displayContinents.map(c => {
             const eventCount = eventCountByContinent.get(c.id) || 0;
             const active = selectedContinent?.id === c.id;
@@ -993,7 +993,7 @@ function BrowseRail({
                   flex: "1 1 calc(50% - 4px)",
                   background: active ? T.summitBg : "transparent",
                   border: `1px solid ${active ? T.summitBorder : T.borderAlt}`,
-                  borderRadius: 6, padding: "8px 10px",
+                  borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-2) var(--z-space-25)",
                   display: "flex", alignItems: "center", justifyContent: "space-between",
                   cursor: "pointer",
                   transition: "all 0.15s", textAlign: "left",
@@ -1014,7 +1014,7 @@ function BrowseRail({
 
         {/* Country filter (if continent selected) */}
         {selectedContinent && displayCountries.length > 0 && (
-          <div style={{ padding: "0 12px 8px", display: "flex", flexWrap: "wrap", gap: 4, flexShrink: 0 }}>
+          <div style={{ padding: "var(--z-space-0) var(--z-space-3) var(--z-space-2)", display: "flex", flexWrap: "wrap", gap: "var(--z-space-1)", flexShrink: 0 }}>
             {displayCountries.map(c => {
               const cnt = eventCountByCountry.get(c.id) || 0;
               const active = selectedCountry?.id === c.id;
@@ -1022,7 +1022,7 @@ function BrowseRail({
                 <button key={c.id}
                   onClick={() => active ? setSelectedCountry(null) : (setSelectedCountry(c), setSelectedEvent(null))}
                   style={{
-                    padding: "4px 8px", borderRadius: 4, cursor: "pointer",
+                    padding: "var(--z-space-1) var(--z-space-2)", borderRadius: "var(--z-radius-sm)", cursor: "pointer",
                     background: active ? T.glacierBg : "transparent",
                     border: `1px solid ${active ? T.glacierBorder : T.borderAlt}`,
                     color: active ? T.glacier : T.inkMuted,
@@ -1036,11 +1036,11 @@ function BrowseRail({
         )}
 
         {/* Search */}
-        <div style={{ padding: "4px 12px 10px", flexShrink: 0 }}>
+        <div style={{ padding: "var(--z-space-1) var(--z-space-3) var(--z-space-25)", flexShrink: 0 }}>
           <div style={{
-            display: "flex", alignItems: "center", gap: 8,
+            display: "flex", alignItems: "center", gap: "var(--z-space-2)",
             background: "#070A0D", border: `1px solid ${T.borderAlt}`,
-            borderRadius: 6, padding: "6px 10px",
+            borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-15) var(--z-space-25)",
           }}>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={T.inkSubtle} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="11" cy="11" r="7"/><path d="M21 21l-4.5-4.5"/>
@@ -1059,7 +1059,7 @@ function BrowseRail({
 
         {/* Events label */}
         <div style={{
-          padding: "0 14px 4px", flexShrink: 0,
+          padding: "var(--z-space-0) var(--z-space-35) var(--z-space-1)", flexShrink: 0,
           fontFamily: T.fontMono, fontSize: 9, fontWeight: 600,
           letterSpacing: "0.18em", textTransform: "uppercase",
           color: T.summitBold,
@@ -1071,7 +1071,7 @@ function BrowseRail({
         <div style={{
           flex: compact ? "0 0 auto" : 1,
           overflowY: compact ? "visible" : "auto",
-          padding: "0 8px 12px",
+          padding: "var(--z-space-0) var(--z-space-2) var(--z-space-3)",
         }}>
           {displayEvents.map(e => {
             const country = countryById.get(e.countryCode);
@@ -1087,8 +1087,8 @@ function BrowseRail({
                     : "transparent",
                   border: "none",
                   borderLeft: `2px solid ${active ? T.summit : "transparent"}`,
-                  padding: "8px 12px",
-                  display: "flex", alignItems: "center", gap: 10,
+                  padding: "var(--z-space-2) var(--z-space-3)",
+                  display: "flex", alignItems: "center", gap: "var(--z-space-25)",
                   cursor: "pointer", transition: "background 0.12s",
                   borderRadius: active ? "0 6px 6px 0" : 0,
                 }}
@@ -1103,7 +1103,7 @@ function BrowseRail({
                   }}>{country?.flag || e.countryCode?.toUpperCase()}</div>
                   <div style={{
                     fontFamily: T.fontMono, fontSize: 8,
-                    color: T.inkSubtle, marginTop: 1, letterSpacing: "0.1em", textTransform: "uppercase",
+                    color: T.inkSubtle, marginTop: "var(--z-space-05)", letterSpacing: "0.1em", textTransform: "uppercase",
                   }}>{e.countryCode}</div>
                 </div>
                 {/* Name + location */}
@@ -1523,7 +1523,7 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled, can = () 
           <div style={{
             position: "fixed", bottom: 24, right: 24,
             background: T.surfaceRaised, border: `1px solid ${T.borderStrong}`,
-            borderRadius: 8, padding: "10px 16px",
+            borderRadius: "var(--z-radius-md)", padding: "var(--z-space-25) var(--z-space-4)",
             fontSize: 13, fontWeight: 500, color: T.ink,
             boxShadow: "0 4px 16px rgba(0,0,0,0.50)",
             zIndex: 9999, fontFamily: T.fontBody,
@@ -1571,7 +1571,7 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled, can = () 
       }}>
         {/* Panel header */}
         <div style={{
-          padding: "0 20px",
+          padding: "var(--z-space-0) calc(var(--z-space-4) + var(--z-space-1))",
           borderBottom: `1px solid ${T.border}`,
           flexShrink: 0,
           display: "flex", alignItems: "center", justifyContent: "space-between",
@@ -1582,7 +1582,7 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled, can = () 
         }}>
           <span>{selectedEvent ? selectedEvent.nameShort : "Event Detail"}</span>
           {selectedEvent && !editingEvent && (
-            <div style={{ display: "flex", gap: 6 }}>
+            <div style={{ display: "flex", gap: "var(--z-space-15)" }}>
               <Btn variant="ghost" size="sm"
                 onClick={() => {
                   const ev = { ...selectedEvent };
@@ -1596,8 +1596,8 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled, can = () 
                 onClick={handleDeleteEvent}
                 title="Delete event"
                 style={{
-                  background: "transparent", border: "none", padding: "4px 6px",
-                  borderRadius: 4, color: T.inkFaint, cursor: "pointer",
+                  background: "transparent", border: "none", padding: "var(--z-space-1) var(--z-space-15)",
+                  borderRadius: "var(--z-radius-sm)", color: T.inkFaint, cursor: "pointer",
                   display: "flex", alignItems: "center",
                 }}
                 onMouseEnter={e => e.currentTarget.style.color = T.blood}
@@ -1612,26 +1612,26 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled, can = () 
         <div style={{ flex: 1, overflowY: "auto" }}>
           {/* Empty state */}
           {!selectedEvent && !editingEvent && (
-            <div style={{ padding: "24px 20px", color: T.inkSubtle, fontSize: 13 }}>
+            <div style={{ padding: "var(--z-space-5) calc(var(--z-space-4) + var(--z-space-1))", color: T.inkSubtle, fontSize: 13 }}>
               Select an event from the left panel
             </div>
           )}
 
           {/* Event form (new/edit) */}
           {editingEvent && (
-            <div style={{ padding: "16px 20px" }}>
+            <div style={{ padding: "var(--z-space-4) calc(var(--z-space-4) + var(--z-space-1))" }}>
               <Kicker>{selectedEvent ? "Edit Event" : "New Event"}</Kicker>
-              <div style={{ display: "grid", gridTemplateColumns: formGridColumns, gap: 10, marginTop: 10 }}>
+              <div style={{ display: "grid", gridTemplateColumns: formGridColumns, gap: "var(--z-space-25)", marginTop: "var(--z-space-25)" }}>
                 {selectedEvent ? (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-1)" }}>
                     <label style={{
                       fontSize: 10, fontWeight: 600, letterSpacing: "0.14em",
                       textTransform: "uppercase", color: T.inkSubtle, fontFamily: T.fontMono,
                     }}>Event ID <span style={{ color: T.inkFaint, fontWeight: 400, textTransform: "none", letterSpacing: 0 }}>(locked)</span></label>
                     <div style={{
                       background: T.surfaceInset, border: `1px solid ${T.border}`,
-                      borderRadius: 6, color: T.inkSubtle, fontFamily: T.fontMono,
-                      fontSize: 13, padding: "8px 10px", opacity: 0.7, userSelect: "all",
+                      borderRadius: "var(--z-radius-sm)", color: T.inkSubtle, fontFamily: T.fontMono,
+                      fontSize: 13, padding: "var(--z-space-2) var(--z-space-25)", opacity: 0.7, userSelect: "all",
                     }}>{eventForm.id}</div>
                   </div>
                 ) : (
@@ -1647,9 +1647,9 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled, can = () 
                     onClick={() => canOpenRegistry && onOpenConfigRegistry("country")}
                     disabled={!canOpenRegistry}
                     style={{
-                      marginTop: 4, background: "transparent", border: "none",
+                      marginTop: "var(--z-space-1)", background: "transparent", border: "none",
                       color: canOpenRegistry ? T.glacier : T.inkFaint, fontFamily: T.fontMono, fontSize: 10,
-                      cursor: canOpenRegistry ? "pointer" : "not-allowed", padding: "2px 0", letterSpacing: "0.08em",
+                      cursor: canOpenRegistry ? "pointer" : "not-allowed", padding: "var(--z-space-05) var(--z-space-0)", letterSpacing: "0.08em",
                     }}
                   >Registry countries</button>
                 </div>
@@ -1663,42 +1663,42 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled, can = () 
                     onClick={() => canOpenRegistry && onOpenConfigRegistry("series")}
                     disabled={!canOpenRegistry}
                     style={{
-                      marginTop: 4, background: "transparent", border: "none",
+                      marginTop: "var(--z-space-1)", background: "transparent", border: "none",
                       color: canOpenRegistry ? T.glacier : T.inkFaint, fontFamily: T.fontMono, fontSize: 10,
-                      cursor: canOpenRegistry ? "pointer" : "not-allowed", padding: "2px 0", letterSpacing: "0.08em",
+                      cursor: canOpenRegistry ? "pointer" : "not-allowed", padding: "var(--z-space-05) var(--z-space-0)", letterSpacing: "0.08em",
                     }}
                   >Registry series</button>
                 </div>
               </div>
-              <div style={{ marginTop: 10 }}>
+              <div style={{ marginTop: "var(--z-space-25)" }}>
                 <FormInput label="Character Notes" value={eventForm.characterNotes}
                   onChange={v => setEventForm(f => ({ ...f, characterNotes: v }))} />
               </div>
               {/* Tags editor */}
-              <div style={{ marginTop: 10 }}>
+              <div style={{ marginTop: "var(--z-space-25)" }}>
                 <label style={{
                   fontSize: 10, fontWeight: 600, letterSpacing: "0.14em",
                   textTransform: "uppercase", color: T.inkSubtle, fontFamily: T.fontMono,
-                  display: "block", marginBottom: 6,
+                  display: "block", marginBottom: "var(--z-space-15)",
                 }}>Tags</label>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 6 }}>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--z-space-15)", marginBottom: "var(--z-space-15)" }}>
                   {(eventForm.tags || []).map((tag, i) => (
                     <span key={i} style={{
-                      display: "inline-flex", alignItems: "center", gap: 5,
-                      padding: "3px 8px", borderRadius: 4,
+                      display: "inline-flex", alignItems: "center", gap: "var(--z-space-15)",
+                      padding: "var(--z-space-1) var(--z-space-2)", borderRadius: "var(--z-radius-sm)",
                       background: T.surfaceInset, border: `1px solid ${T.border}`,
                       fontFamily: T.fontMono, fontSize: 11, color: T.inkMuted,
                     }}>
                       {tag}
                       <button onClick={() => setEventForm(f => ({ ...f, tags: f.tags.filter((_, j) => j !== i) }))}
-                        style={{ background: "none", border: "none", color: T.inkFaint, cursor: "pointer", padding: 0, fontSize: 12, lineHeight: 1 }}
+                        style={{ background: "none", border: "none", color: T.inkFaint, cursor: "pointer", padding: "var(--z-space-0)", fontSize: 12, lineHeight: 1 }}
                         onMouseEnter={e => e.currentTarget.style.color = T.blood}
                         onMouseLeave={e => e.currentTarget.style.color = T.inkFaint}
                       >×</button>
                     </span>
                   ))}
                 </div>
-                <div style={{ display: "flex", gap: 6 }}>
+                <div style={{ display: "flex", gap: "var(--z-space-15)" }}>
                   <input
                     placeholder="add tag…"
                     onKeyDown={e => {
@@ -1726,8 +1726,8 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled, can = () 
                     }}
                     style={{
                       flex: 1, background: T.surfaceInset, border: `1px solid ${T.border}`,
-                      borderRadius: 6, color: T.ink, fontFamily: T.fontMono,
-                      fontSize: 12, padding: "7px 10px", outline: "none",
+                      borderRadius: "var(--z-radius-sm)", color: T.ink, fontFamily: T.fontMono,
+                      fontSize: 12, padding: "var(--z-space-2) var(--z-space-25)", outline: "none",
                     }}
                     onFocus={e => e.target.style.borderColor = T.summitBorder}
                     onBlur={e => e.target.style.borderColor = T.border}
@@ -1735,7 +1735,7 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled, can = () 
                   <span style={{ fontSize: 10, color: T.inkFaint, fontFamily: T.fontMono, alignSelf: "center" }}>Enter, , hoặc paste</span>
                 </div>
               </div>
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 14 }}>
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--z-space-2)", marginTop: "var(--z-space-35)" }}>
                 <Btn variant="ghost" onClick={() => setEditingEvent(false)}>Cancel</Btn>
                 <Btn variant="primary" onClick={handleSaveEvent} disabled={saving}>
                   {saving ? "Saving…" : "Save Event"}
@@ -1746,14 +1746,14 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled, can = () 
 
           {/* Event info (view mode) */}
           {selectedEvent && !editingEvent && (
-            <div style={{ padding: "16px 20px" }}>
+            <div style={{ padding: "var(--z-space-4) calc(var(--z-space-4) + var(--z-space-1))" }}>
               <div style={{
                 fontFamily: T.fontDisplay, fontSize: 17, fontWeight: 600,
-                color: T.ink, lineHeight: 1.25, marginBottom: 8, letterSpacing: "-0.01em",
+                color: T.ink, lineHeight: 1.25, marginBottom: "var(--z-space-2)", letterSpacing: "-0.01em",
               }}>
                 {selectedEvent.nameLong || selectedEvent.nameShort}
               </div>
-              <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 10 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "var(--z-space-15)", marginBottom: "var(--z-space-25)" }}>
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={T.inkSubtle} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 21s7-6.5 7-12a7 7 0 10-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>
                 <span style={{ fontSize: 12, color: T.inkMuted }}>
                   {selectedEvent.location} · {(selectedEvent.countryCode || "").toUpperCase()}
@@ -1762,19 +1762,19 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled, can = () 
               {selectedEvent.characterNotes && (
                 <div style={{
                   fontFamily: T.fontBody, fontSize: 13, color: T.inkMuted,
-                  lineHeight: 1.55, marginBottom: 12,
-                  padding: "10px 12px",
+                  lineHeight: 1.55, marginBottom: "var(--z-space-3)",
+                  padding: "var(--z-space-25) var(--z-space-3)",
                   borderLeft: `2px solid ${T.summitBorder}`,
                   background: T.surfaceInset,
-                  borderRadius: "0 4px 4px 0",
+                  borderRadius: "0 var(--z-radius-sm) var(--z-radius-sm) 0",
                 }}>{selectedEvent.characterNotes}</div>
               )}
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--z-space-15)" }}>
                 {normalizeTags(selectedEvent.tags).map(tag => (
                   <span key={tag} style={{
                     fontFamily: T.fontMono, fontSize: 10, color: T.inkMuted,
                     background: T.surfaceInset, border: `1px solid ${T.border}`,
-                    borderRadius: 3, padding: "3px 7px", letterSpacing: "0.04em",
+                    borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-1) var(--z-space-2)", letterSpacing: "0.04em",
                   }}>{tag}</span>
                 ))}
               </div>
@@ -1785,7 +1785,7 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled, can = () 
           {selectedEvent && (
             <>
               <div style={{
-                padding: "12px 20px 8px",
+                padding: "var(--z-space-3) calc(var(--z-space-4) + var(--z-space-1)) var(--z-space-2)",
                 borderTop: `1px solid ${T.border}`,
                 display: "flex", alignItems: "center", justifyContent: "space-between",
               }}>
@@ -1807,20 +1807,20 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled, can = () 
 
               {/* Edition form */}
               {editingEdition && (
-                <div style={{ padding: "10px 16px", background: T.surfaceInset, margin: "0 12px 10px", borderRadius: 8, border: `1px solid ${T.border}` }}>
-                  <div style={{ display: "grid", gridTemplateColumns: formGridColumns, gap: 8, marginBottom: 10 }}>
+                <div style={{ padding: "var(--z-space-25) var(--z-space-4)", background: T.surfaceInset, margin: "var(--z-space-0) var(--z-space-3) var(--z-space-25)", borderRadius: "var(--z-radius-md)", border: `1px solid ${T.border}` }}>
+                  <div style={{ display: "grid", gridTemplateColumns: formGridColumns, gap: "var(--z-space-2)", marginBottom: "var(--z-space-25)" }}>
                     {isNewEdition ? (
                       <FormInput label="Edition ID *" value={editionForm.id} onChange={v => setEditionForm(f => ({ ...f, id: v }))} placeholder="vmm_2026" />
                     ) : (
-                      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                      <div style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-1)" }}>
                         <label style={{
                           fontSize: 10, fontWeight: 600, letterSpacing: "0.14em",
                           textTransform: "uppercase", color: T.inkSubtle, fontFamily: T.fontMono,
                         }}>Edition ID <span style={{ color: T.inkFaint, fontWeight: 400, textTransform: "none", letterSpacing: 0 }}>(locked)</span></label>
                         <div style={{
                           background: T.surfaceInset, border: `1px solid ${T.border}`,
-                          borderRadius: 6, color: T.inkSubtle, fontFamily: T.fontMono,
-                          fontSize: 13, padding: "8px 10px", opacity: 0.7, userSelect: "all",
+                          borderRadius: "var(--z-radius-sm)", color: T.inkSubtle, fontFamily: T.fontMono,
+                          fontSize: 13, padding: "var(--z-space-2) var(--z-space-25)", opacity: 0.7, userSelect: "all",
                         }}>{editionForm.id}</div>
                       </div>
                     )}
@@ -1832,7 +1832,7 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled, can = () 
                     <FormSelect label="Status"        value={editionForm.status}         onChange={v => setEditionForm(f => ({ ...f, status: v }))}
                       options={["announced","active","completed","cancelled"].map(v => ({ value: v, label: v }))} />
                   </div>
-                  <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+                  <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--z-space-2)" }}>
                     <Btn variant="ghost" onClick={() => { setEditingEdition(false); setIsNewEdition(false); }}>Cancel</Btn>
                     <Btn variant="primary" onClick={handleSaveEdition} disabled={saving}>{saving ? "Saving…" : "Save"}</Btn>
                   </div>
@@ -1840,7 +1840,7 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled, can = () 
               )}
 
               {/* Edition list */}
-              <div style={{ padding: "0 12px 16px" }}>
+              <div style={{ padding: "var(--z-space-0) var(--z-space-3) var(--z-space-4)" }}>
                 {editions.map(ed => {
                   const active = selectedEdition?.id === ed.id;
                   const statusColor = getStatusColor(ed.status);
@@ -1851,27 +1851,27 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled, can = () 
                       style={{
                         background: active ? `${T.summit}10` : T.surfaceAlt,
                         border: `1px solid ${active ? T.summitBorder : T.border}`,
-                        borderRadius: 8, padding: "12px 14px", marginBottom: 8,
+                        borderRadius: "var(--z-radius-md)", padding: "var(--z-space-3) var(--z-space-35)", marginBottom: "var(--z-space-2)",
                         cursor: "pointer", transition: "all 0.15s",
                       }}
                       onMouseEnter={e => { if (!active) e.currentTarget.style.borderColor = T.borderStrong; }}
                       onMouseLeave={e => { if (!active) e.currentTarget.style.borderColor = T.border; }}
                     >
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "var(--z-space-1)" }}>
                         <span style={{ fontFamily: T.fontDisplay, fontWeight: 700, fontSize: 14, color: active ? T.summit : T.ink }}>
                           {ed.displayName}
                         </span>
-                        <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                        <div style={{ display: "flex", gap: "var(--z-space-15)", alignItems: "center" }}>
                           <span style={{
                             fontFamily: T.fontMono, fontSize: 9, fontWeight: 600,
                             letterSpacing: "0.1em", textTransform: "uppercase",
-                            padding: "2px 7px", borderRadius: 3,
+                            padding: "var(--z-space-05) var(--z-space-2)", borderRadius: "var(--z-radius-sm)",
                             background: `${statusColor}18`, color: statusColor,
                             border: `1px solid ${statusColor}40`,
                           }}>{ed.status}</span>
                           <button
                             style={{
-                              fontFamily: T.fontMono, fontSize: 9, padding: "3px 8px", borderRadius: 4,
+                              fontFamily: T.fontMono, fontSize: 9, padding: "var(--z-space-1) var(--z-space-2)", borderRadius: "var(--z-radius-sm)",
                               background: "transparent", border: `1px solid ${T.border}`,
                               color: T.inkMuted, cursor: "pointer", letterSpacing: "0.08em",
                             }}
@@ -1879,7 +1879,7 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled, can = () 
                           >⊕ Clone</button>
                           <button
                             style={{
-                              fontFamily: T.fontMono, fontSize: 9, padding: "3px 8px", borderRadius: 4,
+                              fontFamily: T.fontMono, fontSize: 9, padding: "var(--z-space-1) var(--z-space-2)", borderRadius: "var(--z-radius-sm)",
                               background: "transparent", border: `1px solid ${T.border}`,
                               color: T.inkMuted, cursor: "pointer", letterSpacing: "0.08em",
                             }}
@@ -1894,8 +1894,8 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled, can = () 
                             onClick={e => { e.stopPropagation(); handleDeleteEdition(ed); }}
                             title="Delete edition"
                             style={{
-                              background: "transparent", border: "none", padding: "4px 5px",
-                              borderRadius: 4, color: T.inkFaint, cursor: "pointer",
+                              background: "transparent", border: "none", padding: "var(--z-space-1) var(--z-space-15)",
+                              borderRadius: "var(--z-radius-sm)", color: T.inkFaint, cursor: "pointer",
                               display: "flex", alignItems: "center",
                             }}
                             onMouseEnter={ev => ev.currentTarget.style.color = T.blood}
@@ -1910,7 +1910,7 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled, can = () 
                         {ed.organizer && <span style={{ marginLeft: 8 }}>· {ed.organizer}</span>}
                       </div>
                       {ed.website && (
-                        <div style={{ fontSize: 11, color: T.glacier, fontFamily: T.fontMono, marginTop: 4 }}>
+                        <div style={{ fontSize: 11, color: T.glacier, fontFamily: T.fontMono, marginTop: "var(--z-space-1)" }}>
                           ↗ {ed.website}
                         </div>
                       )}
@@ -1931,7 +1931,7 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled, can = () 
       }}>
         {/* Panel header */}
         <div style={{
-          padding: "0 20px",
+          padding: "var(--z-space-0) calc(var(--z-space-4) + var(--z-space-1))",
           borderBottom: `1px solid ${T.border}`,
           flexShrink: 0,
           display: "flex", alignItems: "center", justifyContent: "space-between",
@@ -1944,7 +1944,7 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled, can = () 
             {selectedEdition ? `${selectedEdition.displayName} · Races` : "Races"}
           </span>
           {selectedEdition && (
-            <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap", justifyContent:"flex-end" }}>
+            <div style={{ display:"flex", alignItems:"center", gap: "var(--z-space-2)", flexWrap:"wrap", justifyContent:"flex-end" }}>
               <RaceHeaderStat label="races" value={editionRaceStats.races} color={T.glacier} />
               <RaceHeaderStat label="km" value={Math.round(editionRaceStats.distanceKm)} color={T.sky} />
               <RaceHeaderStat label="published" value={editionRaceStats.published} color={T.summit} />
@@ -1956,9 +1956,9 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled, can = () 
           )}
         </div>
 
-        <div style={{ flex: 1, overflowY: "auto", overflowX: "hidden", padding: "12px", minWidth: 0 }}>
+        <div style={{ flex: 1, overflowY: "auto", overflowX: "hidden", padding: "var(--z-space-3)", minWidth: 0 }}>
           {!selectedEdition && (
-            <div style={{ padding: "24px 8px", color: T.inkSubtle, fontSize: 13 }}>
+            <div style={{ padding: "var(--z-space-5) var(--z-space-2)", color: T.inkSubtle, fontSize: 13 }}>
               Select an edition
             </div>
           )}
@@ -2016,7 +2016,7 @@ export default function AdminRacesTab({ db, jumpToRace, onJumpHandled, can = () 
         <div style={{
           position: "fixed", bottom: 24, right: 24,
           background: T.surfaceRaised, border: `1px solid ${T.borderStrong}`,
-          borderRadius: 8, padding: "10px 16px",
+          borderRadius: "var(--z-radius-md)", padding: "var(--z-space-25) var(--z-space-4)",
           fontSize: 13, fontWeight: 500, color: T.ink,
           boxShadow: "0 4px 16px rgba(0,0,0,0.50)",
           zIndex: 9999, fontFamily: T.fontBody,
@@ -2150,10 +2150,10 @@ function DrawerGpxImport({ db, eventId, editionId, raceId, race, onApplied }) {
       {/* Current GPX status */}
       {hasGpx && step !== "done" && (
         <div style={{
-          display: "flex", alignItems: "center", gap: 6,
-          padding: "6px 10px", marginBottom: 10,
+          display: "flex", alignItems: "center", gap: "var(--z-space-15)",
+          padding: "var(--z-space-15) var(--z-space-25)", marginBottom: "var(--z-space-25)",
           background: `${T.glacier}12`, border: `1px solid ${T.glacier}30`,
-          borderRadius: 6, fontSize: 11, color: T.glacier, fontFamily: T.fontMono,
+          borderRadius: "var(--z-radius-sm)", fontSize: 11, color: T.glacier, fontFamily: T.fontMono,
         }}>
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><polyline points="20 6 9 17 4 12"/></svg>
           GPX linked · {race.gpxDistanceKm}km · {race.gpxElevationGain ?? race.elevationGain}m D+ · {race.gpxTrackpointCount?.toLocaleString()} pts
@@ -2166,10 +2166,10 @@ function DrawerGpxImport({ db, eventId, editionId, raceId, race, onApplied }) {
         <>
           {step === "done" && (
             <div style={{
-              display: "flex", alignItems: "center", gap: 6,
-              padding: "6px 10px", marginBottom: 8,
+              display: "flex", alignItems: "center", gap: "var(--z-space-15)",
+              padding: "var(--z-space-15) var(--z-space-25)", marginBottom: "var(--z-space-2)",
               background: `${T.glacier}12`, border: `1px solid ${T.glacier}30`,
-              borderRadius: 6, fontSize: 11, color: T.glacier, fontFamily: T.fontMono,
+              borderRadius: "var(--z-radius-sm)", fontSize: 11, color: T.glacier, fontFamily: T.fontMono,
             }}>
               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><polyline points="20 6 9 17 4 12"/></svg>
               Applied — elevation profile saved to race doc
@@ -2182,8 +2182,8 @@ function DrawerGpxImport({ db, eventId, editionId, raceId, race, onApplied }) {
             onClick={() => fileRef.current?.click()}
             style={{
               border: `1.5px dashed ${dragOver ? T.glacier : T.border}`,
-              borderRadius: 8, padding: "14px",
-              display: "flex", alignItems: "center", gap: 10,
+              borderRadius: "var(--z-radius-md)", padding: "var(--z-space-35)",
+              display: "flex", alignItems: "center", gap: "var(--z-space-25)",
               cursor: "pointer", transition: "all 0.15s",
               background: dragOver ? `${T.glacier}08` : "transparent",
             }}
@@ -2193,7 +2193,7 @@ function DrawerGpxImport({ db, eventId, editionId, raceId, race, onApplied }) {
               <div style={{ fontSize: 12, color: T.inkMuted, fontFamily: T.fontBody, fontWeight: 600 }}>
                 Drop .gpx track file
               </div>
-              <div style={{ fontSize: 10, color: T.inkSubtle, fontFamily: T.fontBody, marginTop: 2 }}>
+              <div style={{ fontSize: 10, color: T.inkSubtle, fontFamily: T.fontBody, marginTop: "var(--z-space-05)" }}>
                 Extracts distance, D+/D−, elevation profile, start/finish coords
               </div>
             </div>
@@ -2205,7 +2205,7 @@ function DrawerGpxImport({ db, eventId, editionId, raceId, race, onApplied }) {
 
       {/* Parsing state */}
       {step === "parsing" && (
-        <div style={{ fontSize: 12, color: T.inkMuted, fontFamily: T.fontBody, padding: "8px 0" }}>
+        <div style={{ fontSize: 12, color: T.inkMuted, fontFamily: T.fontBody, padding: "var(--z-space-2) var(--z-space-0)" }}>
           Parsing GPX…
         </div>
       )}
@@ -2213,7 +2213,7 @@ function DrawerGpxImport({ db, eventId, editionId, raceId, race, onApplied }) {
       {/* Error */}
       {errorMsg && (
         <div style={{
-          marginTop: 8, padding: "8px 10px", borderRadius: 6,
+          marginTop: "var(--z-space-2)", padding: "var(--z-space-2) var(--z-space-25)", borderRadius: "var(--z-radius-sm)",
           background: `${T.blood}10`, border: `1px solid ${T.blood}30`,
           fontSize: 11, color: T.blood, fontFamily: T.fontBody,
         }}>⚠ {errorMsg}</div>
@@ -2221,14 +2221,14 @@ function DrawerGpxImport({ db, eventId, editionId, raceId, race, onApplied }) {
 
       {/* Parsed preview */}
       {step === "parsed" && parseResult && (
-        <div style={{ marginTop: 0 }}>
+        <div style={{ marginTop: "var(--z-space-0)" }}>
           <div style={{
             background: T.surfaceInset, border: `1px solid ${T.border}`,
-            borderRadius: 8, padding: 12, marginBottom: 10,
+            borderRadius: "var(--z-radius-md)", padding: "var(--z-space-3)", marginBottom: "var(--z-space-25)",
           }}>
             {/* Sparkline preview */}
             {parseResult.elevationProfile && (
-              <div style={{ marginBottom: 10 }}>
+              <div style={{ marginBottom: "var(--z-space-25)" }}>
                 <ElevSparkline
                   profile={parseResult.elevationProfile}
                   distanceKm={parseResult.distanceKm}
@@ -2239,7 +2239,7 @@ function DrawerGpxImport({ db, eventId, editionId, raceId, race, onApplied }) {
               </div>
             )}
             {/* Stats grid */}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "4px 16px" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "var(--z-space-1) var(--z-space-4)" }}>
               {[
                 ["Distance",   `${parseResult.distanceKm} km`],
                 ["D+",         `${parseResult.elevationGain} m`],
@@ -2248,7 +2248,7 @@ function DrawerGpxImport({ db, eventId, editionId, raceId, race, onApplied }) {
                 ["Trackpoints",parseResult.trackpointCount?.toLocaleString()],
                 ["Profile pts", parseResult.elevationProfile ? `${parseResult.elevationProfile.length} samples` : "—"],
               ].map(([k, v]) => (
-                <div key={k} style={{ display: "flex", justifyContent: "space-between", padding: "3px 0",
+                <div key={k} style={{ display: "flex", justifyContent: "space-between", padding: "var(--z-space-1) var(--z-space-0)",
                   borderBottom: `1px solid ${T.borderAlt}` }}>
                   <span style={{ fontSize: 10, color: T.inkSubtle, fontFamily: T.fontMono,
                     textTransform: "uppercase", letterSpacing: "0.08em" }}>{k}</span>
@@ -2257,9 +2257,9 @@ function DrawerGpxImport({ db, eventId, editionId, raceId, race, onApplied }) {
               ))}
             </div>
           </div>
-          <div style={{ display: "flex", gap: 8 }}>
+          <div style={{ display: "flex", gap: "var(--z-space-2)" }}>
             <button onClick={handleApply} disabled={step === "applying"} style={{
-              flex: 1, padding: "9px 0", borderRadius: 7, cursor: "pointer",
+              flex: 1, padding: "var(--z-space-25) var(--z-space-0)", borderRadius: "var(--z-radius-sm)", cursor: "pointer",
               background: T.glacier, border: "none",
               color: T.bg, fontFamily: T.fontDisplay, fontSize: 13, fontWeight: 700,
               opacity: step === "applying" ? 0.6 : 1,
@@ -2267,7 +2267,7 @@ function DrawerGpxImport({ db, eventId, editionId, raceId, race, onApplied }) {
               {step === "applying" ? "Applying…" : "Apply to Race"}
             </button>
             <button onClick={reset} style={{
-              padding: "9px 14px", borderRadius: 7, cursor: "pointer",
+              padding: "var(--z-space-25) var(--z-space-35)", borderRadius: "var(--z-radius-sm)", cursor: "pointer",
               background: "transparent", border: `1px solid ${T.border}`,
               color: T.inkMuted, fontFamily: T.fontBody, fontSize: 12,
             }}>Cancel</button>
@@ -2440,10 +2440,10 @@ function GearEditor({ mandatoryGear, recommendedGear, gearItems, gearLoading, on
   }
 
   const tabSty = (active) => ({
-    flex: 1, padding: "7px 0",
+    flex: 1, padding: "var(--z-space-2) var(--z-space-0)",
     background: active ? T.surfaceRaised : "transparent",
     border: `1px solid ${active ? T.borderStrong : "transparent"}`,
-    borderRadius: 6, cursor: "pointer",
+    borderRadius: "var(--z-radius-sm)", cursor: "pointer",
     fontFamily: T.fontBody, fontSize: 11, fontWeight: active ? 600 : 400,
     color: active ? T.ink : T.inkMuted, letterSpacing: "0.03em",
     transition: "all 0.12s",
@@ -2453,7 +2453,7 @@ function GearEditor({ mandatoryGear, recommendedGear, gearItems, gearLoading, on
     <div>
       {/* Auto-save status indicator */}
       {(gearSaveStatus === "saving" || gearSaveStatus === "saved" || gearSaveStatus === "error") && (
-        <div style={{ textAlign: "right", marginBottom: 6 }}>
+        <div style={{ textAlign: "right", marginBottom: "var(--z-space-15)" }}>
           {gearSaveStatus === "saving" && (
             <span style={{ fontSize: 9, color: T.inkSubtle, fontFamily: T.fontMono }}>Saving gear…</span>
           )}
@@ -2466,11 +2466,11 @@ function GearEditor({ mandatoryGear, recommendedGear, gearItems, gearLoading, on
         </div>
       )}
       {/* Tab switcher */}
-      <div style={{ display: "flex", gap: 4, marginBottom: 12 }}>
+      <div style={{ display: "flex", gap: "var(--z-space-1)", marginBottom: "var(--z-space-3)" }}>
         <button style={tabSty(activeTab === "mandatory")}    onClick={() => setActiveTab("mandatory")}>
           Mandatory {(mandatoryGear || []).length > 0 && (
             <span style={{ marginLeft: 4, background: T.blood, color: "#fff",
-              borderRadius: 10, padding: "1px 5px", fontSize: 9, fontWeight: 700 }}>
+              borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-05) var(--z-space-15)", fontSize: 9, fontWeight: 700 }}>
               {(mandatoryGear || []).length}
             </span>
           )}
@@ -2478,7 +2478,7 @@ function GearEditor({ mandatoryGear, recommendedGear, gearItems, gearLoading, on
         <button style={tabSty(activeTab === "recommended")}  onClick={() => setActiveTab("recommended")}>
           Recommended {(recommendedGear || []).length > 0 && (
             <span style={{ marginLeft: 4, background: T.glacier, color: T.bg,
-              borderRadius: 10, padding: "1px 5px", fontSize: 9, fontWeight: 700 }}>
+              borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-05) var(--z-space-15)", fontSize: 9, fontWeight: 700 }}>
               {(recommendedGear || []).length}
             </span>
           )}
@@ -2487,17 +2487,17 @@ function GearEditor({ mandatoryGear, recommendedGear, gearItems, gearLoading, on
 
       {/* Current list */}
       {activeTab === "mandatory" && (mandatoryGear || []).length > 0 && (
-        <div style={{ marginBottom: 10 }}>
+        <div style={{ marginBottom: "var(--z-space-25)" }}>
           {(mandatoryGear || []).map(entry => {
             const item = itemIndex[entry.itemId];
             const displayName = item?.nameEn || item?.name || entry.itemId || "—";
             const displayCat  = item?.category || "";
             return (
-              <div key={entry.itemId} style={{ marginBottom: 6 }}>
+              <div key={entry.itemId} style={{ marginBottom: "var(--z-space-15)" }}>
                 {/* Main row */}
                 <div style={{
-                  display: "flex", alignItems: "center", gap: 8,
-                  padding: "6px 10px",
+                  display: "flex", alignItems: "center", gap: "var(--z-space-2)",
+                  padding: "var(--z-space-15) var(--z-space-25)",
                   background: T.surfaceInset,
                   border: `1px solid ${T.border}`,
                   borderLeft: `3px solid ${entry.condition ? "#6C7EF0" : T.blood}`,
@@ -2515,8 +2515,8 @@ function GearEditor({ mandatoryGear, recommendedGear, gearItems, gearLoading, on
                     title="When required"
                     style={{
                       background: T.surfaceInset, border: `1px solid ${T.border}`,
-                      borderRadius: 4, color: entry.condition ? "#6C7EF0" : T.inkSubtle,
-                      fontSize: 9, fontFamily: T.fontMono, padding: "1px 4px",
+                      borderRadius: "var(--z-radius-sm)", color: entry.condition ? "#6C7EF0" : T.inkSubtle,
+                      fontSize: 9, fontFamily: T.fontMono, padding: "var(--z-space-05) var(--z-space-1)",
                       cursor: "pointer", flexShrink: 0,
                     }}
                   >
@@ -2525,12 +2525,12 @@ function GearEditor({ mandatoryGear, recommendedGear, gearItems, gearLoading, on
                     ))}
                   </select>
                   {/* Penalty selector */}
-                  <div style={{ display: "flex", gap: 2, flexShrink: 0 }}>
+                  <div style={{ display: "flex", gap: "var(--z-space-05)", flexShrink: 0 }}>
                     {PENALTY_OPTIONS.map(p => {
                       const active = entry.penaltyType === p.value;
                       return (
                         <button key={p.value} onClick={() => setPenalty(entry.itemId, p.value)} style={{
-                          padding: "2px 6px", borderRadius: 4, cursor: "pointer",
+                          padding: "var(--z-space-05) var(--z-space-15)", borderRadius: "var(--z-radius-sm)", cursor: "pointer",
                           fontSize: 9, fontWeight: 700, fontFamily: T.fontMono,
                           border: `1px solid ${active ? p.color : T.border}`,
                           background: active ? `${p.color}22` : "transparent",
@@ -2547,16 +2547,16 @@ function GearEditor({ mandatoryGear, recommendedGear, gearItems, gearLoading, on
                     style={{
                       background: entry.officialNote ? `${T.summit}22` : "none",
                       border: `1px solid ${entry.officialNote ? T.summit : T.border}`,
-                      borderRadius: 4, cursor: "pointer",
+                      borderRadius: "var(--z-radius-sm)", cursor: "pointer",
                       color: entry.officialNote ? T.summit : T.inkFaint,
-                      fontSize: 10, padding: "1px 5px", fontFamily: T.fontMono, flexShrink: 0,
+                      fontSize: 10, padding: "var(--z-space-05) var(--z-space-15)", fontFamily: T.fontMono, flexShrink: 0,
                     }}
                     onMouseEnter={e => e.currentTarget.style.color = T.summit}
                     onMouseLeave={e => e.currentTarget.style.color = entry.officialNote ? T.summit : T.inkFaint}
                   >✎</button>
                   <button onClick={() => removeMandatory(entry.itemId)} style={{
                     background: "none", border: "none", cursor: "pointer",
-                    color: T.inkFaint, padding: "0 2px", lineHeight: 1,
+                    color: T.inkFaint, padding: "var(--z-space-0) var(--z-space-05)", lineHeight: 1,
                     fontSize: 14, transition: "color 0.1s",
                   }}
                     onMouseEnter={e => e.currentTarget.style.color = T.blood}
@@ -2568,10 +2568,10 @@ function GearEditor({ mandatoryGear, recommendedGear, gearItems, gearLoading, on
                   <div style={{
                     background: T.surfaceInset, borderLeft: `3px solid ${T.summit}`,
                     border: `1px solid ${T.border}`, borderTop: "none",
-                    borderRadius: "0 0 6px 6px", padding: "6px 10px",
+                    borderRadius: "0 0 var(--z-radius-sm) var(--z-radius-sm)", padding: "var(--z-space-15) var(--z-space-25)",
                   }}>
                     <div style={{ fontSize: 9, color: T.summit, fontFamily: T.fontMono,
-                      letterSpacing: "0.08em", marginBottom: 4 }}>OFFICIAL NOTE (from race org doc)</div>
+                      letterSpacing: "0.08em", marginBottom: "var(--z-space-1)" }}>OFFICIAL NOTE (from race org doc)</div>
                     <textarea
                       value={entry.officialNote || ""}
                       onChange={e => setOfficialNote(entry.itemId, e.target.value)}
@@ -2580,8 +2580,8 @@ function GearEditor({ mandatoryGear, recommendedGear, gearItems, gearLoading, on
                       style={{
                         width: "100%", boxSizing: "border-box",
                         background: "#0D1117", border: `1px solid ${T.summit}44`,
-                        borderRadius: 4, color: "#E8F2EE",
-                        fontFamily: T.fontBody, fontSize: 11, padding: "6px 8px",
+                        borderRadius: "var(--z-radius-sm)", color: "#E8F2EE",
+                        fontFamily: T.fontBody, fontSize: 11, padding: "var(--z-space-15) var(--z-space-2)",
                         resize: "vertical", outline: "none",
                         lineHeight: 1.5,
                       }}
@@ -2596,7 +2596,7 @@ function GearEditor({ mandatoryGear, recommendedGear, gearItems, gearLoading, on
       )}
 
       {activeTab === "recommended" && (recommendedGear || []).length > 0 && (
-        <div style={{ marginBottom: 10 }}>
+        <div style={{ marginBottom: "var(--z-space-25)" }}>
           {(recommendedGear || []).map(entry => {
             const entryId = typeof entry === "string" ? entry : entry.itemId;
             const entryNote = typeof entry === "object" ? entry.officialNote : null;
@@ -2605,10 +2605,10 @@ function GearEditor({ mandatoryGear, recommendedGear, gearItems, gearLoading, on
             const displayCat  = item?.category || "";
             const noteKey = `rec_${entryId}`;
             return (
-              <div key={entryId} style={{ marginBottom: 6 }}>
+              <div key={entryId} style={{ marginBottom: "var(--z-space-15)" }}>
                 <div style={{
-                  display: "flex", alignItems: "center", gap: 8,
-                  padding: "6px 10px",
+                  display: "flex", alignItems: "center", gap: "var(--z-space-2)",
+                  padding: "var(--z-space-15) var(--z-space-25)",
                   background: T.surfaceInset,
                   border: `1px solid ${T.border}`,
                   borderLeft: `3px solid ${T.glacier}`,
@@ -2626,14 +2626,14 @@ function GearEditor({ mandatoryGear, recommendedGear, gearItems, gearLoading, on
                     style={{
                       background: entryNote ? `${T.summit}22` : "none",
                       border: `1px solid ${entryNote ? T.summit : T.border}`,
-                      borderRadius: 4, cursor: "pointer",
+                      borderRadius: "var(--z-radius-sm)", cursor: "pointer",
                       color: entryNote ? T.summit : T.inkFaint,
-                      fontSize: 10, padding: "1px 5px", fontFamily: T.fontMono, flexShrink: 0,
+                      fontSize: 10, padding: "var(--z-space-05) var(--z-space-15)", fontFamily: T.fontMono, flexShrink: 0,
                     }}
                   >✎</button>
                   <button onClick={() => removeRecommended(entryId)} style={{
                     background: "none", border: "none", cursor: "pointer",
-                    color: T.inkFaint, padding: "0 2px", lineHeight: 1,
+                    color: T.inkFaint, padding: "var(--z-space-0) var(--z-space-05)", lineHeight: 1,
                     fontSize: 14, transition: "color 0.1s",
                   }}
                     onMouseEnter={e => e.currentTarget.style.color = T.blood}
@@ -2644,10 +2644,10 @@ function GearEditor({ mandatoryGear, recommendedGear, gearItems, gearLoading, on
                   <div style={{
                     background: T.surfaceInset, borderLeft: `3px solid ${T.summit}`,
                     border: `1px solid ${T.border}`, borderTop: "none",
-                    borderRadius: "0 0 6px 6px", padding: "6px 10px",
+                    borderRadius: "0 0 var(--z-radius-sm) var(--z-radius-sm)", padding: "var(--z-space-15) var(--z-space-25)",
                   }}>
                     <div style={{ fontSize: 9, color: T.summit, fontFamily: T.fontMono,
-                      letterSpacing: "0.08em", marginBottom: 4 }}>OFFICIAL NOTE (from race org doc)</div>
+                      letterSpacing: "0.08em", marginBottom: "var(--z-space-1)" }}>OFFICIAL NOTE (from race org doc)</div>
                     <textarea
                       value={entryNote || ""}
                       onChange={e => setOfficialNote(entryId, e.target.value, true)}
@@ -2656,8 +2656,8 @@ function GearEditor({ mandatoryGear, recommendedGear, gearItems, gearLoading, on
                       style={{
                         width: "100%", boxSizing: "border-box",
                         background: "#0D1117", border: `1px solid ${T.summit}44`,
-                        borderRadius: 4, color: "#E8F2EE",
-                        fontFamily: T.fontBody, fontSize: 11, padding: "6px 8px",
+                        borderRadius: "var(--z-radius-sm)", color: "#E8F2EE",
+                        fontFamily: T.fontBody, fontSize: 11, padding: "var(--z-space-15) var(--z-space-2)",
                         resize: "vertical", outline: "none",
                         lineHeight: 1.5,
                       }}
@@ -2672,7 +2672,7 @@ function GearEditor({ mandatoryGear, recommendedGear, gearItems, gearLoading, on
       )}
 
       {/* Search + add from catalog */}
-      <div style={{ position: "relative", marginBottom: 8 }}>
+      <div style={{ position: "relative", marginBottom: "var(--z-space-2)" }}>
         <input
           value={search}
           onChange={e => setSearch(e.target.value)}
@@ -2680,7 +2680,7 @@ function GearEditor({ mandatoryGear, recommendedGear, gearItems, gearLoading, on
           style={{
             width: "100%", boxSizing: "border-box",
             background: T.surfaceInset, border: `1px solid ${T.border}`,
-            borderRadius: 6, padding: "7px 10px 7px 30px",
+            borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-2) var(--z-space-25) var(--z-space-2) var(--z-space-6)",
             color: T.ink, fontFamily: T.fontBody, fontSize: 12,
             outline: "none",
           }}
@@ -2692,17 +2692,17 @@ function GearEditor({ mandatoryGear, recommendedGear, gearItems, gearLoading, on
       </div>
 
       {gearLoading ? (
-        <div style={{ fontSize: 11, color: T.inkSubtle, padding: "8px 0", fontFamily: T.fontBody }}>Loading catalog…</div>
+        <div style={{ fontSize: 11, color: T.inkSubtle, padding: "var(--z-space-2) var(--z-space-0)", fontFamily: T.fontBody }}>Loading catalog…</div>
       ) : (
         <div style={{
           maxHeight: 180, overflowY: "auto",
           border: filtered.length > 0 ? `1px solid ${T.border}` : "none",
-          borderRadius: 6,
+          borderRadius: "var(--z-radius-sm)",
         }}>
           {filtered.map(g => (
             <div key={g.id} style={{
-              display: "flex", alignItems: "center", gap: 8,
-              padding: "6px 10px",
+              display: "flex", alignItems: "center", gap: "var(--z-space-2)",
+              padding: "var(--z-space-15) var(--z-space-25)",
               borderBottom: `1px solid ${T.borderAlt}`,
               cursor: "pointer",
               transition: "background 0.08s",
@@ -2721,7 +2721,7 @@ function GearEditor({ mandatoryGear, recommendedGear, gearItems, gearLoading, on
             </div>
           ))}
           {filtered.length === 0 && search && (
-            <div style={{ padding: "8px 10px", fontSize: 11, color: T.inkSubtle, fontFamily: T.fontBody }}>
+            <div style={{ padding: "var(--z-space-2) var(--z-space-25)", fontSize: 11, color: T.inkSubtle, fontFamily: T.fontBody }}>
               No matching items
             </div>
           )}
@@ -2846,12 +2846,12 @@ function RaceDrawer({
             <Kicker>{isWorkspace ? `${event?.nameShort || eventId || "Race"} · ${edition?.displayName || editionId || "Edition"}` : (mode === "new" ? "New Race" : "Edit Race")}</Kicker>
             <div style={{
               fontFamily: T.fontDisplay, fontSize: isWorkspace ? 24 : 22, fontWeight: 700,
-              color: T.ink, marginTop: 4, letterSpacing: "-0.01em", lineHeight: 1,
+              color: T.ink, marginTop: "var(--z-space-1)", letterSpacing: "-0.01em", lineHeight: 1,
             }}>{form.name || (mode === "new" ? "Untitled race" : "—")}</div>
           </div>
           <button onClick={onClose} style={{
             background: T.surfaceInset, border: `1px solid ${T.border}`,
-            borderRadius: 6, padding: 8, color: T.inkMuted, cursor: "pointer",
+            borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-2)", color: T.inkMuted, cursor: "pointer",
             display: "flex", alignItems: "center", justifyContent: "center",
           }}>
             {isWorkspace ? (
@@ -2889,7 +2889,7 @@ function RaceDrawer({
 
           {/* BASICS */}
           <SectionTitle>Basics</SectionTitle>
-          <div style={{ display: "grid", gridTemplateColumns: drawerGridColumns, gap: 12, marginBottom: 18 }}>
+          <div style={{ display: "grid", gridTemplateColumns: drawerGridColumns, gap: "var(--z-space-3)", marginBottom: "calc(var(--z-space-4) + var(--z-space-1))" }}>
             <div style={{ gridColumn: "1 / -1" }}>
               <FormInput label="Race name" value={form.name} onChange={v => set("name", v)} placeholder="100K Langbiang" />
             </div>
@@ -2898,10 +2898,10 @@ function RaceDrawer({
             <div>
               <label style={{
                 fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase",
-                color: T.inkMuted, fontFamily: T.fontMono, display: "block", marginBottom: 6,
+                color: T.inkMuted, fontFamily: T.fontMono, display: "block", marginBottom: "var(--z-space-15)",
                 whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
               }}>Cutoff</label>
-              <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+              <div style={{ display: "flex", gap: "var(--z-space-15)", alignItems: "center" }}>
                 <div style={{ position: "relative", flex: 1 }}>
                   <input
                     type="number" min="0" max="999"
@@ -2914,7 +2914,7 @@ function RaceDrawer({
                     style={{
                       width: "100%", boxSizing: "border-box",
                       background: T.surfaceInset, border: `1px solid ${T.border}`,
-                      borderRadius: 7, padding: "9px 28px 9px 10px",
+                      borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-25) var(--z-space-6) var(--z-space-25) var(--z-space-25)",
                       color: T.ink, fontFamily: T.fontBody, fontSize: 13, outline: "none",
                     }}
                   />
@@ -2933,7 +2933,7 @@ function RaceDrawer({
                     style={{
                       width: "100%", boxSizing: "border-box",
                       background: T.surfaceInset, border: `1px solid ${T.border}`,
-                      borderRadius: 7, padding: "9px 28px 9px 10px",
+                      borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-25) var(--z-space-6) var(--z-space-25) var(--z-space-25)",
                       color: T.ink, fontFamily: T.fontBody, fontSize: 13, outline: "none",
                     }}
                   />
@@ -2948,12 +2948,12 @@ function RaceDrawer({
 
           {/* SCHEDULE */}
           <SectionTitle>Schedule</SectionTitle>
-          <div style={{ display: "grid", gridTemplateColumns: drawerGridColumns, gap: 12, marginBottom: 18 }}>
+          <div style={{ display: "grid", gridTemplateColumns: drawerGridColumns, gap: "var(--z-space-3)", marginBottom: "calc(var(--z-space-4) + var(--z-space-1))" }}>
             <FormInput label="Start date" type="date" value={form.startDate} onChange={v => set("startDate", v)} />
             <FormInput label="Start time" type="time" value={form.startTime} onChange={v => set("startTime", v)} />
             <div style={{ gridColumn: "1 / -1" }}>
               <label style={{
-                display: "flex", alignItems: "center", gap: 8,
+                display: "flex", alignItems: "center", gap: "var(--z-space-2)",
                 cursor: "pointer", color: T.inkMuted, fontFamily: T.fontBody, fontSize: 12,
               }}>
                 <input type="checkbox" checked={!!form.isMultiDay} onChange={e => set("isMultiDay", e.target.checked)} />
@@ -2964,14 +2964,14 @@ function RaceDrawer({
 
           {/* CLASSIFICATION */}
           <SectionTitle>Classification</SectionTitle>
-          <div style={{ display: "grid", gridTemplateColumns: drawerGridColumns, gap: 12, marginBottom: 18 }}>
+          <div style={{ display: "grid", gridTemplateColumns: drawerGridColumns, gap: "var(--z-space-3)", marginBottom: "calc(var(--z-space-4) + var(--z-space-1))" }}>
             <div>
               <label style={{
                 fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase",
-                color: T.inkMuted, fontFamily: T.fontMono, display: "block", marginBottom: 6,
+                color: T.inkMuted, fontFamily: T.fontMono, display: "block", marginBottom: "var(--z-space-15)",
                 whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
               }}>Difficulty</label>
-              <div style={{ display: "flex", gap: 4 }}>
+              <div style={{ display: "flex", gap: "var(--z-space-1)" }}>
                 {DIFFICULTY_TIERS.map(tier => {
                   const active = normalizeDifficultyTier(form.difficultyTier) === tier;
                   const c = getDiffColor(tier);
@@ -2981,7 +2981,7 @@ function RaceDrawer({
                       background: active ? c : T.surfaceInset,
                       border: `1px solid ${active ? c : T.border}`,
                       color: active ? "#0A0E12" : T.inkMuted,
-                      borderRadius: 6, padding: "9px 0", cursor: "pointer",
+                      borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-25) var(--z-space-0)", cursor: "pointer",
                       fontFamily: T.fontDisplay, fontWeight: 700, fontSize: 14,
                       letterSpacing: "0.04em", transition: "all 0.1s",
                     }}>{tier}</button>
@@ -3000,18 +3000,18 @@ function RaceDrawer({
           {/* QUALIFICATIONS */}
           <SectionTitle>Qualifications</SectionTitle>
           <div style={{
-            marginBottom: 18,
+            marginBottom: "calc(var(--z-space-4) + var(--z-space-1))",
             background: T.surfaceInset, border: `1px solid ${T.border}`,
-            borderRadius: 8, padding: 14,
+            borderRadius: "var(--z-radius-md)", padding: "var(--z-space-35)",
           }}>
             {/* Running Stones auto display */}
-            <div style={{ marginBottom: 12 }}>
+            <div style={{ marginBottom: "var(--z-space-3)" }}>
               <div style={{
-                display: "flex", alignItems: "center", gap: 8,
-                padding: "8px 12px",
+                display: "flex", alignItems: "center", gap: "var(--z-space-2)",
+                padding: "var(--z-space-2) var(--z-space-3)",
                 background: form.runningStones ? T.skyBg : T.surface,
                 border: `1px solid ${form.runningStones ? T.skyBorder : T.border}`,
-                borderRadius: 6, fontSize: 12, fontFamily: T.fontBody,
+                borderRadius: "var(--z-radius-sm)", fontSize: 12, fontFamily: T.fontBody,
                 color: form.runningStones ? T.sky : T.inkSubtle,
                 fontWeight: form.runningStones ? 600 : 400,
               }}>
@@ -3026,10 +3026,10 @@ function RaceDrawer({
 
           {/* DATA PHASE */}
           <SectionTitle>Data phase</SectionTitle>
-          <div style={{ fontFamily: T.fontBody, fontSize: 10, color: T.inkFaint, marginTop: 4 }}>
+          <div style={{ fontFamily: T.fontBody, fontSize: 10, color: T.inkFaint, marginTop: "var(--z-space-1)" }}>
             Auto-derived from race book, GPX track, and checkpoint coordinates.
           </div>
-          <div style={{ display: "flex", gap: 6, marginTop: 10, marginBottom: 8 }}>
+          <div style={{ display: "flex", gap: "var(--z-space-15)", marginTop: "var(--z-space-25)", marginBottom: "var(--z-space-2)" }}>
             {[
               { id: "announced",    label: "Announced",    desc: "Official summary" },
               { id: "race_book",    label: "Race book",    desc: "CPs + cutoffs/services" },
@@ -3040,10 +3040,10 @@ function RaceDrawer({
               const color = getPhaseColor(p.id);
               return (
                 <button key={p.id} type="button" disabled style={{
-                  flex: 1, padding: "8px",
+                  flex: 1, padding: "var(--z-space-2)",
                   background: active ? `${color}1F` : T.surfaceInset,
                   border: `1px solid ${active ? color : T.border}`,
-                  borderRadius: 6, cursor: "default", textAlign: "left",
+                  borderRadius: "var(--z-radius-sm)", cursor: "default", textAlign: "left",
                   opacity: active ? 1 : 0.62,
                   transition: "all 0.12s",
                 }}>
@@ -3051,7 +3051,7 @@ function RaceDrawer({
                     fontFamily: T.fontDisplay, fontSize: 12, fontWeight: 700,
                     color: active ? color : T.ink,
                   }}>{p.label}</div>
-                  <div style={{ fontSize: 10, color: T.inkSubtle, marginTop: 2, fontFamily: T.fontBody }}>{p.desc}</div>
+                  <div style={{ fontSize: 10, color: T.inkSubtle, marginTop: "var(--z-space-05)", fontFamily: T.fontBody }}>{p.desc}</div>
                 </button>
               );
             })}
@@ -3069,11 +3069,11 @@ function RaceDrawer({
           {/* GPX */}
           {mode === "edit" && race?.id && (
             <>
-              <SectionTitle style={{ marginTop: 2 }}>GPX Track</SectionTitle>
+              <SectionTitle style={{ marginTop: "var(--z-space-05)" }}>GPX Track</SectionTitle>
               <div style={{
-                marginBottom: 18,
+                marginBottom: "calc(var(--z-space-4) + var(--z-space-1))",
                 background: T.surfaceInset, border: `1px solid ${T.border}`,
-                borderRadius: 8, padding: 14,
+                borderRadius: "var(--z-radius-md)", padding: "var(--z-space-35)",
               }}>
                 <DrawerGpxImport
                   db={db}
@@ -3095,9 +3095,9 @@ function RaceDrawer({
           {/* GEAR */}
           <SectionTitle>Gear</SectionTitle>
           <div style={{
-            marginBottom: 18,
+            marginBottom: "calc(var(--z-space-4) + var(--z-space-1))",
             background: T.surfaceInset, border: `1px solid ${T.border}`,
-            borderRadius: 8, padding: 14,
+            borderRadius: "var(--z-radius-md)", padding: "var(--z-space-35)",
           }}>
             <GearEditor
               mandatoryGear={form.mandatoryGear || []}
@@ -3115,7 +3115,7 @@ function RaceDrawer({
           </div>
 
           {qualityPanel && (
-            <div style={{ marginTop: isWorkspace ? 8 : 20, marginBottom: 20 }}>
+            <div style={{ marginTop: isWorkspace ? 8 : 20, marginBottom: "calc(var(--z-space-4) + var(--z-space-1))" }}>
               {qualityPanel}
             </div>
           )}
@@ -3128,7 +3128,7 @@ function RaceDrawer({
           padding: isWorkspace ? "8px 20px" : "14px 24px",
           borderTop: `1px solid ${T.border}`,
           background: T.surfaceAlt,
-          display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8,
+          display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--z-space-2)",
           flexShrink: 0,
         }}>
           {mode === "edit" ? (
@@ -3137,7 +3137,7 @@ function RaceDrawer({
               ⚠ Delete
             </Btn>
           ) : <div />}
-          <div style={{ display: "flex", gap: 8 }}>
+          <div style={{ display: "flex", gap: "var(--z-space-2)" }}>
             <Btn variant="ghost" size="md" onClick={onClose}>{isWorkspace ? "Back to Races" : "Cancel"}</Btn>
             {mode === "edit" && (
               <Btn variant="secondary" size="md" onClick={() => onPublish?.(form)} disabled={saving}>
@@ -3173,8 +3173,8 @@ function RaceDrawer({
 function QuickEditInput({ field, editType, editOptions = {}, value, noteValue, onValue, onNote, onSave, saving }) {
   const { unit = "", step = 1, min = 0, max = 9999, choices = [] } = editOptions;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 8 }}>
-      <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-15)", marginTop: "var(--z-space-2)" }}>
+      <div style={{ display: "flex", gap: "var(--z-space-15)", alignItems: "center" }}>
         {editType === "number" ? (
           <div style={{ position: "relative", flex: 1 }}>
             <input
@@ -3186,7 +3186,7 @@ function QuickEditInput({ field, editType, editOptions = {}, value, noteValue, o
               style={{
                 width: "100%", boxSizing: "border-box",
                 background: "#0D1217", border: `1px solid ${T.summitBorder}`,
-                borderRadius: 5, color: T.ink,
+                borderRadius: "var(--z-radius-sm)", color: T.ink,
                 fontFamily: T.fontDisplay, fontSize: 15, fontWeight: 700,
                 padding: `8px ${unit ? "28px" : "10px"} 8px 10px`, outline: "none",
               }}
@@ -3199,13 +3199,13 @@ function QuickEditInput({ field, editType, editOptions = {}, value, noteValue, o
             )}
           </div>
         ) : (
-          <div style={{ display: "flex", gap: 5, flex: 1, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: "var(--z-space-15)", flex: 1, flexWrap: "wrap" }}>
             {choices.map(c => (
               <button
                 key={c}
                 onClick={() => onValue(c)}
                 style={{
-                  padding: "5px 10px", borderRadius: 5, cursor: "pointer",
+                  padding: "var(--z-space-15) var(--z-space-25)", borderRadius: "var(--z-radius-sm)", cursor: "pointer",
                   background: value === c ? T.summitBg : T.surfaceInset,
                   border: `1px solid ${value === c ? T.summitBorder : T.border}`,
                   color: value === c ? T.summit : T.inkMuted,
@@ -3219,7 +3219,7 @@ function QuickEditInput({ field, editType, editOptions = {}, value, noteValue, o
           onClick={onSave}
           disabled={saving || value === "" || value == null}
           style={{
-            padding: "7px 14px", borderRadius: 5, cursor: "pointer", flexShrink: 0,
+            padding: "var(--z-space-2) var(--z-space-35)", borderRadius: "var(--z-radius-sm)", cursor: "pointer", flexShrink: 0,
             background: T.summitBg, border: `1px solid ${T.summitBorder}`,
             color: T.summit, fontFamily: T.fontBody, fontSize: 11, fontWeight: 700,
             opacity: (saving || value === "" || value == null) ? 0.4 : 1,
@@ -3232,9 +3232,9 @@ function QuickEditInput({ field, editType, editOptions = {}, value, noteValue, o
         placeholder="Note (optional)"
         style={{
           background: "#0D1217", border: `1px solid ${T.border}`,
-          borderRadius: 5, color: T.inkMuted,
+          borderRadius: "var(--z-radius-sm)", color: T.inkMuted,
           fontFamily: T.fontBody, fontSize: 11,
-          padding: "5px 10px", outline: "none",
+          padding: "var(--z-space-15) var(--z-space-25)", outline: "none",
         }}
         onFocus={e => e.target.style.borderColor = T.borderStrong}
         onBlur={e  => e.target.style.borderColor = T.border}
@@ -3258,9 +3258,9 @@ function QuickEditSection({ race, quickEdits, setQuickEdits, savingEdit, handleQ
   const anyOpen = FIELDS.some(f => f.key in quickEdits);
 
   return (
-    <div style={{ marginTop: 12 }}>
+    <div style={{ marginTop: "var(--z-space-3)" }}>
       <div style={{
-        display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8,
+        display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "var(--z-space-2)",
       }}>
         <div style={{
           fontFamily: T.fontMono, fontSize: 9, fontWeight: 700,
@@ -3272,7 +3272,7 @@ function QuickEditSection({ race, quickEdits, setQuickEdits, savingEdit, handleQ
           </span>
         )}
       </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-1)" }}>
         {FIELDS.map(f => {
           const isOpen = f.key in quickEdits;
           const current = race[f.key];
@@ -3280,13 +3280,13 @@ function QuickEditSection({ race, quickEdits, setQuickEdits, savingEdit, handleQ
             <div key={f.key} style={{
               background: T.surfaceInset,
               border: `1px solid ${isOpen ? T.glacierBorder : T.border}`,
-              borderRadius: 6, overflow: "hidden",
+              borderRadius: "var(--z-radius-sm)", overflow: "hidden",
             }}>
               <div style={{
                 display: "flex", alignItems: "center", justifyContent: "space-between",
-                padding: "7px 10px", gap: 8,
+                padding: "var(--z-space-2) var(--z-space-25)", gap: "var(--z-space-2)",
               }}>
-                <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+                <div style={{ display: "flex", alignItems: "baseline", gap: "var(--z-space-2)" }}>
                   <span style={{ fontFamily: T.fontMono, fontSize: 9, color: T.inkSubtle, textTransform: "uppercase", letterSpacing: "0.1em" }}>
                     {f.label}
                   </span>
@@ -3298,7 +3298,7 @@ function QuickEditSection({ race, quickEdits, setQuickEdits, savingEdit, handleQ
                     <span style={{
                       fontFamily: T.fontMono, fontSize: 9, color: T.inkFaint,
                       background: T.surfaceInset, border: `1px solid ${T.border}`,
-                      borderRadius: 3, padding: "1px 5px",
+                      borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-05) var(--z-space-15)",
                     }}>{race._fieldSources[f.key].source}</span>
                   )}
                 </div>
@@ -3310,14 +3310,14 @@ function QuickEditSection({ race, quickEdits, setQuickEdits, savingEdit, handleQ
                   style={{
                     background: isOpen ? T.glacierBg : "none",
                     border: `1px solid ${isOpen ? T.glacierBorder : T.border}`,
-                    borderRadius: 4, padding: "2px 8px",
+                    borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-05) var(--z-space-2)",
                     color: isOpen ? T.glacier : T.inkMuted,
                     cursor: "pointer", fontFamily: T.fontMono, fontSize: 9,
                   }}
                 >{isOpen ? "Cancel" : "Edit"}</button>
               </div>
               {isOpen && (
-                <div style={{ padding: "0 10px 10px", borderTop: `1px solid ${T.glacierBorder}22` }}>
+                <div style={{ padding: "var(--z-space-0) var(--z-space-25) var(--z-space-25)", borderTop: `1px solid ${T.glacierBorder}22` }}>
                   <QuickEditInput
                     field={f.key} editType={f.editType} editOptions={f.editOptions}
                     value={quickEdits[f.key]}
@@ -3565,7 +3565,7 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
     return (
       <span style={{
         display: "inline-flex", alignItems: "center",
-        padding: "1px 6px", borderRadius: 3,
+        padding: "var(--z-space-05) var(--z-space-15)", borderRadius: "var(--z-radius-sm)",
         background: c.bg, border: `1px solid ${c.border}`, color: c.text,
         fontFamily: T.fontMono, fontSize: 9, fontWeight: 600,
         letterSpacing: "0.08em", textTransform: "uppercase",
@@ -3581,7 +3581,7 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
   return (
     <div style={{
       border: `1px solid ${scoreColor}33`,
-      borderRadius: 9, marginBottom: 8,
+      borderRadius: "var(--z-radius-md)", marginBottom: "var(--z-space-2)",
       background: `${scoreColor}07`,
       overflow: "hidden",
     }}>
@@ -3590,12 +3590,12 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
         onClick={() => setExpanded(e => !e)}
         style={{
           width: "100%", background: "none", border: "none",
-          padding: "10px 14px",
+          padding: "var(--z-space-25) var(--z-space-35)",
           display: "flex", alignItems: "center", justifyContent: "space-between",
-          cursor: "pointer", gap: 8,
+          cursor: "pointer", gap: "var(--z-space-2)",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "var(--z-space-2)" }}>
           <span style={{
             display: "inline-flex", alignItems: "center", justifyContent: "center",
             width: 16, height: 16, borderRadius: "50%",
@@ -3629,30 +3629,30 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
 
       {/* Expanded body */}
       {expanded && (
-        <div style={{ padding: "0 14px 14px", borderTop: `1px solid ${scoreColor}22` }}>
+        <div style={{ padding: "var(--z-space-0) var(--z-space-35) var(--z-space-35)", borderTop: `1px solid ${scoreColor}22` }}>
 
           {/* ── Conflicts ── */}
           {conflicts.length > 0 && (
-            <div style={{ marginTop: 12 }}>
+            <div style={{ marginTop: "var(--z-space-3)" }}>
               <div style={{
                 fontFamily: T.fontMono, fontSize: 9, fontWeight: 700,
                 letterSpacing: "0.16em", textTransform: "uppercase",
-                color: T.inkSubtle, marginBottom: 8,
+                color: T.inkSubtle, marginBottom: "var(--z-space-2)",
               }}>Source Conflicts</div>
               {conflicts.map(c => (
                 <div key={c.key} style={{
                   background: T.surfaceInset, border: `1px solid ${c.resolved ? T.border : T.bloodBorder}`,
-                  borderRadius: 7, padding: "10px 12px", marginBottom: 6,
+                  borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-25) var(--z-space-3)", marginBottom: "var(--z-space-15)",
                 }}>
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "var(--z-space-2)" }}>
                     <span style={{ fontFamily: T.fontBody, fontSize: 12, fontWeight: 600, color: T.ink }}>{c.label}</span>
-                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "var(--z-space-15)" }}>
                       <span style={{ fontFamily: T.fontMono, fontSize: 10, color: T.inkSubtle }}>Δ {c.delta}</span>
                       {c.resolved && <SourceBadge source={c.resolved} />}
                     </div>
                   </div>
                   {/* Value comparison */}
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 6, marginBottom: 8 }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "var(--z-space-15)", marginBottom: "var(--z-space-2)" }}>
                     {[
                       { label: c.officialLabel || "Official / Registry", value: c.manual, src: "manual", color: T.sky },
                       { label: "GPX",    value: c.gpx,    src: "gpx",    color: T.glacier },
@@ -3662,9 +3662,9 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
                         <div key={opt.src} style={{
                           background: isCanonical ? `${opt.color}15` : T.surface,
                           border: `1px solid ${isCanonical ? opt.color + "44" : T.border}`,
-                          borderRadius: 6, padding: "8px 10px",
+                          borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-2) var(--z-space-25)",
                         }}>
-                          <div style={{ fontFamily: T.fontMono, fontSize: 9, color: isCanonical ? opt.color : T.inkSubtle, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 3 }}>
+                          <div style={{ fontFamily: T.fontMono, fontSize: 9, color: isCanonical ? opt.color : T.inkSubtle, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: "var(--z-space-1)" }}>
                             {opt.label}{isCanonical ? " ✓ canonical" : ""}
                           </div>
                           <div style={{ fontFamily: T.fontDisplay, fontSize: 18, fontWeight: 700, color: isCanonical ? opt.color : T.inkMuted, letterSpacing: "-0.01em" }}>
@@ -3681,9 +3681,9 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
                       color: T.summit,
                       background: T.summitBg,
                       border: `1px solid ${T.summitBorder}`,
-                      borderRadius: 5,
-                      padding: "7px 9px",
-                      marginBottom: 8,
+                      borderRadius: "var(--z-radius-sm)",
+                      padding: "var(--z-space-2) var(--z-space-25)",
+                      marginBottom: "var(--z-space-2)",
                     }}>
                       {c.gpxNote}
                     </div>
@@ -3696,21 +3696,21 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
                     style={{
                       width: "100%", boxSizing: "border-box",
                       background: T.surfaceInset, border: `1px solid ${T.border}`,
-                      borderRadius: 5, color: T.inkMuted,
+                      borderRadius: "var(--z-radius-sm)", color: T.inkMuted,
                       fontFamily: T.fontBody, fontSize: 11,
-                      padding: "6px 10px", marginBottom: 6, outline: "none",
+                      padding: "var(--z-space-15) var(--z-space-25)", marginBottom: "var(--z-space-15)", outline: "none",
                     }}
                     onFocus={e => e.target.style.borderColor = T.borderStrong}
                     onBlur={e  => e.target.style.borderColor = T.border}
                   />
                   {/* Resolve buttons — always available (can re-resolve) */}
                   {!c.resolved ? (
-                    <div style={{ display: "flex", gap: 6 }}>
+                    <div style={{ display: "flex", gap: "var(--z-space-15)" }}>
                       <button
                         disabled={resolving[c.key]}
                         onClick={() => handleResolve(c, "manual")}
                         style={{
-                          flex: 1, padding: "6px 10px", borderRadius: 5, cursor: "pointer",
+                          flex: 1, padding: "var(--z-space-15) var(--z-space-25)", borderRadius: "var(--z-radius-sm)", cursor: "pointer",
                           background: T.skyBg, border: `1px solid ${T.skyBorder}`,
                           color: T.sky, fontFamily: T.fontBody, fontSize: 11, fontWeight: 600,
                           opacity: resolving[c.key] ? 0.5 : 1,
@@ -3720,7 +3720,7 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
                         disabled={resolving[c.key] || c.gpxRecommended === false}
                         onClick={() => handleResolve(c, "gpx")}
                         style={{
-                          flex: 1, padding: "6px 10px", borderRadius: 5, cursor: c.gpxRecommended === false ? "not-allowed" : "pointer",
+                          flex: 1, padding: "var(--z-space-15) var(--z-space-25)", borderRadius: "var(--z-radius-sm)", cursor: c.gpxRecommended === false ? "not-allowed" : "pointer",
                           background: T.glacierBg, border: `1px solid ${T.glacierBorder}`,
                           color: T.glacier, fontFamily: T.fontBody, fontSize: 11, fontWeight: 600,
                           opacity: resolving[c.key] || c.gpxRecommended === false ? 0.45 : 1,
@@ -3732,7 +3732,7 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
                       disabled={resolving[c.key]}
                       onClick={() => handleResolve(c, c.resolved === "gpx" ? "manual" : "gpx")}
                       style={{
-                        padding: "4px 10px", borderRadius: 5, cursor: "pointer",
+                        padding: "var(--z-space-1) var(--z-space-25)", borderRadius: "var(--z-radius-sm)", cursor: "pointer",
                         background: "none", border: `1px solid ${T.border}`,
                         color: T.inkMuted, fontFamily: T.fontMono, fontSize: 10,
                         opacity: resolving[c.key] ? 0.5 : 1,
@@ -3748,33 +3748,33 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
 
           {/* ── Race-level missing ── */}
           {raceMissing.length > 0 && (
-            <div style={{ marginTop: 12 }}>
+            <div style={{ marginTop: "var(--z-space-3)" }}>
               <div style={{
                 fontFamily: T.fontMono, fontSize: 9, fontWeight: 700,
                 letterSpacing: "0.16em", textTransform: "uppercase",
-                color: T.inkSubtle, marginBottom: 8,
+                color: T.inkSubtle, marginBottom: "var(--z-space-2)",
               }}>Race Fields Missing</div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-1)" }}>
                 {raceMissing.map(m => {
                   const isEditing = m.key in quickEdits;
                   return (
                     <div key={m.key} style={{
                       background: T.surfaceInset, border: `1px solid ${isEditing ? T.summitBorder : T.border}`,
-                      borderRadius: 6, overflow: "hidden",
+                      borderRadius: "var(--z-radius-sm)", overflow: "hidden",
                     }}>
                       <div style={{
                         display: "flex", alignItems: "flex-start", justifyContent: "space-between",
-                        gap: 8, padding: "7px 10px",
+                        gap: "var(--z-space-2)", padding: "var(--z-space-2) var(--z-space-25)",
                       }}>
                         <div>
                           <span style={{ fontFamily: T.fontBody, fontSize: 12, color: T.inkMuted, fontWeight: 500 }}>{m.label}</span>
                           <span style={{ fontFamily: T.fontMono, fontSize: 10, color: T.inkFaint, marginLeft: 8 }}>→ {m.impact}</span>
                         </div>
-                        <div style={{ display: "flex", gap: 5, alignItems: "center", flexShrink: 0 }}>
+                        <div style={{ display: "flex", gap: "var(--z-space-15)", alignItems: "center", flexShrink: 0 }}>
                           <span style={{
                             fontFamily: T.fontMono, fontSize: 9, color: T.summit,
                             background: T.summitBg, border: `1px solid ${T.summitBorder}`,
-                            borderRadius: 3, padding: "2px 6px",
+                            borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-05) var(--z-space-15)",
                           }}>missing</span>
                           {m.editType && (
                             <button
@@ -3785,7 +3785,7 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
                               style={{
                                 background: isEditing ? T.summitBg : "none",
                                 border: `1px solid ${isEditing ? T.summitBorder : T.border}`,
-                                borderRadius: 4, padding: "2px 7px",
+                                borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-05) var(--z-space-2)",
                                 color: isEditing ? T.summit : T.inkMuted,
                                 cursor: "pointer", fontFamily: T.fontMono, fontSize: 9,
                               }}
@@ -3794,7 +3794,7 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
                         </div>
                       </div>
                       {isEditing && m.editType && (
-                        <div style={{ padding: "0 10px 10px", borderTop: `1px solid ${T.summitBorder}22` }}>
+                        <div style={{ padding: "var(--z-space-0) var(--z-space-25) var(--z-space-25)", borderTop: `1px solid ${T.summitBorder}22` }}>
                           <QuickEditInput
                             field={m.key} editType={m.editType} editOptions={m.editOptions}
                             value={quickEdits[m.key]}
@@ -3824,21 +3824,21 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
           {cps !== null && <CheckpointAuditTable race={race} cps={cps} />}
 
           {cps === null ? (
-            <div style={{ marginTop: 10, fontFamily: T.fontMono, fontSize: 10, color: T.inkFaint }}>Loading checkpoint data…</div>
+            <div style={{ marginTop: "var(--z-space-25)", fontFamily: T.fontMono, fontSize: 10, color: T.inkFaint }}>Loading checkpoint data…</div>
           ) : cpMissing.length > 0 ? (
-            <div style={{ marginTop: 12 }}>
+            <div style={{ marginTop: "var(--z-space-3)" }}>
               <div style={{
                 fontFamily: T.fontMono, fontSize: 9, fontWeight: 700,
                 letterSpacing: "0.16em", textTransform: "uppercase",
-                color: T.inkSubtle, marginBottom: 8,
+                color: T.inkSubtle, marginBottom: "var(--z-space-2)",
               }}>Checkpoint Issues</div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-1)" }}>
                 {cpMissing.map(m => (
                   <div key={m.key} style={{
                     display: "flex", alignItems: "flex-start", justifyContent: "space-between",
-                    gap: 8, padding: "7px 10px",
+                    gap: "var(--z-space-2)", padding: "var(--z-space-2) var(--z-space-25)",
                     background: T.surfaceInset, border: `1px solid ${T.border}`,
-                    borderRadius: 6,
+                    borderRadius: "var(--z-radius-sm)",
                   }}>
                     <div>
                       <span style={{ fontFamily: T.fontBody, fontSize: 12, color: T.inkMuted, fontWeight: 500 }}>{m.label}</span>
@@ -3848,14 +3848,14 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
                       flexShrink: 0,
                       fontFamily: T.fontMono, fontSize: 9, color: T.trail,
                       background: T.trailBg, border: `1px solid ${T.trailBorder}`,
-                      borderRadius: 3, padding: "2px 6px",
+                      borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-05) var(--z-space-15)",
                     }}>incomplete</span>
                   </div>
                 ))}
               </div>
             </div>
           ) : cps.length > 0 ? (
-            <div style={{ marginTop: 10, display: "flex", alignItems: "center", gap: 6 }}>
+            <div style={{ marginTop: "var(--z-space-25)", display: "flex", alignItems: "center", gap: "var(--z-space-15)" }}>
               <span style={{ fontFamily: T.fontMono, fontSize: 10, color: T.glacier }}>✓ {cps.length} checkpoints complete</span>
             </div>
           ) : null}
@@ -3876,19 +3876,19 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
 
           {/* ── Field provenance ── */}
           {race._fieldSources && Object.keys(race._fieldSources).length > 0 && (
-            <div style={{ marginTop: 12 }}>
+            <div style={{ marginTop: "var(--z-space-3)" }}>
               <div style={{
                 fontFamily: T.fontMono, fontSize: 9, fontWeight: 700,
                 letterSpacing: "0.16em", textTransform: "uppercase",
-                color: T.inkSubtle, marginBottom: 8,
+                color: T.inkSubtle, marginBottom: "var(--z-space-2)",
               }}>Field Provenance</div>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--z-space-15)" }}>
                 {Object.entries(race._fieldSources).map(([field, meta]) => (
                   <div key={field} style={{
-                    display: "flex", alignItems: "center", gap: 5,
-                    padding: "4px 8px",
+                    display: "flex", alignItems: "center", gap: "var(--z-space-15)",
+                    padding: "var(--z-space-1) var(--z-space-2)",
                     background: T.surfaceInset, border: `1px solid ${T.border}`,
-                    borderRadius: 5,
+                    borderRadius: "var(--z-radius-sm)",
                   }}>
                     <span style={{ fontFamily: T.fontMono, fontSize: 10, color: T.inkMuted }}>{field}</span>
                     <SourceBadge source={meta.source} />
@@ -3909,8 +3909,8 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
           )}
 
           {/* ── Data Log ── */}
-          <div style={{ marginTop: 14, borderTop: `1px solid ${T.border}`, paddingTop: 12 }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+          <div style={{ marginTop: "var(--z-space-35)", borderTop: `1px solid ${T.border}`, paddingTop: "var(--z-space-3)" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "var(--z-space-2)" }}>
               <div style={{
                 fontFamily: T.fontMono, fontSize: 9, fontWeight: 700,
                 letterSpacing: "0.16em", textTransform: "uppercase", color: T.inkSubtle,
@@ -3921,7 +3921,7 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
                 onClick={() => setAddingNote(v => !v)}
                 style={{
                   background: "none", border: `1px solid ${T.border}`,
-                  borderRadius: 4, padding: "3px 8px",
+                  borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-1) var(--z-space-2)",
                   color: T.inkMuted, cursor: "pointer",
                   fontFamily: T.fontMono, fontSize: 9,
                 }}
@@ -3930,7 +3930,7 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
 
             {/* Manual note input */}
             {addingNote && (
-              <div style={{ marginBottom: 8, display: "flex", gap: 6 }}>
+              <div style={{ marginBottom: "var(--z-space-2)", display: "flex", gap: "var(--z-space-15)" }}>
                 <input
                   value={manualNote}
                   onChange={e => setManualNote(e.target.value)}
@@ -3939,16 +3939,16 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
                   autoFocus
                   style={{
                     flex: 1, background: T.surfaceInset, border: `1px solid ${T.borderStrong}`,
-                    borderRadius: 5, color: T.ink,
+                    borderRadius: "var(--z-radius-sm)", color: T.ink,
                     fontFamily: T.fontBody, fontSize: 11,
-                    padding: "6px 10px", outline: "none",
+                    padding: "var(--z-space-15) var(--z-space-25)", outline: "none",
                   }}
                 />
                 <button
                   onClick={handleSaveNote}
                   disabled={savingNote || !manualNote.trim()}
                   style={{
-                    padding: "6px 12px", borderRadius: 5, cursor: "pointer",
+                    padding: "var(--z-space-15) var(--z-space-3)", borderRadius: "var(--z-radius-sm)", cursor: "pointer",
                     background: T.summitBg, border: `1px solid ${T.summitBorder}`,
                     color: T.summit, fontFamily: T.fontBody, fontSize: 11, fontWeight: 600,
                     opacity: (savingNote || !manualNote.trim()) ? 0.4 : 1,
@@ -3961,7 +3961,7 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
             {logLoading ? (
               <div style={{ fontFamily: T.fontMono, fontSize: 10, color: T.inkFaint }}>Loading log…</div>
             ) : dataLog && dataLog.length > 0 ? (
-              <div style={{ display: "flex", flexDirection: "column", gap: 3, maxHeight: 220, overflowY: "auto" }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-1)", maxHeight: 220, overflowY: "auto" }}>
                 {dataLog.map(entry => {
                   const actionColors = {
                     field_resolved:     T.glacier,
@@ -3977,15 +3977,15 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
                   const actionLabel = entry.action?.replace(/_/g, " ");
                   return (
                     <div key={entry.id} style={{
-                      display: "flex", alignItems: "flex-start", gap: 8,
-                      padding: "6px 8px",
+                      display: "flex", alignItems: "flex-start", gap: "var(--z-space-2)",
+                      padding: "var(--z-space-15) var(--z-space-2)",
                       background: T.surfaceInset, border: `1px solid ${T.border}`,
-                      borderRadius: 5,
+                      borderRadius: "var(--z-radius-sm)",
                     }}>
                       {/* Timestamp — local time */}
                       <span style={{
                         fontFamily: T.fontMono, fontSize: 9, color: T.inkFaint,
-                        flexShrink: 0, paddingTop: 1, minWidth: 80,
+                        flexShrink: 0, paddingTop: "var(--z-space-05)", minWidth: 80,
                       }}>
                         {entry.ts ? new Date(entry.ts).toLocaleDateString("en-CA") : "—"}
                         <span style={{ display: "block", fontSize: 8 }}>
@@ -3998,7 +3998,7 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
                         fontFamily: T.fontMono, fontSize: 9, fontWeight: 600,
                         color: aColor, background: `${aColor}15`,
                         border: `1px solid ${aColor}33`,
-                        borderRadius: 3, padding: "1px 5px",
+                        borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-05) var(--z-space-15)",
                         textTransform: "uppercase", letterSpacing: "0.06em",
                         alignSelf: "flex-start",
                       }}>{actionLabel}</span>
@@ -4021,7 +4021,7 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
                         {entry.note && (
                           <div style={{
                             fontFamily: T.fontBody, fontSize: 11, color: T.inkMuted,
-                            fontStyle: "italic", marginTop: 2,
+                            fontStyle: "italic", marginTop: "var(--z-space-05)",
                           }}>
                             "{entry.note}"
                           </div>
@@ -4044,7 +4044,7 @@ function RaceQualityPanel({ db, eventId, editionId, race, checkpointCount, onRes
 
           {/* ── All clear ── */}
           {totalIssues === 0 && (!race._fieldSources || Object.keys(race._fieldSources).length === 0) && (
-            <div style={{ marginTop: 4, fontFamily: T.fontBody, fontSize: 12, color: T.inkMuted }}>
+            <div style={{ marginTop: "var(--z-space-1)", fontFamily: T.fontBody, fontSize: 12, color: T.inkMuted }}>
               No conflicts detected. Add GPX data to enable conflict detection.
             </div>
           )}
@@ -4064,7 +4064,7 @@ function SectionTitle({ children, style = {} }) {
       textTransform: "uppercase",
       color: T.ink,
       whiteSpace: "nowrap",
-      marginBottom: 10,
+      marginBottom: "var(--z-space-25)",
       ...style,
     }}>{children}</div>
   );
@@ -4178,23 +4178,23 @@ function CheckpointEditor({ db, eventId, editionId, race, cps, loading, onReload
     boxSizing: "border-box",
     background: T.surface,
     border: `1px solid ${T.border}`,
-    borderRadius: 5,
+    borderRadius: "var(--z-radius-sm)",
     color: T.ink,
     fontFamily: T.fontMono,
     fontSize: 10,
-    padding: "6px 7px",
+    padding: "var(--z-space-15) var(--z-space-2)",
     outline: "none",
   };
 
   return (
-    <div style={{ marginTop: 12, borderTop: `1px solid ${T.border}`, paddingTop: 12 }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 8 }}>
+    <div style={{ marginTop: "var(--z-space-3)", borderTop: `1px solid ${T.border}`, paddingTop: "var(--z-space-3)" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--z-space-2)", marginBottom: "var(--z-space-2)" }}>
         <div>
           <div style={{
             fontFamily: T.fontMono, fontSize: 9, fontWeight: 700,
             letterSpacing: "0.10em", textTransform: "uppercase", color: T.inkMuted,
           }}>Checkpoint Editor</div>
-          <div style={{ fontFamily: T.fontBody, fontSize: 11, color: T.inkFaint, marginTop: 2 }}>
+          <div style={{ fontFamily: T.fontBody, fontSize: 11, color: T.inkFaint, marginTop: "var(--z-space-05)" }}>
             Manual CP fixes for order, km, cutoff, services, dropbag, and coordinates.
           </div>
         </div>
@@ -4203,9 +4203,9 @@ function CheckpointEditor({ db, eventId, editionId, race, cps, loading, onReload
           disabled={saving || loading}
           style={{
             background: T.glacierBg, border: `1px solid ${T.glacierBorder}`,
-            borderRadius: 5, color: T.glacier, cursor: "pointer",
+            borderRadius: "var(--z-radius-sm)", color: T.glacier, cursor: "pointer",
             fontFamily: T.fontMono, fontSize: 9, fontWeight: 700,
-            padding: "5px 9px", opacity: saving || loading ? 0.5 : 1,
+            padding: "var(--z-space-15) var(--z-space-25)", opacity: saving || loading ? 0.5 : 1,
           }}
         >+ CP</button>
       </div>
@@ -4213,12 +4213,12 @@ function CheckpointEditor({ db, eventId, editionId, race, cps, loading, onReload
       {loading ? (
         <div style={{ fontFamily: T.fontMono, fontSize: 10, color: T.inkFaint }}>Loading checkpoints...</div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-1)" }}>
           <div style={{
             display: "grid",
             gridTemplateColumns: checkpointEditorGrid,
-            gap: 6,
-            padding: "0 8px 3px",
+            gap: "var(--z-space-15)",
+            padding: "var(--z-space-0) var(--z-space-2) var(--z-space-1)",
             fontFamily: T.fontMono,
             fontSize: 9,
             fontWeight: 700,
@@ -4260,12 +4260,12 @@ function CheckpointEditor({ db, eventId, editionId, race, cps, loading, onReload
               <div key={cp.id} style={{
                 display: "grid",
                 gridTemplateColumns: checkpointEditorGrid,
-                gap: 6,
+                gap: "var(--z-space-15)",
                 alignItems: "center",
-                padding: "6px 8px",
+                padding: "var(--z-space-15) var(--z-space-2)",
                 background: T.surfaceInset,
                 border: `1px solid ${T.border}`,
-                borderRadius: 6,
+                borderRadius: "var(--z-radius-sm)",
                 minWidth: 0,
                 overflow: "hidden",
               }}>
@@ -4276,9 +4276,9 @@ function CheckpointEditor({ db, eventId, editionId, race, cps, loading, onReload
                 <span style={{ fontFamily: T.fontMono, fontSize: 9, color: T.inkMuted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{cp.cutoffArrivalDatetime || "-"}</span>
                 <span title={fmtCheckpointServices(cp)} style={{ fontFamily: T.fontMono, fontSize: 9, color: T.inkFaint, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{fmtCheckpointServices(cp)}</span>
                 <span style={{ fontFamily: T.fontMono, fontSize: 9, color: cp.hasDroppingBag ? T.purple : T.inkFaint, fontWeight: cp.hasDroppingBag ? 700 : 500 }}>{cp.hasDroppingBag ? "yes" : "-"}</span>
-                <span style={{ display: "flex", gap: 4, justifyContent: "flex-end" }}>
-                  <button onClick={() => startEdit(cp, index)} style={{ background: "none", border: `1px solid ${T.border}`, borderRadius: 4, color: T.inkMuted, cursor: "pointer", fontFamily: T.fontMono, fontSize: 9, padding: "2px 5px" }}>Edit</button>
-                  <button onClick={() => handleDelete(cp)} style={{ background: "none", border: "none", color: T.blood, cursor: "pointer", fontFamily: T.fontMono, fontSize: 9, padding: "2px 3px" }}>Del</button>
+                <span style={{ display: "flex", gap: "var(--z-space-1)", justifyContent: "flex-end" }}>
+                  <button onClick={() => startEdit(cp, index)} style={{ background: "none", border: `1px solid ${T.border}`, borderRadius: "var(--z-radius-sm)", color: T.inkMuted, cursor: "pointer", fontFamily: T.fontMono, fontSize: 9, padding: "var(--z-space-05) var(--z-space-15)" }}>Edit</button>
+                  <button onClick={() => handleDelete(cp)} style={{ background: "none", border: "none", color: T.blood, cursor: "pointer", fontFamily: T.fontMono, fontSize: 9, padding: "var(--z-space-05) var(--z-space-1)" }}>Del</button>
                 </span>
               </div>
             );
@@ -4296,12 +4296,12 @@ function CheckpointEditRow({ draft, inputStyle, saving, onField, onSave, onCance
     <div style={{
       display: "grid",
       gridTemplateColumns: checkpointEditorEditGrid,
-      gap: 6,
+      gap: "var(--z-space-15)",
       alignItems: "center",
-      padding: "8px",
+      padding: "var(--z-space-2)",
       background: T.glacierBg,
       border: `1px solid ${T.glacierBorder}`,
-      borderRadius: 6,
+      borderRadius: "var(--z-radius-sm)",
       minWidth: 0,
       overflow: "hidden",
     }}>
@@ -4311,29 +4311,29 @@ function CheckpointEditRow({ draft, inputStyle, saving, onField, onSave, onCance
       <input style={inputStyle} type="number" step="0.1" value={draft.distanceFromStartKm} onChange={e => onField("distanceFromStartKm", e.target.value)} />
       <input style={inputStyle} value={draft.cutoffArrivalDatetime} placeholder="YYYY-MM-DDTHH:mm" onChange={e => onField("cutoffArrivalDatetime", e.target.value)} />
       <input style={inputStyle} value={draft.servicesText} placeholder="aid_station, wc" onChange={e => onField("servicesText", e.target.value)} />
-      <label style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 5, fontFamily: T.fontMono, fontSize: 9, color: draft.hasDroppingBag ? T.purple : T.inkMuted }}>
+      <label style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "var(--z-space-15)", fontFamily: T.fontMono, fontSize: 9, color: draft.hasDroppingBag ? T.purple : T.inkMuted }}>
         <input type="checkbox" checked={!!draft.hasDroppingBag} onChange={e => onField("hasDroppingBag", e.target.checked)} />
         bag
       </label>
-      <span style={{ display: "flex", gap: 4, justifyContent: "flex-end" }}>
-        <button disabled={saving} onClick={() => setShowAdvanced(v => !v)} style={{ background: "none", border: `1px solid ${T.border}`, borderRadius: 4, color: showAdvanced ? T.glacier : T.inkMuted, cursor: "pointer", fontFamily: T.fontMono, fontSize: 9, padding: "3px 6px" }}>
+      <span style={{ display: "flex", gap: "var(--z-space-1)", justifyContent: "flex-end" }}>
+        <button disabled={saving} onClick={() => setShowAdvanced(v => !v)} style={{ background: "none", border: `1px solid ${T.border}`, borderRadius: "var(--z-radius-sm)", color: showAdvanced ? T.glacier : T.inkMuted, cursor: "pointer", fontFamily: T.fontMono, fontSize: 9, padding: "var(--z-space-1) var(--z-space-15)" }}>
           {showAdvanced ? "Less" : "More"}
         </button>
         <button disabled={saving || !draft.id} onClick={onSave} style={{
           background: T.glacierBg, border: `1px solid ${T.glacierBorder}`,
-          borderRadius: 4, color: T.glacier, cursor: "pointer",
-          fontFamily: T.fontMono, fontSize: 9, padding: "3px 6px",
+          borderRadius: "var(--z-radius-sm)", color: T.glacier, cursor: "pointer",
+          fontFamily: T.fontMono, fontSize: 9, padding: "var(--z-space-1) var(--z-space-15)",
           opacity: saving || !draft.id ? 0.5 : 1,
         }}>{saving ? "..." : "Save"}</button>
-        <button disabled={saving} onClick={onCancel} style={{ background: "none", border: `1px solid ${T.border}`, borderRadius: 4, color: T.inkMuted, cursor: "pointer", fontFamily: T.fontMono, fontSize: 9, padding: "3px 6px" }}>Cancel</button>
+        <button disabled={saving} onClick={onCancel} style={{ background: "none", border: `1px solid ${T.border}`, borderRadius: "var(--z-radius-sm)", color: T.inkMuted, cursor: "pointer", fontFamily: T.fontMono, fontSize: 9, padding: "var(--z-space-1) var(--z-space-15)" }}>Cancel</button>
       </span>
       {showAdvanced && (
-        <div style={{ gridColumn: "1 / -1", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 6, paddingTop: 2 }}>
+        <div style={{ gridColumn: "1 / -1", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: "var(--z-space-15)", paddingTop: "var(--z-space-05)" }}>
           <input style={{ ...inputStyle, opacity: draft.originalId ? 0.55 : 1 }} value={draft.id} disabled={!!draft.originalId} onChange={e => onField("id", e.target.value)} placeholder="cp_000" />
           <input style={inputStyle} type="number" step="0.000001" value={draft.lat} onChange={e => onField("lat", e.target.value)} placeholder="lat" />
           <input style={inputStyle} type="number" step="0.000001" value={draft.lon} onChange={e => onField("lon", e.target.value)} placeholder="lon" />
           <input style={inputStyle} type="number" value={draft.elevationM} onChange={e => onField("elevationM", e.target.value)} placeholder="elevation m" />
-          <label style={{ display: "flex", alignItems: "center", gap: 6, fontFamily: T.fontMono, fontSize: 10, color: T.inkMuted }}>
+          <label style={{ display: "flex", alignItems: "center", gap: "var(--z-space-15)", fontFamily: T.fontMono, fontSize: 10, color: T.inkMuted }}>
             <input type="checkbox" checked={draft.hasOfficialCutoff} onChange={e => onField("hasOfficialCutoff", e.target.checked)} />
             official cutoff
           </label>
@@ -4353,8 +4353,8 @@ function RaceCard({ race, checkpointCount, onEdit, onDelete }) {
       style={{
         background: T.surface,
         border: `1px solid ${T.border}`,
-        borderRadius: 10,
-        marginBottom: 10,
+        borderRadius: "var(--z-radius-lg)",
+        marginBottom: "var(--z-space-25)",
         overflow: "hidden",
         position: "relative",
         boxShadow: "0 1px 0 rgba(255,255,255,0.02), 0 8px 24px rgba(0,0,0,0.25)",
@@ -4366,16 +4366,16 @@ function RaceCard({ race, checkpointCount, onEdit, onDelete }) {
       {/* Difficulty stripe */}
       <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 3, background: diffColor }} />
 
-      <div style={{ padding: "16px 20px 14px 22px" }}>
+      <div style={{ padding: "var(--z-space-4) calc(var(--z-space-4) + var(--z-space-1)) var(--z-space-35) var(--z-space-5)" }}>
         {/* Top row */}
-        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 12, gap: 10 }}>
+        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: "var(--z-space-3)", gap: "var(--z-space-25)" }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 3 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "var(--z-space-2)", marginBottom: "var(--z-space-1)" }}>
               {/* Diff badge */}
               {difficultyTier && (
                 <span style={{
                   display: "inline-flex", alignItems: "center", justifyContent: "center",
-                  width: 24, height: 24, borderRadius: 4,
+                  width: 24, height: 24, borderRadius: "var(--z-radius-sm)",
                   background: diffColor, color: "#0A0E12",
                   fontFamily: T.fontDisplay, fontWeight: 800, fontSize: 12,
                   letterSpacing: "0.02em",
@@ -4390,10 +4390,10 @@ function RaceCard({ race, checkpointCount, onEdit, onDelete }) {
               {race.id}
             </div>
           </div>
-          <div style={{ display: "flex", gap: 4, flexShrink: 0, alignItems: "center" }}>
+          <div style={{ display: "flex", gap: "var(--z-space-1)", flexShrink: 0, alignItems: "center" }}>
             <span style={{
               display: "inline-flex", alignItems: "center",
-              padding: "2px 8px", borderRadius: 3, whiteSpace: "nowrap",
+              padding: "var(--z-space-05) var(--z-space-2)", borderRadius: "var(--z-radius-sm)", whiteSpace: "nowrap",
               background: `${phaseColor}1A`, border: `1px solid ${phaseColor}22`,
               color: phaseColor,
               fontFamily: T.fontBody, fontSize: 10, fontWeight: 600,
@@ -4403,9 +4403,9 @@ function RaceCard({ race, checkpointCount, onEdit, onDelete }) {
               onClick={onEdit}
               style={{
                 background: T.surfaceInset, border: `1px solid ${T.border}`,
-                borderRadius: 5, padding: "4px 8px",
+                borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-1) var(--z-space-2)",
                 color: T.inkMuted, cursor: "pointer",
-                display: "flex", alignItems: "center", gap: 4,
+                display: "flex", alignItems: "center", gap: "var(--z-space-1)",
                 fontFamily: T.fontBody, fontSize: 11, fontWeight: 600,
               }}
             >
@@ -4417,22 +4417,22 @@ function RaceCard({ race, checkpointCount, onEdit, onDelete }) {
 
         {/* Stats grid */}
         <div style={{
-          display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 1,
-          background: T.border, borderRadius: 8, overflow: "hidden",
-          border: `1px solid ${T.border}`, marginBottom: 10,
+          display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "var(--z-space-05)",
+          background: T.border, borderRadius: "var(--z-radius-md)", overflow: "hidden",
+          border: `1px solid ${T.border}`, marginBottom: "var(--z-space-25)",
         }}>
           {[
             { label: "Distance",  value: race.distanceKm,                    unit: "km" },
             { label: "Elev",      value: `↑${(race.elevationGain || 0).toLocaleString("en-US")}`, unit: "m", color: T.summit },
             { label: "Cutoff",    value: (() => { const h = Math.floor(race.totalCutoffHrs || 0); const m = Math.round(((race.totalCutoffHrs || 0) % 1) * 60); return m > 0 ? `${h}h ${m}m` : `${h}h`; })(), unit: "", color: T.trail },
           ].map(s => (
-            <div key={s.label} style={{ background: T.surface, padding: "8px 12px" }}>
+            <div key={s.label} style={{ background: T.surface, padding: "var(--z-space-2) var(--z-space-3)" }}>
               <div style={{
                 fontFamily: T.fontMono, fontSize: 9, fontWeight: 600,
                 letterSpacing: "0.14em", textTransform: "uppercase",
                 color: T.inkSubtle,
               }}>{s.label}</div>
-              <div style={{ display: "flex", alignItems: "baseline", gap: 3, marginTop: 2 }}>
+              <div style={{ display: "flex", alignItems: "baseline", gap: "var(--z-space-1)", marginTop: "var(--z-space-05)" }}>
                 <span style={{
                   fontFamily: T.fontDisplay, fontSize: 18, fontWeight: 700,
                   color: s.color || T.ink, letterSpacing: "-0.01em",
@@ -4446,11 +4446,11 @@ function RaceCard({ race, checkpointCount, onEdit, onDelete }) {
         {/* Elevation profile — real GPX data if available, else synthetic */}
         {(race.distanceKm || race.elevationGain) && (
           <div style={{
-            background: T.surfaceInset, borderRadius: 8,
-            padding: "10px 14px 6px", border: `1px solid ${T.border}`,
-            marginBottom: 12,
+            background: T.surfaceInset, borderRadius: "var(--z-radius-md)",
+            padding: "var(--z-space-25) var(--z-space-35) var(--z-space-15)", border: `1px solid ${T.border}`,
+            marginBottom: "var(--z-space-3)",
           }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "var(--z-space-1)" }}>
               <Kicker>Elevation profile</Kicker>
               <span style={{ fontFamily: T.fontMono, fontSize: 10, color: T.inkSubtle }}>
                 {race.elevationProfile && race.elevationProfile.length > 1
@@ -4470,12 +4470,12 @@ function RaceCard({ race, checkpointCount, onEdit, onDelete }) {
         )}
 
         {/* Bottom pills */}
-        <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
+        <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "var(--z-space-15)" }}>
           {race.startDate && (
             <span style={{
-              display: "inline-flex", alignItems: "center", gap: 5,
+              display: "inline-flex", alignItems: "center", gap: "var(--z-space-15)",
               fontFamily: T.fontMono, fontSize: 11, color: T.inkMuted,
-              padding: "3px 8px", borderRadius: 4,
+              padding: "var(--z-space-1) var(--z-space-2)", borderRadius: "var(--z-radius-sm)",
               background: T.surfaceInset, border: `1px solid ${T.border}`,
             }}>
               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke={T.inkSubtle} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
@@ -4502,8 +4502,8 @@ function RaceCard({ race, checkpointCount, onEdit, onDelete }) {
         </div>
 
         {/* Footer: meta + delete */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 8 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, fontFamily: T.fontMono, fontSize: 10, color: T.inkFaint }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: "var(--z-space-2)" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--z-space-25)", fontFamily: T.fontMono, fontSize: 10, color: T.inkFaint }}>
             {(checkpointCount != null || race.checkpointCount) && (
               <span style={{ color: T.inkMuted }}>{checkpointCount ?? race.checkpointCount} CPs</span>
             )}
@@ -4525,7 +4525,7 @@ function RaceCard({ race, checkpointCount, onEdit, onDelete }) {
             title="Delete race"
             style={{
               background: "transparent", border: "none",
-              padding: "4px 6px", borderRadius: 4,
+              padding: "var(--z-space-1) var(--z-space-15)", borderRadius: "var(--z-radius-sm)",
               color: T.inkFaint, cursor: "pointer",
               display: "flex", alignItems: "center",
               transition: "color 0.12s",

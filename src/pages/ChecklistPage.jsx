@@ -167,11 +167,11 @@ function isUpcoming(race) {
 function ConfidenceMeter({ score, label }) {
   const color = score >= 80 ? "var(--z-accent)" : score >= 60 ? "var(--z-amber)" : "var(--z-red)";
   return (
-    <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+    <div style={{ display:"flex", alignItems:"center", gap: "var(--z-space-25)" }}>
       <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily: "var(--z-font-body)", letterSpacing:"0.12em" }}>{label}</span>
-      <div style={{ flex:1, height:4, background:"var(--z-border-muted)", borderRadius:2, overflow:"hidden" }}>
+      <div style={{ flex:1, height:4, background:"var(--z-border-muted)", borderRadius: "var(--z-radius-sm)", overflow:"hidden" }}>
         <motion.div initial={{ width:0 }} animate={{ width:`${score}%` }} transition={{ duration:0.6, ease:"easeOut" }}
-          style={{ height:"100%", background:color, borderRadius:2 }}/>
+          style={{ height:"100%", background:color, borderRadius: "var(--z-radius-sm)" }}/>
       </div>
       <span style={{ fontSize:13, color, fontFamily:"var(--z-font-serif)", minWidth:36, textAlign:"right" }}>{score}%</span>
     </div>
@@ -180,13 +180,13 @@ function ConfidenceMeter({ score, label }) {
 
 function PriorityDot({ priority }) {
   return <span style={{ display:"inline-block", width:6, height:6, borderRadius:"50%",
-    background:PRIORITY_COLOR[priority]||"var(--z-dim)", flexShrink:0, marginTop:2 }}/>;
+    background:PRIORITY_COLOR[priority]||"var(--z-dim)", flexShrink:0, marginTop: "var(--z-space-05)" }}/>;
 }
 
 function Badge({ label, color, bg }) {
   return (
     <span style={{ fontSize:9, fontWeight:700, letterSpacing:"0.14em", textTransform:"uppercase",
-      padding:"2px 5px", borderRadius:3, color:color||"#fff", background:bg||"var(--z-border-muted)",
+      padding: "var(--z-space-05) var(--z-space-15)", borderRadius: "var(--z-radius-sm)", color:color||"#fff", background:bg||"var(--z-border-muted)",
       lineHeight:1.4, flexShrink:0, fontFamily: "var(--z-font-body)" }}>
       {label}
     </span>
@@ -215,13 +215,13 @@ function CheckItem({ item, checked, onToggle, orgShortName }) {
   return (
     <motion.div layout initial={{ opacity:0, y:4 }} animate={{ opacity:1, y:0 }} transition={{ duration:0.18 }}
       onClick={() => onToggle(item.id)}
-      style={{ display:"flex", gap:10, padding:"9px 12px", borderRadius:7, cursor:"pointer",
+      style={{ display:"flex", gap: "var(--z-space-25)", padding: "var(--z-space-25) var(--z-space-3)", borderRadius: "var(--z-radius-sm)", cursor:"pointer",
         background: checked ? "rgba(var(--z-accent-rgb), 0.04)" : "var(--z-panel)",
         border:`1px solid ${checked ? "rgba(var(--z-accent-rgb), 0.15)" : "var(--z-border-muted)"}`,
-        marginBottom:5, transition:"background 0.15s, border 0.15s", alignItems:"flex-start" }}>
+        marginBottom: "var(--z-space-15)", transition:"background 0.15s, border 0.15s", alignItems:"flex-start" }}>
 
       {/* Checkbox */}
-      <div style={{ width:15, height:15, borderRadius:3, flexShrink:0, marginTop:3,
+      <div style={{ width:15, height:15, borderRadius: "var(--z-radius-sm)", flexShrink:0, marginTop: "var(--z-space-1)",
         border:`1.5px solid ${checked ? "var(--z-accent)" : "var(--z-border-muted)"}`,
         background: checked ? "var(--z-accent)" : "transparent",
         display:"flex", alignItems:"center", justifyContent:"center", transition:"all 0.15s" }}>
@@ -234,7 +234,7 @@ function CheckItem({ item, checked, onToggle, orgShortName }) {
       <div style={{ flex:1, minWidth:0 }}>
 
         {/* Single row: dot · label text · tags right */}
-        <div style={{ display:"flex", alignItems:"baseline", gap:6, flexWrap:"nowrap" }}>
+        <div style={{ display:"flex", alignItems:"baseline", gap: "var(--z-space-15)", flexWrap:"nowrap" }}>
           <PriorityDot priority={item.priority}/>
           <span style={{ fontSize:12, color: checked ? "var(--z-dim)" : "var(--z-t2)",
             fontFamily: "var(--z-font-body)", fontWeight:400, letterSpacing:"0.03em",
@@ -243,10 +243,10 @@ function CheckItem({ item, checked, onToggle, orgShortName }) {
           </span>
           {/* Tags — plain text, separator · */}
           <span style={{ fontSize:10, fontFamily: "var(--z-font-body)", letterSpacing:"0.06em",
-            flexShrink:0, whiteSpace:"nowrap", display:"flex", gap:0, alignItems:"center" }}>
+            flexShrink:0, whiteSpace:"nowrap", display:"flex", gap: "var(--z-space-0)", alignItems:"center" }}>
             {tags.map((tag, i) => (
               <span key={i}>
-                {i > 0 && <span style={{ color:"var(--z-border-muted)", margin:"0 3px" }}>·</span>}
+                {i > 0 && <span style={{ color:"var(--z-border-muted)", margin: "var(--z-space-0) var(--z-space-1)" }}>·</span>}
                 <span style={{ color: tag.color, fontWeight:600 }}>{tag.text}</span>
               </span>
             ))}
@@ -256,15 +256,15 @@ function CheckItem({ item, checked, onToggle, orgShortName }) {
         {/* Note */}
         {(isOrgItem ? (item.officialNote || item.note) : item.note) && (
           <div style={{ fontSize:11, color: isOrgItem ? "var(--z-dim)" : "var(--z-dim)",
-            marginTop:4, lineHeight:1.55, fontFamily: "var(--z-font-body)", letterSpacing:"0.02em",
-            paddingLeft:13 }}>
+            marginTop: "var(--z-space-1)", lineHeight:1.55, fontFamily: "var(--z-font-body)", letterSpacing:"0.02em",
+            paddingLeft: "var(--z-space-35)" }}>
             {isOrgItem ? (item.officialNote || item.note) : item.note}
           </div>
         )}
 
         {item.kcal > 0 && (
           <span style={{ fontSize:10, color:"var(--z-dim)", fontFamily: "var(--z-font-body)",
-            paddingLeft:13, display:"block", marginTop:2 }}>{item.kcal} kcal</span>
+            paddingLeft: "var(--z-space-35)", display:"block", marginTop: "var(--z-space-05)" }}>{item.kcal} kcal</span>
         )}
       </div>
     </motion.div>
@@ -282,10 +282,10 @@ function CategorySection({ category, items, checked, onToggle, lang, defaultOpen
     ?? (hasCritical ? "var(--z-red)" : hasHigh ? "var(--z-amber)" : "var(--z-dim)");
 
   return (
-    <div style={{ marginBottom:10 }}>
+    <div style={{ marginBottom: "var(--z-space-25)" }}>
       <button onClick={() => setOpen(o => !o)}
-        style={{ background:"none", border:"none", cursor:"pointer", padding:"0 0 6px",
-          display:"flex", alignItems:"center", gap:8, width:"100%" }}>
+        style={{ background:"none", border:"none", cursor:"pointer", padding: "var(--z-space-0) var(--z-space-0) var(--z-space-15)",
+          display:"flex", alignItems:"center", gap: "var(--z-space-2)", width:"100%" }}>
         <span style={{ fontSize:11, fontWeight:700, letterSpacing:"0.16em",
           textTransform:"uppercase", fontFamily: "var(--z-font-body)",
           color: headerColor }}>{label}</span>
@@ -310,9 +310,9 @@ function CategorySection({ category, items, checked, onToggle, lang, defaultOpen
 // Meta stat card — matches RacePage predCard stat style
 function StatCard({ label, value, accent }) {
   return (
-    <div style={{ background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:9, padding:"10px 12px" }}>
+    <div style={{ background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-md)", padding: "var(--z-space-25) var(--z-space-3)" }}>
       <div style={{ fontSize:10, color:"var(--z-dim)", fontFamily: "var(--z-font-body)",
-        letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:4 }}>{label}</div>
+        letterSpacing:"0.1em", textTransform:"uppercase", marginBottom: "var(--z-space-1)" }}>{label}</div>
       <div style={{ fontSize:16, color:accent||"var(--z-t1)", fontFamily:"var(--z-font-serif)" }}>{value}</div>
     </div>
   );
@@ -598,17 +598,17 @@ export default function ChecklistPage({ uid, activeRaceId, races: racesProp, reg
 
   // ── RENDER ──────────────────────────────────
   return (
-    <div style={{ paddingBottom:32 }}>
+    <div style={{ paddingBottom: "var(--z-space-6)" }}>
 
       {/* Race Selector */}
-      <div style={{ marginBottom:14 }}>
+      <div style={{ marginBottom: "var(--z-space-35)" }}>
         {races.length === 0 ? (
           <p style={{ fontSize:13, color:"var(--z-dim)", fontFamily: "var(--z-font-body)",
-            textAlign:"center", padding:"32px 0", letterSpacing:"0.04em" }}>{s.noRaces}</p>
+            textAlign:"center", padding: "var(--z-space-6) var(--z-space-0)", letterSpacing:"0.04em" }}>{s.noRaces}</p>
         ) : (
           <select value={selectedRaceId||""} onChange={e => setSelectedRaceId(e.target.value||null)}
-            style={{ width:"100%", background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:7,
-              color:"var(--z-t1)", fontSize:13, padding:"10px 12px", outline:"none",
+            style={{ width:"100%", background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-sm)",
+              color:"var(--z-t1)", fontSize:13, padding: "var(--z-space-25) var(--z-space-3)", outline:"none",
               fontFamily: "var(--z-font-body)", letterSpacing:"0.04em", cursor:"pointer" }}>
             <option value="">{s.selectRace}</option>
             {races.map(r => {
@@ -635,22 +635,22 @@ export default function ChecklistPage({ uid, activeRaceId, races: racesProp, reg
 
       {loading && (
         <p style={{ fontSize:12, color:"var(--z-dim)", fontFamily: "var(--z-font-body)",
-          textAlign:"center", padding:"24px 0", letterSpacing:"0.08em" }}>{s.loading}</p>
+          textAlign:"center", padding: "var(--z-space-5) var(--z-space-0)", letterSpacing:"0.08em" }}>{s.loading}</p>
       )}
 
       {!loading && !checklist && !error && (
         <p style={{ fontSize:13, color:"var(--z-dim)", fontFamily: "var(--z-font-body)",
-          textAlign:"center", padding:"32px 0", letterSpacing:"0.04em" }}>{s.noChecklist}</p>
+          textAlign:"center", padding: "var(--z-space-6) var(--z-space-0)", letterSpacing:"0.04em" }}>{s.noChecklist}</p>
       )}
 
       {!loading && checklist && (
         <>
           {/* Confidence */}
-          <div style={{ marginBottom:12 }}>
+          <div style={{ marginBottom: "var(--z-space-3)" }}>
             <ConfidenceMeter score={checklist.confidence} label={s.confidence}/>
           </div>
           {checklist.status !== "official_ready" && checklist.missingEvidence?.length > 0 && (
-            <div style={{ marginBottom:12, padding:"8px 10px", border:"1px solid rgba(var(--z-amber-rgb), 0.25)", borderRadius:6, color:"var(--z-amber)", fontSize:11, fontFamily: "var(--z-font-body)" }}>
+            <div style={{ marginBottom: "var(--z-space-3)", padding: "var(--z-space-2) var(--z-space-25)", border:"1px solid rgba(var(--z-amber-rgb), 0.25)", borderRadius: "var(--z-radius-sm)", color:"var(--z-amber)", fontSize:11, fontFamily: "var(--z-font-body)" }}>
               {lang === "vi" ? "ĐANG BỔ SUNG DỮ LIỆU" : "DATA STILL COLLECTING"} · {checklist.missingEvidence.join(" · ").replaceAll("_", " ")}
             </div>
           )}
@@ -659,12 +659,12 @@ export default function ChecklistPage({ uid, activeRaceId, races: racesProp, reg
           <TemplateBanner templateMeta={templateMeta} s={s} lang={lang}/>
 
           {/* Tabs — 3-tab model: MANDATORY | RACE PACK | NUTRITION */}
-          <div style={{ display:"flex", borderBottom:"1px solid var(--z-border)", marginBottom:14 }}>
+          <div style={{ display:"flex", borderBottom:"1px solid var(--z-border)", marginBottom: "var(--z-space-35)" }}>
             {[["mandatory", s.tabMandatory], ["racepack", s.tabRacePack], ["nutrition", s.tabNutrition]].map(([id, label]) => {
               const accentColor = id === "mandatory" ? "var(--z-red)" : id === "racepack" ? "var(--z-amber)" : "var(--z-accent)";
               return (
                 <button key={id} onClick={() => setTab(id)}
-                  style={{ flex:1, padding:"10px 0", background:"none", border:"none",
+                  style={{ flex:1, padding: "var(--z-space-25) var(--z-space-0)", background:"none", border:"none",
                     borderBottom:`2px solid ${tab===id ? accentColor : "transparent"}`,
                     color: tab===id ? accentColor : "var(--z-dim)",
                     fontSize:11, letterSpacing:"0.1em", textTransform:"uppercase", cursor:"pointer",
@@ -677,7 +677,7 @@ export default function ChecklistPage({ uid, activeRaceId, races: racesProp, reg
 
           {/* Meta stats */}
           {tab === "nutrition" && (
-            <div style={{ display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:8, marginBottom:12 }}>
+            <div style={{ display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap: "var(--z-space-2)", marginBottom: "var(--z-space-3)" }}>
               <StatCard label={s.duration}   value={fmtHrs(nutritionMeta.estimatedDurationHrs)} accent="var(--z-accent)"/>
               <StatCard label={s.totalKcal}  value={nutritionMeta.totalKcalTarget ? `${nutritionMeta.totalKcalTarget.toLocaleString()} kcal` : "—"}/>
               <StatCard label={s.totalWater} value={fmtMl(nutritionMeta.totalWaterMlTarget)} accent="var(--z-indigo)"/>
@@ -700,7 +700,7 @@ export default function ChecklistPage({ uid, activeRaceId, races: racesProp, reg
             const totalChecked = Object.values(filteredMandatory).reduce((s,a) => s + a.filter(i => checked[i.id]).length, 0);
             const totalAll     = mandatoryTabItems.length;
             return (
-              <div style={{ display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:8, marginBottom:12 }}>
+              <div style={{ display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap: "var(--z-space-2)", marginBottom: "var(--z-space-3)" }}>
                 <StatCard label={s.mandatoryCount} value={basicCount}   accent="var(--z-red)"/>
                 <StatCard label={s.weatherItems}   value={weatherCount} accent="var(--z-indigo)"/>
                 <StatCard label={s.progress}       value={`${totalChecked}/${totalAll}`} accent="var(--z-accent)"/>
@@ -715,7 +715,7 @@ export default function ChecklistPage({ uid, activeRaceId, races: racesProp, reg
             const totalChecked = Object.values(filteredRacePack).reduce((s,a) => s + a.filter(i => checked[i.id]).length, 0);
             const totalAll     = racePackItems.length;
             return (
-              <div style={{ display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:8, marginBottom:12 }}>
+              <div style={{ display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap: "var(--z-space-2)", marginBottom: "var(--z-space-3)" }}>
                 <StatCard label={s.engineItems}  value={engineCount} accent="var(--z-amber)"/>
                 <StatCard label={s.orgRecItems}  value={recCount}    accent="var(--z-accent)"/>
                 <StatCard label={s.progress}     value={`${totalChecked}/${totalAll}`} accent="var(--z-accent)"/>
@@ -724,9 +724,9 @@ export default function ChecklistPage({ uid, activeRaceId, races: racesProp, reg
           })()}
 
           {/* Priority filter — tab-specific */}
-          <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:10, flexWrap:"wrap" }}>
+          <div style={{ display:"flex", alignItems:"center", gap: "var(--z-space-2)", marginBottom: "var(--z-space-25)", flexWrap:"wrap" }}>
             {tab === "nutrition" ? (
-              <button style={{ padding:"4px 10px", borderRadius:4,
+              <button style={{ padding: "var(--z-space-1) var(--z-space-25)", borderRadius: "var(--z-radius-sm)",
                 border:"1px solid var(--z-indigo)", background:"rgba(var(--z-indigo-rgb), 0.15)",
                 color:"var(--z-indigo)", fontSize:10, fontWeight:700, cursor:"default",
                 fontFamily: "var(--z-font-body)", letterSpacing:"0.12em" }}>
@@ -735,7 +735,7 @@ export default function ChecklistPage({ uid, activeRaceId, races: racesProp, reg
             ) : tab === "racepack" ? (
               [["all",s.filterAll],["essential",s.filterEssential],["optional",s.filterOptional]].map(([f,label]) => (
                 <button key={f} onClick={() => setPriorityFilter(f)}
-                  style={{ padding:"4px 10px", borderRadius:4,
+                  style={{ padding: "var(--z-space-1) var(--z-space-25)", borderRadius: "var(--z-radius-sm)",
                     border:`1px solid ${priorityFilter===f ? "var(--z-amber)" : "var(--z-border-muted)"}`,
                     background: priorityFilter===f ? "rgba(var(--z-amber-rgb), 0.12)" : "transparent",
                     color: priorityFilter===f ? "var(--z-amber)" : "var(--z-dim)",
@@ -747,7 +747,7 @@ export default function ChecklistPage({ uid, activeRaceId, races: racesProp, reg
             ) : (
               [["all",s.filterAll],["basic",s.filterBasicKit],["weather",s.filterWeatherKit]].map(([f,label]) => (
                 <button key={f} onClick={() => setPriorityFilter(f)}
-                  style={{ padding:"4px 10px", borderRadius:4,
+                  style={{ padding: "var(--z-space-1) var(--z-space-25)", borderRadius: "var(--z-radius-sm)",
                     border:`1px solid ${priorityFilter===f ? "var(--z-indigo)" : "var(--z-border-muted)"}`,
                     background: priorityFilter===f ? "rgba(var(--z-indigo-rgb), 0.15)" : "transparent",
                     color: priorityFilter===f ? "var(--z-indigo)" : "var(--z-dim)",
@@ -764,10 +764,10 @@ export default function ChecklistPage({ uid, activeRaceId, races: racesProp, reg
           </div>
 
           {/* Progress bar */}
-          <div style={{ height:3, background:"var(--z-border-muted)", borderRadius:2, marginBottom:14, overflow:"hidden" }}>
+          <div style={{ height:3, background:"var(--z-border-muted)", borderRadius: "var(--z-radius-sm)", marginBottom: "var(--z-space-35)", overflow:"hidden" }}>
             <motion.div animate={{ width: totalItems>0 ? `${(checkedCount/totalItems)*100}%` : "0%" }}
               transition={{ duration:0.4 }}
-              style={{ height:"100%", background:"var(--z-accent)", borderRadius:2 }}/>
+              style={{ height:"100%", background:"var(--z-accent)", borderRadius: "var(--z-radius-sm)" }}/>
           </div>
 
           {/* Items */}

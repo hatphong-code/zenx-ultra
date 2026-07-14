@@ -156,13 +156,13 @@ const s = {
   },
   topBar: {
     position: "absolute", top: 0, left: 0, right: 0,
-    padding: "20px 28px",
+    padding: "calc(var(--z-space-4) + var(--z-space-1)) var(--z-space-6)",
     display: "flex", alignItems: "center", justifyContent: "space-between",
     borderBottom: "0.5px solid rgba(255,255,255,0.08)",
     zIndex: 10,
   },
   logoRow: {
-    display: "flex", alignItems: "center", gap: 10,
+    display: "flex", alignItems: "center", gap: "var(--z-space-25)",
   },
   topBarLabel: {
     fontSize: 14, fontWeight: 600, letterSpacing: "0.18em",
@@ -174,8 +174,8 @@ const s = {
   center: {
     position: "relative", zIndex: 10,
     display: "flex", flexDirection: "column",
-    alignItems: "center", gap: 24,
-    padding: "0 24px", maxWidth: 480, width: "100%",
+    alignItems: "center", gap: "var(--z-space-5)",
+    padding: "var(--z-space-0) var(--z-space-5)", maxWidth: 480, width: "100%",
   },
   headline: {
     fontSize: "clamp(26px, 5.5vw, 40px)",
@@ -186,20 +186,20 @@ const s = {
   },
   headlineAccent: { color: "var(--z-accent)" },
   sub: {
-    marginTop: 10, fontSize: 13, color: "var(--z-t2)",
+    marginTop: "var(--z-space-25)", fontSize: 13, color: "var(--z-t2)",
     letterSpacing: "0.03em", lineHeight: 1.7,
     textAlign: "center",
   },
   statsRow: {
-    display: "flex", gap: 10, width: "100%", justifyContent: "center",
+    display: "flex", gap: "var(--z-space-25)", width: "100%", justifyContent: "center",
   },
   statChip: {
     flex: 1,
     background: "rgba(var(--z-accent-rgb), 0.04)",
     border: "0.5px solid rgba(var(--z-accent-rgb), 0.12)",
-    borderRadius: 6, padding: "10px 8px",
+    borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-25) var(--z-space-2)",
     display: "flex", flexDirection: "column",
-    alignItems: "center", gap: 3,
+    alignItems: "center", gap: "var(--z-space-1)",
   },
   statValue: {
     fontSize: 20, fontWeight: 600, color: "var(--z-accent)",
@@ -212,20 +212,20 @@ const s = {
   },
   communityRow: {
     display: "flex", flexWrap: "wrap",
-    gap: 6, justifyContent: "center",
+    gap: "var(--z-space-15)", justifyContent: "center",
   },
   communityTag: {
-    padding: "4px 12px",
+    padding: "var(--z-space-1) var(--z-space-3)",
     border: "0.5px solid rgba(255,255,255,0.1)",
-    borderRadius: 20,
+    borderRadius: "var(--z-radius-lg)",
     fontSize: 11, color: "var(--z-t2)",
     letterSpacing: "0.04em",
   },
   cta: {
-    padding: "13px 32px",
+    padding: "var(--z-space-35) var(--z-space-6)",
     background: "rgba(var(--z-accent-rgb), 0.08)",
     border: "0.5px solid rgba(var(--z-accent-rgb), 0.3)",
-    borderRadius: 8,
+    borderRadius: "var(--z-radius-md)",
     color: "var(--z-accent)",
     fontSize: 12, letterSpacing: "0.12em",
     fontFamily: "var(--z-font-body)",
@@ -240,7 +240,7 @@ const s = {
   },
   bottomBar: {
     position: "absolute", bottom: 0, left: 0, right: 0,
-    padding: "16px 28px",
+    padding: "var(--z-space-4) var(--z-space-6)",
     display: "flex", alignItems: "center", justifyContent: "space-between",
     borderTop: "0.5px solid rgba(255,255,255,0.07)",
     zIndex: 10,

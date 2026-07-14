@@ -6,7 +6,7 @@ export default function SectionLabel({ children, color, style, variant = "defaul
         marginBottom: "var(--z-space-2)", marginTop: "var(--z-space-3)",
         ...style,
       }}>
-        <div style={{ width: 3, height: "var(--z-space-3)", borderRadius: 2, background: "var(--z-accent)", flexShrink: 0 }}/>
+        <div style={{ width: 3, height: "var(--z-space-3)", borderRadius: "var(--z-radius-sm)", background: "var(--z-accent)", flexShrink: 0 }}/>
         <p style={{
           fontSize: "var(--z-text-xs)", letterSpacing: "var(--z-tracking-caps)",
           fontFamily: "var(--z-font-body)", fontWeight: 700,

@@ -230,7 +230,7 @@ function ZMark({ size = 20 }) {
 // ── Section label (prototype: mono caps + hairline) ───────────────────────────
 function SecLabel({ children, why }) {
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+    <div style={{ display: "flex", alignItems: "center", gap: "var(--z-space-2)" }}>
       <span style={{ fontFamily: "var(--z-font-mono)", fontSize: 11, letterSpacing: "0.16em", color: "var(--z-muted)", textTransform: "uppercase" }}>{children}</span>
       <span style={{ flex: 1, height: 1, background: "var(--z-border)", minWidth: 8 }} />
       {why && <span style={{ fontFamily: "var(--z-font-mono)", fontSize: 9, color: "var(--z-dim)", letterSpacing: "0.04em", whiteSpace: "nowrap" }}>{why}</span>}
@@ -246,26 +246,26 @@ function PlanCard({ plan, t, s }) {
 
   return (
     <motion.div style={C.planCard} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "var(--z-space-25)" }}>
         <div style={{ minWidth: 0 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--z-space-2)", flexWrap: "wrap" }}>
             <span style={{ fontSize: 13, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", fontWeight: 600, letterSpacing: "0.08em" }}>
               {plan.weekId}
             </span>
             <span style={{ fontSize: 9, color: plan.source === "chat" ? "var(--z-muted)" : "var(--z-dim)",
               background: tint("accent", 0.06), border: `1px solid ${tint("accent", 0.14)}`,
-              borderRadius: 999, padding: "2px 8px", fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em" }}>
+              borderRadius: "var(--z-radius-pill)", padding: "var(--z-space-05) var(--z-space-2)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em" }}>
               {plan.source === "chat" ? "CHAT" : "PLAN"}
             </span>
             {plan.status === "active" && (
               <span style={{ fontSize: 9, color: "var(--z-accent)", background: tint("accent", 0.12),
-                border: `1px solid ${tint("accent", 0.28)}`, borderRadius: 999, padding: "2px 8px",
+                border: `1px solid ${tint("accent", 0.28)}`, borderRadius: "var(--z-radius-pill)", padding: "var(--z-space-05) var(--z-space-2)",
                 fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em" }}>ACTIVE</span>
             )}
           </div>
-          <div style={{ fontSize: 10.5, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", marginTop: 5 }}>{dateStr}</div>
+          <div style={{ fontSize: 10.5, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", marginTop: "var(--z-space-15)" }}>{dateStr}</div>
           {plan.weekTargets && (
-            <div style={{ fontSize: 10.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", marginTop: 4 }}>
+            <div style={{ fontSize: 10.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", marginTop: "var(--z-space-1)" }}>
               {plan.weekTargets.totalKm}km · {plan.weekTargets.sessionCount} sessions
             </div>
           )}
@@ -278,7 +278,7 @@ function PlanCard({ plan, t, s }) {
         {expanded && (
           <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }} style={{ overflow: "hidden" }}>
-            <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--z-border-muted)" }}>
+            <div style={{ marginTop: "var(--z-space-3)", paddingTop: "var(--z-space-3)", borderTop: "1px solid var(--z-border-muted)" }}>
               <pre style={{ fontSize: 12, color: "var(--z-t2)", fontFamily: "var(--z-font-mono)",
                 whiteSpace: "pre-wrap", lineHeight: 1.65, margin: 0 }}>
                 {stripPlanJson(plan.response)}
@@ -336,12 +336,12 @@ function PlanItemRow({ item, status, actualKm, actual, s, expanded, onToggle, we
 
   return (
     <div onClick={onToggle}
-      style={{ display: "flex", alignItems: "stretch", gap: 11, cursor: onToggle ? "pointer" : "default",
+      style={{ display: "flex", alignItems: "stretch", gap: "var(--z-space-3)", cursor: onToggle ? "pointer" : "default",
         background: isToday ? tint("accent", 0.05) : "var(--z-card)",
         border: `1px solid ${isToday ? tint("accent", 0.3) : "var(--z-border)"}`,
-        borderRadius: 10, padding: "10px 13px", opacity: rest ? 0.72 : 1, marginBottom: 6 }}>
+        borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-25) var(--z-space-35)", opacity: rest ? 0.72 : 1, marginBottom: "var(--z-space-15)" }}>
       {/* day column */}
-      <div style={{ width: 30, flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4 }}>
+      <div style={{ width: 30, flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "var(--z-space-1)" }}>
         <span style={{ fontSize: 10.5, color: isToday ? "var(--z-accent)" : "var(--z-muted)",
           fontFamily: "var(--z-font-mono)", fontWeight: isToday ? 700 : 400 }}>{dayLbl}</span>
         {weekId && <span style={{ fontSize: 8.5, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)" }}>{fmtDayDate(planDayDate(weekId, item.day))}</span>}
@@ -355,13 +355,13 @@ function PlanItemRow({ item, status, actualKm, actual, s, expanded, onToggle, we
             : <span style={{ width: 7, height: 7, borderRadius: "50%", background: rest ? "transparent" : col, border: rest ? "1.5px solid var(--z-border-muted)" : "none" }} />}
       </div>
       {/* body */}
-      <div style={{ flex: 1, minWidth: 0, borderLeft: `2px solid ${rest ? "var(--z-border-muted)" : tint(tok, 0.5)}`, paddingLeft: 11 }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+      <div style={{ flex: 1, minWidth: 0, borderLeft: `2px solid ${rest ? "var(--z-border-muted)" : tint(tok, 0.5)}`, paddingLeft: "var(--z-space-3)" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--z-space-2)" }}>
           <span style={{ fontSize: 12.5, color: "var(--z-t1)", fontWeight: 500 }}>{typLbl}</span>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--z-space-2)", flexShrink: 0 }}>
             {item.intensity && item.intensity !== "none" && (
               <span style={{ fontSize: 8.5, color: col, letterSpacing: "0.06em", fontFamily: "var(--z-font-mono)",
-                background: tint(tok, 0.12), border: `1px solid ${tint(tok, 0.28)}`, borderRadius: 4, padding: "1px 6px" }}>
+                background: tint(tok, 0.12), border: `1px solid ${tint(tok, 0.28)}`, borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-05) var(--z-space-15)" }}>
                 {item.intensity.toUpperCase()}
               </span>
             )}
@@ -370,13 +370,13 @@ function PlanItemRow({ item, status, actualKm, actual, s, expanded, onToggle, we
           </div>
         </div>
         {item.note && (
-          <p style={{ fontSize: 10.5, color: "var(--z-muted)", lineHeight: 1.4, margin: "4px 0 0",
+          <p style={{ fontSize: 10.5, color: "var(--z-muted)", lineHeight: 1.4, margin: "var(--z-space-1) var(--z-space-0) var(--z-space-0)",
             ...(expanded ? {} : { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }) }}>
             {item.note}
           </p>
         )}
         {!rest && (item.targetKm > 0 || item.targetDurationMin > 0 || item.targetVertM > 0) && (
-          <div style={{ display: "flex", gap: 12, marginTop: 6, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: "var(--z-space-3)", marginTop: "var(--z-space-15)", flexWrap: "wrap" }}>
             {item.targetKm > 0 && <span style={{ fontSize: 10, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)" }}>{item.targetKm} km</span>}
             {item.targetDurationMin > 0 && <span style={{ fontSize: 10, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)" }}>{item.targetDurationMin}′</span>}
             {item.targetVertM > 0 && <span style={{ fontSize: 10, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)" }}>D+{item.targetVertM} m</span>}
@@ -384,7 +384,7 @@ function PlanItemRow({ item, status, actualKm, actual, s, expanded, onToggle, we
         )}
         {/* actual (when expanded + done) */}
         {expanded && actual && (
-          <div style={{ display: "flex", gap: 12, marginTop: 8, paddingTop: 8, borderTop: "1px solid var(--z-border-muted)", flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: "var(--z-space-3)", marginTop: "var(--z-space-2)", paddingTop: "var(--z-space-2)", borderTop: "1px solid var(--z-border-muted)", flexWrap: "wrap" }}>
             <span style={{ fontSize: 10.5, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)" }}>Actual: {actual.distanceKm}km</span>
             {actual.movingTimeSec > 0 && <span style={{ fontSize: 10.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)" }}>{Math.round(actual.movingTimeSec / 60)}min</span>}
             {actual.avgHr > 0 && <span style={{ fontSize: 10.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)" }}>HR {actual.avgHr}</span>}
@@ -402,19 +402,19 @@ function AdherenceBadge({ weekSummary, s, dayResults }) {
   const { adherencePct, completedCount, plannedActiveCount } = weekSummary;
   const col = adherencePct >= 80 ? "var(--z-accent)" : adherencePct >= 50 ? "var(--z-amber)" : "var(--z-red)";
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 12, background: "var(--z-card)",
-      border: "1px solid var(--z-border)", borderRadius: 11, padding: "13px 15px" }}>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 3 }}>
+    <div style={{ display: "flex", alignItems: "center", gap: "var(--z-space-3)", background: "var(--z-card)",
+      border: "1px solid var(--z-border)", borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-35) var(--z-space-4)" }}>
+      <div style={{ display: "flex", alignItems: "baseline", gap: "var(--z-space-1)" }}>
         <span style={{ fontSize: 26, fontFamily: "var(--z-font-mono)", fontWeight: 500, color: col, lineHeight: 1 }}>{completedCount}</span>
         <span style={{ fontSize: 13, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)" }}>/ {plannedActiveCount}</span>
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 10, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em", marginBottom: 5 }}>
+        <div style={{ fontSize: 10, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em", marginBottom: "var(--z-space-15)" }}>
           {(s.adherenceTitle ?? "").toUpperCase()} · {s.adherenceOf}
         </div>
-        <div style={{ display: "flex", gap: 3 }}>
+        <div style={{ display: "flex", gap: "var(--z-space-1)" }}>
           {Array.from({ length: plannedActiveCount }, (_, i) => (
-            <span key={i} style={{ flex: 1, height: 5, borderRadius: 2, background: i < completedCount ? "var(--z-accent)" : "var(--z-border-muted)" }} />
+            <span key={i} style={{ flex: 1, height: 5, borderRadius: "var(--z-radius-sm)", background: i < completedCount ? "var(--z-accent)" : "var(--z-border-muted)" }} />
           ))}
         </div>
       </div>
@@ -431,21 +431,21 @@ function Bubble({ msg }) {
       <motion.div style={{ display: "flex", justifyContent: "flex-end" }}
         initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
         <div style={{ maxWidth: "82%", background: tint("accent", 0.14), border: `1px solid ${tint("accent", 0.28)}`,
-          borderRadius: "12px 12px 3px 12px", padding: "10px 13px" }}>
+          borderRadius: "var(--z-radius-lg) var(--z-radius-lg) var(--z-radius-sm) var(--z-radius-lg)", padding: "var(--z-space-25) var(--z-space-35)" }}>
           <p style={{ fontSize: 13, lineHeight: 1.55, fontFamily: "var(--z-font-sans)", whiteSpace: "pre-wrap", margin: 0, color: "var(--z-t1)" }}>{msg.content}</p>
-          <span style={{ display: "block", fontSize: 9.5, color: "var(--z-dim)", marginTop: 5, letterSpacing: "0.04em", fontFamily: "var(--z-font-mono)" }}>{msg.time}</span>
+          <span style={{ display: "block", fontSize: 9.5, color: "var(--z-dim)", marginTop: "var(--z-space-15)", letterSpacing: "0.04em", fontFamily: "var(--z-font-mono)" }}>{msg.time}</span>
         </div>
       </motion.div>
     );
   }
   return (
-    <motion.div style={{ display: "flex", gap: 9, alignItems: "flex-start" }}
+    <motion.div style={{ display: "flex", gap: "var(--z-space-25)", alignItems: "flex-start" }}
       initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
-      <span style={{ width: 26, height: 26, borderRadius: 7, background: tint("accent", 0.12), border: `1px solid ${tint("accent", 0.26)}`,
-        display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: 2 }}><ZMark size={15} /></span>
-      <div style={{ maxWidth: "84%", background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: "3px 12px 12px 12px", padding: "11px 13px" }}>
+      <span style={{ width: 26, height: 26, borderRadius: "var(--z-radius-sm)", background: tint("accent", 0.12), border: `1px solid ${tint("accent", 0.26)}`,
+        display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: "var(--z-space-05)" }}><ZMark size={15} /></span>
+      <div style={{ maxWidth: "84%", background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: "var(--z-radius-sm) var(--z-radius-lg) var(--z-radius-lg) var(--z-radius-lg)", padding: "var(--z-space-3) var(--z-space-35)" }}>
         <p style={{ fontSize: 13, lineHeight: 1.6, fontFamily: "var(--z-font-sans)", whiteSpace: "pre-wrap", margin: 0, color: "var(--z-t2)" }}>{msg.content}</p>
-        <span style={{ display: "block", fontSize: 9.5, color: "var(--z-dim)", marginTop: 6, letterSpacing: "0.04em", fontFamily: "var(--z-font-mono)" }}>{msg.time}</span>
+        <span style={{ display: "block", fontSize: 9.5, color: "var(--z-dim)", marginTop: "var(--z-space-15)", letterSpacing: "0.04em", fontFamily: "var(--z-font-mono)" }}>{msg.time}</span>
       </div>
     </motion.div>
   );
@@ -453,10 +453,10 @@ function Bubble({ msg }) {
 
 function Typing() {
   return (
-    <div style={{ display: "flex", gap: 9, alignItems: "flex-start" }}>
-      <span style={{ width: 26, height: 26, borderRadius: 7, background: tint("accent", 0.12), border: `1px solid ${tint("accent", 0.26)}`,
+    <div style={{ display: "flex", gap: "var(--z-space-25)", alignItems: "flex-start" }}>
+      <span style={{ width: 26, height: 26, borderRadius: "var(--z-radius-sm)", background: tint("accent", 0.12), border: `1px solid ${tint("accent", 0.26)}`,
         display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><ZMark size={15} /></span>
-      <div style={{ padding: "13px 15px", background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: "3px 12px 12px 12px", display: "flex", gap: 5 }}>
+      <div style={{ padding: "var(--z-space-35) var(--z-space-4)", background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: "var(--z-radius-sm) var(--z-radius-lg) var(--z-radius-lg) var(--z-radius-lg)", display: "flex", gap: "var(--z-space-15)" }}>
         {[0, 1, 2].map(i => (
           <motion.div key={i} style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--z-accent)" }}
             animate={{ opacity: [0.3, 1, 0.3] }} transition={{ duration: 1.2, repeat: Infinity, delay: i * 0.2 }} />
@@ -468,8 +468,8 @@ function Typing() {
 
 function BasisStat({ label, value, unit }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 3 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-1)" }}>
+      <div style={{ display: "flex", alignItems: "baseline", gap: "var(--z-space-1)" }}>
         <span style={{ fontSize: 20, fontFamily: "var(--z-font-mono)", fontWeight: 500, color: "var(--z-t1)", lineHeight: 1 }}>{value}</span>
         <span style={{ fontSize: 9.5, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)" }}>{unit}</span>
       </div>
@@ -761,17 +761,17 @@ export default function CoachPage({ uid, initialTab }) {
       <div style={C.identity}>
         <span style={C.avatarChip}><ZMark size={20} /></span>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--z-space-2)" }}>
             <h1 style={{ fontFamily: "var(--z-font-serif)", fontSize: 21, fontWeight: 400, color: "var(--z-t1)", margin: 0, lineHeight: 1, whiteSpace: "nowrap" }}>AI COACH</h1>
             <span style={C.onlinePill}>
               <span style={{ width: 5, height: 5, borderRadius: "50%", background: "var(--z-accent)" }} />
               <span style={{ fontSize: 8.5, color: "var(--z-accent)", letterSpacing: "0.1em", fontFamily: "var(--z-font-mono)" }}>{onlineLabel}</span>
             </span>
           </div>
-          <div style={{ fontSize: 10, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em", marginTop: 3 }}>{t.coach.versionLabel}</div>
+          <div style={{ fontSize: 10, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em", marginTop: "var(--z-space-1)" }}>{t.coach.versionLabel}</div>
         </div>
         {/* context dots */}
-        <div style={{ display: "flex", gap: 5, flexShrink: 0 }}>
+        <div style={{ display: "flex", gap: "var(--z-space-15)", flexShrink: 0 }}>
           {[["P", !!ctx.athlete], ["T", !!ctx.weekly], ["R", ctx.races?.length > 0]].map(([k, on], i) => (
             <span key={i} title={k} style={{ width: 7, height: 7, borderRadius: "50%",
               background: !ctxReady ? "var(--z-border-muted)" : on ? "var(--z-accent)" : "var(--z-border-muted)" }} />
@@ -796,19 +796,19 @@ export default function CoachPage({ uid, initialTab }) {
       {/* ── THIS WEEK ── */}
       {activeTab === "week" && (
         <div style={C.scroll}>
-          {blockResult && <div style={{ marginBottom: 2 }}><BlockBadge blockResult={blockResult} t={t} /></div>}
+          {blockResult && <div style={{ marginBottom: "var(--z-space-05)" }}><BlockBadge blockResult={blockResult} t={t} /></div>}
 
           {weekLoading && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-2)" }}>
               {[1, 2, 3, 4].map(i => (
-                <motion.div key={i} style={{ height: 56, borderRadius: 10, background: "var(--z-card)" }}
+                <motion.div key={i} style={{ height: 56, borderRadius: "var(--z-radius-lg)", background: "var(--z-card)" }}
                   animate={{ opacity: [0.4, 0.7, 0.4] }} transition={{ duration: 1.4, repeat: Infinity, delay: i * 0.1 }} />
               ))}
             </div>
           )}
 
           {!weekLoading && !activePlan && (
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 16, padding: "32px 16px", textAlign: "center" }}>
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "var(--z-space-4)", padding: "var(--z-space-6) var(--z-space-4)", textAlign: "center" }}>
               <span style={{ fontSize: 12, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em", lineHeight: 1.7, whiteSpace: "pre-line" }}>
                 {t.coach.weekNoActivePlan}
               </span>
@@ -822,18 +822,18 @@ export default function CoachPage({ uid, initialTab }) {
               ? matchPlanToActuals(wp.planItems, wp.weekId ?? getWeekId(), ctx.sessionSignals ?? [])
               : null;
             return (
-              <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-35)" }}>
                 {/* plan header */}
-                <div style={{ background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: 11, padding: 15 }}>
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+                <div style={{ background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-4)" }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--z-space-2)" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "var(--z-space-2)" }}>
                       <span style={{ fontSize: 14, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", fontWeight: 600, letterSpacing: "0.08em" }}>{wp.weekId}</span>
-                      <span style={{ fontSize: 8.5, color: "var(--z-accent)", background: tint("accent", 0.1), border: `1px solid ${tint("accent", 0.25)}`, borderRadius: 999, padding: "2px 8px", fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em" }}>ACTIVE</span>
+                      <span style={{ fontSize: 8.5, color: "var(--z-accent)", background: tint("accent", 0.1), border: `1px solid ${tint("accent", 0.25)}`, borderRadius: "var(--z-radius-pill)", padding: "var(--z-space-05) var(--z-space-2)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em" }}>ACTIVE</span>
                     </div>
                     <button onClick={() => setActiveTab("plan")} style={C.ghostBtn}>{t.coach.tabPlan} →</button>
                   </div>
                   {weekAdherence && (
-                    <div style={{ marginTop: 13 }}>
+                    <div style={{ marginTop: "var(--z-space-35)" }}>
                       <AdherenceBadge weekSummary={weekAdherence.weekSummary} s={s} />
                     </div>
                   )}
@@ -841,7 +841,7 @@ export default function CoachPage({ uid, initialTab }) {
 
                 {/* 7-day */}
                 {wp.planItems?.length > 0 && (
-                  <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  <section style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-25)" }}>
                     <SecLabel>{s.planStructure}</SecLabel>
                     <div>
                       {wp.planItems.map(item => {
@@ -857,7 +857,7 @@ export default function CoachPage({ uid, initialTab }) {
                       <div style={C.targetsRow}>
                         {[["∑km", wp.weekTargets.totalKm], ["D+", wp.weekTargets.totalVertM ? `${wp.weekTargets.totalVertM}m` : "—"],
                           ["sessions", wp.weekTargets.sessionCount], ["long run", `${wp.weekTargets.longRunKm}km`]].map(([lbl, val]) => (
-                          <div key={lbl} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                          <div key={lbl} style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-1)" }}>
                             <span style={{ fontSize: 17, fontFamily: "var(--z-font-mono)", fontWeight: 500, color: "var(--z-t1)", lineHeight: 1 }}>{val}</span>
                             <span style={{ fontSize: 9, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em" }}>{lbl}</span>
                           </div>
@@ -875,7 +875,7 @@ export default function CoachPage({ uid, initialTab }) {
                       <span style={{ fontSize: 9, color: "var(--z-border-muted)" }}>FULL PLAN</span>
                     </button>
                     {weekExpanded && (
-                      <div style={{ background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: 10, padding: "14px 15px" }}>
+                      <div style={{ background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-35) var(--z-space-4)" }}>
                         <pre style={{ fontSize: 12, color: "var(--z-t2)", fontFamily: "var(--z-font-mono)", whiteSpace: "pre-wrap", lineHeight: 1.7, margin: 0 }}>{stripPlanJson(wp.response)}</pre>
                       </div>
                     )}
@@ -892,9 +892,9 @@ export default function CoachPage({ uid, initialTab }) {
         <>
           <div style={C.thread}>
             {!ctxReady && messages.length === 0 && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "4px 0" }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-2)", padding: "var(--z-space-1) var(--z-space-0)" }}>
                 {[80, 55, 65].map((w, i) => (
-                  <motion.div key={i} style={{ height: 12, borderRadius: 3, background: "var(--z-card)", width: `${w}%` }}
+                  <motion.div key={i} style={{ height: 12, borderRadius: "var(--z-radius-sm)", background: "var(--z-card)", width: `${w}%` }}
                     animate={{ opacity: [0.4, 0.7, 0.4] }} transition={{ duration: 1.4, repeat: Infinity, delay: i * 0.2 }} />
                 ))}
               </div>
@@ -911,11 +911,11 @@ export default function CoachPage({ uid, initialTab }) {
           )}
 
           {showChatSave && (
-            <div style={{ padding: "0 16px 6px", display: "flex", gap: 8, flexShrink: 0 }}>
+            <div style={{ padding: "var(--z-space-0) var(--z-space-4) var(--z-space-15)", display: "flex", gap: "var(--z-space-2)", flexShrink: 0 }}>
               {chatPlanState === "idle" && <button style={C.chatSaveBtn} onClick={saveChatAsPlan}>📋 {s.chatSavePlan}</button>}
-              {chatPlanState === "saving" && <span style={{ fontSize: 11, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", padding: "7px 0" }}>…</span>}
+              {chatPlanState === "saving" && <span style={{ fontSize: 11, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", padding: "var(--z-space-2) var(--z-space-0)" }}>…</span>}
               {chatPlanState === "saved" && (
-                <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                <div style={{ display: "flex", gap: "var(--z-space-15)", alignItems: "center" }}>
                   <span style={{ fontSize: 11, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em" }}>{s.chatPlanSaved}</span>
                   <button style={{ ...C.chatSaveBtn, background: tint("accent", 0.12), borderColor: tint("accent", 0.35), color: "var(--z-accent)" }} onClick={() => setActiveTab("plan")}>{s.chatViewPlan}</button>
                 </div>
@@ -924,7 +924,7 @@ export default function CoachPage({ uid, initialTab }) {
           )}
 
           <div style={C.inputArea}>
-            <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 4 }}>
+            <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: "var(--z-space-1)" }}>
               <textarea ref={inputRef} style={C.input} value={input}
                 onChange={e => setInput(e.target.value)}
                 onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
@@ -941,15 +941,15 @@ export default function CoachPage({ uid, initialTab }) {
       {/* ── PLAN ── */}
       {activeTab === "plan" && (
         <div style={C.scroll}>
-          <div style={{ marginBottom: 4 }}>
+          <div style={{ marginBottom: "var(--z-space-1)" }}>
             <SecLabel>{planTargetWeekId ? `WEEKLY PLAN · ${planTargetWeekId}` : t.coach.planTitle}</SecLabel>
-            <p style={{ fontSize: 11.5, color: "var(--z-muted)", lineHeight: 1.5, margin: "8px 0 0" }}>{t.coach.planSubtitle}</p>
+            <p style={{ fontSize: 11.5, color: "var(--z-muted)", lineHeight: 1.5, margin: "var(--z-space-2) var(--z-space-0) var(--z-space-0)" }}>{t.coach.planSubtitle}</p>
           </div>
 
           {hasCtx && (
-            <div style={{ background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: 11, padding: 15 }}>
+            <div style={{ background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-4)" }}>
               <span style={{ fontSize: 10, color: "var(--z-dim)", letterSpacing: "0.12em", fontFamily: "var(--z-font-mono)" }}>{t.coach.planBasis}</span>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 13, marginTop: 12 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "var(--z-space-35)", marginTop: "var(--z-space-3)" }}>
                 <BasisStat label={t.coach.planReadiness} value={ctx.weekly?._features?.overallWeeklyReadiness ?? "—"} unit="/100" />
                 <BasisStat label={t.coach.planRisk}      value={ctx.athlete?._features?.injuryRiskSensitivity ?? "—"}  unit="/100" />
                 <BasisStat label={t.coach.planAdapt}     value={ctx.athlete?._features?.adaptationCapacityScore ?? "—"} unit="/100" />
@@ -959,14 +959,14 @@ export default function CoachPage({ uid, initialTab }) {
           )}
 
           {historyRef.current.length >= 2 && !planText && (
-            <div style={{ padding: "10px 13px", background: tint("accent", 0.05), border: `1px solid ${tint("accent", 0.14)}`, borderRadius: 9,
+            <div style={{ padding: "var(--z-space-25) var(--z-space-35)", background: tint("accent", 0.05), border: `1px solid ${tint("accent", 0.14)}`, borderRadius: "var(--z-radius-md)",
               fontSize: 11, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em" }}>
               ↗ {lang === "vi" ? `${Math.floor(historyRef.current.length / 2)} lượt chat sẽ được dùng làm context` : `${Math.floor(historyRef.current.length / 2)} chat turns will be used as context`}
             </div>
           )}
 
           {!hasCtx && (
-            <div style={{ background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: 11, padding: 16, textAlign: "center" }}>
+            <div style={{ background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-4)", textAlign: "center" }}>
               <span style={{ fontSize: 13, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)" }}>{t.coach.planNoCtx}</span>
             </div>
           )}
@@ -979,7 +979,7 @@ export default function CoachPage({ uid, initialTab }) {
           )}
 
           {planError && (
-            <div style={{ padding: "11px 14px", background: tint("red", 0.08), border: `1px solid ${tint("red", 0.2)}`, borderRadius: 9 }}>
+            <div style={{ padding: "var(--z-space-3) var(--z-space-35)", background: tint("red", 0.08), border: `1px solid ${tint("red", 0.2)}`, borderRadius: "var(--z-radius-md)" }}>
               <span style={{ fontSize: 12, color: "var(--z-red)", fontFamily: "var(--z-font-mono)" }}>{planError}</span>
             </div>
           )}
@@ -987,8 +987,8 @@ export default function CoachPage({ uid, initialTab }) {
           {planItems && adherence && <AdherenceBadge weekSummary={adherence.weekSummary} s={s} />}
 
           {planText && (
-            <motion.div style={{ display: "flex", flexDirection: "column", gap: 14 }} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <motion.div style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-35)" }} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "var(--z-space-2)", flexWrap: "wrap" }}>
                 {planSaved && (
                   <span style={{ fontSize: 11, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em" }}>
                     ✓ {t.coach.planSaved}
@@ -1000,7 +1000,7 @@ export default function CoachPage({ uid, initialTab }) {
               </div>
 
               {planItems?.length > 0 && (
-                <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <section style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-25)" }}>
                   <SecLabel>{s.planStructure}</SecLabel>
                   <div>
                     {planItems.map(item => {
@@ -1016,7 +1016,7 @@ export default function CoachPage({ uid, initialTab }) {
                     <div style={C.targetsRow}>
                       {[["∑km", weekTargets.totalKm], ["D+", weekTargets.totalVertM ? `${weekTargets.totalVertM}m` : "—"],
                         ["sessions", weekTargets.sessionCount], ["long run", `${weekTargets.longRunKm}km`]].map(([lbl, val]) => (
-                        <div key={lbl} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                        <div key={lbl} style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-1)" }}>
                           <span style={{ fontSize: 17, fontFamily: "var(--z-font-mono)", fontWeight: 500, color: "var(--z-t1)", lineHeight: 1 }}>{val}</span>
                           <span style={{ fontSize: 9, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em" }}>{lbl}</span>
                         </div>
@@ -1027,7 +1027,7 @@ export default function CoachPage({ uid, initialTab }) {
               )}
 
               {/* full text */}
-              <div style={{ background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: 10, padding: "14px 15px" }}>
+              <div style={{ background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-35) var(--z-space-4)" }}>
                 <pre style={{ fontSize: 12, color: "var(--z-t2)", fontFamily: "var(--z-font-mono)", whiteSpace: "pre-wrap", lineHeight: 1.7, margin: 0 }}>{planText}</pre>
               </div>
             </motion.div>
@@ -1040,9 +1040,9 @@ export default function CoachPage({ uid, initialTab }) {
         <div style={C.scroll}>
           <SecLabel>{t.coach.historyTitle}</SecLabel>
           {histLoading && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-2)" }}>
               {[1, 2, 3].map(i => (
-                <motion.div key={i} style={{ height: 64, borderRadius: 11, background: "var(--z-card)" }}
+                <motion.div key={i} style={{ height: 64, borderRadius: "var(--z-radius-lg)", background: "var(--z-card)" }}
                   animate={{ opacity: [0.4, 0.7, 0.4] }} transition={{ duration: 1.4, repeat: Infinity, delay: i * 0.15 }} />
               ))}
             </div>
@@ -1059,25 +1059,25 @@ export default function CoachPage({ uid, initialTab }) {
 
 // ── Styles (prototype card/segmented system on theme tokens) ───────────────────
 const C = {
-  root:       { display: "flex", flexDirection: "column", height: "calc(100vh - 110px)", overflow: "hidden", padding: "16px 16px 0", gap: 14 },
-  identity:   { display: "flex", alignItems: "center", gap: 12, flexShrink: 0 },
-  avatarChip: { width: 40, height: 40, borderRadius: 11, background: "rgba(var(--z-accent-rgb), 0.12)", border: "1px solid rgba(var(--z-accent-rgb), 0.3)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 },
-  onlinePill: { display: "flex", alignItems: "center", gap: 4, background: "rgba(var(--z-accent-rgb), 0.1)", border: "1px solid rgba(var(--z-accent-rgb), 0.25)", borderRadius: 999, padding: "2px 7px" },
-  segWrap:    { display: "flex", gap: 3, background: "var(--z-panel)", border: "1px solid var(--z-border)", borderRadius: 9, padding: 3, flexShrink: 0 },
-  segBtn:     { flex: 1, borderRadius: 7, fontSize: 11, fontFamily: "var(--z-font-mono)", letterSpacing: "0.02em", padding: "8px 2px", cursor: "pointer", minHeight: 38, transition: "all .15s", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
-  scroll:     { flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 14, paddingBottom: 20, WebkitOverflowScrolling: "touch" },
-  thread:     { flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 12, paddingBottom: 8, WebkitOverflowScrolling: "touch" },
-  suggestWrap:{ display: "flex", flexWrap: "wrap", gap: 7, flexShrink: 0, paddingBottom: 6 },
-  suggestBtn: { background: "rgba(var(--z-accent-rgb), 0.07)", border: "1px solid rgba(var(--z-accent-rgb), 0.22)", borderRadius: 999, color: "var(--z-t2)", fontSize: 11, fontFamily: "var(--z-font-sans)", padding: "7px 12px", cursor: "pointer", minHeight: 34, lineHeight: 1.2, textAlign: "left" },
-  inputArea:  { display: "flex", gap: 8, alignItems: "flex-end", padding: "8px 0 14px", flexShrink: 0 },
-  input:      { flex: 1, minWidth: 0, background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: 11, color: "var(--z-t1)", fontSize: 13, padding: "11px 13px", outline: "none", fontFamily: "var(--z-font-sans)", resize: "none", lineHeight: 1.5, maxHeight: 100, overflow: "auto" },
-  sendBtn:    { width: 40, height: 40, borderRadius: 10, flexShrink: 0, background: "var(--z-accent)", border: "none", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", transition: "opacity .2s" },
-  chatSaveBtn:{ fontSize: 11, color: "var(--z-muted)", background: "rgba(var(--z-accent-rgb), 0.06)", border: "1px solid var(--z-border-muted)", borderRadius: 7, padding: "8px 12px", cursor: "pointer", fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em", minHeight: 36 },
-  ghostBtn:   { fontSize: 10, color: "var(--z-muted)", background: "none", border: "1px solid var(--z-border-muted)", borderRadius: 6, padding: "5px 10px", cursor: "pointer", fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em", minHeight: 32, flexShrink: 0 },
-  primaryBtn: { display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: "rgba(var(--z-accent-rgb), 0.1)", border: "1px solid rgba(var(--z-accent-rgb), 0.28)", borderRadius: 10, color: "var(--z-accent)", fontSize: 11.5, fontFamily: "var(--z-font-mono)", fontWeight: 500, letterSpacing: "0.06em", padding: "13px 16px", cursor: "pointer", minHeight: 46 },
-  activateBtn:{ fontSize: 11, color: "var(--z-accent)", background: "rgba(var(--z-accent-rgb), 0.1)", border: "1px solid rgba(var(--z-accent-rgb), 0.28)", borderRadius: 7, padding: "8px 14px", cursor: "pointer", fontFamily: "var(--z-font-mono)", letterSpacing: "0.05em", minHeight: 36 },
-  expandBtn:  { display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", background: "none", border: "1px solid var(--z-border-muted)", borderRadius: 9, padding: "11px 13px", cursor: "pointer", color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", fontSize: 11, letterSpacing: "0.08em", minHeight: 42 },
-  targetsRow: { display: "flex", gap: 16, background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: 10, padding: "13px 16px", flexWrap: "wrap" },
-  planCard:   { background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: 11, padding: "14px 15px" },
+  root:       { display: "flex", flexDirection: "column", height: "calc(100vh - 110px)", overflow: "hidden", padding: "var(--z-space-4) var(--z-space-4) var(--z-space-0)", gap: "var(--z-space-35)" },
+  identity:   { display: "flex", alignItems: "center", gap: "var(--z-space-3)", flexShrink: 0 },
+  avatarChip: { width: 40, height: 40, borderRadius: "var(--z-radius-lg)", background: "rgba(var(--z-accent-rgb), 0.12)", border: "1px solid rgba(var(--z-accent-rgb), 0.3)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 },
+  onlinePill: { display: "flex", alignItems: "center", gap: "var(--z-space-1)", background: "rgba(var(--z-accent-rgb), 0.1)", border: "1px solid rgba(var(--z-accent-rgb), 0.25)", borderRadius: "var(--z-radius-pill)", padding: "var(--z-space-05) var(--z-space-2)" },
+  segWrap:    { display: "flex", gap: "var(--z-space-1)", background: "var(--z-panel)", border: "1px solid var(--z-border)", borderRadius: "var(--z-radius-md)", padding: "var(--z-space-1)", flexShrink: 0 },
+  segBtn:     { flex: 1, borderRadius: "var(--z-radius-sm)", fontSize: 11, fontFamily: "var(--z-font-mono)", letterSpacing: "0.02em", padding: "var(--z-space-2) var(--z-space-05)", cursor: "pointer", minHeight: 38, transition: "all .15s", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
+  scroll:     { flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: "var(--z-space-35)", paddingBottom: "calc(var(--z-space-4) + var(--z-space-1))", WebkitOverflowScrolling: "touch" },
+  thread:     { flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: "var(--z-space-3)", paddingBottom: "var(--z-space-2)", WebkitOverflowScrolling: "touch" },
+  suggestWrap:{ display: "flex", flexWrap: "wrap", gap: "var(--z-space-2)", flexShrink: 0, paddingBottom: "var(--z-space-15)" },
+  suggestBtn: { background: "rgba(var(--z-accent-rgb), 0.07)", border: "1px solid rgba(var(--z-accent-rgb), 0.22)", borderRadius: "var(--z-radius-pill)", color: "var(--z-t2)", fontSize: 11, fontFamily: "var(--z-font-sans)", padding: "var(--z-space-2) var(--z-space-3)", cursor: "pointer", minHeight: 34, lineHeight: 1.2, textAlign: "left" },
+  inputArea:  { display: "flex", gap: "var(--z-space-2)", alignItems: "flex-end", padding: "var(--z-space-2) var(--z-space-0) var(--z-space-35)", flexShrink: 0 },
+  input:      { flex: 1, minWidth: 0, background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: "var(--z-radius-lg)", color: "var(--z-t1)", fontSize: 13, padding: "var(--z-space-3) var(--z-space-35)", outline: "none", fontFamily: "var(--z-font-sans)", resize: "none", lineHeight: 1.5, maxHeight: 100, overflow: "auto" },
+  sendBtn:    { width: 40, height: 40, borderRadius: "var(--z-radius-lg)", flexShrink: 0, background: "var(--z-accent)", border: "none", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", transition: "opacity .2s" },
+  chatSaveBtn:{ fontSize: 11, color: "var(--z-muted)", background: "rgba(var(--z-accent-rgb), 0.06)", border: "1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-2) var(--z-space-3)", cursor: "pointer", fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em", minHeight: 36 },
+  ghostBtn:   { fontSize: 10, color: "var(--z-muted)", background: "none", border: "1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-15) var(--z-space-25)", cursor: "pointer", fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em", minHeight: 32, flexShrink: 0 },
+  primaryBtn: { display: "flex", alignItems: "center", justifyContent: "center", gap: "var(--z-space-2)", background: "rgba(var(--z-accent-rgb), 0.1)", border: "1px solid rgba(var(--z-accent-rgb), 0.28)", borderRadius: "var(--z-radius-lg)", color: "var(--z-accent)", fontSize: 11.5, fontFamily: "var(--z-font-mono)", fontWeight: 500, letterSpacing: "0.06em", padding: "var(--z-space-35) var(--z-space-4)", cursor: "pointer", minHeight: 46 },
+  activateBtn:{ fontSize: 11, color: "var(--z-accent)", background: "rgba(var(--z-accent-rgb), 0.1)", border: "1px solid rgba(var(--z-accent-rgb), 0.28)", borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-2) var(--z-space-35)", cursor: "pointer", fontFamily: "var(--z-font-mono)", letterSpacing: "0.05em", minHeight: 36 },
+  expandBtn:  { display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", background: "none", border: "1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-md)", padding: "var(--z-space-3) var(--z-space-35)", cursor: "pointer", color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", fontSize: 11, letterSpacing: "0.08em", minHeight: 42 },
+  targetsRow: { display: "flex", gap: "var(--z-space-4)", background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-35) var(--z-space-4)", flexWrap: "wrap" },
+  planCard:   { background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-35) var(--z-space-4)" },
   spinDot:    { width: 8, height: 8, borderRadius: "50%", background: "var(--z-accent)", display: "inline-block", animation: "pulse 1s ease-in-out infinite" },
 };

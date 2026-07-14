@@ -63,11 +63,11 @@ export default function Login({ setUser, skipHero = false }) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
         >
-          <h1 style={{ ...styles.headline, fontSize: "clamp(28px,6vw,42px)", marginBottom: 8 }}>
+          <h1 style={{ ...styles.headline, fontSize: "clamp(28px,6vw,42px)", marginBottom: "var(--z-space-2)" }}>
             Train with intelligence.<br />
             <span style={styles.headlineAccent}>Race with certainty.</span>
           </h1>
-          <p style={{ ...styles.sub, fontSize: 13, color: "var(--z-label)", marginTop: 6 }}>
+          <p style={{ ...styles.sub, fontSize: 13, color: "var(--z-label)", marginTop: "var(--z-space-15)" }}>
             From training signals to race day — your performance intelligence system for ultra trail running.
           </p>
         </motion.div>
@@ -75,8 +75,8 @@ export default function Login({ setUser, skipHero = false }) {
         <motion.button
           style={{
             ...styles.loginBtn,
-            marginTop: 8,
-            padding: "13px 32px",
+            marginTop: "var(--z-space-2)",
+            padding: "var(--z-space-35) var(--z-space-6)",
             background: "rgba(var(--z-accent-rgb), 0.08)",
             borderColor: "rgba(var(--z-accent-rgb), 0.3)",
             color: "var(--z-accent)",
@@ -326,7 +326,7 @@ const styles = {
     top: 0,
     left: 0,
     right: 0,
-    padding: "20px 28px",
+    padding: "calc(var(--z-space-4) + var(--z-space-1)) var(--z-space-6)",
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
@@ -352,8 +352,8 @@ const styles = {
     display: "flex",
     flexDirection: "column",
     alignItems: "center",
-    gap: 28,
-    padding: "0 24px",
+    gap: "var(--z-space-6)",
+    padding: "var(--z-space-0) var(--z-space-5)",
     maxWidth: 420,
     width: "100%",
   },
@@ -378,7 +378,7 @@ const styles = {
     color: "var(--z-accent)",
   },
   sub: {
-    marginTop: 14,
+    marginTop: "var(--z-space-35)",
     fontSize: 15,
     color: "var(--z-t2)",
     letterSpacing: "0.04em",
@@ -387,7 +387,7 @@ const styles = {
   },
   metricsRow: {
     display: "flex",
-    gap: 8,
+    gap: "var(--z-space-2)",
     width: "100%",
     justifyContent: "center",
   },
@@ -395,11 +395,11 @@ const styles = {
     flex: 1,
     background: "rgba(var(--z-accent-rgb), 0.04)",
     border: "0.5px solid rgba(var(--z-accent-rgb), 0.12)",
-    borderRadius: 6,
-    padding: "10px 12px",
+    borderRadius: "var(--z-radius-sm)",
+    padding: "var(--z-space-25) var(--z-space-3)",
     display: "flex",
     flexDirection: "column",
-    gap: 3,
+    gap: "var(--z-space-1)",
     alignItems: "center",
   },
   metricLabel: {
@@ -418,10 +418,10 @@ const styles = {
   },
   loginBtn: {
     width: "100%",
-    padding: "14px 24px",
+    padding: "var(--z-space-35) var(--z-space-5)",
     background: "transparent",
     border: "0.5px solid rgba(232,235,240,0.15)",
-    borderRadius: 8,
+    borderRadius: "var(--z-radius-md)",
     color: "var(--z-t1)",
     fontSize: 14,
     letterSpacing: "0.04em",
@@ -433,10 +433,10 @@ const styles = {
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    gap: 10,
+    gap: "var(--z-space-25)",
   },
   errorMsg: {
-    marginTop: 10,
+    marginTop: "var(--z-space-25)",
     fontSize: 15,
     color: "var(--z-red)",
     textAlign: "center",
@@ -471,7 +471,7 @@ const styles = {
     bottom: 0,
     left: 0,
     right: 0,
-    padding: "16px 28px",
+    padding: "var(--z-space-4) var(--z-space-6)",
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",

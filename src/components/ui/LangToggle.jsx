@@ -6,12 +6,12 @@ export default function LangToggle() {
     <button onClick={toggleLang} style={{
       background: "transparent",
       border: "none",
-      borderRadius: 6,
+      borderRadius: "var(--z-radius-sm)",
       color: "var(--z-label)",
       fontSize: 12,
       fontFamily: "var(--z-font-body)",
       letterSpacing: "0.08em",
-      padding: "4px 6px",
+      padding: "var(--z-space-1) var(--z-space-15)",
       cursor: "pointer",
     }}>
       {lang === "vi" ? "EN" : "VI"}

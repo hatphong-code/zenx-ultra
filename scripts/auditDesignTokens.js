@@ -26,7 +26,7 @@ const checks = [
   },
   {
     label: "inline numeric spacing",
-    re: /\b(padding|margin|gap|borderRadius):\s*["']?\d+(px)?(?:\s+\d+(px)?){0,3}["']?/g,
+    re: /\b(padding|margin|gap|borderRadius):\s*["']?(?!0(?:px)?(?:["']|,|;|\s|$))\d+(px)?(?:\s+\d+(px)?){0,3}(?=["']|,|;|\s|$)/g,
   },
 ];
 
@@ -49,6 +49,8 @@ for (const file of walk(SRC)) {
     const line = lines[i];
     for (const check of checks) {
       check.re.lastIndex = 0;
+      if (check.label === "hard-coded font family" && line.includes("var(--z-font-")) continue;
+      if (check.label === "inline numeric spacing" && line.trim().startsWith("--z-")) continue;
       if (check.re.test(line)) {
         findings.push({ rel, line: i + 1, label: check.label, text: line.trim() });
       }

@@ -99,7 +99,13 @@ function raceDisplayName(race) {
 }
 
 function SectionLabel({ style, ...props }) {
-  return <BaseSectionLabel {...props} style={{ fontFamily:"var(--z-font-sans)", ...style }} />;
+  return <BaseSectionLabel {...props} style={{
+    fontFamily:"var(--z-font-serif)",
+    fontWeight:400,
+    color:"var(--z-t1)",
+    letterSpacing:"0.04em",
+    ...style,
+  }} />;
 }
 
 function userDisplayName(user) {

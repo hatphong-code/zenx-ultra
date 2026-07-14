@@ -69,6 +69,21 @@ const defaultLabelStyle = (color) => ({
   textTransform: "uppercase",
 });
 
+const accentRuleStyle = {
+  height: 1,
+  flex: 1,
+  minWidth: "var(--z-space-8)",
+  borderRadius: "var(--z-radius-pill)",
+  background: "linear-gradient(90deg, rgba(var(--z-accent-rgb), 0.88), rgba(var(--z-accent-rgb), 0.24), rgba(var(--z-border-rgb), 0))",
+};
+
+const underlineRuleStyle = {
+  width: "var(--z-space-9)",
+  height: 1,
+  borderRadius: "var(--z-radius-pill)",
+  background: "linear-gradient(90deg, rgba(var(--z-accent-rgb), 0.95), rgba(var(--z-accent-rgb), 0.24), rgba(var(--z-border-rgb), 0))",
+};
+
 export default function SectionLabel({
   children,
   color,
@@ -126,6 +141,31 @@ export default function SectionLabel({
     );
   }
 
+  if (variant === "underline") {
+    return (
+      <div
+        style={{
+          marginTop: "var(--z-space-1)",
+          marginBottom: "var(--z-space-25)",
+          ...style,
+        }}
+      >
+        <div style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: "var(--z-space-25)",
+        }}>
+          <p style={{ ...defaultLabelStyle(color), margin: 0 }}>
+            {children}
+          </p>
+          <LabelHint hint={hint} />
+        </div>
+        <div aria-hidden="true" style={{ ...underlineRuleStyle, marginTop: "var(--z-space-1)" }} />
+      </div>
+    );
+  }
+
   if (variant === "rule" || withRule || why || meta) {
     return (
       <div
@@ -157,6 +197,7 @@ export default function SectionLabel({
           </span>
         )}
         <LabelHint hint={hint} />
+        <span aria-hidden="true" style={accentRuleStyle} />
       </div>
     );
   }

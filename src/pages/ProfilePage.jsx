@@ -641,11 +641,11 @@ function RaceQualificationsPanel({ races, lang }) {
   const quals = aggregateAthleteQuals(races);
   if (!quals || quals.completedRaceCount === 0) return null;
   const cards = [];
-  if (quals.utmb.stonesTotal > 0) cards.push(["UTMB", quals.utmb.stonesTotal, "Running Stones", "#00AEEF"]);
-  if (quals.itra.pointsMax > 0) cards.push(["ITRA", quals.itra.pointsMax, "Best points", "#E94B35"]);
+  if (quals.utmb.stonesTotal > 0) cards.push(["UTMB", quals.utmb.stonesTotal, "Running Stones", "var(--z-qual-utmb)"]);
+  if (quals.itra.pointsMax > 0) cards.push(["ITRA", quals.itra.pointsMax, "Best points", "var(--z-qual-itra)"]);
   if (quals.atm.pointsTotal > 0) cards.push(["ATM", quals.atm.pointsTotal, "Points", "var(--z-amber)"]);
   if (quals.tor.pointsTotal > 0) cards.push(["TOR", quals.tor.pointsTotal, "Points", "var(--z-purple)"]);
-  if (quals.wtm.count > 0) cards.push(["WTM", quals.wtm.count, "Finishes", "#1DB954"]);
+  if (quals.wtm.count > 0) cards.push(["WTM", quals.wtm.count, "Finishes", "var(--z-qual-wtm)"]);
   if (!cards.length) return null;
   return (
     <>

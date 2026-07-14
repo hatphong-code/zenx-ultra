@@ -41,8 +41,8 @@ function fmtDuration(sec) {
 
 // Source badge config for synced activities
 const ACTIVITY_SOURCE = {
-  strava: { color: "#FC4C02", label: "Strava" },
-  garmin: { color: "#005EB8", label: "Garmin" },
+  strava: { color: "var(--z-brand-strava)", label: "Strava" },
+  garmin: { color: "var(--z-brand-garmin)", label: "Garmin" },
   manual: { color: "var(--z-accent)", label: "Manual" },
   gpx:    { color: "var(--z-dim)", label: "GPX"    },
 };
@@ -2084,7 +2084,7 @@ export default function TrainingPage({ uid, initialTab, initialSessionDraft, ini
           {/* Context banner: Run sessions sync from device — manual still valuable for Strength/Cross */}
           {sess.activityType === "run" && stravaConnected && (
             <div style={{ marginBottom: "var(--z-space-35)", padding: "var(--z-space-25) var(--z-space-3)",
-              background: "#FC4C0208", border: "1px solid #FC4C0230",
+              background: "rgba(var(--z-brand-strava-rgb), 0.03)", border: "1px solid rgba(var(--z-brand-strava-rgb), 0.19)",
               borderRadius: "var(--z-radius-sm)", display: "flex", alignItems: "center", gap: "var(--z-space-2)" }}>
               <SourceBadge provider="strava" t={t} />
               <span style={{ fontSize: 11, color: "var(--z-dim)", fontFamily: "var(--z-font-body)", letterSpacing: "0.04em" }}>

@@ -149,7 +149,7 @@ const THEME_KEY = "zenx-ultra-theme";
 // pages read the same values as CSS vars (set globally via applyThemeVars).
 function themeTokens(mode) {
   const tk = theme(mode);
-  return { ...tk, mode, navDim: mode === "light" ? "#A8946F" : "var(--z-dim)" };
+  return { ...tk, mode, navDim: mode === "light" ? "var(--z-nav-warm-dim)" : "var(--z-dim)" };
 }
 
 function hexToRgba(hex, alpha) {
@@ -231,7 +231,7 @@ function strengthFocusLabel(key, lang = "en") {
 
 const PROVIDER_LOGO = {
   strava: {
-    bg: "#FC4C02",
+    bg: "var(--z-brand-strava)",
     svg: (
       <svg width="12" height="12" viewBox="0 0 24 24" fill="white">
         <path d="M15.387 17.944l-2.089-4.116h-3.065L15.387 24l5.15-10.172h-3.066m-7.008-5.599l2.836 5.598h4.172L10.463 0l-7 13.828h4.169"/>
@@ -239,12 +239,12 @@ const PROVIDER_LOGO = {
     ),
   },
   garmin: {
-    bg: "#005EB8",
-    svg: <span style={{ fontSize: 10, fontWeight: 700, color: "#fff", lineHeight: 1 }}>G</span>,
+    bg: "var(--z-brand-garmin)",
+    svg: <span style={{ fontSize: 10, fontWeight: 700, color: "var(--z-white)", lineHeight: 1 }}>G</span>,
   },
   coros: {
-    bg: "#E8173A",
-    svg: <span style={{ fontSize: 10, fontWeight: 700, color: "#fff", lineHeight: 1 }}>C</span>,
+    bg: "var(--z-brand-coros)",
+    svg: <span style={{ fontSize: 10, fontWeight: 700, color: "var(--z-white)", lineHeight: 1 }}>C</span>,
   },
 };
 
@@ -520,7 +520,7 @@ export default function Dashboard({ user, onSignOut }) {
             <AnimatePresence>
               {showUserMenu && (
                 <motion.div
-                  style={{ ...S.userMenu, background: z.mode === "light" ? "#FCF8F0" : "var(--z-bg)", borderColor: z.border }}
+                  style={{ ...S.userMenu, background: z.mode === "light" ? "var(--z-warm-card)" : "var(--z-bg)", borderColor: z.border }}
                   initial={{ opacity: 0, y: -6, scale: 0.96 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -4, scale: 0.97 }}
@@ -1191,8 +1191,8 @@ function RaceDayIntelFeed({ feed, lang, onAction }) {
 
 function TodayPlanSection({ items, supportActions, t, lang, onAction }) {
   const TYPE_COL = {
-    easy:"#4A8E7B", long:"var(--z-accent)", tempo:"var(--z-amber)",
-    interval:"var(--z-purple)", strength:"var(--z-muted)", crosstrain:"#5E7FA8",
+    easy:"var(--z-activity-easy)", long:"var(--z-accent)", tempo:"var(--z-amber)",
+    interval:"var(--z-purple)", strength:"var(--z-muted)", crosstrain:"var(--z-activity-crosstrain)",
   };
   const supportByWorkout = new Map(supportActions.map(action => [action.workoutId, action]));
 
@@ -1486,7 +1486,7 @@ function RaceQualificationsPanel({ uid, t }) {
     cards.push({
       system: "UTMB",
       icon:   "◆",
-      color:  "#00AEEF",
+      color:  "var(--z-qual-utmb)",
       main:   quals.utmb.stonesTotal,
       unit:   "Running Stones",
       sub:    `${quals.utmb.races.length} race${quals.utmb.races.length > 1 ? "s" : ""}`,
@@ -1494,7 +1494,7 @@ function RaceQualificationsPanel({ uid, t }) {
         label: r.name,
         detail: `${r.category ?? ""} ◆${r.stones}`,
         year:  r.year,
-        color: UTMB_CAT_COLOR[r.category] ?? "#00AEEF",
+        color: UTMB_CAT_COLOR[r.category] ?? "var(--z-qual-utmb)",
       })),
     });
   }
@@ -1503,7 +1503,7 @@ function RaceQualificationsPanel({ uid, t }) {
     cards.push({
       system: "ITRA",
       icon:   "★",
-      color:  "#E94B35",
+      color:  "var(--z-qual-itra)",
       main:   quals.itra.pointsMax,
       unit:   "ITRA Points (best)",
       sub:    `${quals.itra.races.length} qualified race${quals.itra.races.length > 1 ? "s" : ""}`,
@@ -1511,7 +1511,7 @@ function RaceQualificationsPanel({ uid, t }) {
         label:  r.name,
         detail: `${r.points}pts ${r.rating ? `★${r.rating}` : ""}`,
         year:   r.year,
-        color:  "#E94B35",
+        color:  "var(--z-qual-itra)",
       })),
     });
   }
@@ -1554,7 +1554,7 @@ function RaceQualificationsPanel({ uid, t }) {
     cards.push({
       system: "WTM",
       icon:   "⛰",
-      color:  "#1DB954",
+      color:  "var(--z-qual-wtm)",
       main:   quals.wtm.count,
       unit:   "World Trail Major finish",
       sub:    quals.wtm.races.map(r => r.name).join(", "),
@@ -1562,7 +1562,7 @@ function RaceQualificationsPanel({ uid, t }) {
         label:  r.name,
         detail: "World Trail Major",
         year:   r.year,
-        color:  "#1DB954",
+        color:  "var(--z-qual-wtm)",
       })),
     });
   }

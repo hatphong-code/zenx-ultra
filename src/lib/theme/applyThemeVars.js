@@ -14,7 +14,7 @@
 
 import { buildTokens, theme } from "./tokens";
 
-// "#00C896" → "0,200,150" ; passes through non-hex (gradients/rgba) as-is for the
+// Hex color strings are converted to an "r,g,b" triplet; non-hex values pass through for the
 // base var, and skips the -rgb companion when it can't be parsed.
 function hexToTriplet(hex) {
   if (typeof hex !== "string") return null;

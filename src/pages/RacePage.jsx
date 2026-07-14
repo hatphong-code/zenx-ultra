@@ -851,7 +851,7 @@ function CarryPanel({ carry }) {
             flex:1, padding:"var(--z-space-15) var(--z-space-0)", borderRadius:"var(--z-radius-sm)", border:"none", cursor:"pointer",
             fontSize:11, fontFamily: "var(--z-font-body)", letterSpacing:"0.07em", transition:"all 0.15s",
             background: tab === id ? "var(--z-purple)" : "transparent",
-            color:      tab === id ? "#fff"    : "var(--z-muted)",
+            color:      tab === id ? "var(--z-white)"    : "var(--z-muted)",
           }}>{lbl}</button>
         ))}
       </div>

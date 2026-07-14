@@ -27,7 +27,36 @@ const checks = [
     label: "inline numeric spacing",
     re: /\b(padding|margin|gap|borderRadius):\s*["']?(?!0(?:px)?(?:["']|,|;|\s|$))\d+(px)?(?:\s+\d+(px)?){0,3}(?=["']|,|;|\s|$)/g,
   },
+  {
+    label: "hard-coded hex color",
+    re: /#[0-9A-Fa-f]{3,8}\b/g,
+  },
 ];
+
+function isLegacyOrBackup(rel) {
+  return /(?:^|\/)(?:.*(?: copy|\.fixed|_oldtheme|newcode_oldtheme|Copy)\.(?:jsx?|css))$/i.test(rel);
+}
+
+function isTokenSource(rel) {
+  return [
+    "src/index.css",
+    "src/lib/theme/tokens.js",
+    "src/pages/admin/adminTokens.js",
+  ].includes(rel);
+}
+
+function shouldSkipCheck(rel, checkLabel, line) {
+  if (isLegacyOrBackup(rel)) return true;
+  if (checkLabel === "hard-coded font family" && line.includes("var(--z-font-")) return true;
+  if (checkLabel === "inline numeric spacing" && line.trim().startsWith("--z-")) return true;
+  if (checkLabel === "hard-coded hex color") {
+    if (isTokenSource(rel)) return true;
+    // Admin keeps a separate Topo Atlas token layer; front-end runtime pages are
+    // held to the no-inline-hex gate here.
+    if (rel.startsWith("src/pages/admin/")) return true;
+  }
+  return false;
+}
 
 function walk(dir, out = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -48,8 +77,7 @@ for (const file of walk(SRC)) {
     const line = lines[i];
     for (const check of checks) {
       check.re.lastIndex = 0;
-      if (check.label === "hard-coded font family" && line.includes("var(--z-font-")) continue;
-      if (check.label === "inline numeric spacing" && line.trim().startsWith("--z-")) continue;
+      if (shouldSkipCheck(rel, check.label, line)) continue;
       if (check.re.test(line)) {
         findings.push({ rel, line: i + 1, label: check.label, text: line.trim() });
       }

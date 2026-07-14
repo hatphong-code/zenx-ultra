@@ -186,7 +186,7 @@ function PriorityDot({ priority }) {
 function Badge({ label, color, bg }) {
   return (
     <span style={{ fontSize:9, fontWeight:700, letterSpacing:"0.14em", textTransform:"uppercase",
-      padding: "var(--z-space-05) var(--z-space-15)", borderRadius: "var(--z-radius-sm)", color:color||"#fff", background:bg||"var(--z-border-muted)",
+      padding: "var(--z-space-05) var(--z-space-15)", borderRadius: "var(--z-radius-sm)", color:color||"var(--z-white)", background:bg||"var(--z-border-muted)",
       lineHeight:1.4, flexShrink:0, fontFamily: "var(--z-font-body)" }}>
       {label}
     </span>

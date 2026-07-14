@@ -65,6 +65,7 @@ Deliver a deterministic D-7 Race Week Coach mode that protects taper and executi
 - Continued UI foundation migration across Race, Coach, Gear and Admin: Race context/offline strips, Coach engine context, Gear cards/detail panels and Admin dashboard stat primitives now use shared semantic UI/admin primitives where safe.
 - Third UI foundation pass refined Coach execution/full-plan/cycle text semantics and Gear race-rotation card wrappers while keeping all engine behavior unchanged.
 - Hardened the UI foundation gate: design-token audit is strict by default, Admin Dashboard palette/fonts now resolve through `adminTokens`, and key Admin Dashboard cards use shared admin primitives instead of page-local card/font definitions.
+- Extended the front-end UI token gate beyond typography/spacing: active athlete-facing runtime surfaces now use semantic CSS variables for brand/qualification/activity colors, and `npm run audit:design` fails on new inline hex colors outside token sources.
 
 ## Next approved product sequence
 

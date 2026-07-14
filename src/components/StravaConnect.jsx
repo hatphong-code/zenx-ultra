@@ -43,7 +43,7 @@ const S = {
     width: 32,
     height: 32,
     borderRadius: "var(--z-radius-md)",
-    background: "#FC4C02",
+    background: "var(--z-brand-strava)",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
@@ -85,8 +85,8 @@ const S = {
     color: "var(--z-red)",
   },
   btnConnect: {
-    background: "#FC4C02",
-    color: "#fff",
+    background: "var(--z-brand-strava)",
+    color: "var(--z-white)",
     border: "none",
     borderRadius: "var(--z-radius-sm)",
     padding: "var(--z-space-25) calc(var(--z-space-4) + var(--z-space-1))",
@@ -169,7 +169,7 @@ const S = {
     width: 14,
     height: 14,
     borderRadius: "50%",
-    background: "#fff",
+    background: "var(--z-white)",
     transition: "left 0.2s",
   }),
   footer: {

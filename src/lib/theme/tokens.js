@@ -15,6 +15,27 @@
 const DISPLAY_FONT = "'Noto Serif Display', Georgia, serif";
 const BODY_FONT = "'Hanken Grotesk', system-ui, sans-serif";
 
+export const BRAND_COLORS = {
+  white: "#FFFFFF",
+  strava: "#FC4C02",
+  garmin: "#005EB8",
+  coros: "#E8173A",
+  googleBlue: "#4285F4",
+  googleGreen: "#34A853",
+  googleYellow: "#FBBC05",
+  googleRed: "#EA4335",
+  qualUtmb: "#00AEEF",
+  qualItra: "#E94B35",
+  qualWtm: "#1DB954",
+  qualVts: "#DC2626",
+  qualUrs: "#7C3AED",
+  qualAim: "#B45309",
+  activityEasy: "#4A8E7B",
+  activityCrosstrain: "#5E7FA8",
+  navWarmDim: "#A8946F",
+  warmCard: "#FCF8F0",
+};
+
 export const FONTS = {
   display: DISPLAY_FONT,
   body: BODY_FONT,

@@ -17,11 +17,11 @@ export const QUAL_SYSTEMS = ["utmb", "itra", "atm", "tor", "wtm", "vts", "urs"];
  * Keys match raceCategory field: "20K" | "50K" | "100K" | "100M"
  */
 export const UTMB_CAT_COLOR = {
-  "20K":  "#6C7EF0",
-  "50K":  "#00C896",
-  "100K": "#EF9F27",
-  "100M": "#E05555",
-  "200K+":"#8B6FD4",
+  "20K":  "var(--z-indigo)",
+  "50K":  "var(--z-accent)",
+  "100K": "var(--z-amber)",
+  "100M": "var(--z-red)",
+  "200K+":"var(--z-purple)",
 };
 
 // ─── BADGE DISPLAY ────────────────────────────────────────────────────────────
@@ -33,9 +33,9 @@ export const UTMB_CAT_COLOR = {
  * @returns {Array} badges — [{system, label, subLabel, color, icon}]
  *
  * Example:
- *   { system:"utmb", label:"3 Stones", subLabel:"UTMB", color:"#1E3A8A", icon:"◆" }
- *   { system:"itra", label:"500 pts",  subLabel:"ITRA",  color:"#0F4C3A", icon:"▲" }
- *   { system:"vts",  label:"VTS",      subLabel:null,    color:"#DC2626", icon:"●" }
+ *   { system:"utmb", label:"3 Stones", subLabel:"UTMB", color:"var(--z-qual-utmb)", icon:"◆" }
+ *   { system:"itra", label:"500 pts",  subLabel:"ITRA",  color:"var(--z-qual-itra)", icon:"▲" }
+ *   { system:"vts",  label:"VTS",      subLabel:null,    color:"var(--z-red)", icon:"●" }
  */
 export function getQualBadges(qualifications) {
   if (!Array.isArray(qualifications) || qualifications.length === 0) return [];

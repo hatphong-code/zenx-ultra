@@ -45,6 +45,7 @@ Latest shipped group:
 - Second UI foundation pass is deployed: Race, Coach, Gear and Admin now have initial primitive migration at safe hotspots, including Gear cards/detail panels and Admin dashboard stat primitives.
 - Third UI foundation pass refined Coach execution/full-plan/cycle text semantics and Gear race-rotation card wrappers; no engine/data behavior changed.
 - UI foundation gate is now strict by default: `npm run audit:design` fails on hard-coded font/spacing regressions, and Admin Dashboard now consumes admin tokens/primitives for palette, font and key card structures instead of maintaining a page-local design island.
+- Front-end runtime color usage is now token-gated as well: Dashboard, Training, Coach, Race, Gear, Profile, Checklist, Login and Strava integration surfaces consume semantic CSS variables for brand/qualification/activity colors; inline hex color regressions fail `npm run audit:design` outside token/admin/legacy sources.
 
 ## Next planned product scope
 

@@ -20,7 +20,7 @@ import SectionLabel from "../components/ui/SectionLabel";
 import ErrorBanner  from "../components/ui/ErrorBanner";
 import SaveButton   from "../components/ui/SaveButton";
 import ScoreBar     from "../components/ui/ScoreBar";
-import { HelperText, Kicker, MetricLabel, MetricValue, PageHeader, TabBar } from "../components/ui";
+import { HelperText, MetricLabel, MetricValue, PageHeader, TabBar } from "../components/ui";
 
 // ── Score status ───────────────────────────────────────────────────────────────
 function scoreStatus(score, invert = false, t = null) {
@@ -541,7 +541,7 @@ function LoadStatusCard({ current, weeks, lang, isCurrentWeek = false }) {
     <section style={F.statusCard}>
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", gap: "var(--z-space-3)" }}>
         <div>
-          <Kicker as="div" tone="bright">{copy.loadKicker}</Kicker>
+          <SectionLabel variant="group" style={{ marginTop: 0 }}>{copy.loadKicker}</SectionLabel>
           <div style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"var(--z-font-mono)", letterSpacing:"0.08em", marginTop: "var(--z-space-1)" }}>
             ACWR · 7d ÷ 28d {isCurrentWeek ? `· ${copy.provisional}` : ""}
           </div>
@@ -733,7 +733,7 @@ function IntensityPanel({ activities, t }) {
   return (
     <section style={F.chartCard}>
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom: "var(--z-space-35)" }}>
-        <Kicker as="div" tone="bright">{t.training.timeBased}</Kicker>
+        <SectionLabel variant="group" style={{ marginTop: 0, marginBottom: 0 }}>{t.training.timeBased}</SectionLabel>
         <span style={{ ...F.badge, color:good ? "var(--z-accent)" : "var(--z-amber)", borderColor:good ? "rgba(var(--z-accent-rgb), .35)" : "rgba(var(--z-amber-rgb), .35)" }}>
           {good ? t.training.polarizationGood : t.training.needsBalance} · {pct.easy}/{pct.hard}
         </span>
@@ -1554,7 +1554,7 @@ export default function TrainingPage({ uid, initialTab, initialSessionDraft, ini
           {/* Progress header card */}
           <section style={F.progressCard}>
             <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap: "var(--z-space-25)", marginBottom: "var(--z-space-3)" }}>
-              <Kicker tone="bright">{overviewCopy.completedThisWeek} · {overviewCopy.weekInProgress}</Kicker>
+              <SectionLabel variant="group" style={{ marginTop: 0, marginBottom: 0 }}>{overviewCopy.completedThisWeek} · {overviewCopy.weekInProgress}</SectionLabel>
               <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"var(--z-font-mono)" }}>
                 {kmPct != null ? `${kmPct}%` : overviewCopy.noTarget}
               </span>
@@ -1628,10 +1628,9 @@ export default function TrainingPage({ uid, initialTab, initialSessionDraft, ini
                 borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-3) var(--z-space-35)", marginBottom: "calc(var(--z-space-4) + var(--z-space-1))" }}>
                 <div style={{ display:"flex", justifyContent:"space-between",
                   alignItems:"center", gap: "var(--z-space-2)", marginBottom: "var(--z-space-25)" }}>
-                  <span style={{ fontSize:11, color:"var(--z-accent)", fontFamily: "var(--z-font-body)",
-                    letterSpacing:"0.12em", fontWeight:700 }}>
+                  <SectionLabel variant="group" color="var(--z-accent)" style={{ marginTop: 0, marginBottom: 0 }}>
                     {weekPlanLabels.execution ?? "THIS WEEK EXECUTION"} · {planWeekId}
-                  </span>
+                  </SectionLabel>
                   <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily: "var(--z-font-body)" }}>
                     {completed}/{planned || 0} · {planAdherence?.weekSummary?.adherencePct ?? 0}%
                   </span>
@@ -1914,9 +1913,9 @@ export default function TrainingPage({ uid, initialTab, initialSessionDraft, ini
           {/* Auto-aggregated summary from sessions */}
           {preview ? (
             <div style={{ ...F.signalCard, marginBottom: "var(--z-space-4)" }}>
-              <div style={{ fontSize: 11, color: "var(--z-dim)", fontFamily: "var(--z-font-body)", letterSpacing: "0.08em", marginBottom: "var(--z-space-25)" }}>
+              <SectionLabel variant="group" style={{ marginTop: 0, marginBottom: "var(--z-space-25)" }}>
                 {t.training.aggregatedFromSessions}
-              </div>
+              </SectionLabel>
               <div style={{ display: "flex", gap: "calc(var(--z-space-4) + var(--z-space-1))", marginBottom: "var(--z-space-3)" }}>
                 <Stat v={safeVal(preview.totalDistance, "km")}  l={t.training.statDist}/>
                 <Stat v={safeVal(preview.totalVertical, "m+")}   l={t.training.statVert}/>
@@ -2028,7 +2027,7 @@ export default function TrainingPage({ uid, initialTab, initialSessionDraft, ini
           {/* Signal preview */}
           {preview && (
             <motion.div style={F.signalCard} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
-              <SectionLabel color="var(--z-accent)">{t.training.signalPreview}</SectionLabel>
+              <SectionLabel variant="group" color="var(--z-accent)" style={{ marginTop: 0 }}>{t.training.signalPreview}</SectionLabel>
               <ScoreBar label={t.training.sigLoad}     value={preview.weeklyLoadDensity     ?? 0}/>
               <ScoreBar label={t.training.sigVert}     value={preview.verticalStressIndex   ?? 0}/>
               <ScoreBar label={t.training.sigLongRun}  value={preview.longRunReadinessScore ?? 0}/>
@@ -2153,7 +2152,7 @@ export default function TrainingPage({ uid, initialTab, initialSessionDraft, ini
                   <TrailTerrainSelector/>
 
                   {/* Trail modifiers */}
-                  <SectionLabel>{t.training.modifiers}</SectionLabel>
+                  <SectionLabel variant="group">{t.training.modifiers}</SectionLabel>
                   <div style={{ display: "flex", gap: "var(--z-space-2)", marginBottom: "var(--z-space-3)", flexWrap: "wrap" }}>
                     <Chip label={`🌙 ${t.training.nightRun}`}   value={sess.nightRunning} onChange={v => ws("nightRunning", v)} color="var(--z-purple)"/>
                     <Chip label={`⚡ ${t.training.backToBack}`} value={sess.backToBack}   onChange={v => ws("backToBack", v)}   color="var(--z-amber)"/>
@@ -2172,7 +2171,7 @@ export default function TrainingPage({ uid, initialTab, initialSessionDraft, ini
                   </AnimatePresence>
 
                   {/* Fueling — trail only */}
-                  <SectionLabel>{t.training.fueling}</SectionLabel>
+                  <SectionLabel variant="group">{t.training.fueling}</SectionLabel>
                   <div style={{ marginBottom: "var(--z-space-3)" }}>
                     <Chip label={t.training.fuelingUsed} value={sess.fuelingUsed} onChange={v => ws("fuelingUsed", v)} color="var(--z-amber)"/>
                   </div>

@@ -49,6 +49,7 @@ Latest shipped group:
 - ProfilePage typography is further normalized: the Profile v2 style object now references canonical `--z-text-*` tokens for font sizes, reducing page-local typography drift without changing Profile engine/data behavior.
 - Dashboard typography is further normalized: Dashboard shell, overview cards, qualification cards, race-week helpers, signal cards and strength nudges now reference canonical `--z-text-*` tokens for font sizes without changing dashboard data behavior.
 - GearPage typography is further normalized: field helpers, list/detail cards and race-rotation text now use canonical `--z-text-*` font-size tokens without changing gear rotation/TCO logic.
+- In-card Group Label is now standardized: use `SectionLabel variant="group"` for marker-left subgroup labels inside cards/panels. Gear, Race and Training use this shared pattern; page-level section labels remain the default `SectionLabel`.
 
 ## Next planned product scope
 

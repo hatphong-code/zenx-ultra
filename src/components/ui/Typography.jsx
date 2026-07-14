@@ -17,9 +17,7 @@ export function Kicker({
       ? { color: "var(--z-red)" }
       : tone === "warning"
         ? { color: "var(--z-amber)" }
-        : tone === "bright"
-          ? { color: "var(--z-t1)" }
-          : { color };
+        : { color };
 
   return (
     <Tag

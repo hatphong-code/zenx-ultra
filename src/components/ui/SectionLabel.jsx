@@ -90,7 +90,7 @@ export default function SectionLabel({
         <p style={{
           fontSize: "var(--z-text-xs)", letterSpacing: "var(--z-tracking-caps)",
           fontFamily: "var(--z-font-body)", fontWeight: 700,
-          color: color ?? "var(--z-muted)",
+          color: color ?? "var(--z-t1)",
           margin: 0, textTransform: "uppercase",
         }}>
           {children}

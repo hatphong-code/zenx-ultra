@@ -9,7 +9,7 @@ export default function LangToggle() {
       borderRadius: 6,
       color: "var(--z-label)",
       fontSize: 12,
-      fontFamily: "monospace",
+      fontFamily: "var(--z-font-body)",
       letterSpacing: "0.08em",
       padding: "4px 6px",
       cursor: "pointer",

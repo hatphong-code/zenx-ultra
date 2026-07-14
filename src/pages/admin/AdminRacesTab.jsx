@@ -94,7 +94,7 @@ const T = {
 
   fontDisplay:  "'Space Grotesk', 'IBM Plex Sans', sans-serif",
   fontBody:     "'IBM Plex Sans', system-ui, sans-serif",
-  fontMono:     "'JetBrains Mono', ui-monospace, monospace",
+  fontMono:     "var(--z-font-body)",
 };
 
 // ─── COLOR HELPERS ─────────────────────────────────────────────────────────────
@@ -217,7 +217,7 @@ function ElevSparkline({ profile, distanceKm, elevationGain, color, height = 52 
       {isSynthetic && (
         <span style={{
           position: "absolute", bottom: 2, right: 0,
-          fontFamily: "'JetBrains Mono', monospace", fontSize: 9,
+          fontFamily: "var(--z-font-body)", fontSize: 9,
           color: "rgba(244,184,96,0.3)", letterSpacing: "0.08em",
         }}>est.</span>
       )}

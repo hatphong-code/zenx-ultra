@@ -141,7 +141,7 @@ const s = {
     justifyContent: "center",
     position: "relative",
     overflow: "hidden",
-    fontFamily: "'DM Mono', 'Courier New', monospace",
+    fontFamily: "var(--z-font-body)",
   },
   grain: {
     position: "absolute", inset: 0,
@@ -179,7 +179,7 @@ const s = {
   },
   headline: {
     fontSize: "clamp(26px, 5.5vw, 40px)",
-    fontFamily: "'Noto Serif Display', 'Georgia', serif",
+    fontFamily: "var(--z-font-display)",
     fontWeight: 400, color: "var(--z-t1)",
     lineHeight: 1.2, margin: 0, letterSpacing: "-0.02em",
     textAlign: "center",
@@ -228,7 +228,7 @@ const s = {
     borderRadius: 8,
     color: "var(--z-accent)",
     fontSize: 12, letterSpacing: "0.12em",
-    fontFamily: "'DM Mono', monospace",
+    fontFamily: "var(--z-font-body)",
     cursor: "pointer",
     transition: "background 0.2s, border-color 0.2s",
     outline: "none",

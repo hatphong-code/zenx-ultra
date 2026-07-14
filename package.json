@@ -9,6 +9,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "check:encoding": "node scripts/checkEncoding.js",
+    "audit:design": "node scripts/auditDesignTokens.js",
+    "audit:design:strict": "node scripts/auditDesignTokens.js --strict",
     "test:watch": "vitest"
   },
   "dependencies": {

@@ -14,13 +14,13 @@ export default function ScoreBar({ label, value = 0, color = "var(--z-accent)", 
   const displayValue = !hasValue ? 0 : invert ? Math.max(1, 100 - value) : Math.max(1, value);
 
   return (
-    <div style={{ marginBottom: 12 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
+    <div style={{ marginBottom: "var(--z-space-3)" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "var(--z-space-1)" }}>
         <div>
           <span style={S.lbl}>{toTitleCase(label)}</span>
           {hint && <span style={S.hint}>{hint}</span>}
         </div>
-        <span style={{ ...S.lbl, color: "var(--z-t2)", fontWeight: 600, marginLeft: 8, flexShrink: 0 }}>{hasValue ? value : "N/A"}</span>
+        <span style={{ ...S.lbl, color: "var(--z-t2)", fontWeight: 600, marginLeft: "var(--z-space-2)", flexShrink: 0 }}>{hasValue ? value : "N/A"}</span>
       </div>
       <div style={S.track}>
         <motion.div
@@ -35,8 +35,8 @@ export default function ScoreBar({ label, value = 0, color = "var(--z-accent)", 
 }
 
 const S = {
-  lbl:   { fontSize: 12, color: "var(--z-label)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em", display: "block", lineHeight: 1.3 },
-  hint:  { fontSize: 10, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em", display: "block", marginTop: 1, lineHeight: 1.3 },
+  lbl:   { fontSize: "var(--z-text-md)", color: "var(--z-label)", fontFamily: "var(--z-font-body)", letterSpacing: "var(--z-tracking-caps)", display: "block", lineHeight: "var(--z-leading-normal)" },
+  hint:  { fontSize: "var(--z-text-xs)", color: "var(--z-dim)", fontFamily: "var(--z-font-body)", letterSpacing: "var(--z-tracking-normal)", display: "block", marginTop: 1, lineHeight: "var(--z-leading-normal)" },
   track: { height: 4, background: "var(--z-border-muted)", borderRadius: 2, overflow: "hidden" },
   fill:  { height: "100%", borderRadius: 2 },
 };

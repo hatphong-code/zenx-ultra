@@ -19,7 +19,7 @@ const BLOCK_TOK = {
 const tint = (tok, a) => `rgba(var(--z-${tok}-rgb), ${a})`;
 const cvar = (tok) => `var(--z-${tok})`;
 
-export default function BlockBadge({ blockResult, t, fontFamily = "var(--z-font-mono)" }) {
+export default function BlockBadge({ blockResult, t, fontFamily = "var(--z-font-body)" }) {
   if (!blockResult) return null;
 
   const { currentBlock, blockWeek, blockConfidence } = blockResult;

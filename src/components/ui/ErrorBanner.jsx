@@ -4,10 +4,10 @@ export default function ErrorBanner({ message }) {
     <div style={{
       background: "rgba(var(--z-red-rgb), 0.08)",
       border: "1px solid rgba(var(--z-red-rgb), 0.25)",
-      borderRadius: 8, padding: "10px 14px",
-      marginBottom: 12, fontSize: 12,
-      color: "var(--z-red)", fontFamily: "var(--z-font-mono)",
-      letterSpacing: "0.04em", lineHeight: 1.5,
+      borderRadius: "var(--z-radius-md)", padding: "10px 14px",
+      marginBottom: "var(--z-space-3)", fontSize: "var(--z-text-md)",
+      color: "var(--z-red)", fontFamily: "var(--z-font-body)",
+      letterSpacing: "var(--z-tracking-normal)", lineHeight: "var(--z-leading-relaxed)",
     }}>
       ! {message}
     </div>

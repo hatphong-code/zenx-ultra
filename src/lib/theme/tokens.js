@@ -12,10 +12,50 @@
  * "Topo Atlas" palette — do NOT point admin screens at these tokens.
  */
 
+const DISPLAY_FONT = "'Noto Serif Display', Georgia, serif";
+const BODY_FONT = "'Hanken Grotesk', system-ui, sans-serif";
+
 export const FONTS = {
-  serif: "'Noto Serif Display', Georgia, serif",
-  sans:  "'Hanken Grotesk', system-ui, sans-serif",
-  mono:  "'DM Mono', ui-monospace, monospace",
+  display: DISPLAY_FONT,
+  body: BODY_FONT,
+  // Compatibility aliases while legacy pages are migrated to display/body.
+  // They still render only the two canonical app fonts.
+  serif: DISPLAY_FONT,
+  sans: BODY_FONT,
+  mono: BODY_FONT,
+};
+
+export const TYPOGRAPHY = {
+  textXs: "10px",
+  textSm: "11px",
+  textMd: "12px",
+  textBase: "13px",
+  textLg: "16px",
+  textXl: "20px",
+  text2xl: "26px",
+  text3xl: "30px",
+  leadingTight: "1.08",
+  leadingNormal: "1.35",
+  leadingRelaxed: "1.6",
+  trackingTight: "0.01em",
+  trackingNormal: "0.03em",
+  trackingWide: "0.06em",
+  trackingCaps: "0.08em",
+};
+
+export const SPACING = {
+  space1: "4px",
+  space2: "8px",
+  space3: "12px",
+  space4: "16px",
+  space5: "24px",
+  space6: "32px",
+  radiusSm: "6px",
+  radiusMd: "9px",
+  radiusLg: "12px",
+  radiusPill: "999px",
+  cardPad: "16px",
+  sectionGap: "24px",
 };
 
 // semantic status — identical within a mode across palettes
@@ -73,7 +113,7 @@ export function buildTokens(palette = "cool", mode = "dark") {
   const p = NEUTRALS[palette] ? palette : "cool";
   const m = mode === "light" ? "light" : "dark";
   const status = m === "light" ? STATUS_LIGHT : STATUS_DARK;
-  return { ...FONTS, ...status, ...NEUTRALS[p][m], _palette: p, _mode: m };
+  return { ...FONTS, ...TYPOGRAPHY, ...SPACING, ...status, ...NEUTRALS[p][m], _palette: p, _mode: m };
 }
 
 /** App theme: Dark is the navy/teal theme; Light is the cream/orange theme. */

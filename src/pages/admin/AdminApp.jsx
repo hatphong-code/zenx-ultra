@@ -51,7 +51,7 @@ const T = {
 
   fontDisplay: "'Space Grotesk', 'IBM Plex Sans', sans-serif",
   fontBody:    "'IBM Plex Sans', system-ui, sans-serif",
-  fontMono:    "'JetBrains Mono', ui-monospace, monospace",
+  fontMono:    "var(--z-font-body)",
 };
 
 // ─── TOPO PATTERN ─────────────────────────────────────────────────────────────

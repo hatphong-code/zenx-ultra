@@ -2895,7 +2895,7 @@ function IntegrationProviderCard({ provider, state, onChange, canWrite }) {
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
         {/* Rank */}
         <span style={{
-          fontSize: 10, fontFamily: "monospace", letterSpacing: "0.08em",
+          fontSize: 10, fontFamily: "var(--z-font-body)", letterSpacing: "0.08em",
           color: provider.color, border: `1px solid ${provider.color}60`,
           borderRadius: 4, padding: "1px 6px",
         }}>#{provider.rank}</span>
@@ -2907,7 +2907,7 @@ function IntegrationProviderCard({ provider, state, onChange, canWrite }) {
 
         {/* AI badge */}
         <span style={{
-          fontSize: 10, fontFamily: "monospace", letterSpacing: "0.06em",
+          fontSize: 10, fontFamily: "var(--z-font-body)", letterSpacing: "0.06em",
           color: provider.aiAllowed ? "#00C896" : "#FF6B6B",
           border: `1px solid ${provider.aiAllowed ? "#00C89640" : "#FF6B6B40"}`,
           borderRadius: 4, padding: "1px 6px",
@@ -2917,7 +2917,7 @@ function IntegrationProviderCard({ provider, state, onChange, canWrite }) {
 
         {/* Phase badge */}
         <span style={{
-          fontSize: 10, fontFamily: "monospace", letterSpacing: "0.06em",
+          fontSize: 10, fontFamily: "var(--z-font-body)", letterSpacing: "0.06em",
           color: ADMIN_COLORS.textSubtle, marginLeft: "auto",
         }}>{provider.phase}</span>
       </div>
@@ -3086,7 +3086,7 @@ function IntegrationsTab({ canWrite = false }) {
       }}>
         <span style={{ ...ADMIN_TYPE.base, fontSize: 11, color: "#FF6B6B" }}>
           ✗ AI-blocked providers (Strava): data stored for display only.
-          Activities are transformed to <code style={{ fontFamily: "monospace" }}>sessionSignals</code> (aiAllowed:true) before entering the Signal → Prediction → Coach pipeline.
+          Activities are transformed to <code style={{ fontFamily: "var(--z-font-body)" }}>sessionSignals</code> (aiAllowed:true) before entering the Signal → Prediction → Coach pipeline.
         </span>
       </div>
 

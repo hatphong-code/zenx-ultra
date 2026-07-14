@@ -168,7 +168,7 @@ function ConfidenceMeter({ score, label }) {
   const color = score >= 80 ? "var(--z-accent)" : score >= 60 ? "var(--z-amber)" : "var(--z-red)";
   return (
     <div style={{ display:"flex", alignItems:"center", gap:10 }}>
-      <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"monospace", letterSpacing:"0.12em" }}>{label}</span>
+      <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily: "var(--z-font-body)", letterSpacing:"0.12em" }}>{label}</span>
       <div style={{ flex:1, height:4, background:"var(--z-border-muted)", borderRadius:2, overflow:"hidden" }}>
         <motion.div initial={{ width:0 }} animate={{ width:`${score}%` }} transition={{ duration:0.6, ease:"easeOut" }}
           style={{ height:"100%", background:color, borderRadius:2 }}/>
@@ -187,7 +187,7 @@ function Badge({ label, color, bg }) {
   return (
     <span style={{ fontSize:9, fontWeight:700, letterSpacing:"0.14em", textTransform:"uppercase",
       padding:"2px 5px", borderRadius:3, color:color||"#fff", background:bg||"var(--z-border-muted)",
-      lineHeight:1.4, flexShrink:0, fontFamily:"monospace" }}>
+      lineHeight:1.4, flexShrink:0, fontFamily: "var(--z-font-body)" }}>
       {label}
     </span>
   );
@@ -237,12 +237,12 @@ function CheckItem({ item, checked, onToggle, orgShortName }) {
         <div style={{ display:"flex", alignItems:"baseline", gap:6, flexWrap:"nowrap" }}>
           <PriorityDot priority={item.priority}/>
           <span style={{ fontSize:12, color: checked ? "var(--z-dim)" : "var(--z-t2)",
-            fontFamily:"monospace", fontWeight:400, letterSpacing:"0.03em",
+            fontFamily: "var(--z-font-body)", fontWeight:400, letterSpacing:"0.03em",
             lineHeight:1.4, flex:1, minWidth:0 }}>
             {labelText}
           </span>
           {/* Tags — plain text, separator · */}
-          <span style={{ fontSize:10, fontFamily:"monospace", letterSpacing:"0.06em",
+          <span style={{ fontSize:10, fontFamily: "var(--z-font-body)", letterSpacing:"0.06em",
             flexShrink:0, whiteSpace:"nowrap", display:"flex", gap:0, alignItems:"center" }}>
             {tags.map((tag, i) => (
               <span key={i}>
@@ -256,14 +256,14 @@ function CheckItem({ item, checked, onToggle, orgShortName }) {
         {/* Note */}
         {(isOrgItem ? (item.officialNote || item.note) : item.note) && (
           <div style={{ fontSize:11, color: isOrgItem ? "var(--z-dim)" : "var(--z-dim)",
-            marginTop:4, lineHeight:1.55, fontFamily:"monospace", letterSpacing:"0.02em",
+            marginTop:4, lineHeight:1.55, fontFamily: "var(--z-font-body)", letterSpacing:"0.02em",
             paddingLeft:13 }}>
             {isOrgItem ? (item.officialNote || item.note) : item.note}
           </div>
         )}
 
         {item.kcal > 0 && (
-          <span style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"monospace",
+          <span style={{ fontSize:10, color:"var(--z-dim)", fontFamily: "var(--z-font-body)",
             paddingLeft:13, display:"block", marginTop:2 }}>{item.kcal} kcal</span>
         )}
       </div>
@@ -287,9 +287,9 @@ function CategorySection({ category, items, checked, onToggle, lang, defaultOpen
         style={{ background:"none", border:"none", cursor:"pointer", padding:"0 0 6px",
           display:"flex", alignItems:"center", gap:8, width:"100%" }}>
         <span style={{ fontSize:11, fontWeight:700, letterSpacing:"0.16em",
-          textTransform:"uppercase", fontFamily:"monospace",
+          textTransform:"uppercase", fontFamily: "var(--z-font-body)",
           color: headerColor }}>{label}</span>
-        <span style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"monospace" }}>{checkedCount}/{items.length}</span>
+        <span style={{ fontSize:10, color:"var(--z-dim)", fontFamily: "var(--z-font-body)" }}>{checkedCount}/{items.length}</span>
         <span style={{ marginLeft:"auto", fontSize:10, color:"var(--z-dim)" }}>{open ? "▲" : "▼"}</span>
       </button>
 
@@ -311,7 +311,7 @@ function CategorySection({ category, items, checked, onToggle, lang, defaultOpen
 function StatCard({ label, value, accent }) {
   return (
     <div style={{ background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:9, padding:"10px 12px" }}>
-      <div style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"monospace",
+      <div style={{ fontSize:10, color:"var(--z-dim)", fontFamily: "var(--z-font-body)",
         letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:4 }}>{label}</div>
       <div style={{ fontSize:16, color:accent||"var(--z-t1)", fontFamily:"'Noto Serif Display',serif" }}>{value}</div>
     </div>
@@ -566,13 +566,13 @@ export default function ChecklistPage({ uid, activeRaceId, races: racesProp, reg
       {/* Race Selector */}
       <div style={{ marginBottom:14 }}>
         {races.length === 0 ? (
-          <p style={{ fontSize:13, color:"var(--z-dim)", fontFamily:"monospace",
+          <p style={{ fontSize:13, color:"var(--z-dim)", fontFamily: "var(--z-font-body)",
             textAlign:"center", padding:"32px 0", letterSpacing:"0.04em" }}>{s.noRaces}</p>
         ) : (
           <select value={selectedRaceId||""} onChange={e => setSelectedRaceId(e.target.value||null)}
             style={{ width:"100%", background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:7,
               color:"var(--z-t1)", fontSize:13, padding:"10px 12px", outline:"none",
-              fontFamily:"monospace", letterSpacing:"0.04em", cursor:"pointer" }}>
+              fontFamily: "var(--z-font-body)", letterSpacing:"0.04em", cursor:"pointer" }}>
             <option value="">{s.selectRace}</option>
             {races.map(r => {
               const name = r.name || r.raceName || r.id;
@@ -597,12 +597,12 @@ export default function ChecklistPage({ uid, activeRaceId, races: racesProp, reg
       <ErrorBanner message={error}/>
 
       {loading && (
-        <p style={{ fontSize:12, color:"var(--z-dim)", fontFamily:"monospace",
+        <p style={{ fontSize:12, color:"var(--z-dim)", fontFamily: "var(--z-font-body)",
           textAlign:"center", padding:"24px 0", letterSpacing:"0.08em" }}>{s.loading}</p>
       )}
 
       {!loading && !checklist && !error && (
-        <p style={{ fontSize:13, color:"var(--z-dim)", fontFamily:"monospace",
+        <p style={{ fontSize:13, color:"var(--z-dim)", fontFamily: "var(--z-font-body)",
           textAlign:"center", padding:"32px 0", letterSpacing:"0.04em" }}>{s.noChecklist}</p>
       )}
 
@@ -626,7 +626,7 @@ export default function ChecklistPage({ uid, activeRaceId, races: racesProp, reg
                     borderBottom:`2px solid ${tab===id ? accentColor : "transparent"}`,
                     color: tab===id ? accentColor : "var(--z-dim)",
                     fontSize:11, letterSpacing:"0.1em", cursor:"pointer",
-                    fontFamily:"monospace", fontWeight:700, transition:"all 0.15s" }}>
+                    fontFamily: "var(--z-font-body)", fontWeight:700, transition:"all 0.15s" }}>
                   {label}
                 </button>
               );
@@ -687,7 +687,7 @@ export default function ChecklistPage({ uid, activeRaceId, races: racesProp, reg
               <button style={{ padding:"4px 10px", borderRadius:4,
                 border:"1px solid var(--z-indigo)", background:"rgba(var(--z-indigo-rgb), 0.15)",
                 color:"var(--z-indigo)", fontSize:10, fontWeight:700, cursor:"default",
-                fontFamily:"monospace", letterSpacing:"0.12em" }}>
+                fontFamily: "var(--z-font-body)", letterSpacing:"0.12em" }}>
                 {s.filterAll}
               </button>
             ) : tab === "racepack" ? (
@@ -697,7 +697,7 @@ export default function ChecklistPage({ uid, activeRaceId, races: racesProp, reg
                     border:`1px solid ${priorityFilter===f ? "var(--z-amber)" : "var(--z-border-muted)"}`,
                     background: priorityFilter===f ? "rgba(var(--z-amber-rgb), 0.12)" : "transparent",
                     color: priorityFilter===f ? "var(--z-amber)" : "var(--z-dim)",
-                    fontSize:10, fontWeight:700, cursor:"pointer", fontFamily:"monospace",
+                    fontSize:10, fontWeight:700, cursor:"pointer", fontFamily: "var(--z-font-body)",
                     letterSpacing:"0.12em" }}>
                   {label}
                 </button>
@@ -709,14 +709,14 @@ export default function ChecklistPage({ uid, activeRaceId, races: racesProp, reg
                     border:`1px solid ${priorityFilter===f ? "var(--z-indigo)" : "var(--z-border-muted)"}`,
                     background: priorityFilter===f ? "rgba(var(--z-indigo-rgb), 0.15)" : "transparent",
                     color: priorityFilter===f ? "var(--z-indigo)" : "var(--z-dim)",
-                    fontSize:10, fontWeight:700, cursor:"pointer", fontFamily:"monospace",
+                    fontSize:10, fontWeight:700, cursor:"pointer", fontFamily: "var(--z-font-body)",
                     letterSpacing:"0.12em" }}>
                   {label}
                 </button>
               ))
             )}
             <span style={{ marginLeft:"auto", fontSize:11, color:"var(--z-dim)",
-              fontFamily:"monospace", letterSpacing:"0.04em" }}>
+              fontFamily: "var(--z-font-body)", letterSpacing:"0.04em" }}>
               {checkedCount} / {totalItems} {s.checkedOf}
             </span>
           </div>

@@ -59,7 +59,7 @@ function Splash() {
       minHeight: "100vh", background: "#080C14",
       display: "flex", flexDirection: "column",
       alignItems: "center", justifyContent: "center", gap: 16,
-      fontFamily: "monospace",
+      fontFamily: "var(--z-font-body)",
     }}>
       <svg width="36" height="36" viewBox="0 0 28 28" fill="none">
         <rect width="28" height="28" rx="3" fill="#00C896" fillOpacity="0.08"

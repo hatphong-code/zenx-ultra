@@ -86,7 +86,7 @@ export const ADMIN_COLORS = {
 
 export const ADMIN_TYPE = {
   fontFamily: "'IBM Plex Sans', system-ui, sans-serif",
-  fontMono:   "'JetBrains Mono', ui-monospace, monospace",
+  fontMono:   "var(--z-font-body)",
   // Display family — use for big numbers, headlines:
   fontDisplay: "'Space Grotesk', 'IBM Plex Sans', sans-serif",
 
@@ -98,10 +98,10 @@ export const ADMIN_TYPE = {
   xl:   { fontSize: 16, lineHeight: "24px" },
   "2xl":{ fontSize: 18, lineHeight: "28px" },
 
-  label:   { fontSize: 10, fontWeight: 600, letterSpacing: "0.14em", textTransform: "uppercase", color: ADMIN_COLORS.textSubtle, fontFamily: "'JetBrains Mono', monospace" },
-  caption: { fontSize: 10, fontWeight: 600, letterSpacing: "0.16em", textTransform: "uppercase", color: ADMIN_COLORS.textSubtle, fontFamily: "'JetBrains Mono', monospace" },
+  label:   { fontSize: 10, fontWeight: 600, letterSpacing: "0.14em", textTransform: "uppercase", color: ADMIN_COLORS.textSubtle, fontFamily: "var(--z-font-body)" },
+  caption: { fontSize: 10, fontWeight: 600, letterSpacing: "0.16em", textTransform: "uppercase", color: ADMIN_COLORS.textSubtle, fontFamily: "var(--z-font-body)" },
   heading: { fontSize: 15, fontWeight: 700, color: ADMIN_COLORS.textPrimary, fontFamily: "'Space Grotesk', sans-serif", letterSpacing: "-0.005em" },
-  code:    { fontFamily: "'JetBrains Mono', monospace", fontSize: 11 },
+  code:    { fontFamily: "var(--z-font-body)", fontSize: 11 },
 };
 
 // ─── SPACING ──────────────────────────────────────────────────────────────────

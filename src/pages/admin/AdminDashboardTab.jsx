@@ -344,7 +344,7 @@ function ActivityRow({ entry }) {
       fontSize:11, fontFamily:"'IBM Plex Sans',sans-serif",
     }}>
       {/* Time */}
-      <div style={{ color:T.inkMute, fontFamily:"'JetBrains Mono',monospace", fontSize:10, whiteSpace:"nowrap" }} title={entry.ts || ""}>
+      <div style={{ color:T.inkMute, fontFamily:"var(--z-font-body)", fontSize:10, whiteSpace:"nowrap" }} title={entry.ts || ""}>
         <div style={{ color:T.inkSec }}>{fmtRelTime(entry.ts)}</div>
         <div>{fmtTs(entry.ts)}</div>
       </div>
@@ -454,7 +454,7 @@ function MissingDataPanel({ races, onFieldClick, activeField }) {
                 borderRadius:4, padding:"2px 4px", margin:"0 -4px", transition:"background 0.1s" }}>
               <div style={{ flex:1, minWidth:0 }}>
                 <div style={{ fontSize:11, color:activeField===field?T.teal:T.inkSec, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis", fontWeight:activeField===field?600:400 }}>{meta.label}</div>
-                <div style={{ fontSize:9, color:T.inkMute, fontFamily:"'JetBrains Mono',monospace", marginTop:1 }}>{meta.action}</div>
+                <div style={{ fontSize:9, color:T.inkMute, fontFamily:"var(--z-font-body)", marginTop:1 }}>{meta.action}</div>
               </div>
               <div style={{ display:"flex", gap:3 }}>
                 {Array.from({length:8}).map((_,i) => (
@@ -717,7 +717,7 @@ function GearRegistryPanel({ stats }) {
             fill={T.inkMute}
             fontSize="8"
             letterSpacing="2"
-            fontFamily="'JetBrains Mono', monospace"
+            fontFamily="var(--z-font-body)"
           >
             ITEMS
           </text>

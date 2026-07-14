@@ -12,16 +12,16 @@ export default function SaveButton({ onClick, disabled, saving, saved, label, sa
         width: "100%", padding: "14px",
         background: saved ? "rgba(var(--z-accent-rgb), 0.10)" : "rgba(var(--z-accent-rgb), 0.07)",
         border: `1px solid ${saved ? "rgba(var(--z-accent-rgb), 0.55)" : "rgba(var(--z-accent-rgb), 0.25)"}`,
-        borderRadius: 9, fontSize: 13,
-        letterSpacing: "0.1em", fontFamily: "var(--z-font-mono)",
+        borderRadius: "var(--z-radius-md)", fontSize: "var(--z-text-base)",
+        letterSpacing: "var(--z-tracking-caps)", fontFamily: "var(--z-font-body)",
         fontWeight: 700, color: "var(--z-accent)",
         opacity: isDisabled ? 0.35 : 1,
         cursor: isDisabled ? "not-allowed" : "pointer",
         transition: "background 0.2s, border-color 0.2s, opacity 0.2s",
-        marginTop: 8,
+        marginTop: "var(--z-space-2)",
         // Minimum touch target
         minHeight: 48,
-        display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+        display: "flex", alignItems: "center", justifyContent: "center", gap: "var(--z-space-2)",
       }}
     >
       {saved ? (

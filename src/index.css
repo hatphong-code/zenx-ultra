@@ -1,7 +1,7 @@
 /* ZenX Ultra — Global Styles */
-/* Fonts: Noto Serif Display (headlines) + Hanken Grotesk (body/UI) + DM Mono (data) */
+/* Fonts: Noto Serif Display (display) + Hanken Grotesk (body/UI) */
 
-@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+Display:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600;1,700;1,800&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Hanken+Grotesk:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+Display:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600;1,700;1,800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap');
 
 :root {
   --z-accent: #00C896;
@@ -40,9 +40,38 @@
   --z-red-rgb: 224,85,85;
   --z-hero-tint: rgba(8,12,20,0.62);
   --z-body-bg: radial-gradient(1100px 700px at 50% -10%, #10161f 0%, #06080d 55%, #04060a 100%);
-  --z-font-serif: 'Noto Serif Display', Georgia, serif;
-  --z-font-sans: 'Hanken Grotesk', system-ui, sans-serif;
-  --z-font-mono: 'DM Mono', ui-monospace, monospace;
+  --z-font-display: 'Noto Serif Display', Georgia, serif;
+  --z-font-body: 'Hanken Grotesk', system-ui, sans-serif;
+  --z-font-serif: var(--z-font-display);
+  --z-font-sans: var(--z-font-body);
+  --z-font-mono: var(--z-font-body);
+  --z-text-xs: 10px;
+  --z-text-sm: 11px;
+  --z-text-md: 12px;
+  --z-text-base: 13px;
+  --z-text-lg: 16px;
+  --z-text-xl: 20px;
+  --z-text-2xl: 26px;
+  --z-text-3xl: 30px;
+  --z-leading-tight: 1.08;
+  --z-leading-normal: 1.35;
+  --z-leading-relaxed: 1.6;
+  --z-tracking-tight: 0.01em;
+  --z-tracking-normal: 0.03em;
+  --z-tracking-wide: 0.06em;
+  --z-tracking-caps: 0.08em;
+  --z-space-1: 4px;
+  --z-space-2: 8px;
+  --z-space-3: 12px;
+  --z-space-4: 16px;
+  --z-space-5: 24px;
+  --z-space-6: 32px;
+  --z-radius-sm: 6px;
+  --z-radius-md: 9px;
+  --z-radius-lg: 12px;
+  --z-radius-pill: 999px;
+  --z-card-pad: 16px;
+  --z-section-gap: 24px;
 }
 
 *, *::before, *::after {
@@ -60,7 +89,7 @@ html {
 body {
   background: var(--z-body-bg);
   color: var(--z-t1);
-  font-family: var(--z-font-sans);
+  font-family: var(--z-font-body);
   min-height: 100vh;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;

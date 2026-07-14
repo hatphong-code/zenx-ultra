@@ -70,7 +70,7 @@ const T = {
   skyBorder:    "rgba(127,162,200,0.30)",
   fontDisplay:  "'Space Grotesk', 'IBM Plex Sans', sans-serif",
   fontBody:     "'IBM Plex Sans', system-ui, sans-serif",
-  fontMono:     "'JetBrains Mono', ui-monospace, monospace",
+  fontMono:     "var(--z-font-body)",
 };
 
 // ─── SHARED STYLE OBJECT (used by Mode1/2/3 sub-components) ──────────────────

@@ -45,7 +45,7 @@ const T = {
   sky:          "#7FA2C8",
   fontDisplay:  "'Space Grotesk', 'IBM Plex Sans', sans-serif",
   fontBody:     "'IBM Plex Sans', system-ui, sans-serif",
-  fontMono:     "'JetBrains Mono', ui-monospace, monospace",
+  fontMono:     "var(--z-font-body)",
 };
 
 // ─── SHARED BUTTON ────────────────────────────────────────────────────────────

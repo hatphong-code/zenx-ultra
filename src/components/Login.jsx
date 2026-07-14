@@ -4,7 +4,7 @@ import { useLang } from "../lib/i18n";
 
 // ─── ZenX brand tokens ───────────────────────────────────────────────────────
 // Theme: canonical ZenX warm tokens via --z-* CSS variables
-// Font: Noto Serif Display (display) + DM Mono (data)
+// Font: Noto Serif Display (display) + Hanken Grotesk (body/data)
 
 export default function Login({ setUser, skipHero = false }) {
   const { t } = useLang();
@@ -301,7 +301,7 @@ const styles = {
     justifyContent: "center",
     position: "relative",
     overflow: "hidden",
-    fontFamily: "'DM Mono', 'Courier New', monospace",
+    fontFamily: "var(--z-font-body)",
   },
   grain: {
     position: "absolute",
@@ -338,13 +338,13 @@ const styles = {
     fontWeight: 600,
     letterSpacing: "0.18em",
     color: "var(--z-t1)",
-    fontFamily: "'DM Mono', monospace",
+    fontFamily: "var(--z-font-body)",
   },
   topBarSub: {
     fontSize: 14,
     letterSpacing: "0.12em",
     color: "var(--z-label)",
-    fontFamily: "'DM Mono', monospace",
+    fontFamily: "var(--z-font-body)",
   },
   center: {
     position: "relative",
@@ -383,7 +383,7 @@ const styles = {
     color: "var(--z-t2)",
     letterSpacing: "0.04em",
     lineHeight: 1.7,
-    fontFamily: "'DM Mono', monospace",
+    fontFamily: "var(--z-font-body)",
   },
   metricsRow: {
     display: "flex",
@@ -407,13 +407,13 @@ const styles = {
     fontWeight: 600,
     color: "var(--z-accent)",
     letterSpacing: "0.12em",
-    fontFamily: "'DM Mono', monospace",
+    fontFamily: "var(--z-font-body)",
   },
   metricHint: {
     fontSize: 14,
     color: "var(--z-label)",
     letterSpacing: "0.06em",
-    fontFamily: "'DM Mono', monospace",
+    fontFamily: "var(--z-font-body)",
     textAlign: "center",
   },
   loginBtn: {
@@ -425,7 +425,7 @@ const styles = {
     color: "var(--z-t1)",
     fontSize: 14,
     letterSpacing: "0.04em",
-    fontFamily: "'DM Mono', monospace",
+    fontFamily: "var(--z-font-body)",
     transition: "border-color 0.2s, background 0.2s",
     outline: "none",
   },
@@ -441,14 +441,14 @@ const styles = {
     color: "var(--z-red)",
     textAlign: "center",
     letterSpacing: "0.03em",
-    fontFamily: "'DM Mono', monospace",
+    fontFamily: "var(--z-font-body)",
   },
   footerNote: {
     fontSize: 14,
     color: "var(--z-border-muted)",
     letterSpacing: "0.08em",
     textAlign: "center",
-    fontFamily: "'DM Mono', monospace",
+    fontFamily: "var(--z-font-body)",
   },
   legalNote: {
     fontSize: 11,
@@ -456,7 +456,7 @@ const styles = {
     letterSpacing: "0.04em",
     textAlign: "center",
     lineHeight: 1.6,
-    fontFamily: "'DM Mono', monospace",
+    fontFamily: "var(--z-font-body)",
     maxWidth: 320,
     margin: 0,
   },
@@ -482,6 +482,6 @@ const styles = {
     fontSize: 14,
     color: "var(--z-label)",
     letterSpacing: "0.1em",
-    fontFamily: "'DM Mono', monospace",
+    fontFamily: "var(--z-font-body)",
   },
 };

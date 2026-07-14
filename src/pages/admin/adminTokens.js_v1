@@ -64,7 +64,7 @@ export const ADMIN_COLORS = {
 
 export const ADMIN_TYPE = {
   fontFamily:   "'Inter', 'SF Pro Text', -apple-system, BlinkMacSystemFont, sans-serif",
-  fontMono:     "'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace",
+  fontMono:     "var(--z-font-body)",
 
   // Scale
   xs:   { fontSize: 10, lineHeight: "14px" },
@@ -79,7 +79,7 @@ export const ADMIN_TYPE = {
   label:   { fontSize: 11, fontWeight: 500, letterSpacing: "0.04em", color: ADMIN_COLORS.textMuted },
   caption: { fontSize: 10, fontWeight: 500, letterSpacing: "0.08em", textTransform: "uppercase", color: ADMIN_COLORS.textSubtle },
   heading: { fontSize: 13, fontWeight: 600, color: ADMIN_COLORS.textPrimary },
-  code:    { fontFamily: "'JetBrains Mono', monospace", fontSize: 11 },
+  code:    { fontFamily: "var(--z-font-body)", fontSize: 11 },
 };
 
 // ─── SPACING ──────────────────────────────────────────────────────────────────

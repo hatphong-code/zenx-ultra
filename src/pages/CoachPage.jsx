@@ -876,7 +876,7 @@ function RaceRoadmapPanel({ planningModule, compact = false, lang = "en" }) {
     <section style={C.roadmapBox}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "var(--z-space-25)", marginBottom: "var(--z-space-25)" }}>
         <div style={{ minWidth: 0 }}>
-          <div style={C.roadmapTitle}>{ui.planArchitecture}</div>
+          <SectionLabel variant="group" color="var(--z-accent)" style={{ marginTop: 0, marginBottom: "var(--z-space-1)" }}>{ui.planArchitecture}</SectionLabel>
           <div style={C.roadmapSub}>{race.name || ui.raceTarget} · {displayWeeks.length} {ui.weeksToExecute}</div>
         </div>
         <div style={C.roadmapRace}>{numFmt(race.distanceKm)}km · D+{numFmt(race.verticalGainM)}m</div>
@@ -929,9 +929,9 @@ function RaceRoadmapPanel({ planningModule, compact = false, lang = "en" }) {
         const bridge = calendar.nextConstraint;
         return (
           <div style={{ marginTop: "var(--z-space-25)", padding: "var(--z-space-25) var(--z-space-25)", borderRadius: "var(--z-radius-md)", background: tint("indigo", 0.06), border: `1px solid ${tint("indigo", 0.18)}` }}>
-            <div style={{ fontSize: 9, color: "var(--z-indigo)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em", marginBottom: "var(--z-space-1)" }}>
+            <SectionLabel variant="group" color="var(--z-indigo)" style={{ marginTop: 0, marginBottom: "var(--z-space-1)" }}>
               {isVi ? "REGISTERED RACE TIẾP THEO · RÀNG BUỘC" : "NEXT REGISTERED RACE · CONSTRAINT"}
-            </div>
+            </SectionLabel>
             <div style={{ fontSize: 11, color: "var(--z-t1)", fontFamily: "var(--z-font-mono)" }}>
               {nextRace.name} · {numFmt(nextRace.distanceKm)}km
             </div>
@@ -994,7 +994,7 @@ function FullPlanIntelligencePanel({ planningModule, lang = "en" }) {
   return (
     <section style={C.fullIntelligence}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--z-space-25)", alignItems: "baseline", marginBottom: "var(--z-space-25)" }}>
-        <Kicker color="var(--z-accent)" style={C.fullIntelligenceTitle}>{ui.fullPlanIntelligence}</Kicker>
+        <SectionLabel variant="group" color="var(--z-accent)" style={{ marginTop: 0, marginBottom: 0 }}>{ui.fullPlanIntelligence}</SectionLabel>
         <MetricLabel style={C.fullIntelligenceMeta}>{strategy.raceDemand?.category ?? "race plan"}</MetricLabel>
       </div>
       <div style={{ display: "flex", flexDirection: "column" }}>
@@ -1032,7 +1032,7 @@ function PlanCycleSummary({ planningModule, currentPlan, lang = "en" }) {
     <section style={C.cycleSummary}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--z-space-3)", alignItems: "flex-start" }}>
         <div style={{ minWidth: 0 }}>
-          <Kicker color="var(--z-accent)" style={C.cycleKicker}>{ui.racePlan}</Kicker>
+          <SectionLabel variant="group" color="var(--z-accent)" style={{ marginTop: 0 }}>{ui.racePlan}</SectionLabel>
           <MetricValue as="div" style={C.cycleRace}>{race.name || ui.raceTarget}</MetricValue>
           <HelperText as="div" style={C.cycleRaceMeta}>{numFmt(race.distanceKm)}km · D+{numFmt(race.verticalGainM)}m{raceDate ? ` · ${raceDate.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}` : ""}</HelperText>
         </div>
@@ -1097,7 +1097,7 @@ function FullPlanReviewPanel({
   return (
     <section style={C.fullReviewBox}>
       <div>
-        <div style={C.fullReviewTitle}>{ui.reviewFullPlan}</div>
+        <SectionLabel variant="group" color="var(--z-accent)" style={{ marginTop: 0 }}>{ui.reviewFullPlan}</SectionLabel>
         <p style={C.fullReviewCopy}>
           {ui.reviewFullPlanCopy}
         </p>
@@ -1986,7 +1986,6 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
     <div style={C.root}>
       {/* Identity header */}
       <div style={C.identity}>
-        <span style={C.avatarChip}><ZMark size={20} /></span>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "var(--z-space-2)" }}>
             <h1 style={{ fontFamily: "var(--z-font-serif)", fontSize: 21, fontWeight: 400, color: "var(--z-t1)", margin: 0, lineHeight: 1, whiteSpace: "nowrap" }}>AI COACH</h1>
@@ -2333,7 +2332,7 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
                 <RaceRoadmapPanel planningModule={displayPlanningModule} lang={lang} />
                 <FullPlanIntelligencePanel planningModule={displayPlanningModule} lang={lang} />
                 <section style={C.planControls}>
-                  <div style={C.planControlsTitle}>{ui.fullPlanControl}</div>
+                  <SectionLabel variant="group" style={{ marginTop: 0, marginBottom: 0, padding: "var(--z-space-25) var(--z-space-3) var(--z-space-2)" }}>{ui.fullPlanControl}</SectionLabel>
                   <button type="button" onClick={startFullPlanReview} style={C.planControlRow}>
                     <span style={{ display: "flex", flexDirection: "column", gap: "var(--z-space-1)" }}><strong style={{ fontSize: 11.5, fontFamily: "var(--z-font-mono)" }}>{ui.reviewFullPlanAction}</strong><small style={{ color: "var(--z-muted)", fontSize: 10 }}>{ui.reviewFullPlanHint}</small></span>
                     <b>›</b>
@@ -2388,7 +2387,7 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
 
           {hasCtx && !hasCurrentActivePlan && !hasDraftPlan && (
             <div style={{ background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-4)", display: "flex", flexDirection: "column", gap: "var(--z-space-3)" }}>
-              <span style={{ fontSize: 10, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.12em" }}>{ui.fullPlanInterface}</span>
+              <SectionLabel variant="group" color="var(--z-accent)" style={{ marginTop: 0, marginBottom: 0 }}>{ui.fullPlanInterface}</SectionLabel>
               <span style={{ fontSize: 12, color: "var(--z-muted)", lineHeight: 1.55 }}>
                 {ui.fullPlanEmpty}
               </span>
@@ -2569,7 +2568,6 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
 const C = {
   root:       { display: "flex", flexDirection: "column", height: "calc(100vh - 110px)", overflow: "hidden", padding: "var(--z-space-4) var(--z-space-4) var(--z-space-0)", gap: "var(--z-space-35)" },
   identity:   { display: "flex", alignItems: "center", gap: "var(--z-space-3)", flexShrink: 0 },
-  avatarChip: { width: 40, height: 40, borderRadius: "var(--z-radius-lg)", background: "rgba(var(--z-accent-rgb), 0.12)", border: "1px solid rgba(var(--z-accent-rgb), 0.3)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 },
   onlinePill: { display: "flex", alignItems: "center", gap: "var(--z-space-1)", background: "rgba(var(--z-accent-rgb), 0.1)", border: "1px solid rgba(var(--z-accent-rgb), 0.25)", borderRadius: "var(--z-radius-pill)", padding: "var(--z-space-05) var(--z-space-2)" },
   segWrap:    { display: "flex", borderBottom: "1px solid var(--z-border)", flexShrink: 0 },
   segBtn:     { flex: 1, background: "transparent", border: "none", borderBottom: "2px solid transparent", fontSize: 11, fontFamily: "var(--z-font-body)", fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", lineHeight: 1.2, WebkitFontSmoothing: "antialiased", textRendering: "geometricPrecision", padding: "var(--z-space-25) var(--z-space-0)", cursor: "pointer", minHeight: 34, transition: "all .15s", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
@@ -2626,7 +2624,6 @@ const C = {
   whyBox:{ border: "1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-lg)", background: "rgba(var(--z-bg-rgb), 0.16)", padding: "var(--z-space-25)" },
   whyToggle:{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--z-space-25)", border: "none", background: "transparent", color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", fontSize: 10.5, fontWeight: 700, letterSpacing: "0.08em", cursor: "pointer", padding: "var(--z-space-0)", minHeight: 26 },
   roadmapBox:{ border: "1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-lg)", background: "rgba(var(--z-card-rgb), 0.45)", padding: "var(--z-space-3)", overflow: "hidden" },
-  roadmapTitle:{ fontSize: 10, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.12em", fontWeight: 700 },
   roadmapSub:{ marginTop: "var(--z-space-1)", fontSize: 10.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
   roadmapRace:{ fontSize: 10, color: "var(--z-t2)", fontFamily: "var(--z-font-mono)", whiteSpace: "nowrap" },
   roadmapRail:{ display: "flex", flexDirection: "column", gap: "var(--z-space-2)", padding: "var(--z-space-05) var(--z-space-0) var(--z-space-1)" },
@@ -2642,14 +2639,12 @@ const C = {
   roadmapRaceDot:{ width: 9, height: 9, borderRadius: "50%", background: "var(--z-accent)", flexShrink: 0 },
   roadmapLegend:{ display: "flex", gap: "var(--z-space-2)", flexWrap: "wrap", marginTop: "var(--z-space-2)", fontSize: 8.5, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em" },
   fullIntelligence:{ border: "1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-lg)", background: "rgba(var(--z-bg-rgb), 0.18)", padding: "var(--z-space-3) var(--z-space-3)" },
-  fullIntelligenceTitle:{ fontSize: 10, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.12em", fontWeight: 700 },
   fullIntelligenceMeta:{ fontSize: 9, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.05em", textTransform: "uppercase" },
   fullIntelligenceRow:{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "var(--z-space-3)", padding: "var(--z-space-25) var(--z-space-0)" },
   fullIntelligenceLabel:{ fontSize: 9, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.09em", flexShrink: 0 },
   fullIntelligenceValue:{ fontSize: 11.5, color: "var(--z-t1)", fontFamily: "var(--z-font-mono)", fontWeight: 700, lineHeight: 1.25 },
   fullIntelligenceDetail:{ marginTop: "var(--z-space-1)", fontSize: 9.5, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", lineHeight: 1.3 },
   cycleSummary:{ background: `linear-gradient(135deg, ${tint("accent", 0.10)}, rgba(var(--z-card-rgb), 0.86))`, border: `1px solid ${tint("accent", 0.24)}`, borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-35) var(--z-space-35)", display: "flex", flexDirection: "column", gap: "var(--z-space-3)" },
-  cycleKicker:{ fontSize: 9, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.12em", fontWeight: 700 },
   cycleRace:{ marginTop: "var(--z-space-1)", fontSize: 17, color: "var(--z-t1)", fontFamily: "var(--z-font-serif)", lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
   cycleRaceMeta:{ marginTop: "var(--z-space-15)", fontSize: 10, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", lineHeight: 1.35 },
   cycleCountdown:{ minWidth: 54, display: "flex", flexDirection: "column", alignItems: "flex-end", color: "var(--z-accent)", fontFamily: "var(--z-font-mono)" },
@@ -2658,10 +2653,8 @@ const C = {
   cycleMetric:{ border: "1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-md)", background: "rgba(var(--z-bg-rgb), 0.2)", padding: "var(--z-space-2)", display: "flex", flexDirection: "column", gap: "var(--z-space-1)", minWidth: 0 },
   cycleNext:{ borderTop: "1px solid var(--z-border-muted)", paddingTop: "var(--z-space-25)", display: "grid", gridTemplateColumns: "auto 1fr", columnGap: 10, rowGap: 3, alignItems: "baseline", fontFamily: "var(--z-font-mono)" },
   planControls:{ border: "1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-lg)", overflow: "hidden", background: "rgba(var(--z-bg-rgb), 0.18)" },
-  planControlsTitle:{ padding: "var(--z-space-25) var(--z-space-3) var(--z-space-2)", color: "var(--z-dim)", fontSize: 9, fontFamily: "var(--z-font-mono)", letterSpacing: "0.12em", fontWeight: 700 },
   planControlRow:{ width: "100%", border: "none", borderTop: "1px solid var(--z-border-muted)", background: "transparent", color: "var(--z-t1)", padding: "var(--z-space-25) var(--z-space-3)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "var(--z-space-3)", textAlign: "left", cursor: "pointer" },
   fullReviewBox:{ border: `1px solid ${tint("accent", 0.3)}`, borderRadius: "var(--z-radius-lg)", background: "rgba(var(--z-bg-rgb), 0.26)", padding: "var(--z-space-3)", display: "flex", flexDirection: "column", gap: "var(--z-space-3)" },
-  fullReviewTitle:{ fontSize: 10.5, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.12em", fontWeight: 700 },
   fullReviewCopy:{ margin: "var(--z-space-15) var(--z-space-0) var(--z-space-0)", color: "var(--z-muted)", fontSize: 11, lineHeight: 1.5 },
   fullReviewPreviewLabel:{ fontSize: 9, color: "var(--z-amber)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.1em", fontWeight: 700 },
   fullReviewActions:{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: "var(--z-space-2)", flexWrap: "wrap", paddingTop: "var(--z-space-05)" },

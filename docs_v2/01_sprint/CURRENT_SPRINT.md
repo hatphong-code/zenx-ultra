@@ -70,6 +70,7 @@ Deliver a deterministic D-7 Race Week Coach mode that protects taper and executi
 - Continued Dashboard UI foundation cleanup: Dashboard typography hot spots and the main shell/style object now reference canonical `--z-text-*` tokens instead of page-local numeric font sizes.
 - Continued Gear UI foundation cleanup: GearPage field helpers, gear cards/detail panels and race-rotation text now reference canonical `--z-text-*` typography tokens instead of page-local numeric font sizes.
 - Standardized the In-card Group Label pattern: `SectionLabel variant="group"` is now the canonical marker-left label for subgroups inside cards/panels across Gear, Race and Training, with brighter default text for readability.
+- Continued Coach Plan UI cleanup: removed the duplicate ZenX mark from the AI Coach page header and moved key Plan-tab subgroup labels onto the shared `SectionLabel variant="group"` pattern.
 
 ## Next approved product sequence
 

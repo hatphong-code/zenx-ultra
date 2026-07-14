@@ -50,6 +50,7 @@ Latest shipped group:
 - Dashboard typography is further normalized: Dashboard shell, overview cards, qualification cards, race-week helpers, signal cards and strength nudges now reference canonical `--z-text-*` tokens for font sizes without changing dashboard data behavior.
 - GearPage typography is further normalized: field helpers, list/detail cards and race-rotation text now use canonical `--z-text-*` font-size tokens without changing gear rotation/TCO logic.
 - In-card Group Label is now standardized: use `SectionLabel variant="group"` for marker-left subgroup labels inside cards/panels. Gear, Race and Training use this shared pattern; page-level section labels remain the default `SectionLabel`.
+- Coach Plan tab now follows the same group-label direction for Race Plan, Plan Architecture, Full Plan Intelligence, Full Plan Control and full-plan review labels; the duplicate ZenX mark was removed from the Coach page header.
 
 ## Next planned product scope
 

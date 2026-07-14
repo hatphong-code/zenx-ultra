@@ -14,8 +14,8 @@ import SaveButton    from "../components/ui/SaveButton";
 import { Button, CardTitle, EmptyState, HelperText, MetricLabel, MetricValue, PageHeader, StatusBadge, TabBar, ZCard } from "../components/ui";
 
 // ── Field helpers ─────────────────────────────────────────────────────────────
-const LBL = { fontSize:12, letterSpacing:"0.1em", color:"var(--z-label)", fontFamily:"var(--z-font-body)", fontWeight:600 };
-const INP = { width:"100%", background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:"var(--z-radius-sm)", color:"var(--z-t1)", fontSize:14, padding:"var(--z-space-25) var(--z-space-3)", outline:"none", fontFamily:"var(--z-font-sans)", boxSizing:"border-box" };
+const LBL = { fontSize:"var(--z-text-md)", letterSpacing:"0.1em", color:"var(--z-label)", fontFamily:"var(--z-font-body)", fontWeight:600 };
+const INP = { width:"100%", background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:"var(--z-radius-sm)", color:"var(--z-t1)", fontSize:"var(--z-text-base)", padding:"var(--z-space-25) var(--z-space-3)", outline:"none", fontFamily:"var(--z-font-sans)", boxSizing:"border-box" };
 const mix = (color, pct) => `color-mix(in srgb, ${color} ${pct}%, transparent)`;
 
 const TI = ({ label, value, onChange, ph }) => (
@@ -42,7 +42,7 @@ const SLR = ({ label, value, onChange, display }) => (
   <div style={{ marginBottom:"var(--z-space-25)" }}>
     <div style={{ display:"flex", justifyContent:"space-between", marginBottom:"var(--z-space-1)" }}>
       <label style={LBL}>{label}</label>
-      <MetricValue style={{ fontSize:13, color:"var(--z-accent)", fontFamily:"var(--z-font-body)" }}>{display}</MetricValue>
+      <MetricValue style={{ fontSize:"var(--z-text-base)", color:"var(--z-accent)", fontFamily:"var(--z-font-body)" }}>{display}</MetricValue>
     </div>
     <input type="range" min={0} max={100} value={value} onChange={e=>onChange(e.target.value)} style={{ width:"100%", accentColor:"var(--z-accent)" }}/>
   </div>
@@ -73,15 +73,15 @@ function GearCard({ item, features, isSelected, onClick, t }) {
     }}>
       {/* Left: icon + name + version */}
       <div style={{ flex:1, minWidth:0 }}>
-        <CardTitle as="span" style={{ display:"block", fontSize:13, fontFamily:"var(--z-font-body)", color: isSelected?"var(--z-accent)":"var(--z-t2)", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>
+        <CardTitle as="span" style={{ display:"block", fontSize:"var(--z-text-base)", fontFamily:"var(--z-font-body)", color: isSelected?"var(--z-accent)":"var(--z-t2)", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>
           {item.brand} {item.model}
         </CardTitle>
-        {item.version && <MetricLabel style={{ fontSize:11, textTransform:"none" }}>v{item.version}</MetricLabel>}
+        {item.version && <MetricLabel style={{ fontSize:"var(--z-text-sm)", textTransform:"none" }}>v{item.version}</MetricLabel>}
       </div>
 
       {/* Right: km + lifecycle status badge */}
       <div style={{ display:"flex", alignItems:"center", gap:"var(--z-space-2)", flexShrink:0 }}>
-        <MetricValue style={{ fontSize:13, fontFamily:"var(--z-font-body)", color:warnCol }}>
+        <MetricValue style={{ fontSize:"var(--z-text-base)", fontFamily:"var(--z-font-body)", color:warnCol }}>
           {item.lifecycle?.totalKm ?? 0}km
         </MetricValue>
         <StatusBadge color={statusColor}>{statusLabel}</StatusBadge>
@@ -121,11 +121,11 @@ function GearDetail({ item, features, onLogKm, t }) {
       {/* Header */}
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:"var(--z-space-35)" }}>
         <div>
-          <CardTitle style={{ fontSize:18, marginBottom:"var(--z-space-05)" }}>
+          <CardTitle style={{ fontSize:"var(--z-text-lg)", marginBottom:"var(--z-space-05)" }}>
             {item.brand} {item.model}
           </CardTitle>
           {item.version && (
-            <MetricLabel as="div" style={{ fontSize:12, textTransform:"none" }}>v{item.version}</MetricLabel>
+            <MetricLabel as="div" style={{ fontSize:"var(--z-text-md)", textTransform:"none" }}>v{item.version}</MetricLabel>
           )}
         </div>
         <StatusBadge color={features.raceReadinessFlag ? "var(--z-accent)" : "var(--z-red)"}>
@@ -136,9 +136,9 @@ function GearDetail({ item, features, onLogKm, t }) {
       {/* Lifecycle block */}
       <ZCard tone="panel" style={{ padding:"var(--z-space-35)", marginBottom:"var(--z-space-25)" }}>
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:"var(--z-space-3)" }}>
-          <MetricLabel style={{ fontSize:11 }}>{t.gear.lifecycle}</MetricLabel>
+          <MetricLabel style={{ fontSize:"var(--z-text-sm)" }}>{t.gear.lifecycle}</MetricLabel>
           <span style={{
-            fontSize:11, letterSpacing:"0.1em", fontFamily:"var(--z-font-mono)", fontWeight:700,
+            fontSize:"var(--z-text-sm)", letterSpacing:"0.1em", fontFamily:"var(--z-font-mono)", fontWeight:700,
             padding:"var(--z-space-05) var(--z-space-25)", borderRadius:"var(--z-radius-sm)",
             background: mix(statusColor, 9), color:statusColor, border:`1px solid ${mix(statusColor, 25)}`,
           }}>
@@ -156,8 +156,8 @@ function GearDetail({ item, features, onLogKm, t }) {
               [t.gear.target,      `${item.lifecycle?.targetLifespanKm ?? (isPole?1200:700)}km`],
             ].map(([label, val]) => (
               <div key={label}>
-                <MetricLabel as="div" style={{ fontSize:11 }}>{label}</MetricLabel>
-                <MetricValue as="div" style={{ fontSize:16, color:"var(--z-t2)" }}>{val}</MetricValue>
+                <MetricLabel as="div" style={{ fontSize:"var(--z-text-sm)" }}>{label}</MetricLabel>
+                <MetricValue as="div" style={{ fontSize:"var(--z-text-lg)", color:"var(--z-t2)" }}>{val}</MetricValue>
               </div>
             ))}
           </div>
@@ -337,13 +337,13 @@ export default function GearPage({ uid, athleteProfile }) {
           {planningRace && (rotation.primaryShoe || rotation.primaryPole || rotation.replacementIntents.length > 0) && (
             <ZCard tone="panel" style={{ padding:"var(--z-space-3) var(--z-space-35)", marginBottom:"var(--z-space-3)" }}>
               <SectionLabel variant="group">{lang === "vi" ? "XOAY VÒNG THEO RACE" : "RACE GEAR ROTATION"}</SectionLabel>
-              <div style={{ fontSize:13, color:"var(--z-t2)", marginBottom:"var(--z-space-2)" }}>{planningRace.name}</div>
+              <div style={{ fontSize:"var(--z-text-base)", color:"var(--z-t2)", marginBottom:"var(--z-space-2)" }}>{planningRace.name}</div>
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"var(--z-space-2)" }}>
-                {rotation.primaryShoe && <div><div style={LBL}>{lang === "vi" ? "GIÀY CHÍNH" : "PRIMARY SHOE"}</div><div style={{fontSize:13,color:"var(--z-accent)"}}>{rotation.primaryShoe.name} · {rotation.primaryShoe.raceFitScore}</div></div>}
-                {rotation.backupShoe && <div><div style={LBL}>{lang === "vi" ? "GIÀY DỰ PHÒNG" : "BACKUP SHOE"}</div><div style={{fontSize:13,color:"var(--z-t2)"}}>{rotation.backupShoe.name} · {rotation.backupShoe.raceFitScore}</div></div>}
-                {rotation.primaryPole && <div><div style={LBL}>{lang === "vi" ? "GẬY ƯU TIÊN" : "PRIMARY POLE"}</div><div style={{fontSize:13,color:"var(--z-t2)"}}>{rotation.primaryPole.name} · {Math.round(rotation.primaryPole.raceFitScore)}</div></div>}
+                {rotation.primaryShoe && <div><div style={LBL}>{lang === "vi" ? "GIÀY CHÍNH" : "PRIMARY SHOE"}</div><div style={{fontSize:"var(--z-text-base)",color:"var(--z-accent)"}}>{rotation.primaryShoe.name} · {rotation.primaryShoe.raceFitScore}</div></div>}
+                {rotation.backupShoe && <div><div style={LBL}>{lang === "vi" ? "GIÀY DỰ PHÒNG" : "BACKUP SHOE"}</div><div style={{fontSize:"var(--z-text-base)",color:"var(--z-t2)"}}>{rotation.backupShoe.name} · {rotation.backupShoe.raceFitScore}</div></div>}
+                {rotation.primaryPole && <div><div style={LBL}>{lang === "vi" ? "GẬY ƯU TIÊN" : "PRIMARY POLE"}</div><div style={{fontSize:"var(--z-text-base)",color:"var(--z-t2)"}}>{rotation.primaryPole.name} · {Math.round(rotation.primaryPole.raceFitScore)}</div></div>}
               </div>
-              {rotation.replacementIntents.length > 0 && <div style={{ marginTop:"var(--z-space-25)", fontSize:12, color:"var(--z-amber)" }}>{lang === "vi" ? "Cần lên kế hoạch thay: " : "Plan replacement: "}{rotation.replacementIntents.map(item=>item.name).join(", ")}</div>}
+              {rotation.replacementIntents.length > 0 && <div style={{ marginTop:"var(--z-space-25)", fontSize:"var(--z-text-md)", color:"var(--z-amber)" }}>{lang === "vi" ? "Cần lên kế hoạch thay: " : "Plan replacement: "}{rotation.replacementIntents.map(item=>item.name).join(", ")}</div>}
             </ZCard>
           )}
           {currentList.length === 0 ? (

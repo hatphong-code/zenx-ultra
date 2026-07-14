@@ -134,7 +134,7 @@ export default function SectionLabel({
           alignItems: "center",
           gap: "var(--z-space-2)",
           marginTop: "var(--z-space-1)",
-          marginBottom: "var(--z-space-2)",
+          marginBottom: "var(--z-space-15)",
           ...style,
         }}
       >
@@ -145,7 +145,6 @@ export default function SectionLabel({
         }}>
           {children}
         </span>
-        <span style={{ flex: 1, height: 1, background: "var(--z-border)", minWidth: 8 }} />
         {(why || meta) && (
           <span style={{
             fontFamily: "var(--z-font-mono)",

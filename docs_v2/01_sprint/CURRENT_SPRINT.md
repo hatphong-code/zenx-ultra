@@ -74,6 +74,7 @@ Deliver a deterministic D-7 Race Week Coach mode that protects taper and executi
 - Locked In-card Group Label color semantics: marker uses theme `--z-accent`, text remains neutral `--z-t1`; group labels should not override text color for status/action meaning.
 - Adjusted `SectionLabel` typography for readability across light/dark themes: section and in-card group labels now use the canonical UI/body font at heavier weight instead of the display serif.
 - Tuned `SectionLabel` rhythm after the font change: label tracking now uses a dedicated token and default label-to-card spacing is tighter so section labels stay airy without creating extra vertical gaps.
+- Normalized legacy rule-style section labels: `SectionLabel variant="rule"` no longer draws its own horizontal divider, keeping labels visually consistent with standard section labels; dividers should be explicit UI elements when needed.
 
 ## Next approved product sequence
 

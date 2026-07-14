@@ -54,6 +54,7 @@ Latest shipped group:
 - In-card Group Label color rule: leave `SectionLabel variant="group"` uncolored. The marker is theme accent; text is neutral `--z-t1`. Use badges/scorebars/helper text for semantic status colors instead of coloring group labels.
 - `SectionLabel` readability pass: labels now use the canonical body/UI font with heavier weight across default, panel and group variants, while page titles keep the display font.
 - `SectionLabel` rhythm pass: label tracking is now driven by `--z-tracking-label`, and default/group/panel label spacing was tightened to reduce the visual gap between labels and their cards after the font change.
+- Legacy rule labels are normalized: `SectionLabel variant="rule"` shares the standard label look and no longer owns a horizontal divider. If a screen needs separation, add an explicit divider instead of encoding it into the label.
 
 ## Next planned product scope
 

@@ -238,7 +238,7 @@ export default function ProfilePage({ uid, user, existing, onSaved }) {
 
 function ProfileCenter({ uid, user, profile, learned, races, completeness, t, lang, onOpen, onEdit }) {
   const f = profile._features ?? {};
-  const displayName = user?.displayName?.split(" ")?.slice(-1)?.[0] || user?.displayName || "Athlete";
+  const displayName = user?.displayName?.trim() || user?.email?.split("@")?.[0]?.trim() || "Athlete";
   const initial = displayName.trim().charAt(0).toUpperCase();
   const levelKey = profile.experienceEffective?.level ?? profile.experience?.level ?? "beginner";
   const levelLabel = t.profile?.levels?.[levelKey] ?? levelKey;

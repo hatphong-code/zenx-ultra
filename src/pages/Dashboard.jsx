@@ -98,6 +98,13 @@ function raceDisplayName(race) {
   return race?._snapshot?.name ?? race?.name ?? race?.raceName ?? null;
 }
 
+function userDisplayName(user) {
+  const fullName = user?.displayName?.trim();
+  if (fullName) return fullName;
+  const emailName = user?.email?.split("@")?.[0]?.trim();
+  return emailName || "Athlete";
+}
+
 function selectTargetRace(races = [], now = new Date()) {
   return resolvePrimaryRace(races, now);
 }
@@ -675,7 +682,7 @@ function ApfBadge({ assessment, lang }) {
 function OverviewPage({ user, profile, ready, goTo, syncStatus }) {
   const { t, lang }  = useLang();
   const f      = profile?._features;
-  const name   = user?.displayName?.split(" ")[0] ?? "Athlete";
+  const name   = userDisplayName(user);
   const h      = new Date().getHours();
   const hi     = h < 12 ? t.overview.goodMorning : h < 18 ? t.overview.goodAfternoon : t.overview.goodEvening;
   const readiness = f

@@ -2013,7 +2013,7 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
             <button key={id} onClick={() => setActiveTab(id)}
               style={{ ...C.segBtn,
                 borderBottomColor: on ? "var(--z-accent)" : "transparent",
-                color: on ? "var(--z-accent)" : "var(--z-muted)" }}>
+                color: on ? "var(--z-accent)" : "var(--z-label)" }}>
               {label}
             </button>
           );

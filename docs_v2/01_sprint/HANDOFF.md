@@ -56,6 +56,7 @@ Latest shipped group:
 - `SectionLabel` rhythm pass: label tracking is now driven by `--z-tracking-label`, and default/group/panel label spacing was tightened to reduce the visual gap between labels and their cards after the font change.
 - Section-level labels are standardized on `SectionLabel variant="rule"` / default: a thin inline accent-gradient rule with the text. In-card subgroup labels use `variant="group"` with the marker-left accent. `variant="underline"` remains available only as an experimental fallback, not the active standard.
 - Dashboard focus/intelligence labels and Profile panel/module section headers have been migrated to shared `SectionLabel`; continue future cleanup by replacing remaining page-local uppercase labels only when they represent section/group labels, not badges/tabs/metadata.
+- First-level user-facing subtabs use `--z-label` for inactive text and keep active text/underline on `--z-accent`; this applies to shared `TabBar` surfaces and the Coach subtab bar.
 
 ## Next planned product scope
 

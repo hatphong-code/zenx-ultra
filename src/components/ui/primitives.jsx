@@ -76,7 +76,7 @@ export function TabBar({ tabs, active, onChange }) {
           fontFamily: C.fontBody, fontWeight: 700, lineHeight: "var(--z-leading-normal)",
           textTransform: "uppercase", transition: "all 0.15s",
           WebkitFontSmoothing: "antialiased", textRendering: "geometricPrecision",
-          color: active === id ? C.accent : C.textDim,
+          color: active === id ? C.accent : C.textLabel,
         }}>
           {label}
         </button>

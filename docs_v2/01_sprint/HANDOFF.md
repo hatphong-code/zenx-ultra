@@ -42,6 +42,7 @@ Latest shipped group:
 - App shell bundle optimization is deployed: `App`, Dashboard tabs and Admin tabs lazy-load, with manual vendor chunks for Firebase, React and motion. The production build no longer emits the >500KB chunk warning.
 - Admin Config now includes an Affiliate foundation tab backed by `adminConfig/affiliate`: legal gate, partner-program gate, server-proxy tracking mode, attribution window, commission default and partner-domain allowlist. This is a config surface only; production affiliate tracking remains future work.
 - Design-system foundation is active: the app uses canonical two-font/spacing tokens, `SectionLabel` is the single section-label component, and semantic typography/card/action/status primitives are exported from `src/components/ui` for incremental migration. Dashboard, Training and Profile have begun moving typography hotspots onto these primitives without changing engine behavior.
+- Second UI foundation pass is deployed: Race, Coach, Gear and Admin now have initial primitive migration at safe hotspots, including Gear cards/detail panels and Admin dashboard stat primitives.
 
 ## Next planned product scope
 

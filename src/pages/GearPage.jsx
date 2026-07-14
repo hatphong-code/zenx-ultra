@@ -11,10 +11,10 @@ import ScoreBar      from "../components/ui/ScoreBar";
 import LifecycleRing from "../components/ui/LifecycleRing";
 import ErrorBanner   from "../components/ui/ErrorBanner";
 import SaveButton    from "../components/ui/SaveButton";
-import { Button, EmptyState, PageHeader, TabBar } from "../components/ui";
+import { Button, CardTitle, EmptyState, HelperText, MetricLabel, MetricValue, PageHeader, StatusBadge, TabBar, ZCard } from "../components/ui";
 
 // ── Field helpers ─────────────────────────────────────────────────────────────
-const LBL = { fontSize:12, letterSpacing:"0.1em", color:"var(--z-label)", fontFamily:"var(--z-font-mono)", fontWeight:600 };
+const LBL = { fontSize:12, letterSpacing:"0.1em", color:"var(--z-label)", fontFamily:"var(--z-font-body)", fontWeight:600 };
 const INP = { width:"100%", background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:"var(--z-radius-sm)", color:"var(--z-t1)", fontSize:14, padding:"var(--z-space-25) var(--z-space-3)", outline:"none", fontFamily:"var(--z-font-sans)", boxSizing:"border-box" };
 const mix = (color, pct) => `color-mix(in srgb, ${color} ${pct}%, transparent)`;
 
@@ -42,7 +42,7 @@ const SLR = ({ label, value, onChange, display }) => (
   <div style={{ marginBottom:"var(--z-space-25)" }}>
     <div style={{ display:"flex", justifyContent:"space-between", marginBottom:"var(--z-space-1)" }}>
       <label style={LBL}>{label}</label>
-      <span style={{ fontSize:13, color:"var(--z-accent)", fontFamily:"var(--z-font-mono)" }}>{display}</span>
+      <MetricValue style={{ fontSize:13, color:"var(--z-accent)", fontFamily:"var(--z-font-body)" }}>{display}</MetricValue>
     </div>
     <input type="range" min={0} max={100} value={value} onChange={e=>onChange(e.target.value)} style={{ width:"100%", accentColor:"var(--z-accent)" }}/>
   </div>
@@ -73,24 +73,18 @@ function GearCard({ item, features, isSelected, onClick, t }) {
     }}>
       {/* Left: icon + name + version */}
       <div style={{ flex:1, minWidth:0 }}>
-        <span style={{ display:"block", fontSize:13, fontFamily:"var(--z-font-sans)", fontWeight:700, color: isSelected?"var(--z-accent)":"var(--z-t2)", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>
+        <CardTitle as="span" style={{ display:"block", fontSize:13, fontFamily:"var(--z-font-body)", color: isSelected?"var(--z-accent)":"var(--z-t2)", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>
           {item.brand} {item.model}
-        </span>
-        {item.version && <span style={{ fontSize:11, color:"var(--z-muted)", fontFamily:"var(--z-font-mono)" }}>v{item.version}</span>}
+        </CardTitle>
+        {item.version && <MetricLabel style={{ fontSize:11, textTransform:"none" }}>v{item.version}</MetricLabel>}
       </div>
 
       {/* Right: km + lifecycle status badge */}
       <div style={{ display:"flex", alignItems:"center", gap:"var(--z-space-2)", flexShrink:0 }}>
-        <span style={{ fontSize:13, fontFamily:"var(--z-font-mono)", color:warnCol }}>
+        <MetricValue style={{ fontSize:13, fontFamily:"var(--z-font-body)", color:warnCol }}>
           {item.lifecycle?.totalKm ?? 0}km
-        </span>
-        <span style={{
-          fontSize:10, letterSpacing:"0.1em", fontFamily:"var(--z-font-mono)", fontWeight:700,
-          padding:"var(--z-space-05) var(--z-space-2)", borderRadius:"var(--z-radius-sm)",
-          background: mix(statusColor, 9), color:statusColor, border:`1px solid ${mix(statusColor, 25)}`,
-        }}>
-          {statusLabel}
-        </span>
+        </MetricValue>
+        <StatusBadge color={statusColor}>{statusLabel}</StatusBadge>
       </div>
     </motion.button>
   );
@@ -127,27 +121,22 @@ function GearDetail({ item, features, onLogKm, t }) {
       {/* Header */}
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:"var(--z-space-35)" }}>
         <div>
-          <div style={{ fontSize:18, color:"var(--z-t1)", fontFamily:"var(--z-font-serif)", marginBottom:"var(--z-space-05)" }}>
+          <CardTitle style={{ fontSize:18, marginBottom:"var(--z-space-05)" }}>
             {item.brand} {item.model}
-          </div>
+          </CardTitle>
           {item.version && (
-            <div style={{ fontSize:12, color:"var(--z-muted)", fontFamily:"var(--z-font-mono)", letterSpacing:"0.1em" }}>v{item.version}</div>
+            <MetricLabel as="div" style={{ fontSize:12, textTransform:"none" }}>v{item.version}</MetricLabel>
           )}
         </div>
-        <div style={{
-          fontSize:12, letterSpacing:"0.1em", border:"1px solid",
-          padding:"var(--z-space-1) var(--z-space-25)", borderRadius:"var(--z-radius-sm)", fontFamily:"var(--z-font-mono)", fontWeight:700,
-          borderColor: features.raceReadinessFlag?"rgba(var(--z-accent-rgb), 0.3)":"rgba(var(--z-red-rgb), 0.3)",
-          color:        features.raceReadinessFlag?"var(--z-accent)":"var(--z-red)",
-        }}>
+        <StatusBadge color={features.raceReadinessFlag ? "var(--z-accent)" : "var(--z-red)"}>
           {features.raceReadinessFlag ? t.gear.raceReady : t.gear.notReady}
-        </div>
+        </StatusBadge>
       </div>
 
       {/* Lifecycle block */}
-      <div style={{ background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:"var(--z-radius-lg)", padding:"var(--z-space-35)", marginBottom:"var(--z-space-25)" }}>
+      <ZCard tone="panel" style={{ padding:"var(--z-space-35)", marginBottom:"var(--z-space-25)" }}>
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:"var(--z-space-3)" }}>
-          <span style={{ fontSize:11, letterSpacing:"0.12em", color:"var(--z-dim)", fontFamily:"var(--z-font-mono)", fontWeight:700 }}>{t.gear.lifecycle}</span>
+          <MetricLabel style={{ fontSize:11 }}>{t.gear.lifecycle}</MetricLabel>
           <span style={{
             fontSize:11, letterSpacing:"0.1em", fontFamily:"var(--z-font-mono)", fontWeight:700,
             padding:"var(--z-space-05) var(--z-space-25)", borderRadius:"var(--z-radius-sm)",
@@ -167,23 +156,23 @@ function GearDetail({ item, features, onLogKm, t }) {
               [t.gear.target,      `${item.lifecycle?.targetLifespanKm ?? (isPole?1200:700)}km`],
             ].map(([label, val]) => (
               <div key={label}>
-                <div style={{ fontSize:11, color:"var(--z-dim)", letterSpacing:"0.1em", fontFamily:"var(--z-font-mono)" }}>{label}</div>
-                <div style={{ fontSize:16, color:"var(--z-t2)", fontFamily:"var(--z-font-serif)" }}>{val}</div>
+                <MetricLabel as="div" style={{ fontSize:11 }}>{label}</MetricLabel>
+                <MetricValue as="div" style={{ fontSize:16, color:"var(--z-t2)" }}>{val}</MetricValue>
               </div>
             ))}
           </div>
         </div>
-      </div>
+      </ZCard>
 
       {/* Warning banner */}
       {warnMsg && (
-        <div style={{ border:`1px solid ${mix(warnCol, 25)}`, borderRadius:"var(--z-radius-sm)", padding:"var(--z-space-25) var(--z-space-3)", fontSize:13, color:warnCol, fontFamily:"var(--z-font-mono)", marginBottom:"var(--z-space-25)" }}>
+        <HelperText style={{ border:`1px solid ${mix(warnCol, 25)}`, borderRadius:"var(--z-radius-sm)", padding:"var(--z-space-25) var(--z-space-3)", color:warnCol, marginBottom:"var(--z-space-25)" }}>
           {warnMsg}
-        </div>
+        </HelperText>
       )}
 
       {/* Intelligence scores */}
-      <div style={{ background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:"var(--z-radius-lg)", padding:"var(--z-space-3) var(--z-space-35)", marginBottom:"var(--z-space-25)" }}>
+      <ZCard tone="panel" style={{ padding:"var(--z-space-3) var(--z-space-35)", marginBottom:"var(--z-space-25)" }}>
         <SectionLabel variant="group">{t.gear.gearIntel}</SectionLabel>
         {isPole ? <>
           <ScoreBar label={t.gear.poleScore}    value={features.poleSuitabilityScore}      color="var(--z-accent)" hint={t.gear.hintPoleScore}/>
@@ -195,17 +184,17 @@ function GearDetail({ item, features, onLogKm, t }) {
           <ScoreBar label={t.gear.lugScore}     value={features.lugDepthRequirementIndex}  color="var(--z-purple)" hint={t.gear.hintLugScore}/>
           <ScoreBar label={t.gear.toeScore}     value={features.toeBoxSafetyScore}         color="var(--z-indigo)" hint={t.gear.hintToeScore}/>
         </>}
-      </div>
+      </ZCard>
 
       {/* Log KM */}
-      <div style={{ background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:"var(--z-radius-lg)", padding:"var(--z-space-35)", marginBottom:"calc(var(--z-space-4) + var(--z-space-1))" }}>
+      <ZCard tone="panel" style={{ padding:"var(--z-space-35)", marginBottom:"calc(var(--z-space-4) + var(--z-space-1))" }}>
         <SectionLabel variant="group">{t.gear.logKm}</SectionLabel>
         <div style={{ display:"flex", gap:"var(--z-space-2)", marginBottom:"var(--z-space-2)" }}>
           <input style={{ ...INP, flex:1 }} type="number" inputMode="decimal" value={km}   onChange={e=>setKm(e.target.value)}   placeholder="km"/>
           <input style={{ ...INP, flex:1 }} type="number" inputMode="decimal" value={vert} onChange={e=>setVert(e.target.value)} placeholder="vert m"/>
         </div>
         <SaveButton onClick={doLog} disabled={!km} saving={logging} saved={logDone} label={t.gear.logBtn} savedLabel={t.gear.logSaved}/>
-      </div>
+      </ZCard>
     </motion.div>
   );
 }

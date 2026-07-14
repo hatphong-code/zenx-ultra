@@ -13,6 +13,7 @@ import BlockBadge from "../components/ui/BlockBadge";
 import { getSessionSignalsRecent } from "../lib/db/integrationDb";
 import { buildSessionContext } from "../lib/integrations/activityTransform";
 import SectionLabel from "../components/ui/SectionLabel";
+import { HelperText, Kicker, MetricLabel, MetricValue, StatusBadge, ZCard } from "../components/ui";
 import { getRaceOutcome, getRaces } from "../lib/db/userRaceDb";
 import { getRaceFocus } from "../lib/db/raceFocusDb";
 import { resolvePlanningRace } from "../lib/domain/raceCampaign";
@@ -741,9 +742,9 @@ function PlanIntelligencePanel({ plan, blueprint, compact = false, lang = "en" }
   ].filter(Boolean);
 
   return (
-    <section style={{ background: "rgba(var(--z-bg-rgb), 0.18)", border: "1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-lg)", padding: compact ? 10 : 12 }}>
+    <ZCard tone="panel" style={{ background: "rgba(var(--z-bg-rgb), 0.18)", padding: compact ? 10 : 12 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "var(--z-space-2)", marginBottom: "var(--z-space-25)" }}>
-        <span style={{ fontSize: 10, color: "var(--z-accent)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.12em", fontWeight: 700 }}>{ui.engineContext}</span>
+        <Kicker color="var(--z-accent)" style={{ fontSize: 10 }}>{ui.engineContext}</Kicker>
         <span style={{ fontSize: 9.5, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.04em" }}>
           {bp.block ?? "Block"} · {bp.riskLevel ?? "risk n/a"}
         </span>
@@ -751,9 +752,9 @@ function PlanIntelligencePanel({ plan, blueprint, compact = false, lang = "en" }
       <div style={{ display: "grid", gridTemplateColumns: compact ? "1fr" : "repeat(2, minmax(0, 1fr))", gap: "var(--z-space-2)" }}>
         {rows.map(row => (
           <div key={row.key} style={{ border: "1px solid var(--z-border)", background: "var(--z-card)", borderRadius: "var(--z-radius-md)", padding: "var(--z-space-25) var(--z-space-25)", minWidth: 0 }}>
-            <div style={{ fontSize: 8.5, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.1em", marginBottom: "var(--z-space-15)" }}>{row.label}</div>
-            <div style={{ fontSize: 12.5, color: "var(--z-t1)", fontFamily: "var(--z-font-mono)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{row.value}</div>
-            <div style={{ fontSize: 10, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", marginTop: "var(--z-space-1)", lineHeight: 1.35 }}>{row.detail}</div>
+            <MetricLabel as="div" style={{ fontSize: 8.5, marginBottom: "var(--z-space-15)" }}>{row.label}</MetricLabel>
+            <MetricValue as="div" style={{ fontSize: 12.5, fontFamily: "var(--z-font-body)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{row.value}</MetricValue>
+            <HelperText as="div" style={{ fontSize: 10, marginTop: "var(--z-space-1)", lineHeight: 1.35 }}>{row.detail}</HelperText>
           </div>
         ))}
       </div>
@@ -767,7 +768,7 @@ function PlanIntelligencePanel({ plan, blueprint, compact = false, lang = "en" }
           {ui.capacityEvidence}
         </div>
       )}
-    </section>
+    </ZCard>
   );
 }
 

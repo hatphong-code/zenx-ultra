@@ -16,7 +16,7 @@ import SectionLabel from "../components/ui/SectionLabel";
 import ScoreBar     from "../components/ui/ScoreBar";
 import ErrorBanner  from "../components/ui/ErrorBanner";
 import SaveButton   from "../components/ui/SaveButton";
-import { Button, EmptyState, PageHeader, TabBar, ZCard } from "../components/ui";
+import { Button, EmptyState, HelperText, Kicker, MetricLabel, MetricValue, PageHeader, StatusBadge, TabBar, ZCard } from "../components/ui";
 import RaceOutcomePanel from "../components/RaceOutcomePanel";
 import ChecklistPage    from "./ChecklistPage";
 import { recomputeRaceCampaign } from "../lib/flows/raceCampaignFlow";
@@ -1428,11 +1428,11 @@ function OfflineRaceControl({ uid, race, prediction, fueling, carry, checkpoints
       <div style={{ display:"flex", justifyContent:"space-between", gap:"var(--z-space-25)", alignItems:"center" }}>
         <div>
           <SectionLabel>{lang === "vi" ? "RACE-DAY OFFLINE" : "RACE-DAY OFFLINE"}</SectionLabel>
-          <p style={{ margin:0, color:"var(--z-muted)", fontSize:11, lineHeight:1.5 }}>
+          <HelperText style={{ fontSize:11, lineHeight:1.5 }}>
             {existing
               ? (lang === "vi" ? `Đã lưu ${new Date(existing.savedAt).toLocaleString("vi-VN")}` : `Saved ${new Date(existing.savedAt).toLocaleString()}`)
               : (lang === "vi" ? "Lưu prediction, checkpoint, fueling và gear trên thiết bị này." : "Keep prediction, checkpoints, fueling and gear on this device.")}
-          </p>
+          </HelperText>
           {existing && freshness.requiresUpdate && <div style={{ color:"var(--z-amber)", fontSize:10, fontFamily: "var(--z-font-body)", marginTop:"var(--z-space-1)" }}>{lang === "vi" ? "BUNDLE CẦN CẬP NHẬT" : "BUNDLE UPDATE REQUIRED"} · {freshness.reasons.join(" · ")}</div>}
         </div>
         <div style={{ display:"flex", gap:"var(--z-space-15)", flexShrink:0 }}>
@@ -1440,7 +1440,7 @@ function OfflineRaceControl({ uid, race, prediction, fueling, carry, checkpoints
           {existing && <Button variant="danger" disabled={busy} onClick={remove}>{lang === "vi" ? "XÓA" : "REMOVE"}</Button>}
         </div>
       </div>
-      {message && <div style={{ marginTop:"var(--z-space-2)", color:"var(--z-accent)", fontSize:10, fontFamily: "var(--z-font-body)" }}>{message}</div>}
+      {message && <HelperText as="div" color="var(--z-accent)" style={{ marginTop:"var(--z-space-2)", fontSize:10 }}>{message}</HelperText>}
     </ZCard>
   );
 }
@@ -1461,11 +1461,11 @@ function RaceContextStrip({ race, lifecycle, lang, onJourney, onPreparation }) {
     <div style={{ display:"grid", gridTemplateColumns:"minmax(0,1fr) auto", gap:"var(--z-space-3)", alignItems:"center", padding:"var(--z-space-25) var(--z-space-3)", marginBottom:"var(--z-space-3)", border:"1px solid var(--z-border-muted)", borderRadius:"var(--z-radius-md)", background:"var(--z-panel)" }}>
       <div style={{ minWidth:0 }}>
         <div style={{ display:"flex", gap:"var(--z-space-15)", alignItems:"center", marginBottom:"var(--z-space-1)" }}>
-          <span style={{ color:commitment === "registered" ? "var(--z-accent)" : "var(--z-indigo)", fontSize:9, fontFamily: "var(--z-font-body)", letterSpacing:"0.1em" }}>{String(commitment).toUpperCase()}</span>
-          {Number.isFinite(days) && <span style={{ color:"var(--z-t1)", fontSize:11, fontFamily:"var(--z-font-serif)" }}>{days === 0 ? "RACE DAY" : `D-${Math.max(0, days)}`}</span>}
+          <StatusBadge color={commitment === "registered" ? "var(--z-accent)" : "var(--z-indigo)"} style={{ minHeight:16, padding:"var(--z-space-05) var(--z-space-15)" }}>{String(commitment).toUpperCase()}</StatusBadge>
+          {Number.isFinite(days) && <MetricValue style={{ fontSize:11 }}>{days === 0 ? "RACE DAY" : `D-${Math.max(0, days)}`}</MetricValue>}
         </div>
-        <div style={{ color:"var(--z-t1)", fontSize:13, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{race.name ?? race._snapshot?.name}</div>
-        <div style={{ color:"var(--z-muted)", fontSize:10, lineHeight:1.5, marginTop:"var(--z-space-1)" }}>{phaseCopy}</div>
+        <MetricValue as="div" style={{ fontSize:13, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{race.name ?? race._snapshot?.name}</MetricValue>
+        <HelperText as="div" style={{ fontSize:10, lineHeight:1.5, marginTop:"var(--z-space-1)" }}>{phaseCopy}</HelperText>
       </div>
       <Button onClick={preparationOpen ? onPreparation : onJourney}>{preparationOpen ? (lang === "vi" ? "CHUẨN BỊ" : "PREPARE") : (lang === "vi" ? "HÀNH TRÌNH" : "JOURNEY")}</Button>
     </div>

@@ -14,6 +14,7 @@ import {
   subscribeRecentActivity,
   subscribeDashboardState,
 } from "../../lib/db/adminSummaryDb";
+import { AdminKicker, AdminMetric } from "./AdminPrimitives";
 
 // ─── Design tokens (Topo Atlas) ─────────────────────────────────────────────
 const T = {
@@ -214,12 +215,8 @@ function StatCard({ icon, value, label, color, sub, delta, spark }) {
     >
       <div style={{ position:"absolute", top:0, left:0, right:0, height:2, background:color, opacity:0.7 }} />
       {spark && <Sparkline points={spark} color={color} />}
-      <div style={{ fontSize:10, color:T.inkMute, letterSpacing:"0.1em", textTransform:"uppercase", fontFamily:"'Space Grotesk',sans-serif" }}>
-        {label}
-      </div>
-      <div style={{ fontSize:26, fontWeight:700, color, fontFamily:"'Space Grotesk',sans-serif", lineHeight:1.1 }}>
-        {value ?? "-"}
-      </div>
+      <AdminKicker color={T.inkMute} style={{ fontSize:10 }}>{label}</AdminKicker>
+      <AdminMetric value={value ?? "-"} label="" color={color} style={{ marginTop: "-2px" }} />
       <div style={{ fontSize:10, color:T.inkMute, fontFamily:"'IBM Plex Sans',sans-serif", display:"flex", alignItems:"center", gap: "var(--z-space-15)" }}>
         {delta != null && (
           <span style={{ color:deltaColor, fontWeight:600 }}>

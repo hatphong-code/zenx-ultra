@@ -1083,6 +1083,8 @@ export default function TrainingPage({ uid, initialTab, initialSessionDraft, onC
   const [stravaConnected,   setStravaConnected]   = useState(false);
   const [activityBackfill,  setActivityBackfill]  = useState(false);
   const [activityFilter,    setActivityFilter]    = useState('7d');
+  const [historyView,       setHistoryView]       = useState("weeks");
+  const [visibleWeekCount,  setVisibleWeekCount]  = useState(6);
   const [strengthEnrichDrafts, setStrengthEnrichDrafts] = useState({});
   const [strengthEnrichSaving, setStrengthEnrichSaving] = useState(null);
   const backfilledRef = useRef(false);
@@ -2263,18 +2265,56 @@ export default function TrainingPage({ uid, initialTab, initialSessionDraft, onC
       {/* ── HISTORY ── */}
       {mode === "history" && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ paddingBottom: 32 }}>
-          <SectionLabel>{t.training.weeklySigs}</SectionLabel>
+          <SectionLabel>{t.training.history}</SectionLabel>
           <div style={{ ...F.miniNote, marginBottom:12 }}>{t.training.historyRole}</div>
-          {weeks.length === 0
-            ? <p style={F.empty}>{t.training.noWeekly}</p>
-            : weeks.map((wk, i) => (
-                <WeekCard key={wk.weekId} wk={wk} prevScore={weeks[i + 1]?._features?.overallWeeklyReadiness} i={i} t={t} defaultExpanded={i === 0}/>
-              ))
-          }
+
+          <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:6, marginBottom:14 }}>
+            {[
+              ["weeks", lang === "vi" ? "TUẦN" : "WEEKS"],
+              ["activities", lang === "vi" ? "HOẠT ĐỘNG" : "ACTIVITIES"],
+            ].map(([key, label]) => (
+              <button key={key} onClick={() => setHistoryView(key)}
+                style={{
+                  padding:"9px 10px",
+                  borderRadius:7,
+                  border:`1px solid ${historyView === key ? "var(--z-accent)" : "var(--z-border-muted)"}`,
+                  background:historyView === key ? "rgba(var(--z-accent-rgb), 0.1)" : "var(--z-panel)",
+                  color:historyView === key ? "var(--z-accent)" : "var(--z-muted)",
+                  fontSize:11,
+                  fontFamily:"monospace",
+                  letterSpacing:"0.1em",
+                  cursor:"pointer",
+                }}>
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {historyView === "weeks" && (<>
+            <SectionLabel>{t.training.weeklySigs}</SectionLabel>
+            {weeks.length === 0
+              ? <p style={F.empty}>{t.training.noWeekly}</p>
+              : <>
+                  {weeks.slice(0, visibleWeekCount).map((wk, i) => (
+                    <WeekCard key={wk.weekId} wk={wk} prevScore={weeks[i + 1]?._features?.overallWeeklyReadiness} i={i} t={t} defaultExpanded={i === 0}/>
+                  ))}
+                  {visibleWeekCount < weeks.length && (
+                    <button onClick={() => setVisibleWeekCount(c => Math.min(c + 6, weeks.length))}
+                      style={{ width:"100%", marginTop:6, marginBottom:8, padding:"9px 0",
+                        border:"1px dashed var(--z-border-muted)", borderRadius:8,
+                        background:"transparent", color:"var(--z-dim)", fontSize:11,
+                        fontFamily:"monospace", letterSpacing:"0.08em", cursor:"pointer" }}>
+                      {lang === "vi" ? `XEM THÊM ${weeks.length - visibleWeekCount} TUẦN` : `SHOW ${weeks.length - visibleWeekCount} MORE WEEKS`}
+                    </button>
+                  )}
+                </>
+            }
+          </>)}
 
           {/* ── Activity Log — unified (synced + manual), chronological ─── */}
+          {historyView === "activities" && (<>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center",
-            marginTop: 28, marginBottom: 10 }}>
+            marginTop: 0, marginBottom: 10 }}>
             <SectionLabel style={{ margin: 0 }}>
               {t.training.activityHistory}
               {activityBackfill && (
@@ -2518,6 +2558,7 @@ export default function TrainingPage({ uid, initialTab, initialSessionDraft, onC
               </>
             );
           })()}
+          </>)}
         </motion.div>
       )}
     </div>

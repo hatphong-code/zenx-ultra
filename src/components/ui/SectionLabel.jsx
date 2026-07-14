@@ -60,10 +60,10 @@ function LabelHint({ hint }) {
 
 const defaultLabelStyle = (color) => ({
   fontSize: "var(--z-text-md)",
-  letterSpacing: "var(--z-tracking-caps)",
+  letterSpacing: "var(--z-tracking-label)",
   fontFamily: "var(--z-font-body)",
   fontWeight: 800,
-  marginBottom: "var(--z-space-2)",
+  marginBottom: "var(--z-space-15)",
   marginTop: "var(--z-space-1)",
   color: color ?? "var(--z-t1)",
   textTransform: "uppercase",
@@ -83,12 +83,12 @@ export default function SectionLabel({
     return (
       <div style={{
         display: "flex", alignItems: "center", gap: "var(--z-space-2)",
-        marginBottom: "var(--z-space-2)", marginTop: "var(--z-space-3)",
+        marginBottom: "var(--z-space-15)", marginTop: "var(--z-space-3)",
         ...style,
       }}>
         <div style={{ width: 3, height: "var(--z-space-3)", borderRadius: "var(--z-radius-sm)", background: "var(--z-accent)", flexShrink: 0 }}/>
         <p style={{
-          fontSize: "var(--z-text-xs)", letterSpacing: "var(--z-tracking-caps)",
+          fontSize: "var(--z-text-xs)", letterSpacing: "var(--z-tracking-label)",
           fontFamily: "var(--z-font-body)", fontWeight: 800,
           color: color ?? "var(--z-t1)",
           margin: 0, textTransform: "uppercase",
@@ -103,9 +103,9 @@ export default function SectionLabel({
   // "panel" variant: larger section title (use for top-level page sections)
   if (variant === "panel") {
     const panelStyle = {
-        fontSize: "var(--z-text-md)", letterSpacing: "var(--z-tracking-caps)",
+        fontSize: "var(--z-text-md)", letterSpacing: "var(--z-tracking-label)",
         fontFamily: "var(--z-font-body)", fontWeight: 800,
-        marginBottom: "var(--z-space-3)", marginTop: "var(--z-space-5)",
+        marginBottom: "var(--z-space-25)", marginTop: "var(--z-space-5)",
         color: color ?? "var(--z-t1)",
         textTransform: "uppercase",
       };

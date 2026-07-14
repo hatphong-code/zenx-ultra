@@ -74,6 +74,7 @@ export function applyThemeVars(mode = "dark", target, palette = "brand") {
   el.style.setProperty("--z-tracking-normal", tk.trackingNormal);
   el.style.setProperty("--z-tracking-wide", tk.trackingWide);
   el.style.setProperty("--z-tracking-caps", tk.trackingCaps);
+  el.style.setProperty("--z-tracking-label", tk.trackingLabel);
 
   el.style.setProperty("--z-space-0", tk.space0);
   el.style.setProperty("--z-space-05", tk.space05);
@@ -137,6 +138,7 @@ export function themeVarStyle(mode = "dark", palette = "brand") {
   out["--z-tracking-normal"] = tk.trackingNormal;
   out["--z-tracking-wide"] = tk.trackingWide;
   out["--z-tracking-caps"] = tk.trackingCaps;
+  out["--z-tracking-label"] = tk.trackingLabel;
   out["--z-space-0"] = tk.space0;
   out["--z-space-05"] = tk.space05;
   out["--z-space-1"] = tk.space1;

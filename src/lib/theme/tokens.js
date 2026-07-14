@@ -62,6 +62,7 @@ export const TYPOGRAPHY = {
   trackingNormal: "0.03em",
   trackingWide: "0.06em",
   trackingCaps: "0.08em",
+  trackingLabel: "0.105em",
 };
 
 export const SPACING = {

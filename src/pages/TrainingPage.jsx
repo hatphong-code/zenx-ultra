@@ -20,7 +20,7 @@ import SectionLabel from "../components/ui/SectionLabel";
 import ErrorBanner  from "../components/ui/ErrorBanner";
 import SaveButton   from "../components/ui/SaveButton";
 import ScoreBar     from "../components/ui/ScoreBar";
-import { HelperText, MetricLabel, MetricValue, PageHeader, TabBar } from "../components/ui";
+import { HelperText, Kicker, MetricLabel, MetricValue, PageHeader, TabBar } from "../components/ui";
 
 // ── Score status ───────────────────────────────────────────────────────────────
 function scoreStatus(score, invert = false, t = null) {
@@ -541,7 +541,7 @@ function LoadStatusCard({ current, weeks, lang, isCurrentWeek = false }) {
     <section style={F.statusCard}>
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", gap: "var(--z-space-3)" }}>
         <div>
-          <div style={F.kicker}>{copy.loadKicker}</div>
+          <Kicker as="div" tone="bright">{copy.loadKicker}</Kicker>
           <div style={{ fontSize:10, color:"var(--z-dim)", fontFamily:"var(--z-font-mono)", letterSpacing:"0.08em", marginTop: "var(--z-space-1)" }}>
             ACWR · 7d ÷ 28d {isCurrentWeek ? `· ${copy.provisional}` : ""}
           </div>
@@ -733,7 +733,7 @@ function IntensityPanel({ activities, t }) {
   return (
     <section style={F.chartCard}>
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom: "var(--z-space-35)" }}>
-        <div style={F.kicker}>{t.training.timeBased}</div>
+        <Kicker as="div" tone="bright">{t.training.timeBased}</Kicker>
         <span style={{ ...F.badge, color:good ? "var(--z-accent)" : "var(--z-amber)", borderColor:good ? "rgba(var(--z-accent-rgb), .35)" : "rgba(var(--z-amber-rgb), .35)" }}>
           {good ? t.training.polarizationGood : t.training.needsBalance} · {pct.easy}/{pct.hard}
         </span>
@@ -1554,7 +1554,7 @@ export default function TrainingPage({ uid, initialTab, initialSessionDraft, ini
           {/* Progress header card */}
           <section style={F.progressCard}>
             <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap: "var(--z-space-25)", marginBottom: "var(--z-space-3)" }}>
-              <span style={F.kicker}>{overviewCopy.completedThisWeek} · {overviewCopy.weekInProgress}</span>
+              <Kicker tone="bright">{overviewCopy.completedThisWeek} · {overviewCopy.weekInProgress}</Kicker>
               <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily:"var(--z-font-mono)" }}>
                 {kmPct != null ? `${kmPct}%` : overviewCopy.noTarget}
               </span>
@@ -2615,7 +2615,6 @@ const F = {
   histCard:  { background: "var(--z-panel)", border: "1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-md)", padding: "var(--z-space-35) var(--z-space-4)", marginBottom: "var(--z-space-2)" },
   empty:     { fontSize: 13, color: "var(--z-dim)", fontFamily: "var(--z-font-body)", textAlign: "center", padding: "var(--z-space-6) var(--z-space-0)", letterSpacing: "0.04em" },
   miniNote:  { color:"var(--z-dim)", fontSize:11, lineHeight:1.5, fontFamily:"var(--z-font-mono)", letterSpacing:"0.02em" },
-  kicker:    { fontSize: 10, color: "var(--z-muted)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.16em", fontWeight: 700 },
   badge:     { fontSize: 10, fontFamily: "var(--z-font-mono)", letterSpacing: "0.08em", border: "1px solid", borderRadius: "var(--z-radius-sm)", padding: "var(--z-space-1) var(--z-space-2)", fontWeight: 700 },
   progressCard:{ background: "var(--z-panel)", border: "1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-35) var(--z-space-4)", marginBottom: "calc(var(--z-space-4) + var(--z-space-1))" },
   statusCard:{ background: "var(--z-panel)", border: "1px solid var(--z-border-muted)", borderRadius: "var(--z-radius-lg)", padding: "calc(var(--z-space-4) + var(--z-space-1)) var(--z-space-4)", marginBottom: "calc(var(--z-space-4) + var(--z-space-1))" },

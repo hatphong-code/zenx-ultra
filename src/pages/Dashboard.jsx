@@ -6,14 +6,14 @@ import { useLang } from "../lib/i18n";
 import { getAthleteProfile } from "../lib/db/profileDb";
 import { ensureUserDoc } from "../lib/db/userDb";
 import { getRaces } from "../lib/db/userRaceDb";
-import { getRecentWeeklySignals, aggregateWeekFromSessionSignals, getActivePlan, getWeeklySignalsRecent } from "../lib/db/trainingDb";
+import { getRecentWeeklySignals, aggregateWeekFromSessionSignals, getActivePlan, getWeeklySignalsRecent, enrichStrengthActivity, writeWeeklySignalsFromSessionSignals } from "../lib/db/trainingDb";
 import { detectTrainingBlock } from "../lib/engines/blockEngine";
 import BlockBadge from "../components/ui/BlockBadge";
 import { computeInjuryPreventionSignal, computeWeeklyFeatures } from "../lib/engines/signalEngine";
 import { buildHomeLoadInsight, buildHomeWeekSeries, selectHomeOverviewContext } from "../lib/engines/homeOverviewEngine";
 import { buildHomeActions } from "../lib/engines/homeActionEngine";
 import { matchPlanToActuals } from "../lib/engines/planEngine";
-import { getSessionSignalsRecent } from "../lib/db/integrationDb";
+import { getActivitiesForDisplay, getSessionSignalsRecent } from "../lib/db/integrationDb";
 import { aggregateAthleteQuals, QUAL_SYSTEMS, getQualBadges, UTMB_CAT_COLOR } from "../lib/engines/qualificationSystems.js";
 import { toNum, getWeekId } from "../lib/utils";
 import { doc, getDoc } from "firebase/firestore";
@@ -163,6 +163,58 @@ const HOME_SUMMARY_FALLBACK = {
   recoveryQuality: 7,
   acwr: 1.18,
 };
+
+const STRENGTH_ENRICH_OPTIONS = [
+  ["legs", "L", "Legs"],
+  ["core", "C", "Core"],
+  ["calves", "V", "Calves"],
+  ["glutes", "G", "Glutes"],
+  ["posterior_chain", "P", "Posterior"],
+  ["upper", "U", "Upper"],
+  ["mobility", "M", "Mobility"],
+  ["full_body", "F", "Full Body"],
+];
+
+function isStrengthActivity(activity) {
+  const raw = [
+    activity?.activityType,
+    activity?.type,
+    activity?.sportType,
+    activity?.rawType,
+  ].filter(Boolean).join(" ").toLowerCase();
+  return raw.includes("strength") || raw.includes("weighttraining") || raw.includes("weight_training");
+}
+
+function needsStrengthFocus(activity) {
+  const focus = activity?.strengthFocus ?? activity?.userEnrichment?.strengthFocus ?? [];
+  return isStrengthActivity(activity) && (!Array.isArray(focus) || focus.length === 0);
+}
+
+function activityStartDate(activity) {
+  return timestampToDate(activity?.startDateLocal) ?? timestampToDate(activity?.startDate) ?? timestampToDate(activity?.date);
+}
+
+function isBeforeToday(activity) {
+  const date = activityStartDate(activity);
+  if (!date) return false;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return date < today;
+}
+
+function strengthFocusLabel(key, lang = "en") {
+  const labels = {
+    legs: lang === "vi" ? "Chân" : "Legs",
+    core: lang === "vi" ? "Core" : "Core",
+    calves: lang === "vi" ? "Bắp chân" : "Calves",
+    glutes: lang === "vi" ? "Mông" : "Glutes",
+    posterior_chain: lang === "vi" ? "Chuỗi sau" : "Posterior",
+    upper: lang === "vi" ? "Thân trên" : "Upper",
+    mobility: lang === "vi" ? "Mobility" : "Mobility",
+    full_body: lang === "vi" ? "Toàn thân" : "Full Body",
+  };
+  return labels[key] ?? key;
+}
 
 // â”€â”€ Provider Sync Pill â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // Shows provider logo in header with spinning green ring when syncing.
@@ -497,7 +549,7 @@ export default function Dashboard({ user, onSignOut }) {
             exit={{ opacity: 0, y: -3 }} transition={{ duration: 0.16 }}
             style={{ minHeight: "100%" }}>
             <Suspense fallback={<SplashPanel />}>
-              {tab === "overview" && <OverviewPage user={user} profile={profile} ready={ready} goTo={goToTab}/>}
+              {tab === "overview" && <OverviewPage user={user} profile={profile} ready={ready} goTo={goToTab} syncStatus={syncStatus}/>}
               {tab === "training" && (hasProfile ? <TrainingPage uid={user?.uid} initialTab={navigationIntent?.subTab} initialSessionDraft={navigationIntent?.sessionDraft} onCoachTrigger={() => goToTab("coach", { subTab:"plan" })}/> : <Gate label="Signal Engine" goTo={goToTab}/>)}
               {tab === "race"     && (hasProfile ? <RacePage     uid={user?.uid} initialTab={navigationIntent?.subTab} initialRaceId={navigationIntent?.raceId}/> : <Gate label="Race Intelligence" goTo={goToTab}/>)}
               {tab === "coach"    && (hasProfile ? <CoachPage    uid={user?.uid} initialTab={navigationIntent?.subTab ?? "week"} initialPrompt={navigationIntent?.initialPrompt}/> : <Gate label="AI Coach" goTo={goToTab}/>)}
@@ -619,7 +671,7 @@ function ApfBadge({ assessment, lang }) {
   );
 }
 
-function OverviewPage({ user, profile, ready, goTo }) {
+function OverviewPage({ user, profile, ready, goTo, syncStatus }) {
   const { t, lang }  = useLang();
   const f      = profile?._features;
   const name   = user?.displayName?.split(" ")[0] ?? "Athlete";
@@ -644,8 +696,29 @@ function OverviewPage({ user, profile, ready, goTo }) {
   const [hasActivePlan, setHasActivePlan] = useState(false);
   const [planStatusReady, setPlanStatusReady] = useState(false);
   const [blockResult,  setBlockResult]  = useState(null); // Training Block Engine output
+  const [pendingStrengthFocus, setPendingStrengthFocus] = useState([]);
+  const [strengthFocusDrafts, setStrengthFocusDrafts] = useState({});
+  const [strengthFocusSaving, setStrengthFocusSaving] = useState(null);
+  const [strengthFocusRefreshKey, setStrengthFocusRefreshKey] = useState(0);
 
   const [showBanner, setShowBanner] = useState(false);
+
+  useEffect(() => {
+    if (!user?.uid || !profile) {
+      setPendingStrengthFocus([]);
+      return;
+    }
+    let cancelled = false;
+    getActivitiesForDisplay(db, user.uid, 30)
+      .then(activities => {
+        if (cancelled) return;
+        setPendingStrengthFocus(activities.filter(needsStrengthFocus));
+      })
+      .catch(() => {
+        if (!cancelled) setPendingStrengthFocus([]);
+      });
+    return () => { cancelled = true; };
+  }, [user?.uid, profile, syncStatus?.status, syncStatus?.lastAt, strengthFocusRefreshKey]);
 
   useEffect(() => {
     if (!user?.uid || !profile) return;
@@ -841,6 +914,35 @@ function OverviewPage({ user, profile, ready, goTo }) {
         : "prepare";
     goTo("race", { subTab, raceId: raceDayIntel.raceId });
   };
+  const saveDashboardStrengthFocus = async activity => {
+    const selected = strengthFocusDrafts[activity.id] ?? [];
+    if (!selected.length) return;
+    setStrengthFocusSaving(activity.id);
+    try {
+      await enrichStrengthActivity(user.uid, activity.id, { strengthFocus: selected });
+      const d = activityStartDate(activity) ?? new Date();
+      await writeWeeklySignalsFromSessionSignals(user.uid, getWeekId(d)).catch(() => null);
+      aggregateWeekFromSessionSignals(user.uid, currentWeekId)
+        .then(agg => { if (agg) setLiveWeekAgg(agg); })
+        .catch(() => {});
+      setPendingStrengthFocus(prev => prev.filter(item => item.id !== activity.id));
+      setStrengthFocusDrafts(prev => {
+        const next = { ...prev };
+        delete next[activity.id];
+        return next;
+      });
+      setStrengthFocusRefreshKey(v => v + 1);
+    } catch (e) {
+      console.warn("save dashboard strength focus", e);
+    } finally {
+      setStrengthFocusSaving(null);
+    }
+  };
+  const overdueStrengthFocus = pendingStrengthFocus.filter(isBeforeToday);
+  const freshStrengthFocus = pendingStrengthFocus.filter(activity => !isBeforeToday(activity));
+  const updateStrengthDraft = (activityId, value) => {
+    setStrengthFocusDrafts(prev => ({ ...prev, [activityId]: value }));
+  };
 
   return (
     <div style={P.page}>
@@ -914,6 +1016,16 @@ function OverviewPage({ user, profile, ready, goTo }) {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <StrengthFocusNudge
+        activities={freshStrengthFocus}
+        drafts={strengthFocusDrafts}
+        onDraftChange={updateStrengthDraft}
+        onSave={saveDashboardStrengthFocus}
+        savingId={strengthFocusSaving}
+        lang={lang}
+        onOpenHistory={() => goTo("training", { subTab: "history" })}
+      />
 
       {/* Score cards */}
       {f && (
@@ -1021,9 +1133,19 @@ function OverviewPage({ user, profile, ready, goTo }) {
             </motion.div>
           </section>
 
-          {actionsReady && contextualActions.nextActions.length > 0 && (
+          {actionsReady && (overdueStrengthFocus.length > 0 || contextualActions.nextActions.length > 0) && (
             <>
               <SectionLabel>{t.overview.nextActions}</SectionLabel>
+              <StrengthFocusNudge
+                activities={overdueStrengthFocus}
+                drafts={strengthFocusDrafts}
+                onDraftChange={updateStrengthDraft}
+                onSave={saveDashboardStrengthFocus}
+                savingId={strengthFocusSaving}
+                lang={lang}
+                overdue
+                onOpenHistory={() => goTo("training", { subTab: "history" })}
+              />
               <div style={P.actionList}>
                 {contextualActions.nextActions.map(action => {
                   const copy = actionCopy(action);
@@ -1182,6 +1304,115 @@ function WeekStat({ value, unit, label, valueCol }) {
 }
 function WeekStatDivider() {
   return <div style={{ width: 1, height: 32, background: "var(--z-border-muted)", flexShrink: 0 }} />;
+}
+
+function StrengthFocusChipGroup({ activityId, values, onChange, lang }) {
+  const selected = new Set(values);
+  return (
+    <div style={P.strengthChipGroup}>
+      {STRENGTH_ENRICH_OPTIONS.map(([key, icon]) => {
+        const on = selected.has(key);
+        return (
+          <button
+            key={key}
+            type="button"
+            onClick={() => {
+              const next = new Set(selected);
+              on ? next.delete(key) : next.add(key);
+              onChange(activityId, Array.from(next));
+            }}
+            style={{
+              ...P.strengthChip,
+              borderColor: on ? "color-mix(in srgb, var(--z-indigo) 55%, transparent)" : "var(--z-border-muted)",
+              color: on ? "var(--z-indigo)" : "var(--z-dim)",
+              background: on ? "color-mix(in srgb, var(--z-indigo) 9%, transparent)" : "transparent",
+            }}
+          >
+            {icon} {on ? "✓ " : ""}{strengthFocusLabel(key, lang)}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function StrengthFocusNudge({ activities, drafts, onDraftChange, onSave, savingId, lang, overdue = false, onOpenHistory }) {
+  if (!activities.length) return null;
+  const visible = activities.slice(0, overdue ? 2 : 3);
+  const title = overdue
+    ? (lang === "vi" ? "CẦN BỔ SUNG NHÓM CƠ" : "STRENGTH FOCUS NEEDED")
+    : (lang === "vi" ? "STRENGTH VỪA ĐỒNG BỘ" : "SYNCED STRENGTH WORK");
+  const desc = overdue
+    ? (lang === "vi"
+      ? "Một số bài sức mạnh từ ngày trước chưa có nhóm cơ. Bổ sung để Coach hiểu đúng tải hỗ trợ."
+      : "Some previous strength sessions are missing muscle focus. Add it so Coach can read support load correctly.")
+    : (lang === "vi"
+      ? "Strava đã ghi nhận bài sức mạnh nhưng chưa có nhóm cơ. Bạn có thể bổ sung nhanh tại đây."
+      : "Strava synced strength work without muscle focus. You can enrich it here.");
+
+  return (
+    <motion.section
+      style={{
+        ...P.strengthNudge,
+        borderColor: overdue ? "rgba(var(--z-amber-rgb), 0.32)" : "rgba(var(--z-indigo-rgb), 0.26)",
+      }}
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+    >
+      <div style={P.strengthNudgeTop}>
+        <div>
+          <p style={{ ...P.strengthNudgeKicker, color: overdue ? "var(--z-amber)" : "var(--z-indigo)" }}>{title}</p>
+          <p style={P.strengthNudgeDesc}>{desc}</p>
+        </div>
+        {activities.length > visible.length && (
+          <span style={P.strengthCount}>+{activities.length - visible.length}</span>
+        )}
+      </div>
+      <div style={P.strengthActivityList}>
+        {visible.map(activity => {
+          const date = activityStartDate(activity);
+          const selected = drafts[activity.id] ?? [];
+          return (
+            <div key={activity.id} style={P.strengthActivityCard}>
+              <div style={P.strengthActivityHead}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={P.strengthActivityName}>{activity.name ?? activity.title ?? (lang === "vi" ? "Bài sức mạnh" : "Strength session")}</div>
+                  <div style={P.strengthActivityMeta}>
+                    {date ? date.toLocaleDateString(lang === "vi" ? "vi-VN" : "en-US", { day:"2-digit", month:"2-digit" }) : "—"}
+                    {(activity.durationSec || activity.movingTimeSec) ? ` · ${Math.round((activity.durationSec ?? activity.movingTimeSec) / 60)}'` : ""}
+                    {activity.calories ? ` · ${Math.round(activity.calories)} kcal` : ""}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={!selected.length || savingId === activity.id}
+                  onClick={() => onSave(activity)}
+                  style={{
+                    ...P.strengthSaveBtn,
+                    opacity: selected.length && savingId !== activity.id ? 1 : 0.48,
+                    cursor: selected.length && savingId !== activity.id ? "pointer" : "default",
+                  }}
+                >
+                  {savingId === activity.id ? "..." : (lang === "vi" ? "LƯU" : "SAVE")}
+                </button>
+              </div>
+              <StrengthFocusChipGroup
+                activityId={activity.id}
+                values={selected}
+                onChange={onDraftChange}
+                lang={lang}
+              />
+            </div>
+          );
+        })}
+      </div>
+      {onOpenHistory && (
+        <button type="button" style={P.strengthHistoryBtn} onClick={onOpenHistory}>
+          {lang === "vi" ? "MỞ LỊCH SỬ HOẠT ĐỘNG" : "OPEN ACTIVITY HISTORY"} <Ic.Chevron />
+        </button>
+      )}
+    </motion.section>
+  );
 }
 
 function SCard({ label, val, col, status, hint }) {
@@ -1736,6 +1967,20 @@ const P = {
   actionIconWrap: { width:34,height:34,borderRadius:8,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0 },
   actionLabel: { display:"block",fontSize:13,color:"var(--z-t1)",fontFamily:"monospace",marginBottom:2 },
   actionHint:  { display:"block",fontSize:11,color:"var(--z-muted)",letterSpacing:"0.08em",fontFamily:"monospace" },
+  strengthNudge:{ background:"var(--z-card)",border:"1px solid",borderRadius:10,padding:"13px 14px",display:"flex",flexDirection:"column",gap:10 },
+  strengthNudgeTop:{ display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:10 },
+  strengthNudgeKicker:{ margin:0,fontSize:10,letterSpacing:"0.14em",fontFamily:"var(--z-font-mono)",fontWeight:800 },
+  strengthNudgeDesc:{ margin:"5px 0 0",fontSize:11,color:"var(--z-muted)",fontFamily:"var(--z-font-mono)",lineHeight:1.45 },
+  strengthCount:{ flexShrink:0,minWidth:28,height:24,borderRadius:999,display:"inline-flex",alignItems:"center",justifyContent:"center",border:"1px solid var(--z-border-muted)",color:"var(--z-muted)",fontSize:10,fontFamily:"var(--z-font-mono)" },
+  strengthActivityList:{ display:"flex",flexDirection:"column",gap:8 },
+  strengthActivityCard:{ padding:"10px 10px",borderRadius:8,border:"1px solid var(--z-border-muted)",background:"rgba(var(--z-bg-rgb), 0.2)" },
+  strengthActivityHead:{ display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:10,marginBottom:9 },
+  strengthActivityName:{ color:"var(--z-t1)",fontSize:12,fontFamily:"var(--z-font-mono)",fontWeight:800,letterSpacing:"0.03em",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis" },
+  strengthActivityMeta:{ marginTop:3,color:"var(--z-dim)",fontSize:10,fontFamily:"var(--z-font-mono)",letterSpacing:"0.04em" },
+  strengthChipGroup:{ display:"flex",flexWrap:"wrap",gap:6 },
+  strengthChip:{ padding:"6px 8px",borderRadius:6,border:"1px solid",fontSize:10.5,letterSpacing:"0.03em",fontFamily:"var(--z-font-mono)",background:"transparent" },
+  strengthSaveBtn:{ flexShrink:0,padding:"6px 9px",borderRadius:6,border:"1px solid rgba(var(--z-accent-rgb), 0.25)",background:"rgba(var(--z-accent-rgb), 0.08)",color:"var(--z-accent)",fontSize:10,fontFamily:"var(--z-font-mono)",fontWeight:800,letterSpacing:"0.08em" },
+  strengthHistoryBtn:{ width:"100%",display:"flex",alignItems:"center",justifyContent:"center",gap:8,padding:"8px 10px",borderRadius:7,border:"1px solid rgba(var(--z-indigo-rgb), 0.22)",background:"rgba(var(--z-indigo-rgb), 0.06)",color:"var(--z-indigo)",fontSize:10.5,fontFamily:"var(--z-font-mono)",fontWeight:800,letterSpacing:"0.07em",cursor:"pointer" },
   todayPlanStatus:{ fontSize:10,border:"1px solid",borderRadius:4,padding:"2px 7px",fontFamily:"var(--z-font-mono)",letterSpacing:"0.06em",whiteSpace:"nowrap",textTransform:"uppercase" },
   supportAction:{ width:"100%",marginTop:10,padding:"9px 11px",display:"flex",alignItems:"center",justifyContent:"space-between",borderRadius:7,border:"1px solid color-mix(in srgb, var(--z-accent) 28%, transparent)",background:"color-mix(in srgb, var(--z-accent) 7%, transparent)",color:"var(--z-accent)",fontSize:11,fontFamily:"var(--z-font-mono)",letterSpacing:"0.04em",cursor:"pointer" },
   motto:       { textAlign:"center",fontSize:10,color:"var(--z-dim)",letterSpacing:"0.08em",fontFamily:"monospace",paddingTop:8,paddingBottom:4 },

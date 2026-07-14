@@ -47,6 +47,7 @@ Latest shipped group:
 - UI foundation gate is now strict by default: `npm run audit:design` fails on hard-coded font/spacing regressions, and Admin Dashboard now consumes admin tokens/primitives for palette, font and key card structures instead of maintaining a page-local design island.
 - Front-end runtime color usage is now token-gated as well: Dashboard, Training, Coach, Race, Gear, Profile, Checklist, Login and Strava integration surfaces consume semantic CSS variables for brand/qualification/activity colors; inline hex color regressions fail `npm run audit:design` outside token/admin/legacy sources.
 - ProfilePage typography is further normalized: the Profile v2 style object now references canonical `--z-text-*` tokens for font sizes, reducing page-local typography drift without changing Profile engine/data behavior.
+- Dashboard typography is further normalized: Dashboard shell, overview cards, qualification cards, race-week helpers, signal cards and strength nudges now reference canonical `--z-text-*` tokens for font sizes without changing dashboard data behavior.
 
 ## Next planned product scope
 

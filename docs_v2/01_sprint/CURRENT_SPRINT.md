@@ -75,6 +75,7 @@ Deliver a deterministic D-7 Race Week Coach mode that protects taper and executi
 - Adjusted `SectionLabel` typography for readability across light/dark themes: section and in-card group labels now use the canonical UI/body font at heavier weight instead of the display serif.
 - Tuned `SectionLabel` rhythm after the font change: label tracking now uses a dedicated token and default label-to-card spacing is tighter so section labels stay airy without creating extra vertical gaps.
 - Standardized section-level `SectionLabel` on the thin inline accent-gradient rule; `group` remains the marker-left in-card subgroup label, while `underline` is retained only as an experimental fallback.
+- Continued user-facing label cleanup: Dashboard in-card focus/intelligence labels now use `SectionLabel variant="group"`, and Profile panel/module section headers now use the shared section-level rule label.
 
 ## Next approved product sequence
 

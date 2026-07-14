@@ -1001,7 +1001,7 @@ function OverviewPage({ user, profile, ready, goTo, syncStatus }) {
         <>
           <motion.section style={P.focusCard} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
             <span style={P.focusAccentLine} />
-            <p style={P.focusKicker}>{t.overview.todayFocus}</p>
+            <SectionLabel variant="group" style={{ marginTop: 0, marginBottom: "var(--z-space-35)" }}>{t.overview.todayFocus}</SectionLabel>
             <div style={P.focusTop}>
               <ReadinessGauge value={homeReadiness} band={homeReadinessBand} />
               <div style={P.focusText}>
@@ -1166,7 +1166,7 @@ function RaceDayIntelFeed({ feed, lang, onAction }) {
   return (
     <motion.section style={{ ...P.card, border:"1px solid color-mix(in srgb, var(--z-indigo) 28%, var(--z-border-muted))" }} initial={{ opacity:0, y:8 }} animate={{ opacity:1, y:0 }}>
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"baseline", marginBottom:"var(--z-space-25)" }}>
-        <p style={{ ...P.focusKicker, margin:"var(--z-space-0)", color:"var(--z-indigo)" }}>{isVi ? "RACE-DAY INTELLIGENCE" : "RACE-DAY INTELLIGENCE"}</p>
+        <SectionLabel variant="group" style={{ margin:"var(--z-space-0)" }}>{isVi ? "RACE-DAY INTELLIGENCE" : "RACE-DAY INTELLIGENCE"}</SectionLabel>
         <span style={{ color:"var(--z-t1)", fontFamily:"var(--z-font-serif)", fontSize:"var(--z-text-lg)" }}>{feed.daysToRace === 0 ? "RACE DAY" : `D-${feed.daysToRace}`}</span>
       </div>
       <div style={{ color:"var(--z-muted)", fontSize:"var(--z-text-sm)", fontFamily:"var(--z-font-sans)", marginBottom:"var(--z-space-25)" }}>{feed.raceName}</div>
@@ -1885,7 +1885,6 @@ const P = {
   focusTop:    { display:"flex",alignItems:"center",gap:"var(--z-space-4)" },
   focusText:   { flex:1,minWidth:0 },
   focusSub:    { fontSize:"var(--z-text-sm)",color:"var(--z-muted)",letterSpacing:"0.06em",marginBottom:"var(--z-space-1)" },
-  focusKicker: { fontSize:"var(--z-text-sm)",color:"var(--z-dim)",letterSpacing:"0.16em",fontFamily:"var(--z-font-sans)",fontWeight:500,marginBottom:"var(--z-space-35)" },
   focusTitle:  { fontSize:"var(--z-text-xl)",fontFamily:"var(--z-font-serif)",fontWeight:400,color:"var(--z-t1)",lineHeight:1.12,marginBottom:"var(--z-space-2)" },
   focusCopy:   { fontSize:"var(--z-text-md)",color:"var(--z-t2)",lineHeight:1.55,margin:"var(--z-space-0)" },
   gaugeWrap:   { position:"relative",width:132,height:132,flexShrink:0 },

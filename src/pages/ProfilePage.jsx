@@ -9,7 +9,7 @@ import { aggregateAthleteQuals } from "../lib/engines/qualificationSystems";
 import { toNum } from "../lib/utils";
 import { db } from "../firebase";
 import StravaConnect from "../components/StravaConnect";
-import { CardTitle, HelperText, Kicker } from "../components/ui";
+import { CardTitle, HelperText, Kicker, SectionLabel } from "../components/ui";
 
 const DAY_OPTIONS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const LEVELS = ["beginner", "intermediate", "advanced", "elite"];
@@ -263,7 +263,7 @@ function ProfileCenter({ uid, user, profile, learned, races, completeness, t, la
       <section style={ST.completenessCard}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--z-space-3)" }}>
           <div>
-            <div style={ST.sectionTitle}>{lang === "vi" ? "ĐỘ ĐẦY ĐỦ DỮ LIỆU" : "PROFILE COMPLETENESS"}</div>
+            <SectionLabel style={ST.sectionTitle}>{lang === "vi" ? "ĐỘ ĐẦY ĐỦ DỮ LIỆU" : "PROFILE COMPLETENESS"}</SectionLabel>
             <HelperText style={ST.muted}>{completeness.missing.length ? buildProfileGuardItems(completeness.missing.slice(0, 2), lang).map(item => item.title).join(" · ") : tr(lang, "Nền dữ liệu đủ tốt để coach.", "Enough baseline for coaching.")}</HelperText>
           </div>
           <strong style={ST.bigScore}>{completeness.score}</strong>
@@ -377,7 +377,7 @@ function ExperienceLayersPanel({ profile, learned, lang }) {
     <section style={ST.layerPanel}>
       <div style={ST.layerHead}>
         <div>
-          <div style={ST.sectionTitle}>{lang === "vi" ? "LỚP DỮ LIỆU VẬN ĐỘNG VIÊN" : "ATHLETE DATA LAYERS"}</div>
+          <SectionLabel style={ST.sectionTitle}>{lang === "vi" ? "LỚP DỮ LIỆU VẬN ĐỘNG VIÊN" : "ATHLETE DATA LAYERS"}</SectionLabel>
           <HelperText style={ST.muted}>
             {lang === "vi"
               ? "Profile v2 tách rõ dữ liệu bạn khai báo, dữ liệu app học được, và lớp engine thực sự sử dụng."
@@ -1018,7 +1018,7 @@ function DetailGrid({ rows }) {
 }
 
 function SectionHeader({ children }) {
-  return <div style={ST.sectionTitle}>{children}</div>;
+  return <SectionLabel style={ST.sectionTitle}>{children}</SectionLabel>;
 }
 
 function FormStack({ children }) {
@@ -1162,7 +1162,7 @@ const ST = {
   guardImpact: { display: "block", color: "var(--z-muted)", fontSize: "var(--z-text-xs)", lineHeight: 1.35 },
   guardCta: { color: "var(--z-accent)", fontSize: "var(--z-text-xs)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.06em" },
   guardMore: { color: "var(--z-dim)", fontSize: "var(--z-text-xs)", fontFamily: "var(--z-font-mono)", padding: "var(--z-space-05) var(--z-space-05) var(--z-space-0)" },
-  sectionTitle: { fontSize: "var(--z-text-xs)", color: "var(--z-dim)", fontFamily: "var(--z-font-mono)", letterSpacing: "0.14em", fontWeight: 800, margin: "var(--z-space-4) var(--z-space-0) var(--z-space-2)" },
+  sectionTitle: { margin: "var(--z-space-4) var(--z-space-0) var(--z-space-2)" },
   muted: { margin: "var(--z-space-1) var(--z-space-0) var(--z-space-0)", color: "var(--z-muted)", fontSize: "var(--z-text-sm)", lineHeight: 1.45 },
   bigScore: { color: "var(--z-accent)", fontSize: "var(--z-text-3xl)", fontFamily: "var(--z-font-serif)" },
   track: { height: 5, background: "var(--z-border-muted)", borderRadius: "var(--z-radius-md)", overflow: "hidden", marginTop: "var(--z-space-25)" },

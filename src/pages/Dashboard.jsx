@@ -103,7 +103,7 @@ function SectionLabel({ style, ...props }) {
     fontFamily:"var(--z-font-serif)",
     fontWeight:400,
     color:"var(--z-t1)",
-    letterSpacing:"0.04em",
+    letterSpacing:"0.08em",
     ...style,
   }} />;
 }
@@ -1247,7 +1247,7 @@ function TodayPlanSection({ items, supportActions, t, lang, onAction }) {
 
   return (
     <motion.section style={P.card} initial={{ opacity:0, y:6 }} animate={{ opacity:1, y:0 }}>
-      <p style={{ ...P.focusKicker, marginBottom:10 }}>{t.overview.todayActivity}</p>
+      <SectionLabel style={{ marginBottom:10 }}>{t.overview.todayActivity}</SectionLabel>
       {items.map((item, index) => {
         const col = TYPE_COL[item.type] ?? "var(--z-dim)";
         const typeLabel = t.coach?.planTypes?.[item.type] ?? item.type;

@@ -54,7 +54,7 @@ Latest shipped group:
 - In-card Group Label color rule: leave `SectionLabel variant="group"` uncolored. The marker is theme accent; text is neutral `--z-t1`. Use badges/scorebars/helper text for semantic status colors instead of coloring group labels.
 - `SectionLabel` readability pass: labels now use the canonical body/UI font with heavier weight across default, panel and group variants, while page titles keep the display font.
 - `SectionLabel` rhythm pass: label tracking is now driven by `--z-tracking-label`, and default/group/panel label spacing was tightened to reduce the visual gap between labels and their cards after the font change.
-- Accent section labels are available for testing: `SectionLabel variant="rule"` uses a thin inline accent-gradient rule, and `variant="underline"` uses a short bottom accent-gradient rule. Dashboard Engine Scores currently shows `underline`; Coach rule labels show the inline rule style.
+- Section-level labels are standardized on `SectionLabel variant="rule"` / default: a thin inline accent-gradient rule with the text. In-card subgroup labels use `variant="group"` with the marker-left accent. `variant="underline"` remains available only as an experimental fallback, not the active standard.
 
 ## Next planned product scope
 

@@ -74,7 +74,7 @@ const accentRuleStyle = {
   flex: 1,
   minWidth: "var(--z-space-8)",
   borderRadius: "var(--z-radius-pill)",
-  background: "linear-gradient(90deg, rgba(var(--z-accent-rgb), 0.88), rgba(var(--z-accent-rgb), 0.24), rgba(var(--z-border-rgb), 0))",
+  background: "linear-gradient(90deg, rgba(var(--z-accent-rgb), 0.72) 0%, rgba(var(--z-accent-rgb), 0.18) 42%, rgba(var(--z-border-rgb), 0) 100%)",
 };
 
 const underlineRuleStyle = {
@@ -166,13 +166,13 @@ export default function SectionLabel({
     );
   }
 
-  if (variant === "rule" || withRule || why || meta) {
+  if (variant === "rule" || variant === "default" || withRule || why || meta) {
     return (
       <div
         style={{
           display: "flex",
           alignItems: "center",
-          gap: "var(--z-space-2)",
+          gap: "var(--z-space-3)",
           marginTop: "var(--z-space-1)",
           marginBottom: "var(--z-space-15)",
           ...style,
@@ -185,6 +185,7 @@ export default function SectionLabel({
         }}>
           {children}
         </span>
+        <span aria-hidden="true" style={accentRuleStyle} />
         {(why || meta) && (
           <span style={{
             fontFamily: "var(--z-font-mono)",
@@ -197,7 +198,6 @@ export default function SectionLabel({
           </span>
         )}
         <LabelHint hint={hint} />
-        <span aria-hidden="true" style={accentRuleStyle} />
       </div>
     );
   }

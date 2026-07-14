@@ -1036,7 +1036,7 @@ function OverviewPage({ user, profile, ready, goTo, syncStatus }) {
             />
           )}
 
-          <SectionLabel variant="underline" hint={t.overview.engineScoresHint}>{t.profile.engineScores}</SectionLabel>
+          <SectionLabel variant="rule" hint={t.overview.engineScoresHint}>{t.profile.engineScores}</SectionLabel>
           <div style={P.scoreGrid}>
             <SCard
               label={t.profile.adaptation}

@@ -876,7 +876,7 @@ function RaceRoadmapPanel({ planningModule, compact = false, lang = "en" }) {
     <section style={C.roadmapBox}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "var(--z-space-25)", marginBottom: "var(--z-space-25)" }}>
         <div style={{ minWidth: 0 }}>
-          <SectionLabel variant="group" color="var(--z-accent)" style={{ marginTop: 0, marginBottom: "var(--z-space-1)" }}>{ui.planArchitecture}</SectionLabel>
+          <SectionLabel variant="group" style={{ marginTop: 0, marginBottom: "var(--z-space-1)" }}>{ui.planArchitecture}</SectionLabel>
           <div style={C.roadmapSub}>{race.name || ui.raceTarget} · {displayWeeks.length} {ui.weeksToExecute}</div>
         </div>
         <div style={C.roadmapRace}>{numFmt(race.distanceKm)}km · D+{numFmt(race.verticalGainM)}m</div>
@@ -929,7 +929,7 @@ function RaceRoadmapPanel({ planningModule, compact = false, lang = "en" }) {
         const bridge = calendar.nextConstraint;
         return (
           <div style={{ marginTop: "var(--z-space-25)", padding: "var(--z-space-25) var(--z-space-25)", borderRadius: "var(--z-radius-md)", background: tint("indigo", 0.06), border: `1px solid ${tint("indigo", 0.18)}` }}>
-            <SectionLabel variant="group" color="var(--z-indigo)" style={{ marginTop: 0, marginBottom: "var(--z-space-1)" }}>
+            <SectionLabel variant="group" style={{ marginTop: 0, marginBottom: "var(--z-space-1)" }}>
               {isVi ? "REGISTERED RACE TIẾP THEO · RÀNG BUỘC" : "NEXT REGISTERED RACE · CONSTRAINT"}
             </SectionLabel>
             <div style={{ fontSize: 11, color: "var(--z-t1)", fontFamily: "var(--z-font-mono)" }}>
@@ -994,7 +994,7 @@ function FullPlanIntelligencePanel({ planningModule, lang = "en" }) {
   return (
     <section style={C.fullIntelligence}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--z-space-25)", alignItems: "baseline", marginBottom: "var(--z-space-25)" }}>
-        <SectionLabel variant="group" color="var(--z-accent)" style={{ marginTop: 0, marginBottom: 0 }}>{ui.fullPlanIntelligence}</SectionLabel>
+        <SectionLabel variant="group" style={{ marginTop: 0, marginBottom: 0 }}>{ui.fullPlanIntelligence}</SectionLabel>
         <MetricLabel style={C.fullIntelligenceMeta}>{strategy.raceDemand?.category ?? "race plan"}</MetricLabel>
       </div>
       <div style={{ display: "flex", flexDirection: "column" }}>
@@ -1032,7 +1032,7 @@ function PlanCycleSummary({ planningModule, currentPlan, lang = "en" }) {
     <section style={C.cycleSummary}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--z-space-3)", alignItems: "flex-start" }}>
         <div style={{ minWidth: 0 }}>
-          <SectionLabel variant="group" color="var(--z-accent)" style={{ marginTop: 0 }}>{ui.racePlan}</SectionLabel>
+          <SectionLabel variant="group" style={{ marginTop: 0 }}>{ui.racePlan}</SectionLabel>
           <MetricValue as="div" style={C.cycleRace}>{race.name || ui.raceTarget}</MetricValue>
           <HelperText as="div" style={C.cycleRaceMeta}>{numFmt(race.distanceKm)}km · D+{numFmt(race.verticalGainM)}m{raceDate ? ` · ${raceDate.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}` : ""}</HelperText>
         </div>
@@ -1097,7 +1097,7 @@ function FullPlanReviewPanel({
   return (
     <section style={C.fullReviewBox}>
       <div>
-        <SectionLabel variant="group" color="var(--z-accent)" style={{ marginTop: 0 }}>{ui.reviewFullPlan}</SectionLabel>
+        <SectionLabel variant="group" style={{ marginTop: 0 }}>{ui.reviewFullPlan}</SectionLabel>
         <p style={C.fullReviewCopy}>
           {ui.reviewFullPlanCopy}
         </p>
@@ -2387,7 +2387,7 @@ export default function CoachPage({ uid, initialTab, initialPrompt }) {
 
           {hasCtx && !hasCurrentActivePlan && !hasDraftPlan && (
             <div style={{ background: "var(--z-card)", border: "1px solid var(--z-border)", borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-4)", display: "flex", flexDirection: "column", gap: "var(--z-space-3)" }}>
-              <SectionLabel variant="group" color="var(--z-accent)" style={{ marginTop: 0, marginBottom: 0 }}>{ui.fullPlanInterface}</SectionLabel>
+              <SectionLabel variant="group" style={{ marginTop: 0, marginBottom: 0 }}>{ui.fullPlanInterface}</SectionLabel>
               <span style={{ fontSize: 12, color: "var(--z-muted)", lineHeight: 1.55 }}>
                 {ui.fullPlanEmpty}
               </span>

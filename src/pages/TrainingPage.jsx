@@ -1628,7 +1628,7 @@ export default function TrainingPage({ uid, initialTab, initialSessionDraft, ini
                 borderRadius: "var(--z-radius-lg)", padding: "var(--z-space-3) var(--z-space-35)", marginBottom: "calc(var(--z-space-4) + var(--z-space-1))" }}>
                 <div style={{ display:"flex", justifyContent:"space-between",
                   alignItems:"center", gap: "var(--z-space-2)", marginBottom: "var(--z-space-25)" }}>
-                  <SectionLabel variant="group" color="var(--z-accent)" style={{ marginTop: 0, marginBottom: 0 }}>
+                  <SectionLabel variant="group" style={{ marginTop: 0, marginBottom: 0 }}>
                     {weekPlanLabels.execution ?? "THIS WEEK EXECUTION"} · {planWeekId}
                   </SectionLabel>
                   <span style={{ fontSize:11, color:"var(--z-dim)", fontFamily: "var(--z-font-body)" }}>
@@ -2027,7 +2027,7 @@ export default function TrainingPage({ uid, initialTab, initialSessionDraft, ini
           {/* Signal preview */}
           {preview && (
             <motion.div style={F.signalCard} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
-              <SectionLabel variant="group" color="var(--z-accent)" style={{ marginTop: 0 }}>{t.training.signalPreview}</SectionLabel>
+              <SectionLabel variant="group" style={{ marginTop: 0 }}>{t.training.signalPreview}</SectionLabel>
               <ScoreBar label={t.training.sigLoad}     value={preview.weeklyLoadDensity     ?? 0}/>
               <ScoreBar label={t.training.sigVert}     value={preview.verticalStressIndex   ?? 0}/>
               <ScoreBar label={t.training.sigLongRun}  value={preview.longRunReadinessScore ?? 0}/>

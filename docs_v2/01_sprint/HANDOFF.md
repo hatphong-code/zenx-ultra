@@ -51,6 +51,7 @@ Latest shipped group:
 - GearPage typography is further normalized: field helpers, list/detail cards and race-rotation text now use canonical `--z-text-*` font-size tokens without changing gear rotation/TCO logic.
 - In-card Group Label is now standardized: use `SectionLabel variant="group"` for marker-left subgroup labels inside cards/panels. Gear, Race and Training use this shared pattern; page-level section labels remain the default `SectionLabel`.
 - Coach Plan tab now follows the same group-label direction for Race Plan, Plan Architecture, Full Plan Intelligence, Full Plan Control and full-plan review labels; the duplicate ZenX mark was removed from the Coach page header.
+- In-card Group Label color rule: leave `SectionLabel variant="group"` uncolored. The marker is theme accent; text is neutral `--z-t1`. Use badges/scorebars/helper text for semantic status colors instead of coloring group labels.
 
 ## Next planned product scope
 

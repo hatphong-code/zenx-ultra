@@ -651,18 +651,18 @@ function WeekExecutionPanel({ plan, adherence, onOpenPlan, onReviewWeek, lang = 
   return (
     <section style={C.executionCard}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--z-space-25)", alignItems: "baseline", flexWrap: "wrap" }}>
-        <span style={C.executionKicker}>{plan.weekId} · {label}</span>
-        {status && <span style={C.executionStatus}>{status}</span>}
+        <Kicker color="var(--z-accent)" style={C.executionKicker}>{plan.weekId} · {label}</Kicker>
+        {status && <StatusBadge color="var(--z-accent)">{status}</StatusBadge>}
       </div>
-      <div style={C.executionTitle}>{localizePlanType(focus?.type, lang)}{focus?.day ? ` · ${localizeDay(focus.day, lang)}` : ""}</div>
+      <MetricValue as="div" style={C.executionTitle}>{localizePlanType(focus?.type, lang)}{focus?.day ? ` · ${localizeDay(focus.day, lang)}` : ""}</MetricValue>
       <div style={C.executionMetrics}>
-        <span>{numFmt(focus?.targetKm)}km</span>
-        <span>{Math.round(Number(focus?.targetDurationMin) || 0)}′</span>
-        <span>D+{numFmt(focus?.targetVertM)}m</span>
+        <MetricLabel>{numFmt(focus?.targetKm)}km</MetricLabel>
+        <MetricLabel>{Math.round(Number(focus?.targetDurationMin) || 0)}′</MetricLabel>
+        <MetricLabel>D+{numFmt(focus?.targetVertM)}m</MetricLabel>
       </div>
-      {focus?.note && <p style={C.executionNote}>{localizePlanNote(focus.note, lang)}</p>}
+      {focus?.note && <HelperText style={C.executionNote}>{localizePlanNote(focus.note, lang)}</HelperText>}
       <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--z-space-25)", alignItems: "center", flexWrap: "wrap" }}>
-        {adherence?.weekSummary && <div style={C.executionProgress}>{adherence.weekSummary.completedCount}/{adherence.weekSummary.plannedActiveCount} {ui.sessions} · {adherence.weekSummary.adherencePct}%</div>}
+        {adherence?.weekSummary && <MetricLabel as="div" color="var(--z-accent)" style={C.executionProgress}>{adherence.weekSummary.completedCount}/{adherence.weekSummary.plannedActiveCount} {ui.sessions} · {adherence.weekSummary.adherencePct}%</MetricLabel>}
         <div style={{ display: "flex", gap: "var(--z-space-2)", flexWrap: "wrap", justifyContent: "flex-end" }}>
           <button type="button" onClick={onReviewWeek} style={C.executionReviewBtn}>{ui.reviewThisWeek}</button>
           <button type="button" onClick={onOpenPlan} style={C.executionPlanBtn}>{ui.planArchitecture}</button>
@@ -994,16 +994,16 @@ function FullPlanIntelligencePanel({ planningModule, lang = "en" }) {
   return (
     <section style={C.fullIntelligence}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--z-space-25)", alignItems: "baseline", marginBottom: "var(--z-space-25)" }}>
-        <span style={C.fullIntelligenceTitle}>{ui.fullPlanIntelligence}</span>
-        <span style={C.fullIntelligenceMeta}>{strategy.raceDemand?.category ?? "race plan"}</span>
+        <Kicker color="var(--z-accent)" style={C.fullIntelligenceTitle}>{ui.fullPlanIntelligence}</Kicker>
+        <MetricLabel style={C.fullIntelligenceMeta}>{strategy.raceDemand?.category ?? "race plan"}</MetricLabel>
       </div>
       <div style={{ display: "flex", flexDirection: "column" }}>
         {rows.map((row, index) => (
           <div key={row.label} style={{ ...C.fullIntelligenceRow, borderTop: index ? "1px solid var(--z-border-muted)" : "none" }}>
-            <span style={C.fullIntelligenceLabel}>{row.label}</span>
+            <MetricLabel style={C.fullIntelligenceLabel}>{row.label}</MetricLabel>
             <div style={{ textAlign: "right", minWidth: 0 }}>
-              <div style={C.fullIntelligenceValue}>{row.value}</div>
-              <div style={C.fullIntelligenceDetail}>{row.detail}</div>
+              <MetricValue as="div" style={C.fullIntelligenceValue}>{row.value}</MetricValue>
+              <HelperText as="div" style={C.fullIntelligenceDetail}>{row.detail}</HelperText>
             </div>
           </div>
         ))}
@@ -1032,9 +1032,9 @@ function PlanCycleSummary({ planningModule, currentPlan, lang = "en" }) {
     <section style={C.cycleSummary}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--z-space-3)", alignItems: "flex-start" }}>
         <div style={{ minWidth: 0 }}>
-          <div style={C.cycleKicker}>{ui.racePlan}</div>
-          <div style={C.cycleRace}>{race.name || ui.raceTarget}</div>
-          <div style={C.cycleRaceMeta}>{numFmt(race.distanceKm)}km · D+{numFmt(race.verticalGainM)}m{raceDate ? ` · ${raceDate.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}` : ""}</div>
+          <Kicker color="var(--z-accent)" style={C.cycleKicker}>{ui.racePlan}</Kicker>
+          <MetricValue as="div" style={C.cycleRace}>{race.name || ui.raceTarget}</MetricValue>
+          <HelperText as="div" style={C.cycleRaceMeta}>{numFmt(race.distanceKm)}km · D+{numFmt(race.verticalGainM)}m{raceDate ? ` · ${raceDate.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}` : ""}</HelperText>
         </div>
         <div style={C.cycleCountdown}>
           <strong>{daysToRace ?? weeks.length}</strong>

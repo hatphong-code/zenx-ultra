@@ -63,6 +63,7 @@ Deliver a deterministic D-7 Race Week Coach mode that protects taper and executi
 - Added the design-system foundation for app-wide UI cleanup: `SectionLabel` is the single section-label source of truth; semantic typography primitives (`Kicker`, `MetricLabel`, `CardTitle`, `HelperText`, `ActionText`, `MetricValue`) and card/action/status primitives are now available through `src/components/ui`.
 - Started incremental migration of Dashboard, Training and Profile typography hotspots onto semantic primitives while preserving production layout and engine logic.
 - Continued UI foundation migration across Race, Coach, Gear and Admin: Race context/offline strips, Coach engine context, Gear cards/detail panels and Admin dashboard stat primitives now use shared semantic UI/admin primitives where safe.
+- Third UI foundation pass refined Coach execution/full-plan/cycle text semantics and Gear race-rotation card wrappers while keeping all engine behavior unchanged.
 
 ## Next approved product sequence
 

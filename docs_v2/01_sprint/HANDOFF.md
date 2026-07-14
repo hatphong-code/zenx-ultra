@@ -43,6 +43,7 @@ Latest shipped group:
 - Admin Config now includes an Affiliate foundation tab backed by `adminConfig/affiliate`: legal gate, partner-program gate, server-proxy tracking mode, attribution window, commission default and partner-domain allowlist. This is a config surface only; production affiliate tracking remains future work.
 - Design-system foundation is active: the app uses canonical two-font/spacing tokens, `SectionLabel` is the single section-label component, and semantic typography/card/action/status primitives are exported from `src/components/ui` for incremental migration. Dashboard, Training and Profile have begun moving typography hotspots onto these primitives without changing engine behavior.
 - Second UI foundation pass is deployed: Race, Coach, Gear and Admin now have initial primitive migration at safe hotspots, including Gear cards/detail panels and Admin dashboard stat primitives.
+- Third UI foundation pass refined Coach execution/full-plan/cycle text semantics and Gear race-rotation card wrappers; no engine/data behavior changed.
 
 ## Next planned product scope
 

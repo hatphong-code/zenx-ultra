@@ -335,7 +335,7 @@ export default function GearPage({ uid, athleteProfile }) {
       {subMode === "list" && (
         <motion.div initial={{ opacity:0 }} animate={{ opacity:1 }}>
           {planningRace && (rotation.primaryShoe || rotation.primaryPole || rotation.replacementIntents.length > 0) && (
-            <div style={{ background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:"var(--z-radius-lg)", padding:"var(--z-space-3) var(--z-space-35)", marginBottom:"var(--z-space-3)" }}>
+            <ZCard tone="panel" style={{ padding:"var(--z-space-3) var(--z-space-35)", marginBottom:"var(--z-space-3)" }}>
               <SectionLabel variant="group">{lang === "vi" ? "XOAY VÒNG THEO RACE" : "RACE GEAR ROTATION"}</SectionLabel>
               <div style={{ fontSize:13, color:"var(--z-t2)", marginBottom:"var(--z-space-2)" }}>{planningRace.name}</div>
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"var(--z-space-2)" }}>
@@ -344,7 +344,7 @@ export default function GearPage({ uid, athleteProfile }) {
                 {rotation.primaryPole && <div><div style={LBL}>{lang === "vi" ? "GẬY ƯU TIÊN" : "PRIMARY POLE"}</div><div style={{fontSize:13,color:"var(--z-t2)"}}>{rotation.primaryPole.name} · {Math.round(rotation.primaryPole.raceFitScore)}</div></div>}
               </div>
               {rotation.replacementIntents.length > 0 && <div style={{ marginTop:"var(--z-space-25)", fontSize:12, color:"var(--z-amber)" }}>{lang === "vi" ? "Cần lên kế hoạch thay: " : "Plan replacement: "}{rotation.replacementIntents.map(item=>item.name).join(", ")}</div>}
-            </div>
+            </ZCard>
           )}
           {currentList.length === 0 ? (
             <EmptyState

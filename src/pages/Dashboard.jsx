@@ -102,6 +102,7 @@ function SectionLabel({ style, ...props }) {
   return <BaseSectionLabel {...props} style={{
     fontFamily:"var(--z-font-serif)",
     fontWeight:400,
+    fontSize:12,
     color:"var(--z-t1)",
     letterSpacing:"0.08em",
     ...style,

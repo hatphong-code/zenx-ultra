@@ -19,7 +19,7 @@ const BLOCK_TOK = {
 const tint = (tok, a) => `rgba(var(--z-${tok}-rgb), ${a})`;
 const cvar = (tok) => `var(--z-${tok})`;
 
-export default function BlockBadge({ blockResult, t }) {
+export default function BlockBadge({ blockResult, t, fontFamily = "var(--z-font-mono)" }) {
   if (!blockResult) return null;
 
   const { currentBlock, blockWeek, blockConfidence } = blockResult;
@@ -41,19 +41,19 @@ export default function BlockBadge({ blockResult, t }) {
         background: cvar(tok), flexShrink: 0, opacity: isLowConf ? 0.4 : 1,
       }} />
       <span style={{
-        fontFamily: "var(--z-font-mono)", fontSize: 11, fontWeight: 600,
+        fontFamily, fontSize: 11, fontWeight: 600,
         letterSpacing: "0.1em", color: cvar(tok), textTransform: "uppercase",
         opacity: isLowConf ? 0.55 : 1,
       }}>
         {label}
       </span>
       {!isLowConf && (
-        <span style={{ fontFamily: "var(--z-font-mono)", fontSize: 10, color: "var(--z-dim)", letterSpacing: "0.06em" }}>
+        <span style={{ fontFamily, fontSize: 10, color: "var(--z-dim)", letterSpacing: "0.06em" }}>
           {weekLabel} {blockWeek}
         </span>
       )}
       {isLowConf && (
-        <span style={{ fontSize: 10, color: "var(--z-dim)", fontFamily: "var(--z-font-mono)" }}>~</span>
+        <span style={{ fontSize: 10, color: "var(--z-dim)", fontFamily }}>~</span>
       )}
     </div>
   );

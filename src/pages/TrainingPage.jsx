@@ -2411,6 +2411,23 @@ export default function TrainingPage({ uid, initialTab, initialSessionDraft, onC
             }).filter(s => activityTypeFilter === "all" || classifyHistoryActivity(s, "manual") === activityTypeFilter);
 
             const hasAnything = filteredSynced.length > 0 || filteredManual.length > 0;
+            const summary = {
+              count: filteredSynced.length + filteredManual.length,
+              km: round1(
+                filteredSynced.reduce((sum, act) => sum + num(act.distanceKm) + (act.distanceKm ? 0 : num(act.distance) / 1000), 0)
+                + filteredManual.reduce((sum, s) => sum + num(s.distance), 0)
+              ),
+              vert: Math.round(
+                filteredSynced.reduce((sum, act) => sum + num(act.elevationGainM ?? act.totalElevationGain), 0)
+                + filteredManual.reduce((sum, s) => sum + num(s.verticalGain), 0)
+              ),
+              sec: Math.round(
+                filteredSynced.reduce((sum, act) => sum + num(act.movingTimeSec ?? act.movingTime), 0)
+                + filteredManual.reduce((sum, s) => sum + num(s.duration) * 60, 0)
+              ),
+              strength: filteredSynced.filter(act => classifyHistoryActivity(act, "synced") === "strength").length
+                + filteredManual.filter(s => classifyHistoryActivity(s, "manual") === "strength").length,
+            };
 
             if (!hasAnything) {
               return (
@@ -2424,6 +2441,21 @@ export default function TrainingPage({ uid, initialTab, initialSessionDraft, onC
 
             return (
               <>
+                <div style={{ display:"grid", gridTemplateColumns:"repeat(5, minmax(0, 1fr))", gap:6, marginBottom:12 }}>
+                  {[
+                    [summary.count, t.training.statSess ?? "SESS"],
+                    [summary.km > 0 ? `${summary.km}km` : "—", t.training.statDist ?? "DIST"],
+                    [summary.vert > 0 ? `${summary.vert}m+` : "—", t.training.statVert ?? "D+"],
+                    [summary.sec > 0 ? fmtDuration(summary.sec) : "—", t.training.statTime ?? "TIME"],
+                    [summary.strength || "—", t.training.strengthShort ?? "STR"],
+                  ].map(([value, label]) => (
+                    <div key={label} style={{ background:"var(--z-panel)", border:"1px solid var(--z-border-muted)", borderRadius:8, padding:"8px 4px", textAlign:"center" }}>
+                      <div style={{ fontSize:13, color:"var(--z-t1)", fontFamily:"var(--z-font-mono)", fontWeight:700 }}>{value}</div>
+                      <div style={{ fontSize:9, color:"var(--z-dim)", fontFamily:"var(--z-font-mono)", letterSpacing:"0.08em", marginTop:2 }}>{label}</div>
+                    </div>
+                  ))}
+                </div>
+
                 {/* Synced activities (compact rows) */}
                 {filteredSynced.slice(0, 60).map(act => {
                   const srcProvider = act.provider ?? "manual";

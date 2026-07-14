@@ -95,7 +95,13 @@ export function HelperText({ as: Tag = "p", children, color = "var(--z-muted)", 
   );
 }
 
-export function ActionText({ as: Tag = "span", children, color = "inherit", style }) {
+export function ActionText({
+  as: Tag = "span",
+  children,
+  color = "inherit",
+  style,
+  transform = "uppercase",
+}) {
   return (
     <Tag
       style={{
@@ -107,7 +113,7 @@ export function ActionText({ as: Tag = "span", children, color = "inherit", styl
         fontWeight: 800,
         letterSpacing: "var(--z-tracking-caps)",
         lineHeight: "var(--z-leading-normal)",
-        textTransform: "uppercase",
+        textTransform: transform,
         ...style,
       }}
     >

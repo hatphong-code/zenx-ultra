@@ -1128,7 +1128,7 @@ function OverviewPage({ user, profile, ready, goTo, syncStatus }) {
                           <ActionIcon />
                         </div>
                         <div>
-                          <ActionText style={P.actionLabel}>{copy.label}</ActionText>
+                          <ActionText transform="none" style={P.actionLabel}>{copy.label}</ActionText>
                           <span style={P.actionHint}>{copy.hint}</span>
                         </div>
                       </div>
@@ -1934,7 +1934,7 @@ const P = {
   actionBtn:   { display:"flex",alignItems:"center",justifyContent:"space-between",padding:"var(--z-space-3) var(--z-space-35)",background:"var(--z-card)",border:"1px solid var(--z-border)",borderRadius:"var(--z-radius-md)",cursor:"pointer",color:"var(--z-muted)",textAlign:"left" },
   actionLeft:  { display:"flex",alignItems:"center",gap:"var(--z-space-3)" },
   actionIconWrap: { width:34,height:34,borderRadius:"var(--z-radius-md)",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0 },
-  actionLabel: { display:"block",fontSize:"var(--z-text-base)",color:"var(--z-t1)",fontFamily:"var(--z-font-sans)",marginBottom:"var(--z-space-05)" },
+  actionLabel: { display:"block",fontSize:"var(--z-text-base)",color:"var(--z-t1)",fontFamily:"var(--z-font-sans)",letterSpacing:"var(--z-tracking-normal)",marginBottom:"var(--z-space-05)" },
   actionHint:  { display:"block",fontSize:"var(--z-text-sm)",color:"var(--z-muted)",letterSpacing:"0.08em",fontFamily:"var(--z-font-sans)" },
   strengthNudge:{ background:"var(--z-card)",border:"1px solid",borderRadius:"var(--z-radius-lg)",padding:"var(--z-space-3) var(--z-space-35)",display:"flex",flexDirection:"column",gap:"var(--z-space-25)" },
   strengthNudgeTop:{ display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:"var(--z-space-25)" },

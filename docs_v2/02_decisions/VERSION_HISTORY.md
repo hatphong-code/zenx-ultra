@@ -136,6 +136,28 @@ All pages fully wired với VI/EN toggle:
 
 ---
 
+## v5.0 / D5 UI Foundation + Profile/Race/Coach Polish — 2026-07-14
+
+Implemented and deployed:
+
+- Race campaign pre/post-race status semantics and Registered-first training focus.
+- Coach/Training continuity across race cancellation, focus-race changes and race-distance changes.
+- Coach plan generation load-baseline hardening: rolling 4-week baseline, meaningful low-volume consolidation and guarded feedback response.
+- Strava support activities retained for display and support-load signals; Dashboard/Training History strength-focus update flow.
+- Athlete Profile v2 as canonical Profile tab with declared/learned/effective layers and completeness guards.
+- Admin Config baseline/polish across General, Milestones, Dashboard, Permissions, Integrations, DataLog, Registry, Import Profiles and Affiliate foundation.
+- AI Admin Import evidence-bound race extraction and non-UTMB service-image checkpoint service merge.
+- User-facing UI foundation: two-font token system, semantic primitives, `SectionLabel` rule/group hierarchy, inactive subtab contrast and strict design-token audit.
+
+Deferred/blocked:
+
+- PDF Export remains `DEFERRED`.
+- Garmin/COROS/Suunto adapters remain `BLOCKED_EXTERNAL`.
+- Behavior/Season/Prediction ML remain `BLOCKED_DATA`.
+- Affiliate tracking/payment remain `PLANNED` pending legal/partner/payment decisions and server-side proxy.
+
+---
+
 ## PLANNED
 
 ### v2.4 / D2-P3 — Behavior Engine

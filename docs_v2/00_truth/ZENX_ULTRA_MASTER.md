@@ -1,11 +1,25 @@
 # ZENX ULTRA MASTER
 ## Architecture & System Reference
-### Version: v4.7 | Status: Active | Last updated: 2026-07-03
+### Version: v5.0 | Status: Active | Last updated: 2026-07-14
 
 > **Source of truth** cho kiến trúc ZenX Ultra.
 > Replaces: `ARCH_MASTER.md` + `SYSTEM_OVERVIEW.md`
 > Mọi thay đổi engine layer hoặc module → update file này trước.
 > Documentation precedence and status vocabulary: `SOURCE_OF_TRUTH.md`.
+
+## 2026-07-14 Reconciliation Note
+
+The latest verified baseline is maintained in `SOURCE_OF_TRUTH.md`, `ZENX_CANONICAL_ROADMAP.md`, `CURRENT_SPRINT.md` and `HANDOFF.md`.
+
+Current production deltas since the older v4.x master sections:
+
+- Athlete Profile v2 is canonical and feeds Coach, Prediction, Fueling, Gear and Checklist through declared/learned/effective layers.
+- AI Coach Race Week Mode, Coach/Training continuity and Strava support-activity handling are live.
+- Admin Config baseline/polish is live, including DataLog, Registry, structured Import Profiles and Affiliate foundation.
+- AI Admin Import supports evidence-bound race extraction and non-UTMB service-image merge.
+- User-facing UI uses the two-font tokenized design system, shared primitives, `SectionLabel` rule/group hierarchy and strict design audit.
+
+Older tables below remain useful system reference, but if they conflict with this reconciliation note or `SOURCE_OF_TRUTH.md`, the newer documents win.
 
 ---
 

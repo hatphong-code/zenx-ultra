@@ -1,5 +1,11 @@
 # ADR-002 — Tailwind as Primary UI Styling System
 
+Status: `SUPERSEDED` by the 2026-07-14 UI foundation reconciliation.
+
+Current production standard: user-facing UI uses tokenized inline style objects and shared React primitives (`src/components/ui`) backed by CSS variables from `src/lib/theme/tokens.js` / `applyThemeVars.js`. Admin uses Admin/Topo Atlas tokens and primitives. Tailwind is not the primary styling system for current ZenX Ultra implementation.
+
+This ADR is retained for historical context only.
+
 Status: accepted  
 Date: 2026-04-25  
 Owner: Phong  

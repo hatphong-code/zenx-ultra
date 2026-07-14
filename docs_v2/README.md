@@ -1,103 +1,41 @@
-# ZENX ULTRA — DOCUMENTATION INDEX
-## Version: v2.0 | Last updated: 2026-05-21
+# ZenX Ultra Documentation Index
 
----
+Version: v2.1
+Last updated: 2026-07-14
 
-## Cấu trúc thư mục
+## Directory structure
 
-```
-docs/
-├── 00_truth/               ← SOURCE OF TRUTH · Không sửa tùy tiện
-│   ├── ZENX_CANONICAL_ROADMAP.md        ← Ecosystem strategy (ZenX Core + Trade + Ultra)
-│   ├── ZENX_CANONICAL_ARCHITECTURE.md  ← Shared intelligence primitives
-│   ├── ZENX_ULTRA_MASTER.md            ← ZenX Ultra engine stack + system reference
-│   └── ADR/                             ← Architecture Decision Records
-│       ├── ADR-001-firestore-choice.md
-│       ├── ADR-002-tailwind-ui-system.md
-│       ├── ADR-003-trainingDate-doc-id.md
-│       ├── ADR-004-dashboard-block-architecture.md
-│       └── ADR-005-context-mode-ui-switching.md
-│
-├── 01_sprint/              ← WORKING FILES · Claude đọc mỗi chat
-│   ├── CURRENT_SPRINT.md               ← Sprint hiện tại, status từng module
-│   ├── PROGRESS_CLAUDE.md              ← Handoff log giữa các chat
-│   └── ZENX_ULTRA_ROADMAP.md          ← Feature tracking + phase planning
-│
-├── 02_decisions/           ← IMMUTABLE · Append-only, không sửa entry cũ
-│   ├── ARCHITECTURE_BASELINE_v1.0.md  ← Frozen architecture snapshot
-│   ├── ARCHITECTURE_CHANGE_PROTOCOL.md ← Quy trình thay đổi kiến trúc (ACP)
-│   └── VERSION_HISTORY.md             ← Release log theo version
-│
-├── 03_modules/             ← MODULE SPECS · Một file per engine/module
-│   ├── _template.md                    ← Template cho module mới
-│   ├── ZX-GEAR-ENGINE-LAYER.md        ← Full Gear Engine layer spec
-│   ├── ZX-GEAR-001.md  →  ZX-GEAR-006.md
-│   ├── ZX-CONTEXT-UI-001.md
-│   └── ZX-PRESENTATION-003.md
-│
-└── _archive/               ← ARCHIVED · Không xóa, không đọc thường xuyên
-    ├── blueprint/           ← V0.3, v1.0, 20260428 blueprints
-    └── engineering/         ← Old CONSISTENCY_REPORT, TASK_BOARD, MODULE_REGISTRY
+```text
+docs_v2/
+  00_truth/      Canonical architecture, roadmap, system and design truth.
+  01_sprint/     Current operational snapshot and handoff notes.
+  02_decisions/  Architecture/change history and release/version log.
+  03_modules/    Module-level specifications.
+  04_races/      Race-specific research/planning notes.
+  _archive/      Historical material. Do not treat as current instruction.
 ```
 
----
+## Read order
 
-## Nguyên tắc đọc
+1. 00_truth/SOURCE_OF_TRUTH.md
+2. 01_sprint/CURRENT_SPRINT.md
+3. 01_sprint/HANDOFF.md
+4. Relevant canonical spec in 00_truth/ or 03_modules/
 
-| Câu hỏi | Đọc file nào |
-|---------|-------------|
-| ZenX ecosystem là gì? | `00_truth/ZENX_CANONICAL_ROADMAP.md` |
-| Intelligence engines hoạt động thế nào? | `00_truth/ZENX_CANONICAL_ARCHITECTURE.md` |
-| ZenX Ultra có những gì, deploy thế nào? | `00_truth/ZENX_ULTRA_MASTER.md` |
-| Sprint hiện tại đang làm gì? | `01_sprint/CURRENT_SPRINT.md` |
-| Module nào done, module nào planned? | `01_sprint/ZENX_ULTRA_ROADMAP.md` |
-| Chat trước đã làm gì? | `01_sprint/PROGRESS_CLAUDE.md` |
-| Tại sao kiến trúc quyết định X? | `00_truth/ADR/ADR-XXX.md` |
-| Gear engine spec chi tiết? | `03_modules/ZX-GEAR-ENGINE-LAYER.md` |
+## Current baseline
 
----
+As of 2026-07-14:
 
-## Claude Sprint Workflow
+- Race campaign architecture, pre/post-race statuses and Registered-first training focus are live.
+- AI Coach Race Week Mode, Coach plan continuity and Training execution loop are live.
+- Strava OAuth/sync is live, including support activities and strength-focus update loops.
+- Athlete Profile v2 is canonical.
+- Admin Config baseline/polish is live across the main subpages, including Affiliate foundation.
+- AI Admin Import supports evidence-bound race extraction and non-UTMB service-image merge.
+- UI foundation is active: two-font tokens, spacing/type tokens, SectionLabel, semantic primitives and design-token audit.
 
-```
-Mở chat mới → đặt tên "Phase — Module"
-      ↓
-Project Knowledge đã có đủ context
-      ↓
-Build + test + iterate
-      ↓
-Done → Claude nhắc export:
-  PROGRESS_CLAUDE.md (thêm entry)
-  CURRENT_SPRINT.md (update status)
-      ↓
-Upload 2 files vào Project Knowledge
-      ↓
-Mở chat mới cho module tiếp theo
-```
+## Precedence
 
----
+Production code and deployed Firestore data are final evidence of implementation. If docs conflict with verified production behavior, update the docs.
 
-## Module ID Convention
-
-```
-ZX-[ENGINE]-[NUMBER]
-
-Ví dụ:
-ZX-GEAR-004        ← Gear engine, module 004
-ZX-TRAIN-001       ← Training signal, module 001
-ZX-CORE-003        ← Core model, module 003
-ZX-COACH-001       ← AI Coach, module 001
-ZX-ENV-001         ← Environment, module 001
-```
-
-**Note:** Prefix cũ `UTI-` đã được replace bằng `ZX-` từ v2.0/D1.
-
----
-
-## Khi thêm module mới
-
-1. Copy `03_modules/_template.md` → đặt tên `ZX-XXXX-NNN.md`
-2. Điền đầy đủ header, inputs, outputs, implementation notes
-3. Update `01_sprint/ZENX_ULTRA_ROADMAP.md` — thêm vào phase tương ứng
-4. Sau khi implement — update `02_decisions/VERSION_HISTORY.md`
-5. Nếu thay đổi engine layer order — follow `02_decisions/ARCHITECTURE_CHANGE_PROTOCOL.md`
+Use statuses defined in 00_truth/SOURCE_OF_TRUTH.md: DONE, FOUNDATION, ACTIVE, PLANNED, BLOCKED_DATA, BLOCKED_EXTERNAL, DEFERRED, HISTORICAL.

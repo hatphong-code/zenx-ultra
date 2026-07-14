@@ -107,7 +107,7 @@ The next items remain `PLANNED` until explicitly activated.
 - Design audit: passed.
 - Encoding check: passed.
 - Firestore Rules: compiled and deployed.
-- Production: `https://ultra.zenx.asia`, latest hosting deploy completed on 2026-07-09.
+- Production: `https://ultra.zenx.asia`, latest hosting deploy completed on 2026-07-14.
 
 Known non-blocking technical debt:
 

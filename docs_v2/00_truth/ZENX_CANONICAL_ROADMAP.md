@@ -1,5 +1,5 @@
 # ZENX ? CANONICAL ROADMAP v1.6
-## Last updated: 2026-07-09
+## Last updated: 2026-07-14
 ### Status: Canonical ? current ledger reconciled
 
 > Documentation precedence and status vocabulary: `SOURCE_OF_TRUTH.md`.
@@ -9,7 +9,7 @@ artifact: ZENX_CANONICAL_ROADMAP
 version: v1.6
 status: canonical
 phase: D5 Race Campaign and intelligence extensions delivered ? remaining product/platform backlog
-last_updated: 2026-07-09
+last_updated: 2026-07-14
 
 ---
 
@@ -22,7 +22,7 @@ last_updated: 2026-07-09
 
 ---
 
-# 0B. CURRENT DELIVERY LEDGER ? AUTHORITATIVE 2026-07-09
+# 0B. CURRENT DELIVERY LEDGER — AUTHORITATIVE 2026-07-14
 
 This ledger is the current delivery truth. Later phase tables retain decomposition and historical context; if an older row conflicts with this ledger, this ledger wins and the older row must be corrected.
 
@@ -44,6 +44,8 @@ This ledger is the current delivery truth. Later phase tables retain decompositi
 | App shell performance and Profile v2 polish | `DONE` 2026-07-09 | Route-level lazy loading, vendor manual chunks, Profile v2 UX/i18n polish and Dashboard Vietnamese encoding cleanup deployed. |
 | Admin Config Affiliate foundation | `DONE` 2026-07-09 | `adminConfig/affiliate` readiness surface added for legal gates, server-proxy policy and partner attribution defaults; tracking proxy remains planned. |
 | Admin Config UI polish | `DONE` 2026-07-10 | Config subpages standardized against Registry/Data Utilities/Affiliate with shared intro cards, status pills, compact metrics and consistent content rails. |
+| AI Admin Import evidence/service-image parsing | `DONE` 2026-07-14 | Evidence-bound race extraction review and non-UTMB service-image service merge are implemented; broader fixture coverage remains ongoing as real documents are collected. |
+| UI foundation and typography tokens | `DONE` / `FOUNDATION` 2026-07-14 | Two-font user-facing system, spacing/type tokens, semantic UI primitives, `SectionLabel` rule/group hierarchy and subtab readability are deployed; continue incremental migration when touching older surfaces. |
 | PDF Export | `DEFERRED` | Deferred by product decision on 2026-07-09. |
 | AI Coach v2 Race Week Mode | `DONE` 2026-07-09 | D-7 Registered-race activation, server evidence policy, contextual prompts and deterministic guardrails. |
 | Subscription / affiliate platform | `PLANNED` | Affiliate config foundation exists; production proxy, payment, attribution and legal decisions remain. |
@@ -560,7 +562,7 @@ Mode 3: GPX import ? elevation profile + CP elevation/coordinate enrichment
 | Module | Status | Notes |
 |--------|--------|-------|
 | Import Mode 2 ? extended testing (VMM, VTM, VTS) | `PLANNED` | More real-source fixtures required. |
-| Import Mode 2 ? non-UTMB service image parsing | `PLANNED` | Icon-label parsing. |
+| Import Mode 2 ? non-UTMB service image parsing | `DONE` | Service-image extraction/merge into checkpoint services is implemented with matched/unmatched review and zero-match commit blocking; broader real-document fixture coverage remains ongoing. |
 | RSI tab ? audit & fix | `DONE` 2026-07-02 | Evidence/version audit and wind exposure correction. |
 | Prediction tab ? audit & fix | `DONE` 2026-07-02 | Evidence gate and uncertainty range. |
 | Checklist tab ? full audit | `DONE` 2026-07-02 | Evidence-weighted confidence and provenance. |
@@ -746,7 +748,7 @@ Implemented foundation:
 | GPX Features + Race Plan (D3-F3) | `BLOCKED_EXTERNAL` | Requires official organizer GPX/race book. |
 | PDF Export (D3-F4) | `DEFERRED` | Deferred by product decision on 2026-07-09. |
 | Gear Partner / Affiliate Program | `PLANNED` | Server-side tracking proxy; legal/partner decisions required. |
-| AI Admin Agent (parse race book PDF) | `PLANNED` | Evidence-bound extraction with admin review. |
+| AI Admin Agent (parse race book PDF) | `DONE` / `FOUNDATION` | Evidence-bound extraction with admin review is implemented; broader real race-book fixture coverage remains ongoing. |
 
 ### D6 ? Network Effects (requires APF + user base)
 

@@ -1,153 +1,95 @@
 # DESIGN_BRIEF.md
-> File này dành cho Claude Design — không phải Claude Code.
-> Claude Design đọc file này để thiết kế visual đúng brand ZenX.
-> Tạo mới mỗi sprint có UI, overwrite file cũ.
 
----
+Template for visual/product design handoff. This file is not the canonical design system; canonical rules live in docs_v2/00_truth/ZENX_DESIGN_SYSTEM.md.
 
-# DESIGN_BRIEF — [Tên Sprint]
+Last updated: 2026-07-14
+
+# DESIGN BRIEF - [Sprint / Surface Name]
+
 Date: [YYYY-MM-DD]
-Author: Claude.ai
-Status: READY FOR DESIGN
+Author: [Designer / AI]
+Status: READY FOR IMPLEMENTATION
 
----
+## 1. Scope
 
-## 1. MÀN HÌNH / COMPONENT CẦN THIẾT KẾ
+| Item | Type | Purpose |
+|---|---|---|
+| [Screen/component] | New / update | [Why this exists] |
 
-| Tên | Loại | Mục đích |
-|-----|------|----------|
-| [VD: RacePage Picker] | New screen | [User chọn race từ registry] |
-| [VD: CPTimeline] | New component | [Hiển thị checkpoint cutoff] |
-| [VD: StaleFlag Banner] | Component update | [Cảnh báo prediction cũ] |
+## 2. Required user flow
 
----
-
-## 2. ZENX BRAND TOKENS — BẮT BUỘC TUÂN THỦ
-
-### Topo Atlas (Admin + Dark screens)
-```
-Background:       #0A0E12
-Surface:          #111822
-Border:           #1E2D42
-Font display:     Space Grotesk 700
-Font body:        IBM Plex Sans
-Font mono:        JetBrains Mono
-Primary CTA:      #E27D60  (sunset)
-Accent:           #F4B860  (gold)
-Success:          #4FB3A9  (teal)
-Warning:          #F4B860
-Danger:           #E05252
-Text primary:     #E8EEF4
-Text secondary:   #7A9BB5
+```text
+Step 1 -> ...
+Step 2 -> ...
+Step 3 -> ...
 ```
 
-### Race Bib (Light screens nếu có)
-```
-Background:       #F1ECE2
-Font display:     Archivo Black
-Font body:        Manrope
-Primary CTA:      #D9352A  (race red)
-Accent:           #C7531C  (bib orange)
-Success:          #2E6D4F  (pacer green)
+## 3. Data shown
+
+List every field the UI needs to display, including fallback/empty states.
+
+```text
+- fieldName: source, format, fallback
 ```
 
----
+## 4. States
 
-## 3. USER FLOW
+- Loading
+- Empty
+- Ready
+- Error
+- Permission/blocked
+- Dirty/unsaved if relevant
 
-```
-[Mô tả step by step user làm gì trên màn hình này]
+## 5. ZenX user-facing design rules
 
-VD:
-Step 1 → User mở RacePage
-Step 2 → Chọn Event từ search/browse
-Step 3 → Chọn Edition (năm)
-Step 4 → Chọn Race (cự ly)
-Step 5 → Confirm → auto-fill thông tin
-```
+Use current user-facing tokens:
 
----
+- Display font: var(--z-font-display) -> Noto Serif Display.
+- Body/UI font: var(--z-font-body) -> Hanken Grotesk.
+- Do not introduce a third user-facing font.
+- Use spacing tokens --z-space-*; no hard-coded spacing in new UI.
+- Use text tokens --z-text-*; no numeric local font sizes unless justified.
+- Use semantic color tokens --z-*; no inline hex colors in user-facing surfaces.
 
-## 4. DATA HIỂN THỊ
+Canonical components:
 
-```
-[Liệt kê các data fields cần show trên UI]
+- Section-level label: SectionLabel default / variant="rule".
+- In-card group label: SectionLabel variant="group".
+- First-level subtabs: shared TabBar or the Coach equivalent; active --z-accent, inactive --z-label.
+- Cards/buttons/status: prefer shared primitives from src/components/ui.
 
-VD:
-- Event: nameShort, nameLong, location, countryCode
-- Edition: displayName, eventStartDate, status
-- Race: name, distanceKm, elevationGain,
-        totalCutoffHrs, difficultyTier, raceCategory
-        qualifications[], mandatoryGear count
-```
+## 6. Admin design rules
 
----
+Admin uses Topo Atlas via Admin primitives/tokens:
 
-## 5. TRẠNG THÁI UI CẦN XỬ LÝ
+- src/pages/admin/adminTokens.js
+- src/pages/admin/AdminPrimitives.jsx
 
-```
-[Liệt kê các state khác nhau của màn hình]
+Do not mix user-facing theme tokens into Admin surfaces unless an existing Admin primitive does so intentionally.
 
-VD:
-- Loading state
-- Empty state (chưa chọn race)
-- Selected state
-- Error state
-- Stale flag warning state
-```
+## 7. Mobile-first constraints
 
----
+- Design at 390px first.
+- Touch targets should be comfortable for mobile use.
+- No hover-only interaction.
+- Avoid trapped scroll areas unless the page explicitly requires them.
+- Landscape mobile must remain navigable.
 
-## 6. MOBILE-FIRST CONSTRAINTS
+## 8. Handoff requirements
 
-- Thiết kế cho màn hình 390px trước
-- Touch targets tối thiểu 48px
-- Không dùng hover-only interactions
-- Scroll tự nhiên, không trap focus
+The implementation handoff must include:
 
----
+- Exact component hierarchy.
+- Data contract and source.
+- Copy/i18n requirements.
+- Interaction notes.
+- Known out-of-scope items.
 
-## 7. CONSISTENCY VỚI MÀN HÌNH ĐÃ CÓ
+## 9. Out of scope
 
-```
-[Liệt kê patterns đang dùng cần giữ nhất quán]
-
-VD:
-- Card style: border #1E2D42, radius 12px, surface #111822
-- Section labels: 11px uppercase, spacing như SectionLabel.jsx
-- CTA buttons: min-height 48px, motion.button với whileTap
-- Score bars: track 4px, như ScoreBar.jsx
-- Error banners: 12px, ⚠ prefix, như ErrorBanner.jsx
+```text
+- [Thing that looks related but is not part of this sprint]
 ```
 
----
-
-## 8. HANDOFF CHO CLAUDE CODE
-
-Sau khi design xong, handoff bundle cần bao gồm:
-- Component specs (dimensions, spacing, colors)
-- Asset exports nếu có
-- Interaction notes (animation, transition)
-- React component structure gợi ý
-
-Claude Code sẽ nhận bundle này cùng với SPRINT_BRIEF.md
-để implement chính xác theo design.
-
----
-
-## 9. KHÔNG THUỘC DESIGN NÀY
-
-```
-[Những thứ trông có vẻ liên quan nhưng KHÔNG làm trong sprint này]
-
-VD:
-- GPX elevation profile chart → để D3-S4
-- CP map visualization → để D3-S4
-- PDF export layout → để D3-F4
-```
-
----
-
-*Maintained by: Claude.ai*
-*Executed by: Claude Design*
-*Handed off to: Claude Code via bundle*
+Canonical reference: docs_v2/00_truth/ZENX_DESIGN_SYSTEM.md

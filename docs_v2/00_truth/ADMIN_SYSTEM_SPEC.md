@@ -2,7 +2,7 @@
 ## ZenX Ultra — Admin Dashboard + Config System
 ### Version: v0.4
 ### Date: 2026-05-31
-### Status: `FOUNDATION` — D3 MVP/Dashboard v2 deployed; Config completion `PLANNED`
+### Status: `FOUNDATION` — Admin Config baseline and UI polish deployed; affiliate tracking/payment remain future work
 
 > Last reconciled: 2026-07-03. General, Milestones and Integrations configuration exist. Permissions, DataLog, Registry and Import Profiles completion is tracked in `ZENX_CANONICAL_ROADMAP.md`; this document remains the admin-domain specification, not the current sprint board.
 
@@ -316,8 +316,8 @@ Config System tabs:
 - [ ] Staff management UI
 
 ### Phase D5+ 🔲 FUTURE
+- [x] Config System: Affiliate foundation tab — legal/partner gates, server-proxy policy, attribution defaults and partner-domain allowlist.
 - [ ] Affiliate tracking + Dashboard affiliate panel (`adminSummary/affiliateStats`)
-- [ ] Config System: Affiliate tab — partner config, tracking
 - [ ] Affiliate tracking CF proxy (accurate, bypasses ad blockers)
 - [ ] Multi-language admin support
 

@@ -31,7 +31,7 @@ const anthropicKey    = defineSecret("ANTHROPIC_API_KEY");
 const openWeatherKey  = defineSecret("OPENWEATHER_API_KEY");
 const stravaSecret    = defineSecret("STRAVA_CLIENT_SECRET");
 
-const COACH_CHAT_MODEL = "claude-sonnet-4-5";
+const COACH_CHAT_MODEL = "claude-sonnet-5-5";
 const COACH_PLAN_MODEL = "claude-haiku-4-5";
 
 exports.reconcileRaceOutcomeOnActivity = onDocumentCreated(
@@ -956,7 +956,7 @@ OUTPUT FORMAT  -  return exactly this structure:
           "anthropic-version": "2023-06-01",
         },
         body: JSON.stringify({
-          model:      "claude-sonnet-4-5",
+          model:      "claude-sonnet-5-5",
           max_tokens: 1500,
           system:     systemPrompt,
           messages: [{
@@ -1064,7 +1064,7 @@ exports.extractRaceData = onRequest(
         method: "POST",
         headers: { "Content-Type": "application/json", "x-api-key": anthropicKey.value(), "anthropic-version": "2023-06-01" },
         body: JSON.stringify({
-          model: "claude-sonnet-4-5",
+          model: "claude-sonnet-5-5",
           max_tokens: mode === "checkpoints" ? 8000 : mode === "gear_matrix" ? 6000 : mode === "service_image" ? 6000 : 2500,
           system: systemPrompt,
           messages: [{ role: "user", content: userContent }],

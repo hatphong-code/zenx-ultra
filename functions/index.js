@@ -32,7 +32,7 @@ const openWeatherKey  = defineSecret("OPENWEATHER_API_KEY");
 const stravaSecret    = defineSecret("STRAVA_CLIENT_SECRET");
 
 const COACH_CHAT_MODEL = "claude-sonnet-5-5";
-const COACH_PLAN_MODEL = "claude-haiku-4-5";
+const COACH_PLAN_MODEL = "claude-haiku-5-5";
 
 exports.reconcileRaceOutcomeOnActivity = onDocumentCreated(
   { document: "users/{uid}/activities/{activityId}", region: "asia-southeast1" },

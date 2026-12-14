@@ -28,4 +28,4 @@ jobs:
       - name: Deploy functions
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
-        run: npx firebase-tools@latest deploy --only functions --project zenx-ultra --non-interactive
+        run: npx firebase-tools@latest deploy --only functions:askCoach,functions:generatePostRacePlan,functions:extractRaceData --project zenx-ultra --non-interactive

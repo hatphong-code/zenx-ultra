@@ -723,7 +723,7 @@ exports.askCoach = onRequest(
         },
         body: JSON.stringify({
           model: COACH_CHAT_MODEL,
-          max_tokens: 1400,
+          max_tokens: 4096,
           system,
           messages,
           output_config: { format: { type: "json_schema", schema: COACH_RESPONSE_SCHEMA } },
@@ -734,6 +734,10 @@ exports.askCoach = onRequest(
         const message = anthropicErrorMessage(data, `Anthropic HTTP ${response.status}`);
         logger.error("askCoach upstream error", { status: response.status, message, error: data.error ?? null });
         return res.status(response.status || 500).json({ error: message });
+      }
+      logger.info("askCoach usage", { stop_reason: data.stop_reason, usage: data.usage });
+      if (data.stop_reason === "max_tokens") {
+        return res.status(502).json({ error: "Coach response was cut off. Please try again." });
       }
       const structured = parseCoachResponse(data);
       res.json({

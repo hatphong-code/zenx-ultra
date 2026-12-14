@@ -42,7 +42,7 @@ import {
  * ========================================================================== */
 
 const plansCol   = (uid) => collection(db, `users/${uid}/coachPlans`);
-const COACH_PLAN_MODEL = "claude-haiku-4-5";
+const COACH_PLAN_MODEL = "claude-haiku-5-5";
 const COACH_URL   = "https://asia-southeast1-zenx-ultra.cloudfunctions.net/askCoach";
 const PLAN_URL    = "https://asia-southeast1-zenx-ultra.cloudfunctions.net/generatePlan";
 const coachLocale = (lang = "en") => (lang === "vi" ? viLocale : enLocale).coach;
